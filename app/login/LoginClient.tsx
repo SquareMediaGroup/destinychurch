@@ -60,10 +60,7 @@ export default function LoginClient({
 function UnassignedPanel() {
   return (
     <div className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-destiny-grey px-4">
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/img/photos/Hero%20BKG.webp')" }}
-      />
+      <Image src="/img/photos/Hero BKG.webp" alt="" fill sizes="100vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/65 to-destiny-grey/90" />
       <div className="glass relative z-10 w-full max-w-md rounded-3xl p-8 text-center">
         <span className="material-symbols-rounded mb-4 text-4xl text-white/40" aria-hidden="true">
@@ -139,10 +136,7 @@ function SignInScreen({
   return (
     <div className="relative flex h-screen w-full overflow-hidden bg-destiny-grey">
       {/* Background */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/img/photos/Hero%20BKG.webp')" }}
-      />
+      <Image src="/img/photos/Hero BKG.webp" alt="" fill sizes="100vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/65 to-destiny-grey/90" />
 
       {/* Content */}

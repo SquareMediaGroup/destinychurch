@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PORTAL_OPEN, PORTAL_REOPENS } from "@/lib/portalStatus";
+import Image from "next/image";
 
 const NAV = [
   { href: "/portal", label: "Home", icon: "home", exact: true },
@@ -30,10 +31,7 @@ function isActive(pathname: string, item: (typeof NAV)[number]): boolean {
 function PortalClosed() {
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-destiny-grey px-4 py-16">
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/img/photos/Hero%20BKG.webp')" }}
-      />
+      <Image src="/img/photos/Hero BKG.webp" alt="" fill sizes="100vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/65 to-destiny-grey/90" />
       <div className="glass relative z-10 w-full max-w-md rounded-3xl p-8 text-center">
         <span className="mb-4 inline-block rounded-full bg-destiny-orange/15 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-destiny-orange">

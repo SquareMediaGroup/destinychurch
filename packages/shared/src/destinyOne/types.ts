@@ -72,6 +72,8 @@ export interface D1AppConfig {
   latestVersion?: string | null;
   /** What's in it, one line per feature (may be empty). */
   latestVersionNotes?: string[];
+  /** DestinyAI switched on: its chat, "@DestinyAI" suggestions and its help. Optional: older servers leave it out (treat as on). */
+  destinyAI?: boolean;
 }
 
 export interface D1Consent {

@@ -190,7 +190,8 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     unblock: (memberId: string) => call<D1Me>("DELETE", `/members/${memberId}/block`),
 
     /** My one-to-one chat with DestinyAI (made the first time). Send to it like any group. */
-    assistant: () => call<D1GroupSummary>("GET", "/assistant"),
+    /** My chat with DestinyAI, or null while DestinyAI is switched off. */
+    assistant: () => call<D1GroupSummary | null>("GET", "/assistant"),
 
     // ── Communities ──
     communities: () => call<D1CommunitySummary[]>("GET", "/communities"),

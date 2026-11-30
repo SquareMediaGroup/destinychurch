@@ -18,6 +18,8 @@ export interface D1Settings {
   latestVersion: string | null;
   /** What's in it, one feature per line, shown on that prompt. */
   latestVersionNotes: string | null;
+  /** DestinyAI on or off for everyone: its chat, @DestinyAI in groups, and answers. Off for V1. */
+  assistantEnabled: boolean;
 }
 
 const DEFAULTS: D1Settings = {
@@ -29,12 +31,13 @@ const DEFAULTS: D1Settings = {
   maintenanceMessage: null,
   latestVersion: null,
   latestVersionNotes: null,
+  assistantEnabled: false,
 };
 
 export async function getSettings(): Promise<D1Settings> {
   const { data } = await createServiceClient()
     .from("d1_settings")
-    .select("allow_access_requests, invite_expiry_days, min_build_ios, min_build_android, force_update_message, maintenance_message, latest_version, latest_version_notes")
+    .select("*")
     .eq("id", true)
     .maybeSingle();
   if (!data) return DEFAULTS;
@@ -47,7 +50,14 @@ export async function getSettings(): Promise<D1Settings> {
     maintenanceMessage: data.maintenance_message,
     latestVersion: data.latest_version,
     latestVersionNotes: data.latest_version_notes,
+    // "*" above, so a server deployed before 20261130_01 still reads the row; until then DestinyAI stays as it was (on).
+    assistantEnabled: (data as { assistant_enabled?: boolean }).assistant_enabled ?? true,
   };
+}
+
+/** Whether DestinyAI is switched on (/admin/destiny-one/settings). */
+export async function assistantEnabled(): Promise<boolean> {
+  return (await getSettings()).assistantEnabled;
 }
 
 /** The retention window the purge cron uses (env-configured, shown read-only in the admin). */

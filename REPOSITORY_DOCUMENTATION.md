@@ -2258,8 +2258,10 @@ minimal reliance on ChurchSuite, so identity now comes from Destiny's own staff:
   `min_build_ios` / `min_build_android` (builds below see the app's "update" screen),
   `force_update_message`, `maintenance_message` (set = the whole app shows it instead of working),
   `latest_version` ("0.13"; apps on an older X.X get a dismissible "update available" prompt once)
-  and `latest_version_notes` (one feature per line, shown on that prompt).
-  All but the first two are served publicly by `GET /api/app/v1/one/config`.
+  `latest_version_notes` (one feature per line, shown on that prompt) and `assistant_enabled`
+  (DestinyAI on or off for everyone, default off for V1; `20261130_01`). While off, `GET /one/assistant`
+  returns null, its chat refuses messages and `@DestinyAI` in a group gets no answer.
+  All but the first two are served publicly by `GET /api/app/v1/one/config` (`assistant_enabled` as `destinyAI`).
 - **Admin-path functions** with no acting member (website staff may have no app account):
   `d1_admin_create_community`, `_add_community_members`, `_set_community_role`,
   `_remove_community_member`, `_create_group`, `_add_group_members`, `_remove_group_member`,
@@ -3015,7 +3017,7 @@ Each section requires a specific access-level role (see
 | `/admin/destiny-one/communities` (+ `/[id]`) | `app/admin/destiny-one/communities/**` | Communities, their Announcements and department groups with live people/adult counts and pause reasons; add/remove people, roles, create/archive groups with a live rule check. No message content (Destiny One Admin) |
 | `/admin/destiny-one/safeguarding` | `app/admin/destiny-one/safeguarding/page.tsx` | Queue, reports, all groups, manual pause, and the reason-gated, audited transcript viewer (Safeguarding Admin) |
 | `/admin/destiny-one/feedback` | `app/admin/destiny-one/feedback/page.tsx` | "Report a problem" and "Send feedback" from the app: New / Done / All, the text, who sent it, phone and app version, crash-report id; mark done or reopen (Destiny One Admin) |
-| `/admin/destiny-one/settings` | `app/admin/destiny-one/settings/page.tsx` | Invite-only vs open to requests, invite expiry, minimum app builds per platform + update message, maintenance switch; retention and ChurchSuite status read-only (Destiny One Admin) |
+| `/admin/destiny-one/settings` | `app/admin/destiny-one/settings/page.tsx` | Invite-only vs open to requests, invite expiry, minimum app builds per platform + update message, maintenance switch, DestinyAI on/off; retention and ChurchSuite status read-only (Destiny One Admin) |
 | `/admin/sermons` | `app/admin/sermons/page.tsx` | Publish sermon audio to Buzzsprout (video keeps going to YouTube separately); add/remove YouTube playlists as sermon series; run the AI speaker review or manually search-and-correct any sermon's speaker; a read-only recent-episodes list showing pairing status (Sermon Admin) |
 | `/admin/design` | `app/admin/design/page.tsx` | Design ticket queue — search, status/priority/mine filters, inline Claim. Defaults to "Needs someone" rather than everything (Design Admin) |
 | `/admin/design/[id]` | `app/admin/design/[id]/page.tsx` | Ticket detail — brief, requester, the thread, the deliverable uploader, and only the transition buttons `canTransition` allows from here (Design Admin) |

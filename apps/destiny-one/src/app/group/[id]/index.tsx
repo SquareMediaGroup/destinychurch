@@ -33,6 +33,7 @@ import { useConversation, type LocalMessage } from "@/lib/useConversation";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { chatDrafts } from "@/state/drafts";
 import { useAssistantStream } from "@/state/assistantStream";
+import { useDestinyAIEnabled } from "@/lib/appGate";
 import { eventPick, useEventPick } from "@/state/eventPick";
 import { jumpTo, useJumpTarget } from "@/state/jump";
 import { typingLabel, typingPing, useTyping } from "@/state/typing";
@@ -112,7 +113,12 @@ function GroupChatScreen() {
     () => [DESTINY_AI, ...(group?.members ?? []).filter((m) => m.id !== DESTINY_AI.id).map((m) => ({ id: m.id, displayName: m.displayName }))],
     [group],
   );
-  const mentionables = useMemo(() => (isAssistant ? [] : people.filter((p) => p.id !== me?.id)), [people, me?.id, isAssistant]);
+  // Switched off (/admin/destiny-one/settings): old "@DestinyAI" still draws, but it isn't suggested.
+  const destinyAI = useDestinyAIEnabled();
+  const mentionables = useMemo(
+    () => (isAssistant ? [] : people.filter((p) => p.id !== me?.id && (destinyAI || p.id !== DESTINY_AI.id))),
+    [people, me?.id, isAssistant, destinyAI],
+  );
 
   // While on screen, new messages here aren't unread.
   useFocusEffect(

@@ -60,7 +60,7 @@ export function useLive() {
         if (event.event !== "message") return;
         const p = event.payload;
         if (p.sender.id === me.id || !bannersAllowed()) return;
-        const { name, muted } = groupName(communitiesRef.current, p.groupId, assistantRef.current);
+        const { name, muted } = groupName(communitiesRef.current, p.groupId, assistantRef.current ?? undefined);
         if (muted) return;
         if (document.hasFocus() && currentOpenGroup() === p.groupId) return;
         const body = getPrefs().previews ? `${p.sender.displayName}: ${p.body ?? (p.attachmentId ? "Sent a file" : "New message")}` : "New message";

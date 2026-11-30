@@ -9,6 +9,7 @@ import { buildEventSnapshot } from "@/lib/destinyOne/events.server";
 import { pushNewMessage } from "@/lib/destinyOne/push.server";
 import { attachLinkPreview } from "@/lib/destinyOne/linkPreview.server";
 import { answer } from "@/lib/destinyOne/assistant.server";
+import { assistantEnabled } from "@/lib/destinyOne/settings.server";
 import { OneError, fromDbError, limit, oneJson, oneRoute, readBody, requireUuid, type IdParams } from "@/lib/destinyOne/http";
 import { sendMessageSchema } from "@/lib/destinyOne/schemas";
 
@@ -65,6 +66,10 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
         ? "This group is paused and read-only for now."
         : "Only admins can post in Announcements.",
     );
+  }
+
+  if (membership.kind === "assistant" && !(await assistantEnabled())) {
+    throw new OneError("rule_violation", "DestinyAI is switched off for now.");
   }
 
   const input = await readBody(request, sendMessageSchema);

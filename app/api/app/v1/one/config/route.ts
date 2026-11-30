@@ -38,6 +38,7 @@ export const GET = oneRoute(async () => {
       .map((line) => line.replace(/^\s*[-*\u2022]\s*/, "").trim())
       .filter(Boolean)
       .slice(0, 10),
+    destinyAI: s.assistantEnabled,
   };
   const res = oneJson(config);
   res.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");

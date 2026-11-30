@@ -12,12 +12,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { reduceMotion } from "@/components/Motion";
 import { Card, FloatingBack, LargeTitle, Lead, SectionLabel, Separator, SettingsRow } from "@/components/ui";
+import { useDestinyAIEnabled } from "@/lib/appGate";
 import { haptic } from "@/lib/haptics";
 import { useTheme } from "@/theme/tokens";
 
 interface Question {
   q: string;
   a: string;
+  /** Only while DestinyAI is switched on. */
+  destinyAI?: boolean;
 }
 
 const TOPICS: { title: string; questions: Question[] }[] = [
@@ -26,13 +29,15 @@ const TOPICS: { title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "Why can't I message one person on their own?",
-        a: "Destiny One has no one-to-one chats between people. Every conversation happens in a group with at least 2 adults in it, so no one is ever chatting alone. It's part of how we keep everyone safe, young people especially. The one exception is DestinyAI, which is a computer, not a person.",
+        a: "Destiny One has no one-to-one chats between people. Every conversation happens in a group with at least 2 adults in it, so no one is ever chatting alone. It's part of how we keep everyone safe, young people especially.",
       },
       {
+        destinyAI: true,
         q: "What is DestinyAI?",
         a: "DestinyAI is in beta. It answers questions about Destiny only: what's on, service times, groups, sermons, giving and the shop. It reads the church calendar live, and can play a sermon in the chat. Find it at the top of Chats, or type @DestinyAI in a group to ask it there. It can get things wrong, so check anything important with a leader.",
       },
       {
+        destinyAI: true,
         q: "What can DestinyAI see?",
         a: "In its own chat, only what you send it. In a group it can't read the chat at all. It only sees the message you tag it in, and, if you replied to a message when you tagged it, that message too. So to ask about something someone said, reply to their message and tag @DestinyAI.",
       },
@@ -115,6 +120,8 @@ export default function Help() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState<string | null>(null);
+  const destinyAI = useDestinyAIEnabled();
+  const topics = TOPICS.map((topic) => ({ ...topic, questions: topic.questions.filter((item) => destinyAI || !item.destinyAI) }));
 
   function toggle(q: string) {
     haptic.selection();
@@ -130,7 +137,7 @@ export default function Help() {
           <Lead>Answers to the questions people ask most.</Lead>
         </View>
 
-        {TOPICS.map((topic) => (
+        {topics.map((topic) => (
           <View key={topic.title} style={{ gap: 7 }}>
             <SectionLabel>{topic.title}</SectionLabel>
             <Card>

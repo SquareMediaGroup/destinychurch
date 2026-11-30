@@ -269,6 +269,7 @@ export const adminSettingsSchema = z
       .nullable()
       .optional(),
     latestVersionNotes: z.string().trim().max(1000).transform((v) => v || null).nullable().optional(),
+    assistantEnabled: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 

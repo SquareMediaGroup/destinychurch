@@ -30,7 +30,7 @@ export default function DestinyOneSettingsPage() {
   }, []);
   const { error, setError } = useAdminLoader(load);
 
-  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes";
+  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes" | "assistantEnabled";
 
   async function save(body: Partial<Pick<AdminSettings, Editable>>) {
     setSaved("");
@@ -75,6 +75,18 @@ export default function DestinyOneSettingsPage() {
             <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
               On: anyone who signs in without an invite can send a request for you to approve. Off: Destiny One is invite-only, and
               people without an invite are told to ask for one.
+            </p>
+          </section>
+
+          <section className={`${cardClass} p-6`}>
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-bold text-destiny-grey dark:text-white">DestinyAI</p>
+              <Toggle checked={settings.assistantEnabled} onChange={(next) => save({ assistantEnabled: next })} label="DestinyAI" />
+            </div>
+            <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
+              On: everyone has a chat with DestinyAI at the top of Chats and can ask it in any group with @DestinyAI. Off: its chat
+              disappears and @DestinyAI does nothing. Old answers stay in their chats. Keep it off until the DPIA and the decision on
+              under-18s are signed off.
             </p>
           </section>
 

@@ -1,4 +1,4 @@
-// Chats / Search / Profile, on the system tab bar (UITabBarController).
+// Chats / Church / Search / Profile, on the system tab bar (UITabBarController).
 //
 // On iOS 26 this is Apple's real Liquid Glass tab bar: it floats, shrinks as
 // you scroll and follows Reduce Transparency / Reduce Motion by itself. Screens
@@ -48,6 +48,10 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Label hidden>Chats</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
           {unreadChats > 0 && <NativeTabs.Trigger.Badge>{unreadChats > 99 ? "99+" : String(unreadChats)}</NativeTabs.Trigger.Badge>}
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="church" accessibilityLabel="Church" disableAutomaticContentInsets listeners={tabTick}>
+          <NativeTabs.Trigger.Label hidden>Church</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "building.columns", selected: "building.columns.fill" }} />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="find" accessibilityLabel="Search" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label hidden>Search</NativeTabs.Trigger.Label>

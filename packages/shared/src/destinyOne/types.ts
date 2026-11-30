@@ -317,6 +317,64 @@ export interface D1EventSummary {
   thumbnailUrl: string | null;
   /** The event's page on the website (What's On). */
   webUrl: string;
+  /** When this occurrence ends. Optional: older servers leave it out. */
+  endsAt?: string;
+  /** Plain-text description, up to ~300 characters (may be empty). */
+  summary?: string;
+  /** A larger picture for the event page. */
+  imageUrl?: string | null;
+  /** Answers for this occurrence. Left out by older servers. */
+  rsvp?: D1EventRsvp;
+}
+
+/** "Not going" is no answer at all. */
+export type D1RsvpStatus = "going" | "maybe";
+
+/** Counts are for everyone; names are only for leaders and admins (D1EventRsvpPeople). */
+export interface D1EventRsvp {
+  going: number;
+  maybe: number;
+  mine: D1RsvpStatus | null;
+}
+
+/** What the app sends to answer: the event, the occurrence (its start), and the answer (null clears it). */
+export interface D1RsvpInput {
+  seriesKey: string;
+  slug: string;
+  startsAt: string;
+  status: D1RsvpStatus | null;
+}
+
+/** Who has answered, for leaders and admins only. */
+export interface D1EventRsvpPeople {
+  going: { id: string; displayName: string }[];
+  maybe: { id: string; displayName: string }[];
+}
+
+/** A sermon on the Church tab (a YouTube video). */
+export interface D1Sermon {
+  /** The YouTube video id. */
+  id: string;
+  title: string;
+  speaker: string | null;
+  thumbnailUrl: string;
+  publishedAt: string;
+  durationSeconds: number | null;
+}
+
+/** Everything on the Church tab except events (those come from /events, with RSVPs). */
+export interface D1Church {
+  /** null when the live status couldn't be checked. */
+  live: { live: boolean; videoId: string | null; title: string | null; scheduledFor: string | null } | null;
+  nextService: { startsAt: string; label: string };
+  /** Newest first. Empty when YouTube couldn't be reached (see degraded). */
+  sermons: D1Sermon[];
+  /** The website's giving page. Opened in Safari, outside the app (App Store rules on donations). */
+  giveUrl: string;
+  /** The YouTube channel, for "See all" and when sermons can't load. */
+  channelUrl: string;
+  /** Something couldn't be loaded; the app shows what it has. */
+  degraded: boolean;
 }
 
 export interface D1Message {
@@ -441,6 +499,8 @@ export interface D1Export {
   reports: { id: number; reason: string; createdAt: string; status: string }[];
   /** What they sent through "Report a problem" and "Send feedback". */
   feedback: { id: string; kind: D1FeedbackKind; body: string; createdAt: string; status: D1FeedbackStatus }[];
+  /** Their answers to church events (kept until 30 days after each event). Optional: older servers leave it out. */
+  eventRsvps?: { event: string; startsAt: string; status: D1RsvpStatus; answeredAt: string }[];
 }
 
 // ── Feedback ────────────────────────────────────────────────────────────────

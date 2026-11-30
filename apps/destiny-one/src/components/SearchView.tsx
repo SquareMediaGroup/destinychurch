@@ -14,12 +14,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "@/components/ScreenInsets";
 import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1GroupSummary, type D1MessageHit } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
-import { EventRow } from "@/components/EventRow";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { listTime } from "@/lib/format";
-import { prefetchGroup, useEvents } from "@/lib/queries";
-import { eventActions } from "@/lib/events";
+import { prefetchGroup } from "@/lib/queries";
 import { jumpTo } from "@/state/jump";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -190,7 +188,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           ) : q ? (
             <EmptyState title="No results" body="Try a different word or name." />
           ) : isTab ? (
-            <ComingUp />
+            <SearchHint />
           ) : undefined
         }
         renderItem={({ item }) => {
@@ -237,27 +235,14 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
 }
 
 /**
- * The Search tab before anything's typed: the next few church events, with
- * "See all" for the rest. Says what Search does too, so it isn't just events.
+ * The Search tab before anything's typed: what it searches. (Church events
+ * moved to the Church tab on 2026-11-30.)
  */
-function ComingUp() {
+function SearchHint() {
   const t = useTheme();
-  const { data: events } = useEvents();
-  const next = [...(events ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 3);
   return (
-    <View style={{ paddingHorizontal: 16, gap: 10 }}>
+    <View style={{ paddingHorizontal: 16 }}>
       <Text style={{ paddingHorizontal: 4, fontSize: 15, color: t.muted }}>Find a group by name, or a message by what it said.</Text>
-      {next.length ? (
-        <>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingTop: 14 }}>
-            <Text style={{ fontSize: 20, fontWeight: "700", color: t.text }}>Coming up</Text>
-            <TextButton label="See all" onPress={() => router.push("/events")} />
-          </View>
-          {next.map((e) => (
-            <EventRow key={e.seriesKey} event={e} onPress={() => eventActions(e)} />
-          ))}
-        </>
-      ) : null}
     </View>
   );
 }

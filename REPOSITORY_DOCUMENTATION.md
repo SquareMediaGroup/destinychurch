@@ -2254,6 +2254,10 @@ minimal reliance on ChurchSuite, so identity now comes from Destiny's own staff:
   `status` (`pending`/`accepted`/`revoked`/`expired`), `expires_at`. One open invite per email.
   `d1_accept_invite(auth_user, email)` activates the member on sign-in with that email (the email
   one-time code proves ownership — no invite token) and joins the listed communities.
+- **`d1_event_rsvps`** (`20261130_02`) — Going / Maybe on church events, keyed by ChurchSuite
+  `series_key` + the occurrence's `starts_at` + `member_id`; `event_name` is a copy for the leader view and
+  export. "Not going" is no row. Service role only. Removed when the member is erased (trigger on
+  `d1_members.status` → `deleted`) and 30 days after the event (`d1_purge_past_rsvps`, run by the API).
 - **`d1_settings`** (one row) — `allow_access_requests` (off = invite-only), `invite_expiry_days`,
   `min_build_ios` / `min_build_android` (builds below see the app's "update" screen),
   `force_update_message`, `maintenance_message` (set = the whole app shows it instead of working),
@@ -4968,7 +4972,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `me/password` | GET, POST | Set or change my password (Profile → Password, `src/app/set-password.tsx`). `GET` returns `{ hasPassword }` (`d1_has_password`, service role only, migration `20260929_04`). `POST { password, current? }`: if the account already has a password, `current` is required and checked server-side against Supabase with a throwaway client; then the password is set with the admin API. Accounts with no password yet are gated on the phone instead (Face ID / passcode via `confirmDeviceOwner`, refusing devices with no lock). Supabase weak/leaked refusals come back as `invalid` with message `password_rejected:<reasons>`. Rate-limited per account |
 | `members/[id]/block` | POST, DELETE | Block / unblock someone; returns `D1Me`. Hides their messages and notifications for me only; logged for safeguarding |
 | `me/consents` | POST | Current versions only (`REQUIRED_CONSENTS`) |
-| `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent |
+| `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent, event RSVPs |
 | `me/push-tokens` | POST, DELETE | Expo tokens |
 | `communities` | GET, POST | POST: any leader role. Each group's `lastMessage.preview` is the first line of its text; a poll or a shared event (no text) reads "Poll: …" / "Event: …" (`contentPreview` in `@destiny/shared`, filled in by `overview()` in `lib/destinyOne/chat.server.ts` with one extra query, no SQL change) |
 | `communities/[id]` | GET | |
@@ -4984,7 +4988,9 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `messages/[id]/receipts` | GET | "Seen by": `{ read, notYet, hidden }` for the sender or a group manager, while their own read receipts are on (`d1_read_receipts`). 60 a minute |
 | `messages/[id]/forward` | POST | `{ groupIds }` (1–5): a copy into other chats I can post in, marked Forwarded, file copied per group, re-sealed per group. Not polls. 20 a minute |
 | `me/settings` | PATCH | `{ readReceipts? }` — account settings that change what others see. `D1Me.readReceipts` |
-| `events` | GET | Upcoming ChurchSuite events for the Event picker in the attach sheet |
+| `events` | GET | Upcoming ChurchSuite events for the Event picker, Church tab and Upcoming events. Each carries `endsAt`, `summary`, `imageUrl` and `rsvp { going, maybe, mine }` for its next occurrence (`lib/destinyOne/rsvp.server.ts`) |
+| `events/rsvp` | PUT, GET | PUT `{ seriesKey, slug, startsAt, status: "going" \| "maybe" \| null }` answers the next occurrence (re-checked against ChurchSuite; a moved date is refused). GET `?seriesKey&startsAt` lists names, adult leaders only (`canSeeRsvpNames`); everyone else sees counts. 30 a minute |
+| `church` | GET | The Church tab: `live`, `nextService`, the latest 12 sermons, `giveUrl` (the website's `/give`, opened in the phone's browser for App Store Guideline 3.2.2), `channelUrl`, `degraded`. Reuses the website's live status and YouTube feed |
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
@@ -8227,13 +8233,21 @@ same database as the data rather than in a separate Synapse module.
   then every chat you can post in (active, and Announcements only where you're an admin). Pick one and
   it's sent, then that chat opens. Photos go through `cleanImage` like any other; anything else is
   refused with a reason. Signed out: "Sign in first".
-- **Upcoming events** (`events.tsx`, `send-event.tsx`, `src/lib/events.ts`): the Search tab's empty state
-  shows "Coming up" (the next 3 church events) with See all → `events` (the whole calendar, searchable,
-  pull to refresh). Tapping an event offers Share to a chat (`send-event`: pick a chat, the server
-  snapshots the event as for the composer's Event button, then that chat opens) or View details (its
-  What's On page; `D1EventSummary.webUrl`). Cached as `["events"]`, the one query that goes stale on a
-  timer (30 minutes), because the calendar isn't on Realtime. `EventRow` is shared with the composer's
-  event picker.
+- **Church tab** (`(tabs)/church.tsx`, V1, decided 2026-11-30): Live now (or the next service), Coming up
+  (the next 4 events with your answer or the counts; See all → `events`), Sermons (the latest plays
+  inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
+  phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)
+  and `useEvents()`. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
+- **Event page and RSVPs** (`event/[slug].tsx`, `components/Rsvp.tsx`): picture, when and where,
+  Going / Maybe (tap again to take it back; `answerEvent()` in `queries.ts` updates the list straight
+  away and rolls back on failure), summary, Share to a chat, Full details on the website. Adult leaders
+  also see who's going and who might (`useRsvpPeople`). Opened from the Church tab, Upcoming events and
+  an event card in a chat (which passes `webUrl`, so a finished event can still open on the website).
+- **Upcoming events** (`events.tsx`, `send-event.tsx`, `src/lib/events.ts`): the whole calendar,
+  searchable, pull to refresh, from the Church tab's See all. Tap for the event page; press and hold for
+  Share to a chat (`send-event`) or View details. Cached as `["events"]`, stale after 5 minutes (it
+  carries RSVP counts and the calendar isn't on Realtime). `EventRow` is shared with the composer's
+  event picker and shows your answer.
 - **Typing** (`src/state/typing.ts`): a memory-only store fed by the `typing` event (never me, never
   someone I've blocked). Each event shows that person for 6 seconds; their message arriving clears them.
   The chat header's subtitle swaps the member count for "Leah is typing…" / "Leah and Sam are typing…" /

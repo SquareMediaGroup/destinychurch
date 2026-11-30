@@ -7,6 +7,7 @@
 // neighbours, and the last one in the run gets a small tail, as in Apple's
 // Messages. Swipe a message right to reply; press and hold for the menu.
 
+import { router } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, Pressable, Text, View, type ViewInstance } from "react-native";
 import * as WebBrowser from "expo-web-browser";
@@ -211,7 +212,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
           </View>
         ) : null}
         <Attachment m={m} onOpen={onOpenAttachment} />
-        {m.content?.kind === "event" ? <EventCard content={m.content} mine={m.mine} onOpen={onOpenAttachment} /> : null}
+        {m.content?.kind === "event" ? <EventCard content={m.content} mine={m.mine} /> : null}
         {m.content?.kind === "sermon" ? <SermonCard content={m.content} mine={m.mine} /> : null}
         {m.content?.kind === "card" ? <ChurchCards content={m.content} tone={k} /> : null}
         {m.content?.kind === "poll" ? <PollCard content={m.content} mine={m.mine} sending={m.id < 0} onVote={onVotePoll} /> : null}
@@ -577,15 +578,16 @@ function SermonCard({ content, mine }: { content: D1SermonContent; mine: boolean
   );
 }
 
-function EventCard({ content, mine, onOpen }: { content: D1EventContent; mine: boolean; onOpen: (url: string) => void }) {
+function EventCard({ content, mine }: { content: D1EventContent; mine: boolean }) {
   const t = useTheme();
   const k = tones(t, mine);
   const { event } = content;
   return (
     <Pressable
-      disabled={!event.webUrl}
-      onPress={() => event.webUrl && onOpen(event.webUrl)}
+      // Its page in the app (Going / Maybe); the page offers the website if the event has finished.
+      onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: event.slug, webUrl: event.webUrl ?? "" } })}
       accessibilityRole="button"
+      accessibilityHint="Opens the event, where you can say if you're going"
       style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: k.panel, minWidth: 220 }}
     >
       {event.imageUrl ? <Image source={{ uri: event.imageUrl }} style={{ width: "100%", height: 120 }} resizeMode="cover" /> : null}

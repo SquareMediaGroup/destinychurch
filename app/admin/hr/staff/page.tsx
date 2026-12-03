@@ -20,6 +20,7 @@ import {
   TableSkeleton,
   BulkBar,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList, useRowSelection } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -43,7 +44,7 @@ export default function StaffPage() {
     setStaff(await fetchAdminArray<Staff>(`${API}/staff`));
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<Staff>({
     items: staff,
@@ -139,10 +140,12 @@ export default function StaffPage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && staff.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && staff.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : staff.length === 0 ? (
         <EmptyState
           icon="badge"

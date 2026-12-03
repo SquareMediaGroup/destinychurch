@@ -11,6 +11,7 @@ import {
   FilterChips,
   TableSkeleton,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -26,7 +27,7 @@ export default function ChecklistTemplatesPage() {
     setTemplates(await fetchAdminArray<ChecklistTemplate>(`${API}/checklist-templates`));
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<ChecklistTemplate>({
     items: templates,
@@ -78,10 +79,12 @@ export default function ChecklistTemplatesPage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && templates.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={3} />
+      ) : loadFailed && templates.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : templates.length === 0 ? (
         <EmptyState
           icon="checklist"

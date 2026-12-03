@@ -24,6 +24,11 @@ export interface AdminLoaderState {
   loading: boolean;
   error: string;
   setError: (message: string) => void;
+  /**
+   * True when the last load failed. Pages show <LoadFailed> in place of their
+   * empty state, so a failed load never reads as "No orders yet".
+   */
+  loadFailed: boolean;
   /** Re-runs the fetcher; safe to call from event handlers after a mutation. */
   reload: () => void;
 }
@@ -31,6 +36,7 @@ export interface AdminLoaderState {
 export function useAdminLoader(fetcher: () => Promise<void>): AdminLoaderState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -40,12 +46,15 @@ export function useAdminLoader(fetcher: () => Promise<void>): AdminLoaderState {
 
     fetcher()
       .then(() => {
-        if (!cancelled) setError("");
+        if (cancelled) return;
+        setError("");
+        setLoadFailed(false);
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
         console.error("Admin page failed to load its data", cause);
         setError("Could not load this page. Refresh to try again.");
+        setLoadFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -58,7 +67,7 @@ export function useAdminLoader(fetcher: () => Promise<void>): AdminLoaderState {
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { loading, error, setError, reload };
+  return { loading, error, setError, loadFailed, reload };
 }
 
 /**

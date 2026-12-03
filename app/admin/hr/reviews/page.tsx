@@ -19,6 +19,7 @@ import {
   FilterChips,
   CardSkeleton,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -41,7 +42,7 @@ export default function ReviewsPage() {
     setReviews(r);
   }, [mineOnly]);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -104,10 +105,12 @@ export default function ReviewsPage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && reviews.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <CardSkeleton count={3} />
+      ) : loadFailed && reviews.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : reviews.length === 0 ? (
         <EmptyState
           icon="rate_review"

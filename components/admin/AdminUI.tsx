@@ -270,6 +270,38 @@ export function FailNote({
   );
 }
 
+/**
+ * In place of a list's empty state when the list couldn't be loaded, so a
+ * failed load never says "No orders yet". Nothing was changed by a failed
+ * read, which is what someone most needs to hear.
+ */
+export function LoadFailed({
+  what = "this page",
+  onRetry,
+}: {
+  what?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <FailNote
+      title={`Couldn't load ${what}.`}
+      action={
+        onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg bg-black/[0.07] px-3 py-1.5 text-[13px] font-semibold transition hover:bg-black/[0.12] dark:bg-white/10 dark:hover:bg-white/15"
+          >
+            Try again
+          </button>
+        ) : undefined
+      }
+    >
+      Nothing has been changed. Check your connection, then try again.
+    </FailNote>
+  );
+}
+
 /* ── Search input ──────────────────────────────────────────────────────────── */
 
 /**

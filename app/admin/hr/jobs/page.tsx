@@ -20,6 +20,7 @@ import {
   BulkBar,
   primaryBtn,
   ghostBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList, useRowSelection } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -42,7 +43,7 @@ export default function JobsPage() {
     setJobs(await fetchAdminArray<Job>(`${API}/jobs`));
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<Job>({
     items: jobs,
@@ -187,10 +188,12 @@ export default function JobsPage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && jobs.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && jobs.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : jobs.length === 0 ? (
         <EmptyState
           icon="work"

@@ -20,6 +20,7 @@ import {
   FilterChips,
   TableSkeleton,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -48,7 +49,7 @@ export default function DocumentsPage() {
     setDocs(d);
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const categories = Object.keys(DOCUMENT_CATEGORY_LABELS) as DocumentCategory[];
 
@@ -124,10 +125,12 @@ export default function DocumentsPage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && docs.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && docs.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : docs.length === 0 ? (
         <EmptyState
           icon="folder_open"

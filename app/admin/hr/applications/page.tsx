@@ -18,6 +18,7 @@ import {
   FilterChips,
   TableSkeleton,
   BulkBar,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList, useRowSelection } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -44,7 +45,7 @@ export default function ApplicationsPage() {
     setApps(await fetchAdminArray<JobApplication>(`${API}/applications`));
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<JobApplication>({
     items: apps,
@@ -212,10 +213,12 @@ export default function ApplicationsPage() {
         back={{ href: "/admin/hr/jobs", label: "Jobs & internships" }}
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && apps.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && apps.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : apps.length === 0 ? (
         <EmptyState
           icon="inbox"

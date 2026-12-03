@@ -427,9 +427,9 @@ export default function AdminPostsPage() {
               />
             )
           ) : (
-            <div className="overflow-x-auto rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+            <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-black/5 text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                <thead className="border-b border-black/10 text-xs font-semibold text-[#6e6e73] dark:border-white/10 dark:text-white/50">
                   <tr>
                     <th className="w-10 pl-5 pr-0 py-3.5">
                       <input

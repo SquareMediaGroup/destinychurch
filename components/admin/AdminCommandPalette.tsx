@@ -452,7 +452,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         aria-label="Search the admin"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
-        className="glass admin-glass mt-[8vh] w-full max-w-xl overflow-hidden rounded-3xl"
+        className="glass admin-glass mt-[8vh] w-full max-w-xl overflow-hidden rounded-2xl"
       >
         {/* Query */}
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
@@ -662,7 +662,7 @@ function ShortcutSheet({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Keyboard shortcuts"
         onClick={(e) => e.stopPropagation()}
-        className="glass admin-glass w-full max-w-md overflow-hidden rounded-3xl"
+        className="glass admin-glass w-full max-w-md overflow-hidden rounded-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
           <h2 className="text-lg font-black text-white">Keyboard shortcuts</h2>

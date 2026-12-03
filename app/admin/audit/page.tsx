@@ -370,7 +370,7 @@ export default function AuditLogPage() {
             />
           ) : (
             <>
-              <div className="overflow-hidden rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+              <div className="overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
                 <ul className="divide-y divide-black/5 dark:divide-white/8">
                   {entries.map((entry, i) => (
                     <motion.li

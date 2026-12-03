@@ -370,7 +370,7 @@ export default function BlockList({
         {adding ? (
           <div className="rounded-2xl border border-black/8 bg-white p-3 dark:border-white/8 dark:bg-destiny-grey-800">
             <div className="mb-2 flex items-center justify-between px-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">Add a block</p>
+              <p className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">Add a block</p>
               <button
                 type="button"
                 onClick={() => setAdding(false)}

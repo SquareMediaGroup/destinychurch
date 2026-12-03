@@ -71,9 +71,9 @@ function PostListSection({
           Drop posts here
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+        <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-black/5 text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+            <thead className="border-b border-black/10 text-xs font-semibold text-[#6e6e73] dark:border-white/10 dark:text-white/50">
               <tr>
                 <th className="w-10 px-2 py-3.5"></th>
                 <th className="px-5 py-3.5">Post</th>
@@ -198,9 +198,9 @@ function SearchResults({
     id ? (folders.find((f) => f.id === id)?.name ?? "Unknown folder") : "Ungrouped";
 
   return (
-    <div className="overflow-x-auto rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+    <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-black/5 text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+        <thead className="border-b border-black/10 text-xs font-semibold text-[#6e6e73] dark:border-white/10 dark:text-white/50">
           <tr>
             <th className="px-5 py-3.5">Post</th>
             <th className="hidden px-5 py-3.5 sm:table-cell">Folder</th>
@@ -568,7 +568,7 @@ export default function TrainingPostsPage() {
                       }
                     }}
                     onClick={() => setActiveFolderId(folder.id)}
-                    className="group relative flex cursor-pointer flex-col gap-2 rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm transition hover:border-destiny-orange/30 hover:shadow-md"
+                    className="group relative flex cursor-pointer flex-col gap-2 rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm transition hover:border-destiny-orange/30 hover:shadow-md"
                   >
                     <div className="flex items-center justify-between">
                       <span className="material-symbols-rounded text-3xl text-destiny-orange/80 transition group-hover:text-destiny-orange" aria-hidden="true">

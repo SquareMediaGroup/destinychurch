@@ -96,7 +96,7 @@ export default function SpeakerEditor({
   }
 
   return (
-    <div className="rounded-3xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+    <div className="rounded-2xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
       <div className="mb-4">
         <h2 className="text-sm font-bold text-destiny-grey dark:text-white">Manual speaker edit</h2>
         <p className="mt-1 text-xs text-destiny-grey/55 dark:text-white/55">

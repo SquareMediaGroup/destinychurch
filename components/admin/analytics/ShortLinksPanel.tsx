@@ -109,15 +109,15 @@ export function ShortLinksPanel({
         />
       </div>
 
-      <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-        <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+      <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+        <h3 className="mb-4 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
           Clicks per day
         </h3>
         <DayChart points={data.timeseries.map((p) => ({ day: p.day, events: p.events }))} />
       </div>
 
       {!target && (
-        <div className="overflow-hidden rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+        <div className="overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
           <h3 className="border-b border-black/5 px-5 py-4 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
             Top links
           </h3>
@@ -152,16 +152,16 @@ export function ShortLinksPanel({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+        <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+          <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Country
           </h3>
           <BarRows
             rows={data.byCountry.map((b) => ({ key: b.key, label: countryName(b.key), value: b.events }))}
           />
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+        <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+          <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Where from
           </h3>
           <BarRows
@@ -172,16 +172,16 @@ export function ShortLinksPanel({
             }))}
           />
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+        <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+          <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Device
           </h3>
           <BarRows
             rows={data.byDevice.map((b) => ({ key: b.key, label: b.key, value: b.events }))}
           />
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+        <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+          <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             How they got here
           </h3>
           <BarRows
@@ -193,8 +193,8 @@ export function ShortLinksPanel({
             emptyLabel="Nobody has used a tagged link yet."
           />
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+        <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+          <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Connection
           </h3>
           <BarRows

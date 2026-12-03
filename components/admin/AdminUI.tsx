@@ -64,24 +64,22 @@ export function PageHeader({
   // rather than per-page markup, so five role tours need almost no page edits.
   // See lib/adminOnboarding.ts.
   return (
-    <div data-tour="page-header" className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div data-tour="page-header" className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         {back && (
           <a
             href={back.href}
-            className="mb-2 inline-flex items-center gap-1 text-xs font-bold text-destiny-grey/45 transition hover:text-destiny-grey dark:text-white/45 dark:hover:text-white"
+            className="mb-2 inline-flex items-center gap-1 text-[13px] font-medium text-[#0066cc] transition hover:text-[#004f9e] dark:text-[#4da3ff] dark:hover:text-[#80bdff]"
           >
-            <span className="material-symbols-rounded text-base" aria-hidden="true">arrow_back</span>
+            <span className="material-symbols-rounded text-base" aria-hidden="true">chevron_left</span>
             {back.label}
           </a>
         )}
-        <h1
-          className="font-[family-name:var(--font-admin-heading)] text-2xl font-black tracking-tight text-destiny-grey md:text-3xl dark:text-white"
-        >
+        <h1 className="text-2xl font-bold tracking-tight text-[#1d1d1f] md:text-[28px] dark:text-white">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-1 text-sm text-destiny-grey/55 dark:text-white/55">{subtitle}</p>
+          <p className="mt-1 text-sm text-[#6e6e73] dark:text-white/55">{subtitle}</p>
         )}
       </div>
       {action && <div data-tour="page-action">{action}</div>}
@@ -109,7 +107,7 @@ const BADGE_TONES: Record<string, string> = {
 export function Badge({ tone = "grey", children }: { tone?: string; children: ReactNode }) {
   return (
     <span
-      className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${BADGE_TONES[tone] ?? BADGE_TONES.grey}`}
+      className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${BADGE_TONES[tone] ?? BADGE_TONES.grey}`}
     >
       {children}
     </span>
@@ -159,13 +157,13 @@ export function Modal({
         initial={reduceMotion ? false : { opacity: 0, scale: 0.97, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
-        className={`my-8 w-full rounded-3xl border border-black/5 bg-white p-6 shadow-2xl dark:border-white/8 dark:bg-destiny-grey-800 ${
+        className={`my-8 w-full rounded-2xl bg-white p-6 shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_20px_50px_rgba(0,0,0,0.18)] dark:bg-destiny-grey-800 ${
           size === "lg" ? "max-w-3xl" : "max-w-lg"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-black text-destiny-grey dark:text-white">{title}</h2>
+          <h2 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-white">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -195,13 +193,13 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-black/10 bg-white/50 px-6 py-16 text-center dark:border-white/10 dark:bg-white/[0.02]">
-      <span className="material-symbols-rounded mb-3 text-4xl text-destiny-grey/25 dark:text-white/25" aria-hidden="true">
+    <div className="flex flex-col items-center justify-center rounded-2xl bg-white px-6 py-14 text-center shadow-[0_0_0_0.5px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] dark:bg-destiny-grey-800">
+      <span className="material-symbols-rounded mb-3 text-[40px] text-black/20 dark:text-white/25" aria-hidden="true">
         {icon}
       </span>
-      <p className="font-bold text-destiny-grey/70 dark:text-white/70">{title}</p>
+      <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white/85">{title}</p>
       {hint && (
-        <p className="mt-1 max-w-sm text-sm text-destiny-grey/45 dark:text-white/45">{hint}</p>
+        <p className="mt-1 max-w-sm text-sm text-[#6e6e73] dark:text-white/50">{hint}</p>
       )}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -358,7 +356,7 @@ export function SearchInput({
         }}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-xl border border-black/10 bg-white py-2.5 pl-10 pr-9 text-sm text-destiny-grey outline-none transition placeholder:text-destiny-grey/35 focus:border-destiny-orange/50 focus:ring-2 focus:ring-destiny-orange/15 dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white dark:placeholder:text-white/25 [&::-webkit-search-cancel-button]:hidden"
+        className="w-full rounded-lg border border-transparent bg-black/[0.06] py-2 pl-10 pr-9 text-sm text-[#1d1d1f] outline-none transition placeholder:text-black/40 focus:border-[#c2560a]/50 focus:bg-white focus:ring-[3px] focus:ring-[#c2560a]/15 dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white dark:placeholder:text-white/25 [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
@@ -412,10 +410,10 @@ export function FilterChips({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition ${
               active
-                ? "bg-destiny-orange text-white shadow-sm"
-                : "border border-black/10 bg-white text-destiny-grey/60 hover:bg-[#f5f7fa] hover:text-destiny-grey dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white/60 dark:hover:bg-white/5 dark:hover:text-white"
+                ? "bg-[#c2560a] text-white"
+                : "bg-black/[0.06] text-[#1d1d1f] hover:bg-black/10 dark:bg-white/10 dark:text-white/75 dark:hover:bg-white/15 dark:hover:text-white"
             }`}
           >
             {option.label}
@@ -424,7 +422,7 @@ export function FilterChips({
                 className={`rounded-full px-1.5 text-[10px] tabular-nums ${
                   active
                     ? "bg-white/25"
-                    : "bg-black/5 text-destiny-grey/50 dark:bg-white/10 dark:text-white/50"
+                    : "bg-black/[0.06] text-[#6e6e73] dark:bg-white/10 dark:text-white/50"
                 }`}
               >
                 {option.count}
@@ -509,8 +507,8 @@ export function SortHeader({
       <button
         type="button"
         onClick={() => onSort(field)}
-        className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider transition hover:text-destiny-grey dark:hover:text-white ${
-          active ? "text-destiny-orange" : ""
+        className={`inline-flex items-center gap-1 font-semibold transition hover:text-[#1d1d1f] dark:hover:text-white ${
+          active ? "text-[#c2560a] dark:text-[#ff9f5a]" : ""
         }`}
       >
         {label}
@@ -682,7 +680,7 @@ export function MetricCard({
             </>
           ) : (
             <>
-              <p className={`text-3xl font-black leading-none ${valueClass}`}>{value}</p>
+              <p className={`text-[28px] font-bold leading-none tracking-tight ${valueClass}`}>{value}</p>
               <p className="mt-1.5 text-sm font-medium leading-snug text-destiny-grey/50 dark:text-white/50">
                 {label}
               </p>

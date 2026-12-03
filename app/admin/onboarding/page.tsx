@@ -63,7 +63,7 @@ export default function OnboardingAdminPage() {
           return (
             <div
               key={role}
-              className={`flex flex-col rounded-3xl border bg-white p-6 shadow-sm dark:bg-destiny-grey-800 ${
+              className={`flex flex-col rounded-2xl border bg-white p-6 shadow-sm dark:bg-destiny-grey-800 ${
                 active
                   ? "border-destiny-orange/60 ring-2 ring-destiny-orange/20"
                   : "border-black/5 dark:border-white/8"

@@ -144,7 +144,7 @@ export function PostEditor({
               className="flex-1 bg-transparent text-lg font-black text-destiny-grey dark:text-white outline-none placeholder:font-bold placeholder:text-destiny-grey/30 dark:placeholder:text-white/30"
             />
             <div className="flex shrink-0 items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+              <span className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                 Published
               </span>
               <PublishToggle

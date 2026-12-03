@@ -106,7 +106,7 @@ export default function AdminProfilePage() {
     <div className="mx-auto max-w-2xl px-5 py-10">
       <PageHeader title="My profile" subtitle={session.email ?? undefined} />
 
-      <section className="mb-6 rounded-3xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-900">
+      <section className="mb-6 rounded-2xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-900">
         <div className="mb-8 flex items-center gap-5">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

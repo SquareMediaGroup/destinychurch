@@ -164,11 +164,11 @@ export default function StaffProfilePage() {
       )}
 
       {/* Details */}
-      <section className="mb-6 rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
+      <section className="mb-6 rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {details.map((d) => (
             <div key={d.label}>
-              <p className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+              <p className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                 {d.label}
               </p>
               <p className="mt-0.5 text-sm text-destiny-grey dark:text-white">{d.value}</p>
@@ -177,7 +177,7 @@ export default function StaffProfilePage() {
         </div>
         {staff.notes && (
           <div className="mt-4 border-t border-black/5 pt-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+            <p className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
               Notes
             </p>
             <p className="mt-1 whitespace-pre-wrap text-sm text-destiny-grey/70 dark:text-white/70">
@@ -323,7 +323,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
+    <section className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h2 className="font-black text-destiny-grey dark:text-white">{title}</h2>

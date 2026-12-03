@@ -214,7 +214,7 @@ function NewIncidentForm({
 
   return (
     <div className={`${cardClass} mb-8 p-6`}>
-      <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+      <h2 className="mb-4 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
         New incident
       </h2>
       <form onSubmit={submit} className="flex flex-col gap-5">

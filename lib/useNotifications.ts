@@ -42,15 +42,22 @@ function mergeNotification(list: NotificationItem[], next: NotificationItem): No
 export function useNotifications(roles: RoleFlags) {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  /** The last fetch failed, so the Inbox can say so rather than "All caught up". */
+  const [failed, setFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/notifications");
-      if (!res.ok) return;
+      if (!res.ok) {
+        setFailed(true);
+        return;
+      }
       const data = (await res.json()) as NotificationItem[];
       setItems(data);
+      setFailed(false);
     } catch {
       // Left for the next refresh — a blip here shouldn't crash the bell.
+      setFailed(true);
     } finally {
       setLoaded(true);
     }
@@ -127,5 +134,5 @@ export function useNotifications(roles: RoleFlags) {
 
   const unreadCount = items.filter((n) => !n.read).length;
 
-  return { items, unreadCount, loaded, markRead, markAllRead, refresh };
+  return { items, unreadCount, loaded, failed, markRead, markAllRead, refresh };
 }

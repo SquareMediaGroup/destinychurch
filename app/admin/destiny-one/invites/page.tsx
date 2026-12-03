@@ -15,6 +15,7 @@ import {
   inputClass,
   labelClass,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -48,7 +49,7 @@ export default function InvitesPage() {
     setInvites(i);
     setCommunities(c.filter((x) => !x.archived));
   }, []);
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<AdminInvite>({
     items: invites,
@@ -93,11 +94,13 @@ export default function InvitesPage() {
           </button>
         }
       />
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && invites.length === 0 ? "" : error}</ErrorNote>
       {notice && <p className="mb-4 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">{notice}</p>}
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && invites.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : invites.length === 0 ? (
         <EmptyState icon="outgoing_mail" title="No invites yet" hint="Invite your first people to Destiny One." />
       ) : (

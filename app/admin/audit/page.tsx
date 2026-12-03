@@ -230,7 +230,7 @@ export default function AuditLogPage() {
       <PageHeader
         title="Audit Log"
         subtitle="Everything anyone does in the admin, from the moment this went live."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <div
             className="flex rounded-xl border border-black/10 bg-white p-1 dark:border-white/10 dark:bg-destiny-grey-800"
@@ -370,7 +370,7 @@ export default function AuditLogPage() {
             />
           ) : (
             <>
-              <div className="overflow-hidden rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+              <div className="overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
                 <ul className="divide-y divide-black/5 dark:divide-white/8">
                   {entries.map((entry, i) => (
                     <motion.li

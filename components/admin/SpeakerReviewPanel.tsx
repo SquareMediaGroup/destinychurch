@@ -50,7 +50,7 @@ export default function SpeakerReviewPanel() {
   }
 
   return (
-    <div className="rounded-3xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+    <div className="rounded-2xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-bold text-destiny-grey dark:text-white">

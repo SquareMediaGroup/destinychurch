@@ -11,7 +11,7 @@ import {
   type Review,
 } from "@/lib/hr";
 import type { Job, JobApplication } from "@/lib/jobs";
-import { PageHeader, Badge, CardSkeleton, ErrorNote } from "@/components/admin/AdminUI";
+import { PageHeader, Badge, CardSkeleton, ErrorNote, LoadFailed } from "@/components/admin/AdminUI";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
 import { ADMIN_GROUPS } from "@/lib/adminNav";
 
@@ -42,7 +42,7 @@ export default function HrDashboardPage() {
     setApplications(a);
   }, []);
 
-  const { loading, error } = useAdminLoader(load);
+  const { loading, loadFailed, error, reload } = useAdminLoader(load);
 
   const activeStaff = staff.filter((s) => s.status !== "left").length;
   const pendingLeave = leave.filter((l) => l.status === "pending");
@@ -85,13 +85,15 @@ export default function HrDashboardPage() {
       <PageHeader
         title="HR"
         subtitle="People, leave, documents and reviews at a glance."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed ? "" : error}</ErrorNote>
 
       {loading ? (
         <CardSkeleton count={4} />
+      ) : loadFailed ? (
+        <LoadFailed what="HR" onRetry={reload} />
       ) : (
         <>
           <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -99,14 +101,14 @@ export default function HrDashboardPage() {
               <Link
                 key={s.label}
                 href={s.href}
-                className="group flex items-center gap-4 rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm transition hover:border-destiny-orange/30 hover:shadow-md"
+                className="group flex items-center gap-4 rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm transition hover:border-destiny-orange/30 hover:shadow-md"
               >
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destiny-orange/10 text-destiny-orange">
                   <span className="material-symbols-rounded text-[26px]" aria-hidden="true">{s.icon}</span>
                 </div>
                 <div>
                   <p className="text-2xl font-black text-destiny-grey dark:text-white">{s.value}</p>
-                  <p className="text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+                  <p className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                     {s.label}
                   </p>
                 </div>
@@ -116,7 +118,7 @@ export default function HrDashboardPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Pending leave */}
-            <section className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
+            <section className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-black text-destiny-grey dark:text-white">Pending leave</h2>
                 <Link
@@ -148,7 +150,7 @@ export default function HrDashboardPage() {
             </section>
 
             {/* Upcoming reviews */}
-            <section className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
+            <section className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-black text-destiny-grey dark:text-white">Upcoming reviews</h2>
                 <Link

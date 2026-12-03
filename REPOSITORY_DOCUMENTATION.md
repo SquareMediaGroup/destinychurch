@@ -3028,6 +3028,8 @@ Each section requires a specific access-level role (see
 | `/admin/users` | `app/admin/users/page.tsx` | Manage admin logins and their access-level roles (Super Admin only) |
 | `/admin/help` | `app/admin/help/page.tsx` | Help: the admin video series. The welcome video for everyone, then one how-to per role the viewer holds (Super Admin sees all; unfilmed ones read "Coming soon"), links to the sandbox and a full re-run of onboarding, and the music credit. The list is `lib/adminHelpVideos.ts`. Open to every admin (`OPEN_PATHS`) |
 | `/admin/onboarding` | `app/admin/onboarding/page.tsx` | What each access level gets (welcome, videos, sandbox), open the sandbox or their videos as that role, and the admin previewed from their side (Super Admin only) |
+| `/admin/schedule` | `app/admin/schedule/page.tsx` | Schedule (any admin): a week at a time, everything set to go live or come down at a set time: posts (`publish_from`/`publish_until`), the sitewide banner and popup (`starts_at`/`ends_at`), and `/links` blocks. Data from `GET /api/admin/schedule?from&to` (open path; reads only the sources the caller's roles cover, and lists any it couldn't read in `failed`). Logic in `lib/adminSchedule.ts`, tested in `tests/unit/admin-schedule.spec.ts` |
+| `/admin/inbox` | `app/admin/inbox/page.tsx` | Inbox (any admin): the full-page view of the notification bell, filtered to the caller's roles. Unread, All and per-section filters, mark all as read, and a LoadFailed state when the list can't be fetched (`failed` from `lib/useNotifications.ts`) |
 | `/admin/audit` | `app/admin/audit/page.tsx` | Audit log — everything anyone does in the admin. Ask it in plain English ("who added the Faith Hoodie to the store?") or read it: search, filter by person/area/kind/date, open any entry for the field-by-field before and after. Second tab holds the weekly AI reports (Super Admin only) |
 
 #### Admin navigation, search and keyboard shortcuts
@@ -3036,6 +3038,17 @@ Everywhere you can go inside `/admin` is declared once, in
 [`lib/adminNav.ts`](#libadminnavts). The sidebar, the header breadcrumbs, the
 dashboard's "Manage" grid, the mobile tab bar and the ⌘K palette all render from
 that one list, so adding a section means editing one file.
+
+**The desktop sidebar is arranged by [`lib/adminSidebar.ts`](#libadminsidebarts)**
+(December 2026 Apple-style refresh). Pages sit under always-open section
+headings (Destiny One, Website, Store, Team, Admin) with no dropdowns. Three
+families of pages are one sidebar row each and become a segmented row of tabs
+in the toolbar instead: Announcements (Banner, Popup, Featured event, Event
+popup), Courses (Featured, Alpha, Bible Course, CAP Money, 12:2) and People and
+HR (its eight pages). The footer has the health light, fed by
+`GET /api/admin/health` (open incidents on the status page, open to every
+admin; "Status unknown" rather than "All systems working" when it can't tell),
+and the account row linking to `/admin/profile`.
 
 **On a phone the sidebar becomes a tab bar.** Below `md` the desktop `<aside>`
 is replaced by `components/admin/AdminTabBar.tsx`, pinned to the bottom of the
@@ -5513,6 +5526,20 @@ a `youtubeId` plays as a youtube-nocookie embed behind the media-cookie gate (`M
 poster (`public/img/admin-help/`) or nothing, marked "Coming soon". The videos are not kept in this repository: they
 are rendered from `apps/campaign-videos` (`AdminWelcome`, and one tutorial per role built on `src/Tutorial.tsx`) and
 handed over as files for YouTube. To publish one, upload it and set its `youtubeId`.
+
+### `lib/adminSidebar.ts`
+
+Where each `lib/adminNav` page sits in the desktop sidebar: `SIDEBAR_SECTIONS`
+(sections of rows, by href, with optional shorter labels) and
+`SIDEBAR_CLUSTERS` (families of pages shown as one row and as toolbar tabs).
+`sidebarFor(roles)` resolves and role-filters it, `activeRowKey` picks the
+highlighted row (longest match), and `clusterForPath(pathname, roles)` gives
+the toolbar tabs for the current page. `tests/unit/admin-sidebar.spec.ts` fails
+if a listed registry page isn't placed exactly once.
+
+Shared fail-state component: `FailNote` in `components/admin/AdminUI.tsx`
+(title = what happened, body = what still works and whether work is safe,
+`action` = the one next step; tones error, warning, success, info).
 
 ### `lib/adminNav.ts`
 

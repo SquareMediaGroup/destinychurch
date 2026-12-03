@@ -72,7 +72,7 @@ export default function StatusAdminPage() {
       <PageHeader
         title="Status page"
         subtitle="Post outages and amber alerts on status.destinytees.uk, and keep members updated while it's fixed."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setShowForm((s) => !s)}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">
@@ -214,7 +214,7 @@ function NewIncidentForm({
 
   return (
     <div className={`${cardClass} mb-8 p-6`}>
-      <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+      <h2 className="mb-4 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
         New incident
       </h2>
       <form onSubmit={submit} className="flex flex-col gap-5">

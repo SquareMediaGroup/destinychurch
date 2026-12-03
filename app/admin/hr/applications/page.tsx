@@ -18,6 +18,7 @@ import {
   FilterChips,
   TableSkeleton,
   BulkBar,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList, useRowSelection } from "@/lib/useAdminList";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
@@ -44,7 +45,7 @@ export default function ApplicationsPage() {
     setApps(await fetchAdminArray<JobApplication>(`${API}/applications`));
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<JobApplication>({
     items: apps,
@@ -212,10 +213,12 @@ export default function ApplicationsPage() {
         back={{ href: "/admin/hr/jobs", label: "Jobs & internships" }}
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && apps.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && apps.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : apps.length === 0 ? (
         <EmptyState
           icon="inbox"
@@ -289,9 +292,9 @@ export default function ApplicationsPage() {
             }
           />
         ) : (
-        <div className="overflow-x-auto rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+        <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-black/5 text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+            <thead className="border-b border-black/10 text-xs font-semibold text-[#6e6e73] dark:border-white/10 dark:text-white/50">
               <tr>
                 <th className="w-10 pl-5 pr-0 py-3.5">
                   <input
@@ -385,7 +388,7 @@ function ApplicationDetail({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl bg-white p-6 shadow-xl dark:bg-destiny-grey-800"
+        className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-destiny-grey-800"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
@@ -458,7 +461,7 @@ function ApplicationDetail({
         )}
 
         <div className="mb-5">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+          <p className="mb-2 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
             Status
           </p>
           <div className="flex flex-wrap gap-2">
@@ -502,7 +505,7 @@ function ApplicationDetail({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+      <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
         {label}
       </dt>
       <dd className="text-right">{children}</dd>

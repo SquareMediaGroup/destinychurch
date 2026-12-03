@@ -12,7 +12,7 @@ import { useAdminSession } from "@/lib/useAdminSession";
 import { PLAYLISTS, WELCOME_VIDEO, isPublished, videosFor } from "@/lib/adminHelpVideos";
 
 const CARD =
-  "rounded-3xl border border-black/5 bg-white p-5 shadow-sm dark:border-white/8 dark:bg-destiny-grey-800";
+  "rounded-2xl border border-black/5 bg-white p-5 shadow-sm dark:border-white/8 dark:bg-destiny-grey-800";
 
 export default function AdminHelpPage() {
   const session = useAdminSession();

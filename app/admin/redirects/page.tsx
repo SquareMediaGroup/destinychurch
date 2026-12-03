@@ -191,7 +191,7 @@ export default function RedirectsPage() {
       <PageHeader
         title="Redirects"
         subtitle="Vanity URLs on destinytees.uk that point anywhere — print one on a flyer and change where it goes later."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setShowForm((s) => !s)}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">
@@ -205,8 +205,8 @@ export default function RedirectsPage() {
       <ErrorNote>{error}</ErrorNote>
 
       {showForm && (
-        <div data-tour="redirect-form" className="mb-8 rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+        <div data-tour="redirect-form" className="mb-8 rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-6 shadow-sm">
+          <h2 className="mb-4 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             New redirect
           </h2>
           <form onSubmit={handleCreate} className="flex flex-col gap-4">
@@ -327,7 +327,7 @@ export default function RedirectsPage() {
               }
             />
           ) : (
-            <div className="overflow-hidden rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+            <div className="overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
               <div className="divide-y divide-black/5">
                 {list.visible.map((r) => (
                   <div

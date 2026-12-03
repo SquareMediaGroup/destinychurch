@@ -179,6 +179,13 @@ const OPEN_PATHS = [
   // The help videos — the series is the same for everyone; the page filters
   // the role videos to the caller's roles itself.
   /^\/admin\/help$/,
+  // The Inbox: every admin's own notifications, already filtered to their
+  // roles by /api/admin/notifications.
+  /^\/admin\/inbox$/,
+  // The Schedule page and its data: the route reads only the sources the
+  // caller's roles cover, like /api/admin/dashboard.
+  /^\/admin\/schedule$/,
+  /^\/api\/admin\/schedule$/,
   /^\/api\/admin\/logout$/,
   /^\/api\/admin\/me$/,
   /^\/api\/admin\/me\/roles$/,
@@ -193,6 +200,9 @@ const OPEN_PATHS = [
   // The dashboard's summary numbers — the route only queries the sections the
   // caller's roles cover, same as search.
   /^\/api\/admin\/dashboard$/,
+  // The sidebar's health light: whether anything is open on the public status
+  // page, which is public anyway (app/api/admin/health).
+  /^\/api\/admin\/health$/,
   // Everyone's own onboarding progress — the route only ever reads and writes
   // the caller's row, keyed off their cookie session.
   /^\/api\/admin\/onboarding$/,

@@ -133,7 +133,7 @@ export default function EventPopupPage() {
       </div>
 
       <div className="mb-6 rounded-2xl border border-black/8 bg-[#f5f7fa] px-5 py-4 dark:border-white/8 dark:bg-destiny-grey-800">
-        <p className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+        <p className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
           Currently featured
         </p>
         {featuredActive && eventName ? (

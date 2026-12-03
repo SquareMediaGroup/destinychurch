@@ -3028,6 +3028,7 @@ Each section requires a specific access-level role (see
 | `/admin/users` | `app/admin/users/page.tsx` | Manage admin logins and their access-level roles (Super Admin only) |
 | `/admin/help` | `app/admin/help/page.tsx` | Help: the admin video series. The welcome video for everyone, then one how-to per role the viewer holds (Super Admin sees all; unfilmed ones read "Coming soon"), links to the sandbox and a full re-run of onboarding, and the music credit. The list is `lib/adminHelpVideos.ts`. Open to every admin (`OPEN_PATHS`) |
 | `/admin/onboarding` | `app/admin/onboarding/page.tsx` | What each access level gets (welcome, videos, sandbox), open the sandbox or their videos as that role, and the admin previewed from their side (Super Admin only) |
+| `/admin/inbox` | `app/admin/inbox/page.tsx` | Inbox (any admin): the full-page view of the notification bell, filtered to the caller's roles. Unread, All and per-section filters, mark all as read, and a LoadFailed state when the list can't be fetched (`failed` from `lib/useNotifications.ts`) |
 | `/admin/audit` | `app/admin/audit/page.tsx` | Audit log — everything anyone does in the admin. Ask it in plain English ("who added the Faith Hoodie to the store?") or read it: search, filter by person/area/kind/date, open any entry for the field-by-field before and after. Second tab holds the weekly AI reports (Super Admin only) |
 
 #### Admin navigation, search and keyboard shortcuts

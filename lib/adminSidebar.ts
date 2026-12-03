@@ -87,7 +87,7 @@ export const SIDEBAR_CLUSTERS: SidebarCluster[] = [ANNOUNCEMENTS_CLUSTER, COURSE
 export const SIDEBAR_SECTIONS: SidebarSectionSpec[] = [
   {
     label: null,
-    rows: [{ href: "/admin", label: "Today" }],
+    rows: [{ href: "/admin", label: "Today" }, { href: "/admin/inbox" }],
   },
   {
     label: "Destiny One",

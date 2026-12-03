@@ -179,6 +179,9 @@ const OPEN_PATHS = [
   // The help videos — the series is the same for everyone; the page filters
   // the role videos to the caller's roles itself.
   /^\/admin\/help$/,
+  // The Inbox: every admin's own notifications, already filtered to their
+  // roles by /api/admin/notifications.
+  /^\/admin\/inbox$/,
   /^\/api\/admin\/logout$/,
   /^\/api\/admin\/me$/,
   /^\/api\/admin\/me\/roles$/,

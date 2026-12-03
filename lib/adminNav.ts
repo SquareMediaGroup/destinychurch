@@ -60,6 +60,14 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
         exact: true,
       },
       {
+        href: "/admin/inbox",
+        label: "Inbox",
+        icon: "inbox",
+        role: null,
+        description: "Everything waiting on you, from every section you look after, in one list.",
+        keywords: ["notifications", "alerts", "unread", "waiting", "to do", "tasks"],
+      },
+      {
         href: "/admin/help",
         label: "Help",
         icon: "help",

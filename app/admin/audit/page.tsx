@@ -230,7 +230,7 @@ export default function AuditLogPage() {
       <PageHeader
         title="Audit Log"
         subtitle="Everything anyone does in the admin, from the moment this went live."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <div
             className="flex rounded-xl border border-black/10 bg-white p-1 dark:border-white/10 dark:bg-destiny-grey-800"

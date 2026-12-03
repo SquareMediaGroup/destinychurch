@@ -11,7 +11,7 @@ import {
   type Review,
 } from "@/lib/hr";
 import type { Job, JobApplication } from "@/lib/jobs";
-import { PageHeader, Badge, CardSkeleton, ErrorNote } from "@/components/admin/AdminUI";
+import { PageHeader, Badge, CardSkeleton, ErrorNote, LoadFailed } from "@/components/admin/AdminUI";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
 import { ADMIN_GROUPS } from "@/lib/adminNav";
 
@@ -42,7 +42,7 @@ export default function HrDashboardPage() {
     setApplications(a);
   }, []);
 
-  const { loading, error } = useAdminLoader(load);
+  const { loading, loadFailed, error, reload } = useAdminLoader(load);
 
   const activeStaff = staff.filter((s) => s.status !== "left").length;
   const pendingLeave = leave.filter((l) => l.status === "pending");
@@ -85,13 +85,15 @@ export default function HrDashboardPage() {
       <PageHeader
         title="HR"
         subtitle="People, leave, documents and reviews at a glance."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed ? "" : error}</ErrorNote>
 
       {loading ? (
         <CardSkeleton count={4} />
+      ) : loadFailed ? (
+        <LoadFailed what="HR" onRetry={reload} />
       ) : (
         <>
           <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

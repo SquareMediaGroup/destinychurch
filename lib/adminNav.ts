@@ -52,11 +52,11 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
     items: [
       {
         href: "/admin",
-        label: "Dashboard",
+        label: "Today",
         icon: "grid_view",
         role: null,
         description: "Overview of your site, content and tools.",
-        keywords: ["home", "overview", "start"],
+        keywords: ["home", "overview", "start", "dashboard"],
         exact: true,
       },
       {
@@ -795,7 +795,7 @@ export function titleForPath(pathname: string): string {
   const item = itemForPath(pathname);
   if (item) return item.label;
   const last = pathname.split("/").filter(Boolean).pop();
-  return last ? prettify(last) : "Dashboard";
+  return last ? prettify(last) : "Today";
 }
 
 export interface Crumb {
@@ -809,10 +809,10 @@ export interface Crumb {
  * the old header showed, so you can always climb back out one level.
  */
 export function breadcrumbsFor(pathname: string): Crumb[] {
-  if (pathname === "/admin") return [{ label: "Dashboard" }];
+  if (pathname === "/admin") return [{ label: "Today" }];
 
   const item = itemForPath(pathname);
-  const crumbs: Crumb[] = [{ label: "Dashboard", href: "/admin" }];
+  const crumbs: Crumb[] = [{ label: "Today", href: "/admin" }];
 
   if (!item) {
     crumbs.push({ label: titleForPath(pathname) });

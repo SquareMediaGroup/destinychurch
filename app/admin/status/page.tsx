@@ -72,7 +72,7 @@ export default function StatusAdminPage() {
       <PageHeader
         title="Status page"
         subtitle="Post outages and amber alerts on status.destinytees.uk, and keep members updated while it's fixed."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setShowForm((s) => !s)}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">

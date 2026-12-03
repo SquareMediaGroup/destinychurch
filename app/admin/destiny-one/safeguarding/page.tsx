@@ -7,6 +7,7 @@ import {
   Badge,
   EmptyState,
   ErrorNote,
+  LoadFailed,
   Modal,
   TableSkeleton,
   cardClass,
@@ -85,7 +86,7 @@ export default function SafeguardingPage() {
     setGroups(g);
     setBlocks(b.events);
   }, []);
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, loadFailed, error, setError, reload } = useAdminLoader(load);
 
   async function resolveEvent(id: number) {
     const res = await adminSend("PATCH", `/safeguarding/events/${id}`, {});
@@ -170,7 +171,7 @@ export default function SafeguardingPage() {
         subtitle="Reported messages, paused groups and conversation review. Opening a conversation needs a reason and is recorded in the audit log."
         back={{ href: "/admin/destiny-one", label: "Destiny One" }}
       />
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed ? "" : error}</ErrorNote>
 
       <div className="mb-5 flex flex-wrap gap-2">
         {tabs.map((t) => (
@@ -186,6 +187,8 @@ export default function SafeguardingPage() {
 
       {loading ? (
         <TableSkeleton columns={3} />
+      ) : loadFailed ? (
+        <LoadFailed what="the safeguarding queue" onRetry={reload} />
       ) : tab === "queue" ? (
         events.length === 0 ? (
           <EmptyState icon="verified_user" title="Nothing waiting" hint="Paused groups and reports will appear here." />

@@ -31,7 +31,7 @@ export default function AdminHeader() {
   const { openShortcuts } = useAdminCommand();
   const session = useAdminSession();
   const cluster = clusterForPath(pathname, session.roles);
-  // "Dashboard" is implied by the sidebar, so the trail starts after it.
+  // "Today" is implied by the sidebar, so the trail starts after it.
   const trail = crumbs.length > 1 ? crumbs.slice(1) : crumbs;
 
   return (
@@ -62,7 +62,7 @@ export default function AdminHeader() {
                     aria-current={last ? "page" : undefined}
                     className="truncate text-[15px] font-bold text-[#1d1d1f] dark:text-white"
                   >
-                    {crumb.label === "Dashboard" ? "Today" : crumb.label}
+                    {crumb.label}
                   </span>
                 )}
               </span>
@@ -102,7 +102,7 @@ export default function AdminHeader() {
           onClick={openShortcuts}
           aria-label="Keyboard shortcuts"
           title="Keyboard shortcuts"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-white text-destiny-grey/45 transition hover:text-destiny-grey dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white/45 dark:hover:text-white"
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-[7px] bg-transparent text-black/55 transition hover:bg-black/[0.06] hover:text-[#1d1d1f] dark:bg-transparent dark:hover:bg-white/10 dark:text-white/45 dark:hover:text-white"
         >
           <span className="material-symbols-rounded text-lg" aria-hidden="true">keyboard</span>
         </button>

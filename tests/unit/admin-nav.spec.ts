@@ -135,7 +135,7 @@ test("the longest matching href wins", () => {
 });
 
 test("the dashboard matches exactly and never by prefix", () => {
-  expect(itemForPath("/admin")?.label).toBe("Dashboard");
+  expect(itemForPath("/admin")?.label).toBe("Today");
   // /admin/redirects must not resolve to Dashboard just because /admin is a
   // prefix of it.
   expect(itemForPath("/admin/redirects")?.label).toBe("Redirects");
@@ -148,12 +148,12 @@ test("an unmapped path still gets a readable title", () => {
 /* ── Breadcrumbs ─────────────────────────────────────────────────────────── */
 
 test("the dashboard is a single crumb with no link", () => {
-  expect(breadcrumbsFor("/admin")).toEqual([{ label: "Dashboard" }]);
+  expect(breadcrumbsFor("/admin")).toEqual([{ label: "Today" }]);
 });
 
 test("a section page climbs back to the dashboard", () => {
   const crumbs = breadcrumbsFor("/admin/posts");
-  expect(crumbs.map((c) => c.label)).toEqual(["Dashboard", "Posts"]);
+  expect(crumbs.map((c) => c.label)).toEqual(["Today", "Posts"]);
   expect(crumbs[0].href).toBe("/admin");
   expect(crumbs[1].href).toBeUndefined(); // current page isn't a link
 });
@@ -161,7 +161,7 @@ test("a section page climbs back to the dashboard", () => {
 test("a deep page shows every level above it", () => {
   const crumbs = breadcrumbsFor("/admin/store/orders/9f8e7d6c5b4a3210");
   expect(crumbs.map((c) => c.label)).toEqual([
-    "Dashboard",
+    "Today",
     "Products",
     "Orders",
     "Details",

@@ -289,7 +289,7 @@ export default function AdminPostsPage() {
       <PageHeader
         title="Posts"
         subtitle="Standalone pages — campaigns, temporary pages and one-off content."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setChoosingTemplate(true)}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">add</span>

@@ -165,7 +165,7 @@ export default function TrainingCategoriesPage() {
       <PageHeader
         title="Training"
         subtitle="Categories shown on the public /training page. Open one to manage its sub-groups."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setEditing("new")}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">add</span>

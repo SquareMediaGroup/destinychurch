@@ -45,13 +45,13 @@ export function AdminNotificationBell({ className = "" }: { className?: string }
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-expanded={open}
         title="Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-white text-destiny-grey/45 transition hover:text-destiny-grey dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white/45 dark:hover:text-white"
+        className="relative flex h-[30px] w-[30px] items-center justify-center rounded-[7px] bg-transparent text-black/55 transition hover:bg-black/[0.06] hover:text-[#1d1d1f] dark:bg-transparent dark:hover:bg-white/10 dark:text-white/45 dark:hover:text-white"
       >
         <span className="material-symbols-rounded text-lg" aria-hidden="true">
           notifications
         </span>
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destiny-orange px-1 text-[10px] font-bold leading-none text-white">
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff3b30] px-1 text-[10px] font-bold leading-none text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -67,7 +67,7 @@ export function AdminNotificationBell({ className = "" }: { className?: string }
               <button
                 type="button"
                 onClick={() => void markAllRead()}
-                className="text-xs font-bold text-destiny-orange transition hover:text-destiny-orange/80"
+                className="text-xs font-semibold text-[#0066cc] transition hover:text-[#004f9e] dark:text-[#4da3ff]"
               >
                 Mark all read
               </button>
@@ -91,7 +91,7 @@ export function AdminNotificationBell({ className = "" }: { className?: string }
                       <span
                         aria-hidden
                         className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                          item.read ? "bg-transparent" : "bg-destiny-orange"
+                          item.read ? "bg-transparent" : "bg-[#007aff]"
                         }`}
                       />
                       <span className="min-w-0">
@@ -114,6 +114,13 @@ export function AdminNotificationBell({ className = "" }: { className?: string }
               </ul>
             )}
           </div>
+          <Link
+            href="/admin/inbox"
+            onClick={() => setOpen(false)}
+            className="block border-t border-black/8 px-4 py-2.5 text-center text-[13px] font-semibold text-[#0066cc] transition hover:bg-black/[0.03] dark:border-white/8 dark:text-[#4da3ff] dark:hover:bg-white/5"
+          >
+            Open Inbox
+          </Link>
         </div>
       )}
     </div>

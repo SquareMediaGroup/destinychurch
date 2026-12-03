@@ -114,7 +114,7 @@ export default function AdminTabBar() {
                     aria-current={current ? "page" : undefined}
                     className={`flex items-start gap-3 rounded-2xl px-3 py-3 transition ${
                       current
-                        ? "bg-destiny-orange/10 text-destiny-orange"
+                        ? "bg-[#c2560a]/10 text-[#c2560a] dark:text-[#ff9f5a]"
                         : "text-destiny-grey hover:bg-[#f5f7fa] dark:text-white dark:hover:bg-white/5"
                     }`}
                   >
@@ -130,7 +130,7 @@ export default function AdminTabBar() {
                       <span
                         className={`block text-xs ${
                           current
-                            ? "text-destiny-orange/70"
+                            ? "text-[#c2560a]/70 dark:text-[#ff9f5a]/70"
                             : "text-destiny-grey/45 dark:text-white/45"
                         }`}
                       >
@@ -161,7 +161,7 @@ function TabButton({
 }) {
   // min-w-16/min-h-11: a 64×44 target, the smallest thing a thumb reliably hits.
   const className = `relative flex min-h-11 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-center transition ${
-    active ? "text-destiny-orange" : "text-destiny-grey/55 dark:text-white/55"
+    active ? "text-[#c2560a] dark:text-[#ff9f5a]" : "text-black/55 dark:text-white/55"
   }`;
 
   const content = (
@@ -169,7 +169,7 @@ function TabButton({
       {active && (
         <span
           aria-hidden
-          className="absolute inset-0 rounded-2xl bg-destiny-orange/12"
+          className="absolute inset-0 rounded-2xl bg-[#c2560a]/10"
           // Under reduced motion the pill is left unnamed, so it simply appears
           // on the new tab instead of sliding across the bar.
           style={

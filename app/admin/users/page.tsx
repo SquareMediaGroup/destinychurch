@@ -131,7 +131,7 @@ export default function AdminUsersPage() {
       <PageHeader
         title="Users"
         subtitle="Admin logins and which sections each person can reach."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setEditing("new")}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">add</span>

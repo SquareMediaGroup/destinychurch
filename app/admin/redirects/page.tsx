@@ -191,7 +191,7 @@ export default function RedirectsPage() {
       <PageHeader
         title="Redirects"
         subtitle="Vanity URLs on destinytees.uk that point anywhere — print one on a flyer and change where it goes later."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <button className={primaryBtn} onClick={() => setShowForm((s) => !s)}>
             <span className="material-symbols-rounded text-lg" aria-hidden="true">

@@ -39,7 +39,7 @@ export default function OnboardingAdminPage() {
       <PageHeader
         title="Onboarding"
         subtitle="What each access level gets: a welcome, their videos, then a sandbox where nothing is saved. Opening one here also switches the admin to that access level's view."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           previewRole ? (
             <button type="button" className={SECONDARY} onClick={() => setRolePreview(null)}>

@@ -18,6 +18,7 @@ import {
   Badge,
   EmptyState,
   ErrorNote,
+  LoadFailed,
   ListToolbar,
   FilterChips,
   CardSkeleton,
@@ -47,7 +48,7 @@ export default function LeavePage() {
     setLeave(l);
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, loadFailed, error, setError, reload } = useAdminLoader(load);
 
   async function decide(id: string, status: "approved" | "rejected") {
     const res = await fetch(`${API}/leave/${id}`, {
@@ -114,10 +115,12 @@ export default function LeavePage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed ? "" : error}</ErrorNote>
 
       {loading ? (
         <CardSkeleton count={4} />
+      ) : loadFailed ? (
+        <LoadFailed what="leave requests" onRetry={reload} />
       ) : (
         <div className="flex flex-col gap-8">
           {/* Approvals queue */}

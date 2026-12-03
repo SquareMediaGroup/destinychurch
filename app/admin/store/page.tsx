@@ -178,7 +178,7 @@ export default function AdminStorePage() {
       <PageHeader
         title="Products"
         subtitle="Products, variants, photos and stock."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <div className="flex items-center gap-2">
             <Link href="/admin/store/orders" className={ghostBtn}>

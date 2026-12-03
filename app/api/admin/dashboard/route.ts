@@ -34,10 +34,15 @@ export async function GET() {
   const today = nowIso.slice(0, 10);
   const yearStart = `${new Date().getFullYear()}-01-01T00:00:00.000Z`;
 
+  // null means "not yours to see" OR "couldn't read it". `failed` tells the
+  // dashboard which, so a database error says "Couldn't load today's numbers"
+  // instead of quietly showing fewer cards.
+  let failed = false;
   const count = async (
     run: PromiseLike<{ count: number | null; error: unknown }>,
   ): Promise<number | null> => {
     const { count: n, error } = await run;
+    if (error) failed = true;
     return error ? null : (n ?? 0);
   };
 
@@ -96,6 +101,8 @@ export async function GET() {
       : null,
   ]);
 
+  if (bannerRes?.error || popupRes?.error || productsRes?.error || ordersRes?.error) failed = true;
+
   const banner = bannerRes && !bannerRes.error
     ? { active: Boolean(bannerRes.data?.active), message: bannerRes.data?.message ?? "" }
     : null;
@@ -153,5 +160,6 @@ export async function GET() {
     posts:
       postsTotal === null || postsDrafts === null ? null : { total: postsTotal, drafts: postsDrafts },
     shop,
+    failed,
   });
 }

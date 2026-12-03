@@ -182,6 +182,10 @@ const OPEN_PATHS = [
   // The Inbox: every admin's own notifications, already filtered to their
   // roles by /api/admin/notifications.
   /^\/admin\/inbox$/,
+  // The Schedule page and its data: the route reads only the sources the
+  // caller's roles cover, like /api/admin/dashboard.
+  /^\/admin\/schedule$/,
+  /^\/api\/admin\/schedule$/,
   /^\/api\/admin\/logout$/,
   /^\/api\/admin\/me$/,
   /^\/api\/admin\/me\/roles$/,

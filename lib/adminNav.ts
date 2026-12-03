@@ -68,6 +68,14 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
         keywords: ["notifications", "alerts", "unread", "waiting", "to do", "tasks"],
       },
       {
+        href: "/admin/schedule",
+        label: "Schedule",
+        icon: "calendar_month",
+        role: null,
+        description: "Everything set to go live or come down at a set time, week by week.",
+        keywords: ["calendar", "scheduled", "go live", "publish later", "planned", "this week"],
+      },
+      {
         href: "/admin/help",
         label: "Help",
         icon: "help",

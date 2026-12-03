@@ -3037,6 +3037,17 @@ Everywhere you can go inside `/admin` is declared once, in
 dashboard's "Manage" grid, the mobile tab bar and the ⌘K palette all render from
 that one list, so adding a section means editing one file.
 
+**The desktop sidebar is arranged by [`lib/adminSidebar.ts`](#libadminsidebarts)**
+(December 2026 Apple-style refresh). Pages sit under always-open section
+headings (Destiny One, Website, Store, Team, Admin) with no dropdowns. Three
+families of pages are one sidebar row each and become a segmented row of tabs
+in the toolbar instead: Announcements (Banner, Popup, Featured event, Event
+popup), Courses (Featured, Alpha, Bible Course, CAP Money, 12:2) and People and
+HR (its eight pages). The footer has the health light, fed by
+`GET /api/admin/health` (open incidents on the status page, open to every
+admin; "Status unknown" rather than "All systems working" when it can't tell),
+and the account row linking to `/admin/profile`.
+
 **On a phone the sidebar becomes a tab bar.** Below `md` the desktop `<aside>`
 is replaced by `components/admin/AdminTabBar.tsx`, pinned to the bottom of the
 viewport — the shape phones actually use, and one tap per section instead of the
@@ -5513,6 +5524,20 @@ a `youtubeId` plays as a youtube-nocookie embed behind the media-cookie gate (`M
 poster (`public/img/admin-help/`) or nothing, marked "Coming soon". The videos are not kept in this repository: they
 are rendered from `apps/campaign-videos` (`AdminWelcome`, and one tutorial per role built on `src/Tutorial.tsx`) and
 handed over as files for YouTube. To publish one, upload it and set its `youtubeId`.
+
+### `lib/adminSidebar.ts`
+
+Where each `lib/adminNav` page sits in the desktop sidebar: `SIDEBAR_SECTIONS`
+(sections of rows, by href, with optional shorter labels) and
+`SIDEBAR_CLUSTERS` (families of pages shown as one row and as toolbar tabs).
+`sidebarFor(roles)` resolves and role-filters it, `activeRowKey` picks the
+highlighted row (longest match), and `clusterForPath(pathname, roles)` gives
+the toolbar tabs for the current page. `tests/unit/admin-sidebar.spec.ts` fails
+if a listed registry page isn't placed exactly once.
+
+Shared fail-state component: `FailNote` in `components/admin/AdminUI.tsx`
+(title = what happened, body = what still works and whether work is safe,
+`action` = the one next step; tones error, warning, success, info).
 
 ### `lib/adminNav.ts`
 

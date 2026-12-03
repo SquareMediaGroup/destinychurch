@@ -193,6 +193,9 @@ const OPEN_PATHS = [
   // The dashboard's summary numbers — the route only queries the sections the
   // caller's roles cover, same as search.
   /^\/api\/admin\/dashboard$/,
+  // The sidebar's health light: whether anything is open on the public status
+  // page, which is public anyway (app/api/admin/health).
+  /^\/api\/admin\/health$/,
   // Everyone's own onboarding progress — the route only ever reads and writes
   // the caller's row, keyed off their cookie session.
   /^\/api\/admin\/onboarding$/,

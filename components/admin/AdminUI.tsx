@@ -215,11 +215,58 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="mb-4 flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-2.5 text-sm font-medium text-danger"
+      className="mb-4 flex items-start gap-2.5 rounded-xl bg-[#ffeceb] px-3.5 py-2.5 text-sm leading-snug text-[#6b0009] dark:bg-danger/15 dark:text-[#ffb3ad]"
     >
-      <span className="material-symbols-rounded mt-px text-base" aria-hidden="true">error</span>
+      <span className="material-symbols-rounded mt-px text-[18px]" aria-hidden="true">error</span>
       <span>{children}</span>
     </p>
+  );
+}
+
+/* ── Fail state ────────────────────────────────────────────────────────────── */
+
+const FAIL_TONES = {
+  error: { box: "bg-[#ffeceb] text-[#6b0009] dark:bg-danger/15 dark:text-[#ffb3ad]", icon: "error" },
+  warning: { box: "bg-[#fff1e0] text-[#6b3a00] dark:bg-warning/15 dark:text-[#ffd08a]", icon: "warning" },
+  success: { box: "bg-[#e3f6e8] text-[#0f5223] dark:bg-success/15 dark:text-[#8ee0a3]", icon: "check_circle" },
+  info: { box: "bg-[#e5f0ff] text-[#003f80] dark:bg-info/15 dark:text-[#9cc8ff]", icon: "info" },
+} as const;
+
+/**
+ * A fail state that answers the four questions someone has when something
+ * goes wrong: what happened (title), what still works and whether their work
+ * is safe (children), and the one thing to do next (action).
+ *
+ *   <FailNote title="1 of 3 files did not upload." action={<button>Choose a smaller file</button>}>
+ *     "Handbook.pdf" is 48 MB; the limit is 25 MB. The other 2 are saved.
+ *   </FailNote>
+ */
+export function FailNote({
+  title,
+  children,
+  action,
+  tone = "error",
+  className = "",
+}: {
+  title: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  tone?: keyof typeof FAIL_TONES;
+  className?: string;
+}) {
+  const t = FAIL_TONES[tone];
+  return (
+    <div
+      role={tone === "error" || tone === "warning" ? "alert" : "status"}
+      className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3.5 py-2.5 text-sm leading-snug ${t.box} ${className}`}
+    >
+      <span className="material-symbols-rounded text-[18px]" aria-hidden="true">{t.icon}</span>
+      <span className="min-w-0 flex-1">
+        <b className="font-semibold">{title}</b>
+        {children && <> {children}</>}
+      </span>
+      {action && <span className="ml-auto flex shrink-0 gap-2">{action}</span>}
+    </div>
   );
 }
 

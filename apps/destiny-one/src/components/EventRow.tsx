@@ -1,9 +1,10 @@
 // One church event as a card row: picture (or a calendar tile), name, when,
-// where. Used by the composer's event picker and Upcoming events.
+// where, and your Going / Maybe. Used by the composer's event picker and Upcoming events.
 
 import { Image, Pressable, Text, View } from "react-native";
 import type { D1EventSummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
+import { RsvpTag } from "@/components/Rsvp";
 import { Card } from "@/components/ui";
 import { eventWhen } from "@/lib/format";
 import { useTheme } from "@/theme/tokens";
@@ -30,6 +31,7 @@ export function EventRow({ event, onPress, onLongPress }: { event: D1EventSummar
               {event.location}
             </Text>
           ) : null}
+          {event.rsvp?.mine ? <RsvpTag status={event.rsvp.mine} /> : null}
         </View>
         <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
       </Pressable>

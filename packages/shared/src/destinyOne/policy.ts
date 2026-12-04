@@ -169,6 +169,14 @@ export function canCreateGroup(m: PolicyMember): boolean {
   return isActive(m) && m.isAdult && isLeaderRole(m.roles);
 }
 
+/**
+ * Who may see the names of people who've answered an event (decided
+ * 2026-11-30): adult leaders only. Everyone else sees the counts and their own answer.
+ */
+export function canSeeRsvpNames(m: PolicyMember): boolean {
+  return isActive(m) && m.isAdult && isLeaderRole(m.roles);
+}
+
 export interface GroupComposition {
   members: number;
   adults: number;

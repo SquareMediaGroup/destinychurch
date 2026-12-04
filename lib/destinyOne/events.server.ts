@@ -22,20 +22,35 @@ async function loadIndex() {
   return buildEventIndex(result.events, { reservedSlugs: RESERVED_EVENT_SLUGS });
 }
 
+function summarise(series: Parameters<typeof serializeEventSeries>[0]): D1EventSummary {
+  const s = serializeEventSeries(series);
+  return {
+    seriesKey: s.seriesKey,
+    slug: s.slug,
+    name: s.name,
+    startsAt: s.next.startsAt,
+    endsAt: s.next.endsAt,
+    location: s.location?.name ?? null,
+    thumbnailUrl: s.thumbnailUrl,
+    imageUrl: s.imageUrl,
+    summary: s.summary,
+    webUrl: s.webUrl,
+  };
+}
+
 export async function listUpcomingEvents(): Promise<D1EventSummary[]> {
   const index = await loadIndex();
-  return index.series.map((series) => {
-    const s = serializeEventSeries(series);
-    return {
-      seriesKey: s.seriesKey,
-      slug: s.slug,
-      name: s.name,
-      startsAt: s.next.startsAt,
-      location: s.location?.name ?? null,
-      thumbnailUrl: s.thumbnailUrl,
-      webUrl: s.webUrl,
-    };
-  });
+  return index.series.map(summarise);
+}
+
+/** One upcoming event, looked up again from the calendar (for an RSVP). */
+export async function findUpcomingEvent(ref: D1EventRef): Promise<D1EventSummary> {
+  const index = await loadIndex();
+  const series = index.bySlug.get(ref.slug);
+  if (!series || series.seriesKey !== ref.seriesKey) {
+    throw new OneError("not_found", "That event isn't available anymore.");
+  }
+  return summarise(series);
 }
 
 export async function buildEventSnapshot(ref: D1EventRef): Promise<D1EventContent> {

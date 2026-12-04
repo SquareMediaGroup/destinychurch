@@ -5,6 +5,10 @@
 // D1ApiError carrying the server's stable error code.
 
 import type {
+  D1Church,
+  D1EventRsvp,
+  D1EventRsvpPeople,
+  D1RsvpInput,
   D1AppConfig,
   D1CommunitySummary,
   D1Consent,
@@ -190,7 +194,8 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     unblock: (memberId: string) => call<D1Me>("DELETE", `/members/${memberId}/block`),
 
     /** My one-to-one chat with DestinyAI (made the first time). Send to it like any group. */
-    assistant: () => call<D1GroupSummary>("GET", "/assistant"),
+    /** My chat with DestinyAI, or null while DestinyAI is switched off. */
+    assistant: () => call<D1GroupSummary | null>("GET", "/assistant"),
 
     // ── Communities ──
     communities: () => call<D1CommunitySummary[]>("GET", "/communities"),
@@ -268,6 +273,13 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
 
     /** Upcoming ChurchSuite events, for the Event attach picker and Upcoming events. */
     events: () => call<D1EventSummary[]>("GET", "/events"),
+    /** Answer an event (status null clears it). */
+    rsvp: (input: D1RsvpInput) => call<D1EventRsvp>("PUT", "/events/rsvp", input),
+    /** Who's going: adult leaders only. */
+    rsvpPeople: (seriesKey: string, startsAt: string) =>
+      call<D1EventRsvpPeople>("GET", `/events/rsvp?seriesKey=${encodeURIComponent(seriesKey)}&startsAt=${encodeURIComponent(startsAt)}`),
+    /** The Church tab: live, next service, sermons, giving. */
+    church: () => call<D1Church>("GET", "/church"),
 
     // ── Directory (leaders) ──
     directory: (query: string, communityId?: string) =>

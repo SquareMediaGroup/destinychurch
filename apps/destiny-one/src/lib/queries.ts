@@ -16,7 +16,7 @@
 // the background, only if something on screen is using it.
 
 import { useQuery } from "@tanstack/react-query";
-import { DESTINY_AI_ID, contentPreview, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1RealtimeEvent } from "@destiny/shared";
+import { DESTINY_AI_ID, contentPreview, type D1EventRsvp, type D1EventSummary, type D1RsvpStatus, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1RealtimeEvent } from "@destiny/shared";
 import { api } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { clearAssistantStream, setAssistantStatus, setAssistantText } from "@/state/assistantStream";
@@ -38,6 +38,8 @@ export const keys = {
   media: (groupId: string) => ["media", groupId] as const,
   appConfig: ["appConfig"] as const,
   events: ["events"] as const,
+  church: ["church"] as const,
+  rsvpPeople: (seriesKey: string, startsAt: string) => ["rsvpPeople", seriesKey, startsAt] as const,
 };
 
 export const PAGE = 40;
@@ -313,7 +315,40 @@ export function useGroupMedia(groupId: string, opts: { fetch?: boolean } = {}) {
 
 /** Upcoming church events, refreshed after half an hour (the calendar isn't on Realtime). */
 export function useEvents() {
-  return useQuery({ queryKey: keys.events, queryFn: () => api.events(), staleTime: 30 * 60_000 });
+  // Carries RSVP counts too, so it goes stale sooner than the calendar itself would.
+  return useQuery({ queryKey: keys.events, queryFn: () => api.events(), staleTime: 5 * 60_000 });
+}
+
+/** The Church tab: live, next service, sermons, giving (events come from useEvents). */
+export function useChurch() {
+  return useQuery({ queryKey: keys.church, queryFn: () => api.church(), staleTime: 5 * 60_000 });
+}
+
+/** Who's going to an event: adult leaders only (the server refuses anyone else). */
+export function useRsvpPeople(seriesKey: string, startsAt: string, enabled: boolean) {
+  return useQuery({ queryKey: keys.rsvpPeople(seriesKey, startsAt), queryFn: () => api.rsvpPeople(seriesKey, startsAt), enabled });
+}
+
+/**
+ * Answer an event, showing it straight away. The counts are put back if the
+ * server refuses, and replaced by the server's own when it answers.
+ */
+export async function answerEvent(event: D1EventSummary, status: D1RsvpStatus | null): Promise<void> {
+  const before = queryClient.getQueryData<D1EventSummary[]>(keys.events);
+  const patch = (rsvp: D1EventRsvp) =>
+    queryClient.setQueryData<D1EventSummary[]>(keys.events, (list) => list?.map((e) => (e.seriesKey === event.seriesKey ? { ...e, rsvp } : e)));
+  const old = event.rsvp ?? { going: 0, maybe: 0, mine: null };
+  const guess = { ...old, mine: status };
+  if (old.mine) guess[old.mine] = Math.max(0, guess[old.mine] - 1);
+  if (status) guess[status] += 1;
+  patch(guess);
+  try {
+    patch(await api.rsvp({ seriesKey: event.seriesKey, slug: event.slug, startsAt: event.startsAt, status }));
+    void queryClient.invalidateQueries({ queryKey: ["rsvpPeople", event.seriesKey] });
+  } catch (err) {
+    queryClient.setQueryData(keys.events, before);
+    throw err;
+  }
 }
 
 /** A community page: straight from the chat list when it's there (it's the same data), otherwise fetched. */

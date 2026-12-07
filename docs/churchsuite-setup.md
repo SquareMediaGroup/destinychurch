@@ -1,0 +1,69 @@
+# ChurchSuite setup (Destiny One)
+
+Everything is built. ChurchSuite needs **one OAuth App**, and its Client Identifier and Client Secret go into Vercel. That's it. The rest has defaults.
+
+## 1. Create the OAuth App in ChurchSuite (about 3 minutes)
+
+You need to be a ChurchSuite Administrator.
+
+1. In ChurchSuite (destinytees.churchsuite.com), go to **Account > OAuth Apps** and add an app.
+2. Name: `Destiny One`.
+3. Redirect URL, exactly:
+   `https://<website domain>/api/app/v1/one/auth/churchsuite/callback`
+   (Destiny Admin > Destiny One > App settings > ChurchSuite > Check connection shows the exact URL for the live site.)
+4. Save. On the app's page, choose **Add secret**, name it `Vercel`, confirm your password.
+5. Copy the **Client Identifier** and **Client Secret**. The secret is shown once.
+
+If the form asks for scopes or access, allow: Address Book (read and write), Children (read), Calendar (read and write), Small Groups (read and write), and OpenID (openid, profile, email).
+
+## 2. Put them in Vercel
+
+Vercel > the website project > Settings > Environment Variables (Production and Preview):
+
+| Name | Value |
+|---|---|
+| `CHURCHSUITE_CLIENT_ID` | the Client Identifier |
+| `CHURCHSUITE_CLIENT_SECRET` | the Client Secret |
+
+`DESTINY_ONE_SECRET` must already be set (it is, if Destiny One sign-in works today). Redeploy.
+
+Don't paste the secret into a chat. If you'd rather Claude adds it to Vercel, say so and it can be done without the value passing through the thread.
+
+## 3. Check it
+
+Destiny Admin > Destiny One > App settings > **Check connection**. It should say "API: Working" and list the granted scopes.
+
+## What changes once it's on
+
+- The app's welcome screen leads with **Sign in with ChurchSuite** (members and under-18s with a My ChurchSuite login).
+- **Email sign-in (code or password) is only for Destiny Admin users.** Other people get no code.
+- People who used to sign in by email keep their account when they first use ChurchSuite, if the email on their ChurchSuite record is theirs alone. Where a family shares an email, each ChurchSuite person gets their own account.
+- Members with an active ChurchSuite record are let in straight away (`CHURCHSUITE_AUTO_APPROVE=all`). Set it to `adults` or `none` to keep approving people by hand.
+
+## Optional: new people with no ChurchSuite login
+
+Default: "New to Destiny Church?" opens the church's I'm New form, and the welcome team sends a My ChurchSuite invite as usual.
+
+To make it automatic:
+
+1. In ChurchSuite, Address Book > Flows: make (or pick) a flow, e.g. "Destiny One welcome". On its first stage add the action **Send My ChurchSuite invite**.
+2. Note the flow's id and that stage's id (they're in the address bar when you open them).
+3. In Vercel set `CHURCHSUITE_WELCOME_FLOW_ID` and `CHURCHSUITE_WELCOME_FLOW_STAGE_ID`, redeploy.
+
+Then the app asks for name, email and date of birth, creates the contact (or finds them by email), and adds them to the flow. ChurchSuite emails the invite; they set a password and come back to Sign in with ChurchSuite.
+
+## All settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CHURCHSUITE_CLIENT_ID` / `_SECRET` | none | The OAuth App. Turns everything on |
+| `CHURCHSUITE_OAUTH_CLIENT_ID` / `_SECRET` | the pair above | A separate app just for sign-in, if you ever want one |
+| `CHURCHSUITE_SCOPES` | addressbook.read/write, children.read, calendar.read/write, smallgroups.read/write | API access the server asks for |
+| `CHURCHSUITE_SIGNIN_SCOPES` | `openid profile email` | Sign-in scopes |
+| `CHURCHSUITE_ACCOUNT` | `destinytees` | The ChurchSuite account name |
+| `CHURCHSUITE_AUTO_APPROVE` | `all` | `all`, `adults` or `none` |
+| `D1_EMAIL_SIGN_IN` | `admins` once ChurchSuite is on | `admins` or `everyone` |
+| `CHURCHSUITE_WELCOME_FLOW_ID` / `_STAGE_ID` | none | Newcomer flow (above) |
+| `CHURCHSUITE_NEW_CONTACT_SITE_IDS` | all sites | Comma list of site ids for new contacts |
+| `CHURCHSUITE_LOGIN_EMAIL_DOMAIN` | `members.destinytees.uk` | Placeholder emails for accounts that only sign in through ChurchSuite |
+| `D1_JOIN_URL` | the I'm New form | Where "New to Destiny Church?" goes without a flow |

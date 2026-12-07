@@ -1,6 +1,14 @@
 import type { D1AppConfig } from "@destiny/shared";
 import { oneJson, oneRoute } from "@/lib/destinyOne/http";
 import { getSettings } from "@/lib/destinyOne/settings.server";
+import {
+  churchSuiteConfigured,
+  churchSuiteOrigin,
+  churchSuiteSignInEnabled,
+  emailSignInPolicy,
+  joinUrl,
+  welcomeFlow,
+} from "@/lib/destinyOne/churchsuite.server";
 import { ANDROID_STORE_URL, IOS_STORE_URL } from "@/lib/destinyOne/storeLinks";
 
 // GET /api/app/v1/one/config   (no sign-in needed)
@@ -38,6 +46,13 @@ export const GET = oneRoute(async () => {
       .map((line) => line.replace(/^\s*[-*\u2022]\s*/, "").trim())
       .filter(Boolean)
       .slice(0, 10),
+    signIn: {
+      churchSuite: churchSuiteSignInEnabled(),
+      emailFor: emailSignInPolicy(),
+      join: welcomeFlow() && churchSuiteConfigured() ? "flow" : "link",
+      joinUrl: joinUrl(),
+      myChurchSuiteUrl: `${churchSuiteOrigin()}/my`,
+    },
   };
   const res = oneJson(config);
   res.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");

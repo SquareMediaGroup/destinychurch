@@ -6,6 +6,8 @@
 
 import type {
   D1AppConfig,
+  D1JoinRequest,
+  D1JoinResult,
   D1CommunitySummary,
   D1Consent,
   D1DirectoryEntry,
@@ -153,6 +155,11 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
      * answers the same, so it never reveals who is a member. Then verify with Supabase `verifyOtp`.
      */
     requestCode: (email: string) => call<{ sent: true }>("POST", "/auth/code", { email }, { anonymous: true }),
+    /**
+     * "New to Destiny Church?": ChurchSuite emails them a My ChurchSuite invite (mode "flow"),
+     * or the server says which form to open instead (mode "link"). Same answer for every email.
+     */
+    join: (input: D1JoinRequest) => call<D1JoinResult>("POST", "/auth/join", input, { anonymous: true }),
     /** Where to open the ChurchSuite sign-in (in an auth session browser). */
     churchSuiteStartUrl: (redirect: string, challenge: string) =>
       `${root}/auth/churchsuite/start${q({ redirect, challenge })}`,

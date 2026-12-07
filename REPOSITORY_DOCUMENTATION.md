@@ -4968,11 +4968,12 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 
 | Route | Methods | Notes |
 |---|---|---|
-| `config` | GET | No sign-in, no token, and the only `/one` route the CDN may cache (`s-maxage=60`): `D1AppConfig` — `minBuild { ios, android }`, `forceUpdateMessage`, `maintenanceMessage` (env `D1_MAINTENANCE_MESSAGE` overrides it, for when Supabase is down), `storeUrl` (env `D1_IOS_STORE_URL`, default `itms-beta://` = TestFlight; `D1_ANDROID_STORE_URL`), `latestVersion` + `latestVersionNotes` (string[], the notes split by line, max 10). The app's forced-update gate (`appGate()` in `@destiny/shared`, `src/lib/appGate.ts`) and optional update prompt (`optionalUpdate()`, `src/lib/updatePrompt.ts`) |
-| `auth/link` | POST | After every sign-in: accept an open invite for the email (`onboardMember`), return `D1Me` with `onboarding` |
-| `auth/code` | POST | No sign-in: `{ email }`. Sends the email sign-in code only if `d1_sign_in_status` says this email can get in (member, open invite, or requests open), from `after()`, and always answers `{ sent: true }`, so neither the reply nor its timing reveals who is a member. The code comes from the Supabase admin API (`generateLink`, which doesn't email) and is sent through Resend, so sign-in doesn't hit Supabase's per-IP limit for the server's address or its capped built-in sender. Rate-limited per IP and per (hashed) email. Replaced `auth/check` (2026-09-28), which said "no account" outright |
+| `config` | GET | No sign-in, no token, and the only `/one` route the CDN may cache (`s-maxage=60`): `D1AppConfig` — `minBuild { ios, android }`, `forceUpdateMessage`, `maintenanceMessage` (env `D1_MAINTENANCE_MESSAGE` overrides it, for when Supabase is down), `storeUrl` (env `D1_IOS_STORE_URL`, default `itms-beta://` = TestFlight; `D1_ANDROID_STORE_URL`), `latestVersion` + `latestVersionNotes` (string[], the notes split by line, max 10), `signIn` (`churchSuite`, `emailFor` admins/everyone, `join` flow/link, `joinUrl`, `myChurchSuiteUrl`; the welcome screen is built from it). The app's forced-update gate (`appGate()` in `@destiny/shared`, `src/lib/appGate.ts`) and optional update prompt (`optionalUpdate()`, `src/lib/updatePrompt.ts`) |
+| `auth/link` | POST | After every sign-in: accept an open invite for the email (`onboardMember`), return `D1Me` with `onboarding`. When email sign-in is admins-only, a password session (`amr` = password) for an account with no admin role is refused (`forbidden`) and the app drops it |
+| `auth/code` | POST | No sign-in: `{ email }`. Sends the email sign-in code only if `d1_sign_in_status` says this email can get in (member, open invite, or requests open), from `after()`, and always answers `{ sent: true }`, so neither the reply nor its timing reveals who is a member. The code comes from the Supabase admin API (`generateLink`, which doesn't email) and is sent through Resend, so sign-in doesn't hit Supabase's per-IP limit for the server's address or its capped built-in sender. When email sign-in is admins-only (`D1_EMAIL_SIGN_IN`, default `admins` once Sign in with ChurchSuite is configured), codes go only to emails of auth users with an `admin_roles` role (`destinyAdminByEmail`). Rate-limited per IP and per (hashed) email. Replaced `auth/check` (2026-09-28), which said "no account" outright |
 | `me/access-request` | POST | `{ name, dateOfBirth?, note? }` — ask to join; a Destiny One Admin approves |
 | `auth/churchsuite/start` → `callback` → `exchange` | GET, GET, POST | Sign in with ChurchSuite (below) |
+| `auth/join` | POST | No sign-in: `{ firstName, lastName, email, dateOfBirth }`, "New to Destiny Church?" for someone with no My ChurchSuite login. With `CHURCHSUITE_WELCOME_FLOW_ID` + `_STAGE_ID` set, finds the exact-email Address Book contact or creates one (name, email, DOB only), then adds it to that flow (`POST /addressbook/flow_trackings`, skipped if already in it); the stage's action in ChurchSuite sends the My ChurchSuite invite, which the API can't. Shared email or a Children-module match: nothing changes automatically. Work runs in `after()` and the answer is always the same. Without the flow: `{ mode: "link", url }` (the I'm New form, `D1_JOIN_URL`) |
 | `me` | GET, PATCH, DELETE | PATCH `{ firstName, lastName }` changes my own name (5/min; at most 2 changes in any 30 days, else `rule_violation` with the date it reopens; Profile tab → Change name, `edit-name.tsx`, which shows a live preview of a message from you). `D1Me.nameChangesLeft` / `nextNameChangeAt` carry the allowance. DELETE = GDPR erasure (`{ "confirm": "DELETE" }`). `D1Me` includes `firstName`, `lastName`, `blocked` (people I've blocked), `avatarUrl` (a signed link) and `isStaff` (has Destiny One / Safeguarding / Super Admin access; used only to check an "Add admin account") |
 | `me/avatar` | POST, DELETE | Profile picture (multipart `file`, 5 MB). Active members only; stored privately in `d1-avatars`. In the app, tapping your picture on Profile offers Choose photo / Remove picture |
 | `me/email` → `me/email/confirm` | POST, POST | Change my own sign-in email (Profile → Email, `src/app/change-email.tsx`). `{ email }` emails a 6-digit code to the new address through Resend and returns a sealed `ticket` (`lib/destinyOne/emailChange.ts`: account + address + code hash, 15 minutes); `{ ticket, code }` then sets the auth email with the admin API (`email_confirm: true`) and emails a notice to the old address. "Already has an account" is only said after the code checks out, so it never reveals who has one. Doesn't use `auth.updateUser({ email })`: Supabase's project-wide "Change email" template is link-based (the portal uses it) and secure email change would also need a code from the old inbox. Active members only; rate-limited per account. The app refreshes its Supabase session afterwards |
@@ -5008,21 +5009,33 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `directory` | GET | Leaders only; names + adult flag, never contact details |
 | `feedback` | POST | `{ kind: "problem" \| "idea", body, appVersion?, platform?, osVersion?, device?, errorId? }` — Profile → Report a problem / Send feedback. Saved to `d1_feedback` for Destiny One Admins (bell, no text in it). Skips the consent gate, like reporting. 5 a minute |
 
-**Sign in with ChurchSuite.** ChurchSuite's OAuth (authorisation code, scope `user`,
-`GET /account/users/current`) identifies ChurchSuite **users** — staff and leaders with a login — not
-every member, so members sign in with a Supabase email one-time code instead. `start` takes the app's
-redirect (`destinyone://…` only; `exp://` in development) and the **app's** PKCE challenge, and keeps
-our own PKCE verifier + state in a sealed HttpOnly cookie (`DESTINY_ONE_SECRET`, AES-256-GCM).
-`callback` exchanges the code, ensures a confirmed Supabase user for the ChurchSuite email, links it,
-mints a magic-link token hash — and redirects with a sealed 2-minute code, **not** the token. The app
-redeems that at `exchange` with its verifier, then `verifyOtp({ token_hash })`. An app that hijacks the
-`destinyone://` scheme on Android gets a code it can't use.
+**Sign in with ChurchSuite** (OpenID Connect, since Aug 2026 for every My ChurchSuite member,
+children included). One ChurchSuite OAuth App (Account > OAuth Apps) serves both this and the server's
+API access; setup in `docs/churchsuite-setup.md`. `start` asks for `openid profile email`
+(`CHURCHSUITE_SIGNIN_SCOPES`), takes the app's redirect (`destinyone://…` only; `exp://` in development)
+and the **app's** PKCE challenge, and keeps our own PKCE verifier + state in a sealed HttpOnly cookie
+(`DESTINY_ONE_SECRET`, AES-256-GCM). `callback` exchanges the code (HTTP Basic client auth, the only
+secret method ChurchSuite's token endpoint supports), reads `contact_id` / `child_id` / `user_id` from
+`/oauth2/userinfo`, picks the Supabase account (`lib/destinyOne/churchsuiteSignIn.server.ts`), links
+it, mints a magic-link token hash — and redirects with a sealed 2-minute code, **not** the token. The
+app redeems that at `exchange` with its verifier, then `verifyOtp({ token_hash })`. An app that
+hijacks the `destinyone://` scheme on Android gets a code it can't use.
 
-`callback` refuses (`error=use_email_sign_in`) when the email belongs to an account that holds more
-than a membership — an `admin_roles` row or an `hr_staff` link — unless that account's member record
-is already linked to the **same** ChurchSuite user id, and always when the member is linked to a
-*different* ChurchSuite user. The email on a ChurchSuite user is editable by ChurchSuite admins, so a
-matching email alone would let one sign in as a website admin (security audit 2026-10-09).
+Which account (`accountEmailFor`), by ChurchSuite record id, never by email alone, because families
+share an email across a parent's contact and children's records: (1) the member already linked to
+that contact/child; (2) else, if the email on the record exactly matches this one active person and
+nobody else in ChurchSuite, the account for that email (so people who signed in by email keep their
+chats); (3) else an account of its own under a placeholder address
+`cs-contact-123@members.destinytees.uk` (`CHURCHSUITE_LOGIN_EMAIL_DOMAIN`) that only ever signs in
+through ChurchSuite. `onboardMember` then records the link (even while pending) and, per
+`CHURCHSUITE_AUTO_APPROVE` (`all` default, `adults`, `none`), makes the member active from an active
+ChurchSuite record.
+
+`callback` refuses (`error=use_email_sign_in`) when the account holds more than a membership — an
+`admin_roles` row or an `hr_staff` link — unless its member record is already linked to the **same**
+ChurchSuite record, and always when the member is linked to a *different* one. ChurchSuite admins can
+edit emails, so a matching email alone would let one sign in as a website admin (security audit
+2026-10-09).
 
 #### Destiny One admin API (`/api/admin/destiny-one/*`)
 Two roles, split by path in `lib/adminRoles.ts` ROUTE_RULES (the safeguarding rule is listed first
@@ -5058,6 +5071,7 @@ cookie-only. Response shapes are typed in `@destiny/shared` (`destinyOne/adminTy
 - `GET feedback`, `PATCH feedback/[id]` (`{ status: "new" | "done" }`) — app feedback. This is the
   one place these routes read something members wrote, and it's what they chose to send to staff.
 - `GET churchsuite?q=` — OPTIONAL lookup on the approval screen; 404 when ChurchSuite isn't configured.
+- `GET churchsuite/status` — "Check connection" on App settings: gets a token, reads one contact, checks the welcome flow exists, and returns the granted scopes, sign-in policy and the redirect URL to paste into the ChurchSuite OAuth App. Never returns a secret.
 
 **Safeguarding Admin (`safeguarding_admin`) — `/api/admin/destiny-one/safeguarding/*`, the only
 place message content can be read:**
@@ -7429,11 +7443,13 @@ server-side limits instead:
 Separate from admin auth: app members are Supabase Auth users with **no admin_roles row** and
 **no cookies** — the Expo app keeps its session in the iOS Keychain / Android Keystore
 (`expo-secure-store`) and sends a Bearer token. Two sign-in methods, neither with a phone number:
-email one-time code (Supabase OTP) and Sign in with ChurchSuite (optional, for staff/leaders).
+Sign in with ChurchSuite (OIDC, the main way in once configured) and email one-time code / password
+(Supabase), which is for Destiny Admin users only once ChurchSuite is configured (Kai, 2026-12-04).
 
 **Staff verify people, not ChurchSuite.** After sign-in, `onboardMember` (`identity.server.ts`):
 existing member → as is; an open invite for the email → active with the invite's name, age, roles
-and communities; Sign in with ChurchSuite (if configured) → verified from the linked contact;
+and communities; Sign in with ChurchSuite → linked to the contact/child and, per
+`CHURCHSUITE_AUTO_APPROVE`, active from it;
 anyone else → `pending`. `D1Me.onboarding` tells the app which screen to show
 (`request_needed` → the access request form, `POST /me/access-request`; `request_submitted`;
 `invite_only` when `d1_settings.allow_access_requests` is off; `suspended`; `active`), with
@@ -7861,12 +7877,22 @@ VERCEL_ANALYTICS_PROJECT_ID=
 VERCEL_ANALYTICS_TEAM_ID=
 
 # Destiny One (the Expo messaging app's backend, /api/app/v1/one)
-#   ChurchSuite is OPTIONAL for Destiny One (staff verify people via invites/approvals). Leave these
-#   unset to run without it; set them to enable Sign in with ChurchSuite and the approval lookup.
-#   CHURCHSUITE_CLIENT_ID / _SECRET        — OAuth app, client credentials; scopes addressbook.read
-#                                            children.read (override with CHURCHSUITE_SCOPES)
-#   CHURCHSUITE_OAUTH_CLIENT_ID / _SECRET  — "Sign in with ChurchSuite" app (auth code + PKCE, scope
-#                                            user). Falls back to the pair above.
+#   ChurchSuite: setting the ONE pair below (a ChurchSuite OAuth App's Client Identifier + Secret,
+#   docs/churchsuite-setup.md) turns on Sign in with ChurchSuite, makes email sign-in admins-only and
+#   gives the server API access. Unset, Destiny One runs on email sign-in and staff approvals.
+#   CHURCHSUITE_CLIENT_ID / _SECRET        — the OAuth App. Client credentials for the API (scopes:
+#                                            CHURCHSUITE_SCOPES, default addressbook/calendar/
+#                                            smallgroups read+write, children.read) AND OIDC sign-in
+#   CHURCHSUITE_OAUTH_CLIENT_ID / _SECRET  — optional separate app just for sign-in
+#   CHURCHSUITE_SIGNIN_SCOPES              — default "openid profile email"
+#   CHURCHSUITE_ACCOUNT                    — default destinytees (destinytees.churchsuite.com)
+#   CHURCHSUITE_WELCOME_FLOW_ID / _STAGE_ID — optional; newcomer flow whose stage sends the My
+#                                            ChurchSuite invite (POST /auth/join)
+#   CHURCHSUITE_NEW_CONTACT_SITE_IDS       — optional comma list; default all sites
+#   CHURCHSUITE_AUTO_APPROVE               — all (default) | adults | none
+#   CHURCHSUITE_LOGIN_EMAIL_DOMAIN         — default members.destinytees.uk (placeholder account emails)
+#   D1_EMAIL_SIGN_IN                       — admins | everyone (default admins once ChurchSuite is on)
+#   D1_JOIN_URL                            — "I'm New" link when no welcome flow is set
 #   DESTINY_ONE_SECRET                     — 32+ random chars; seals the OAuth state cookie and the
 #                                            one-time sign-in hand-off code
 #   D1_MESSAGE_RETENTION_DAYS              — default 365 (placeholder pending safeguarding sign-off)
@@ -8444,8 +8470,11 @@ same database as the data rather than in a separate Synapse module.
   erasure). Emoji reactions are allowed as member content (confirmed 2026-09-27).
 - **Sign-in:** the email screen calls `api.requestCode` (`POST /auth/code`); the server sends a code
   only to someone who can get in and answers the same either way, and the code screen says what to
-  do if none arrives. "Sign in with ChurchSuite" is hidden (the flow in `lib/auth.ts` is built but not
-  switched on; App Review tends to reject "coming soon" placeholders).
+  do if none arrives. Once `GET /config` says `signIn.churchSuite`, the welcome screen leads with
+  "Sign in with ChurchSuite" (`src/lib/signInOptions.ts`), then "New to Destiny Church?"
+  (`src/app/join.tsx`, `POST /auth/join`) and "Church staff: sign in with email". Before that it's
+  email only, so the button never appears as a "coming soon" placeholder (App Review). "Add account →
+  Add child" uses ChurchSuite too.
 - **Minimum age 13** (decided 2026-09-28): `MIN_AGE` / `isUnderMinimumAge` in `@destiny/shared`. Staff
   approvals, age edits and invites refuse a date of birth under 13 (`adultOnForDecision`), so do
   access requests (`submitAccessRequest`) and the app's request form. No parent or carer step.

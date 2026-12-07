@@ -5,6 +5,8 @@ import { createServiceClient } from "@/utils/supabase/service";
 import { clientIp } from "@/lib/rateLimit";
 import { sendEmailCard } from "@/lib/emailCard";
 import { OUTAGE_MESSAGE } from "@destiny/shared";
+import { emailSignInPolicy } from "@/lib/destinyOne/churchsuite.server";
+import { destinyAdminByEmail } from "@/lib/destinyOne/churchsuiteSignIn.server";
 import { OneError, limit, oneJson, oneRoute, readBody, supabaseDown } from "@/lib/destinyOne/http";
 
 // POST /api/app/v1/one/auth/code  { email }   (no sign-in needed)
@@ -49,6 +51,10 @@ export const POST = oneRoute(async (request) => {
       return;
     }
     if (status === "none") return; // can't get in: send nothing, say nothing
+    // Once Sign in with ChurchSuite is on, codes are only for people who can
+    // sign in to Destiny Admin (Kai, 2026-12-04). Everyone else is told in
+    // the app to use ChurchSuite; here, they just get nothing.
+    if (emailSignInPolicy() === "admins" && !(await destinyAdminByEmail(email))) return;
 
     try {
       const { data, error: linkError } = await supabase.auth.admin.generateLink({ type: "magiclink", email });

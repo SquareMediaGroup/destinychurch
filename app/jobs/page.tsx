@@ -11,6 +11,7 @@ import {
 } from "@/lib/jobs";
 import ServiceUnavailable from "@/components/ServiceUnavailable";
 import { getOutageState } from "@/lib/outage";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Jobs & Internships",
@@ -157,14 +158,7 @@ export default async function JobsPage() {
           className="relative overflow-hidden rounded-3xl px-6 py-[9rem] text-center"
           style={{ background: "linear-gradient(135deg, #1c0f06 0%, #0d0d0d 100%)" }}
         >
-          <div
-            className="absolute inset-0 opacity-25"
-            style={{
-              backgroundImage: "url('/img/photos/Community.webp')",
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }}
-          />
+          <Image src="/img/photos/Community.webp" alt="" fill sizes="100vw" className="object-cover opacity-25" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/45 to-black/85" />
           <AnimateIn className="relative z-10">
             <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-destiny-orange">
@@ -347,14 +341,15 @@ export default async function JobsPage() {
         <div className="mx-auto max-w-5xl px-4 lg:px-8">
           <div className="overflow-hidden rounded-3xl bg-destiny-grey text-white">
             <div className="grid md:grid-cols-2">
-              <div
-                className="relative min-h-[260px]"
-                style={{
-                  backgroundImage: "url('/img/photos/Training_DC-scaled.webp')",
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }}
-              />
+              <div className="relative min-h-[260px]">
+                <Image
+                  src="/img/photos/Training_DC-scaled.webp"
+                  alt=""
+                  fill
+                  sizes="(min-width: 1024px) 512px, (min-width: 768px) 50vw, 100vw"
+                  className="object-cover"
+                />
+              </div>
               <div className="p-9 md:p-12">
                 <AnimateIn>
                   <p className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-orange">

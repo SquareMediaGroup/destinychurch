@@ -139,6 +139,10 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // AVIF first for browsers that accept it (about 30% smaller than WebP at
+    // the same quality); everyone else still gets WebP. Source files in
+    // public/img stay WebP: the optimiser re-encodes them per request anyway.
+    formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 2592000, // 30 days
     remotePatterns: [
       {

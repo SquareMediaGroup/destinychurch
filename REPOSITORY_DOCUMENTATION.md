@@ -7512,6 +7512,7 @@ const nextConfig: NextConfig = {
   
   // Image optimization
   images: {
+    formats: ["image/avif", "image/webp"], // AVIF where the browser accepts it, else WebP
     minimumCacheTTL: 2592000, // 30 days
     // Allow images from these domains
     remotePatterns: [
@@ -7929,7 +7930,9 @@ are not rolled back with the code).
 
 1. **Image optimization:**
    - `next/image` component auto-resizes
-   - WebP format for modern browsers
+   - Served as AVIF where the browser accepts it, WebP otherwise (`images.formats` in `next.config.ts`)
+   - Source photos in `public/img` stay WebP, at most 2560px wide; the optimiser re-encodes them per request, so AVIF source files would gain nothing
+   - Photo backgrounds use `next/image` `fill` + `object-cover`, never CSS `background-image: url('/img/...')`, which skips the optimiser and ships the full original
    - Lazy loading by default
 
 2. **Code splitting:**

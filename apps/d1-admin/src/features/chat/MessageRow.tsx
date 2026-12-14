@@ -168,7 +168,7 @@ export function MessageRow({ m, first, replyTo, senderIsAdmin, canDelete, onReac
       </div>
 
       {!m.deleted && (
-        <div className="acts" style={{ alignSelf: "center", display: "flex", alignItems: "center", gap: 1, padding: 3, borderRadius: 10, background: "var(--sheet)", boxShadow: "var(--shadow)", border: "0.5px solid var(--glass-line)" }}>
+        <div className="acts glass-pop" style={{ alignSelf: "center", display: "flex", alignItems: "center", gap: 1, padding: 3, borderRadius: 12 }}>
           {BAR_REACTIONS.map((e) => (
             <button key={e} className="ib sm" onClick={() => onReact(e)} aria-label={`React ${e}`} style={{ fontSize: 15 }}>{e}</button>
           ))}

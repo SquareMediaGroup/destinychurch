@@ -6,6 +6,9 @@ import { queryClient } from "@/lib/queryClient";
 import { SessionProvider } from "@/lib/session";
 import "@/styles.css";
 
+// Inside the Mac app the window is glass; the page lets it show through.
+if ("__TAURI_INTERNALS__" in window) document.documentElement.classList.add("native");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

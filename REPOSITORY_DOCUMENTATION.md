@@ -8273,6 +8273,10 @@ same database as the data rather than in a separate Synapse module.
   carries on from there.
 - **Photo zoom on Android** is our own pinch and drag (`PinchPhoto` in `viewer.tsx`, sums in
   `src/lib/zoom.ts`, unit-tested): Android's scroll view can't zoom. iPhone uses the native one.
+- **Camera and microphone permission text** (`app.json`) is set by several plugins (`expo-image-picker`,
+  `expo-camera`, `expo-audio`) and must be the same in each: `false` in one deletes what another wrote.
+  That crashed the in-app camera on iPhone and removed the camera permission on Android. Checked by
+  `destiny-one-permissions.spec.ts`. A change here needs a new native build.
 - **Photo viewer** (`viewer.tsx`, a transparent full-screen modal): tapping a photo in a chat opens it
   on black. Pinch or double-tap to zoom (the native scroll view's zoom), swipe sideways through every
   photo the chat has cached, swipe down to close, tap to hide the bars. Save to Photos asks for add-only

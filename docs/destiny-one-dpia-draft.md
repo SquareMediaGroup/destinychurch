@@ -38,7 +38,7 @@ Destiny One processes **children's personal data** (members aged 13 to 17), **pr
 - Technical: push notification tokens, consents accepted.
 - Optional: a profile picture (private storage).
 
-**Not collected:** phone numbers (no field exists; accounts with one can't be activated), address, location (removed from photos on the phone before upload), contacts, full date of birth, medical information.
+**Not collected:** phone numbers (no field exists; accounts with one can't be activated), address, location (removed from photos and videos on the phone before upload), contacts, full date of birth, medical information.
 
 **Who can see what.**
 - Members see only the groups they're in, and only messages sent since they joined.
@@ -114,7 +114,7 @@ Likelihood: remote / possible / probable. Severity: minimal / significant / seve
 | R5 | Members told plainly; mute any group; notification body limited to 100 characters. `[Option: turn previews off for under-18s if the DSL prefers]` | Accepted | Medium |
 | R6 | EU hosting; all tables deny-all (the app never reads the database directly); the API applies every rule; files in private storage behind short-lived links; sign-in tokens in the phone's secure storage; rate limits shared across servers; audited admin access | Reduced | Low |
 | R7 | Deleted messages kept for 1 year; a reported message kept until its report is closed; review includes deleted messages and full membership history | Eliminated for reported content | Low |
-| R8 | Photos re-encoded on the phone (location and hidden details removed); profile pictures private. `[Policy: ask members not to share photos of children without a parent's permission]` | Reduced | Low |
+| R8 | Photos re-encoded on the phone, and videos cleaned in place (location and hidden details removed); profile pictures private. `[Policy: ask members not to share photos of children without a parent's permission]` | Reduced | Low |
 | R9 | Rule enforced continuously. **Accepted risk:** staff-invited adults count from the moment they're invited, before they sign in (decided 28 September 2026, so groups can be set up in advance). `[Mitigation: staff check that invited adults have joined before a group is used with children]` | Accepted | Medium |
 | R10 | Report emails to every Safeguarding Admin; admin bell. **Open:** no Safeguarding Admin is assigned yet. `[Assign before launch; state response times and that the app isn't monitored out of hours; members told to call 999 in an emergency]` | Reduced once assigned | Medium |
 

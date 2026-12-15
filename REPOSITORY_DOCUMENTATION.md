@@ -4980,7 +4980,9 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `members/[id]/block` | POST, DELETE | Block / unblock someone; returns `D1Me`. Hides their messages and notifications for me only; logged for safeguarding |
 | `me/consents` | POST | Current versions only (`REQUIRED_CONSENTS`) |
 | `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent |
-| `me/push-tokens` | POST, DELETE | Expo tokens |
+| `me/push-tokens` | POST, DELETE | Expo tokens. DELETE `{ token?, everywhere? }`: sign-out ends every session, so the app sends `everywhere: true` and all of that member's tokens go. Works for suspended members too |
+| `me/push-tokens/release` | POST | No sign-in: `{ token, memberId }`. For a phone that signed out offline or was signed out from elsewhere and has no session left. Knowing the push token is the proof, and all it can do is stop that device's notifications for that member. Same answer whether or not it matched; 20 a minute per IP |
+| `deletions` | GET | `?since=<ISO>`: `{ deleted: [{ id, groupId }], until, more }`, messages deleted in my groups since then (at most 31 days back, 500 a page). Ids only. How a phone that was offline finds out; `syncDeletions()` in the app. 30 a minute |
 | `communities` | GET, POST | POST: any leader role. Each group's `lastMessage.preview` is the first line of its text; a poll or a shared event (no text) reads "Poll: …" / "Event: …" (`contentPreview` in `@destiny/shared`, filled in by `overview()` in `lib/destinyOne/chat.server.ts` with one extra query, no SQL change) |
 | `communities/[id]` | GET | |
 | `communities/[id]/members` | POST, DELETE | DELETE without `memberId` = leave |
@@ -8312,7 +8314,12 @@ same database as the data rather than in a separate Synapse module.
      re-fetch quietly, others when next opened) on cold start, on returning after more than 30s
      in the background, and when the member channel re-joins after a socket drop. A re-fetched
      message page is **merged** by id; if it doesn't overlap the cached messages the old copy is
-     replaced, so a long absence can't leave a silent gap.
+     replaced, so a long absence can't leave a silent gap. The newest page can't show that an *older*
+     cached message was deleted, so catching up (and each launch) also runs `syncDeletions()`, which
+     applies `GET deletions` to every cached chat and remembers how far it got (`["deletionsSeen"]`,
+     saved with the cache). And once the chat list has come fresh from the server, `dropLeftChats()`
+     drops the saved messages, media and files of any chat that isn't in it (removed while offline);
+     a chat on screen at that moment is dropped as it closes.
   3. **The app's own writes** update the cache from the server's reply or optimistically (sends,
      reactions, leave group/community, mute, edit, new group). Nothing waits on a chat-list refresh.
   Rows prefetch on touch-down (`prefetchGroup`). Only the newest 60 messages per chat are saved to
@@ -8362,7 +8369,13 @@ same database as the data rather than in a separate Synapse module.
     current account stays active and untouched until the code checks out. Signing into an account
     already on the phone replaces its old slot (locally; a server sign-out would end both).
   - **Sign out** (Profile, after a confirmation) ends the active account everywhere (as before) and
-    switches to the next account on the phone, or shows Welcome if none. If the server can't be
+    switches to the next account on the phone, or shows Welcome if none. Notifications stop on every
+    phone too. If the server can't be told (offline, or the session was ended from another device),
+    the phone unregisters itself from notifications and keeps the token and member id
+    (`d1.push.releases.v1`) to send to `me/push-tokens/release` when next online
+    (`releasePush`/`flushPushReleases`, `src/lib/push.ts`). Files saved or shared from chats, picker
+    and recorder leftovers and any data export are deleted from the cache folder
+    (`src/lib/downloads.ts`), also when access is lost; a deleted message takes its own file with it. If the server can't be
     reached the phone still forgets the account (cache, drafts, saved session). Holding an account in
     the switcher signs that one out.
     A session revoked elsewhere is forgotten on its next use. Up to 5 accounts.
@@ -8404,6 +8417,12 @@ same database as the data rather than in a separate Synapse module.
   (camera, photo library, images picked as files, and the profile picture) with
   `expo-image-manipulator`, which drops EXIF metadata including GPS location; HEIC becomes JPEG, PNG
   stays PNG, and the longest side is capped at 2048 px. PDFs are sent as they are.
+- **So do videos.** `src/lib/cleanVideo.ts` runs `stripVideoMetadata` (`@destiny/shared`, pure,
+  unit-tested) on the picker's copy before upload: every `udta`/`meta`/`uuid` box, unknown top-level box
+  and timed-metadata track (where phones and action cameras put GPS) is renamed `free` and zeroed *in
+  place*, so nothing is re-encoded and the picture and sound are untouched. A file it can't make sense
+  of is refused ("Couldn't prepare that video"), never sent uncleaned. Videos sent by older app
+  versions aren't cleaned.
 - **Expired attachment links.** Signed links last an hour but cached chats last up to 30 days.
   `useConversation` reads each link's expiry from its token (`signedUrlNeedsRefresh` in
   `@destiny/shared`, unit-tested) and swaps in fresh links in one `api.attachmentUrls` request when the

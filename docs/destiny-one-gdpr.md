@@ -21,7 +21,7 @@ This document is the technical input for it.
 | Invites | `d1_invites` (email, name, adult flag, roles, communities) | Pre-approving people | Until accepted/revoked; review and prune periodically |
 | ChurchSuite ids (optional) | `d1_members.churchsuite_*_id` | Reference link only; ChurchSuite is not required | As above |
 | Sign-in email | Supabase Auth (`auth.users`) only | Sign-in. Not copied into Destiny One tables, never shown to other members | Until account deletion |
-| Messages, reactions, files | `d1_messages`, `d1_reactions`, `d1-chat-media` bucket. Photos are re-encoded on the phone before upload, which strips location (GPS) and other metadata | The service | Retention window (§4) |
+| Messages, reactions, files | `d1_messages`, `d1_reactions`, `d1-chat-media` bucket. Photos are re-encoded on the phone before upload (and videos have their hidden details blanked), which strips location (GPS) and other metadata | The service | Retention window (§4) |
 | Group membership history | `d1_group_members` (incl. `left_at`) | Safeguarding: who was present when | Until the group is deleted |
 | Consents | `d1_consents` | Evidence of what was accepted, when | While the account exists |
 | Push token | `d1_push_tokens` | Notifications | Until sign-out, uninstall or deletion |

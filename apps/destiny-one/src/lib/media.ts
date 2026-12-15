@@ -3,7 +3,8 @@
 // Attachment links are short-lived signed URLs to a private bucket, so
 // nothing is handed to another app as a link. The file is downloaded into the
 // app's cache folder first, then shared or saved from there. The cache folder
-// is the system's to clear, so these copies don't pile up.
+// is the system's to clear, so these copies don't pile up; lib/downloads.ts
+// also removes them when the message is deleted and on sign-out.
 //
 // "Save to Photos" asks for add-only access on iOS (it never sees the
 // library). Android shares to the system sheet instead, where Google Photos
@@ -14,6 +15,7 @@ import { Platform, Share } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
+import { downloadName } from "@/lib/downloads";
 import type { LocalMessage } from "@/lib/queries";
 import { mediaKind, onWifi } from "@/state/dataSettings";
 import { networkUsage } from "@/state/networkUsage";
@@ -48,7 +50,7 @@ const EXTENSION: Record<string, string> = {
 
 /** A local copy of an attachment, named by its id so a second share reuses it. */
 export async function downloadAttachment(url: string, attachmentId: string, mimeType: string): Promise<File> {
-  const file = new File(Paths.cache, `d1-${attachmentId}.${EXTENSION[mimeType] ?? "bin"}`);
+  const file = new File(Paths.cache, downloadName(attachmentId, EXTENSION[mimeType] ?? "bin"));
   if (file.exists && file.size > 0) return file;
   const downloaded = await File.downloadFileAsync(url, file, { idempotent: true });
   networkUsage.record("received", mediaKind(mimeType), downloaded.size, onWifi());

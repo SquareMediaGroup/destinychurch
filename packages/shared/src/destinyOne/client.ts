@@ -8,6 +8,7 @@ import type {
   D1AppConfig,
   D1CommunitySummary,
   D1Consent,
+  D1Deletions,
   D1DirectoryEntry,
   D1Envelope,
   D1AccessRequest,
@@ -181,7 +182,13 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     deleteAccount: () => call<{ deleted: true }>("DELETE", "/me", { confirm: "DELETE" }),
     registerPushToken: (token: string, platform: "ios" | "android") =>
       call<{ ok: true }>("POST", "/me/push-tokens", { token, platform }),
-    unregisterPushToken: (token: string) => call<{ ok: true }>("DELETE", "/me/push-tokens", { token }),
+    /** Stop notifications: one device's token, or (`everywhere`) every device this account has. */
+    unregisterPushToken: (input: { token?: string; everywhere?: boolean }) => call<{ ok: true }>("DELETE", "/me/push-tokens", input),
+    /** The same for one device with no session left (it signed out offline). Sent without a token. */
+    releasePushToken: (token: string, memberId: string) =>
+      call<{ ok: true }>("POST", "/me/push-tokens/release", { token, memberId }, { anonymous: true }),
+    /** Messages deleted in my groups since a time, for a phone that was offline when it happened. */
+    deletions: (since?: string) => call<D1Deletions>("GET", `/deletions${q({ since })}`),
     /** Upload/replace my profile picture. `file` is a multipart form part (React Native's `{ uri, name, type }` shape works). */
     uploadAvatar: (file: Blob) => callForm<D1Me>("POST", "/me/avatar", file),
     removeAvatar: () => call<D1Me>("DELETE", "/me/avatar"),

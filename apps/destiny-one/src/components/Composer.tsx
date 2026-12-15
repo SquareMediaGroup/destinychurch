@@ -18,6 +18,7 @@ import { VoiceRecorder, type VoiceRecorderHandle } from "@/components/VoiceNote"
 import { Avatar } from "@/components/ui";
 import type { Account } from "@/lib/accounts";
 import { cleanImage } from "@/lib/cleanImage";
+import { cleanVideo } from "@/lib/cleanVideo";
 import { haptic } from "@/lib/haptics";
 import { dataSettings } from "@/state/dataSettings";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -214,6 +215,13 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
       onError(
         `That video is ${mb(a.fileSize)} after shrinking. Videos can be up to ${mb(limit)}${quality === "hd" ? "" : " on Standard quality (choose HD in Storage and data for up to 150 MB)"}. Trim it in Photos first.`,
       );
+      return;
+    }
+    // Out come the hidden details (above all, the GPS location).
+    try {
+      await cleanVideo(a.uri);
+    } catch {
+      onError("Couldn't prepare that video. Try another one.");
       return;
     }
     const mimeType = (VIDEO_MIME_TYPES as readonly string[]).includes(a.mimeType ?? "") ? a.mimeType! : "video/mp4";

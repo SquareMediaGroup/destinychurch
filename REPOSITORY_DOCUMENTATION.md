@@ -281,6 +281,7 @@ destinychurch/
 │   ├── hrEmail.ts                 # HR notification emails (leave request/decision, review digest) via Resend
 │   ├── staffPortalAuth.ts         # /portal + /api/portal auth boundary (linked hr_staff row, not admin_roles)
 │   ├── twoFactor.ts / twoFactor.server.ts / backupCodes.ts  # Admin two-factor sign-in: aal2 check (middleware), backup codes, resets
+│   ├── adminEmailChange.ts / adminEmailChange.server.ts # An admin changing their own sign-in email: rules (unit-tested) and the real calls
 │   ├── portalStatus.ts            # PORTAL_OPEN switch — the portal is closed, "Coming Summer 2027"; lists every place that reads it
 │   ├── designTickets.ts           # Design queue vocabulary + the canTransition state machine (client-safe)
 │   ├── designTickets.server.ts    # applyTransition (the only writer of status), requester identity, requesterView
@@ -3438,6 +3439,14 @@ a warning at two or fewer) and "Make new backup codes", which confirms first,
 cancels the old codes and shows the new 8 once (copy / download). Calls
 `/api/admin/me/two-factor`.
 
+#### `components/admin/EmailSettings.tsx`
+The "Sign-in email" card on `/admin/profile`, for every admin. Step 1: the new
+address plus a code from the authenticator app; step 2: the code emailed to the
+new address. Says plainly that it's one account everywhere (Destiny One, D1
+Admin, staff portal). Afterwards calls `refreshAdminSession()`
+(`lib/useAdminSession.ts`), so the page header shows the new address without a
+reload. Calls `/api/admin/me/email` and `/api/admin/me/email/confirm`.
+
 ### Page-Specific Components
 
 #### Destiny One admin (`components/admin/destinyOne/PeoplePicker.tsx`)
@@ -4556,6 +4565,20 @@ drifting copy of the RBAC table.
 // HR is deliberately not searched. See "Admin navigation, search and keyboard
 // shortcuts".
 ```
+
+#### `POST /api/admin/me/email` and `POST /api/admin/me/email/confirm`
+```typescript
+// POST /api/admin/me/email          { email, authenticatorCode } → { ticket }
+//   Checks a fresh code from the caller's authenticator app, then emails a
+//   6-digit code to the new address. Nothing changes yet.
+// POST /api/admin/me/email/confirm  { ticket, code } → { email }
+//   Checks the emailed code, changes the sign-in email, updates the copies,
+//   writes the audit log and emails a notice to the old address.
+//
+// AUTHORIZATION: OPEN_PATHS (any admin, own account only). Both start from
+// signedInAdmin() and re-check aal2; the account is never read from the body.
+```
+See [Changing your own sign-in email](#admin-own-email-change).
 
 #### `GET /api/admin/me`
 ```typescript
@@ -7226,6 +7249,32 @@ Supabase has built-in recovery codes behind an experimental client flag
 (`auth.mfa.recoveryCodes`); this uses its own table instead so it doesn't depend
 on a feature that can change. Worth revisiting once that is stable.
 
+<a id="admin-own-email-change"></a>
+**Changing your own sign-in email (admins).** On `/admin/profile`, without a
+Super Admin. Rules in `lib/adminEmailChange.ts` (effects injected, tested in
+`tests/unit/admin-email-change.spec.ts`), real calls in
+`lib/adminEmailChange.server.ts`:
+
+- *It's really them:* a fresh authenticator code, not the password. Every admin
+  session is already `aal2`, so everyone has an app, and the risk left is an
+  unlocked computer, where the browser may fill the password in.
+- *The new address is theirs:* a 6-digit code emailed there, with a sealed
+  15-minute ticket (Destiny One's `emailChange.ts`). The ticket is bound to the
+  account and its current email, so Destiny One's own tickets don't work here
+  and any email change kills outstanding ones. "Already has an account" is only
+  said after the right code.
+- *Guessing:* 5 tries a minute, counted in the database (`d1_rate_limit`), and
+  wrong codes count towards the backup-code lockout (`admin_mfa_lockouts`: five
+  in 15 minutes locks both for 15).
+- *Copies kept in step:* `admin_roles.email` (Users page; safeguarding, outage,
+  design and audit emails), `hr_staff.email` on the linked record only if it was
+  the same address, and `design_tickets.assignee_email`. If `admin_roles` can't
+  be updated the login is put back. Audit and design history keep the old
+  address. Roles, two-factor, HR and reviewer links key on the auth user id, so
+  they need nothing.
+- *Not covered:* `AUDIT_REPORT_EMAIL` and `EMERGENCY_LOGIN_EMAIL` are environment
+  variables and don't follow the change.
+
 The project must have **App Authenticator (TOTP)** enabled under Supabase
 Authentication → Multi-Factor (it is on by default for hosted projects).
 
@@ -7245,7 +7294,8 @@ always passes and isn't repeated per rule; anything under `/admin` or
 
 **`OPEN_PATHS`** — reachable by any authenticated admin regardless of role:
 `/admin` (the dashboard), `/api/admin/logout`, `/api/admin/me`,
-`/api/admin/me/roles`, `/api/admin/me/two-factor` (the caller's own backup codes)
+`/api/admin/me/roles`, `/api/admin/me/two-factor` (the caller's own backup codes),
+`/api/admin/me/email` and `/api/admin/me/email/confirm` (the caller's own sign-in email)
 and `/api/admin/search`.
 
 The first four are trivially safe: a signed-in admin's own identity and roles

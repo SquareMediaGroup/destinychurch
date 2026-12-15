@@ -34,7 +34,7 @@ import { createServiceClient } from "@/utils/supabase/service";
  * every deploy has. seal() derives its own key from either, so this never
  * uses the Supabase key as-is.
  */
-function secret(): string {
+export function emailChangeSecret(): string {
   const value = process.env.DESTINY_ONE_SECRET || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!value) throw new OneError("unavailable", "Changing your email isn't available right now.");
   return value;
@@ -45,7 +45,7 @@ export async function startEmailChange(user: AuthUser, email: string): Promise<s
   if (email === user.email) throw new OneError("invalid", "That's already your email.");
 
   const code = newEmailCode();
-  const ticket = issueTicket(user.id, email, code, secret());
+  const ticket = issueTicket(user.id, email, code, emailChangeSecret());
   await sendEmailCard({
     to: email,
     subject: "Your Destiny One email change code",
@@ -61,7 +61,7 @@ export async function startEmailChange(user: AuthUser, email: string): Promise<s
 
 /** Checks the code and changes the sign-in email. Returns the new address. */
 export async function confirmEmailChange(user: AuthUser, ticket: string, code: string): Promise<string> {
-  const check = checkTicket(ticket, user.id, code, secret());
+  const check = checkTicket(ticket, user.id, code, emailChangeSecret());
   if (!check.ok) {
     throw new OneError(
       "invalid",

@@ -196,6 +196,9 @@ const OPEN_PATHS = [
   // Every admin's own two-factor status and "new backup codes" — only ever
   // the caller's own, keyed off their session (app/api/admin/me/two-factor).
   /^\/api\/admin\/me\/two-factor$/,
+  // Every admin changing their own sign-in email — only ever the caller's own,
+  // keyed off their session (app/api/admin/me/email).
+  /^\/api\/admin\/me\/email(\/confirm)?$/,
   /^\/api\/admin\/search$/,
   // The dashboard's summary numbers — the route only queries the sections the
   // caller's roles cover, same as search.

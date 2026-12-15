@@ -24,3 +24,9 @@ export function isReadByAll(m: { id: number; mine: boolean }, mark: D1ReadMark |
 export function laterMark(a: D1ReadMark | null | undefined, b: D1ReadMark): D1ReadMark {
   return a && a.to > b.to ? a : b;
 }
+
+/** In my own chat with DestinyAI: it has no read marker, but it has read everything up to its latest answer. */
+export function answeredMark(messages: { id: number; mine: boolean }[]): D1ReadMark | null {
+  const answer = messages.findLast((m) => !m.mine && m.id > 0);
+  return answer ? { from: 1, to: answer.id } : null;
+}

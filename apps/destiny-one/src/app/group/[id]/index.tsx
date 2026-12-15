@@ -28,7 +28,7 @@ import { api } from "@/lib/api";
 import { downloadAttachment, isPhoto, shareFile } from "@/lib/media";
 import { haptic } from "@/lib/haptics";
 import { hideSender, setOpenGroup } from "@/lib/queries";
-import { isReadByAll } from "@/lib/sendStatus";
+import { answeredMark, isReadByAll } from "@/lib/sendStatus";
 import { uploadAttachment } from "@/lib/upload";
 import { useConversation, type LocalMessage } from "@/lib/useConversation";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
@@ -112,6 +112,7 @@ function GroupChatScreen() {
   // Everyone in the group, for drawing "@Name"; everyone but me, for the composer's suggestions.
   // DestinyAI is always among them: in a group, "@DestinyAI" asks it something.
   const isAssistant = (group?.kind ?? summary?.group.kind) === "assistant";
+  const answered = useMemo(() => (isAssistant ? answeredMark(messages ?? []) : null), [isAssistant, messages]);
   const people = useMemo(
     () => [DESTINY_AI, ...(group?.members ?? []).filter((m) => m.id !== DESTINY_AI.id).map((m) => ({ id: m.id, displayName: m.displayName }))],
     [group],
@@ -459,7 +460,7 @@ function GroupChatScreen() {
                 senderIsGroupAdmin={!!item.m.sender && admins.has(item.m.sender.id)}
                 roomy={isAssistant}
                 arriving={arriving(item.m)}
-                read={isReadByAll(item.m, readMark, me?.readReceipts !== false)}
+                read={isReadByAll(item.m, isAssistant ? answered : readMark, isAssistant || me?.readReceipts !== false)}
                 people={people}
                 meId={me?.id}
                 actions={rowActions}

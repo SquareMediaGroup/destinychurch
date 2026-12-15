@@ -10,6 +10,7 @@ import { Icon } from "@/components/Icon";
 import { EmptyState, ErrorState, Field, FloatingBack, LargeTitle, SkeletonRows } from "@/components/ui";
 import { eventActions } from "@/lib/events";
 import { useEvents } from "@/lib/queries";
+import { useSettleList } from "@/lib/useSettleList";
 import { errorMessage } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
@@ -18,6 +19,7 @@ export default function Events() {
   const insets = useSafeAreaInsets();
   const { data: events, error, refetch, isRefetching } = useEvents();
   const [query, setQuery] = useState("");
+  const settle = useSettleList<NonNullable<typeof events>[number]>(isRefetching);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -29,6 +31,7 @@ export default function Events() {
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <FlatList
+        {...settle}
         data={filtered ?? []}
         keyExtractor={(e) => e.seriesKey}
         contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }}

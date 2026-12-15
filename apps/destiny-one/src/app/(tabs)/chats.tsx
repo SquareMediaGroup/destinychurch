@@ -21,6 +21,7 @@ import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { keys, prefetchGroup, toggleChatArchive, updateGroupSummary } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
+import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
 import { useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -101,6 +102,7 @@ function Chats() {
   const { communities, communitiesError, refreshCommunities, isLeader, assistant, outage } = useSession();
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
+  const settle = useSettleList<(typeof cards)[number]>(refreshing);
 
   // A community with nothing left after filtering shows no card.
   const cards = useMemo(
@@ -206,6 +208,7 @@ function Chats() {
 
   return (
     <FlatList
+      {...settle}
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ paddingBottom: bottomPad, paddingLeft: insets.left, paddingRight: insets.right }}
       data={cards}

@@ -1,19 +1,21 @@
 // Group info → Photos and files. Everything shared in this chat that you can
 // see (since you joined, not deleted, not from anyone you've blocked), newest
-// first. Photos as a square grid that opens the viewer; files as a list that
-// opens them. Scrolling to the end loads older ones.
+// first. Photos as a square grid that opens the viewer; files as a list: voice
+// messages play in place, videos open in the player, the rest open in the
+// browser. Scrolling to the end loads older ones.
 
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
+import { Segmented } from "@/components/Segmented";
+import { VoiceNote } from "@/components/VoiceNote";
 import { EmptyState, ErrorState, FloatingBack, LargeTitle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dayLabel, fileMeta } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
-import { isPhoto } from "@/lib/media";
+import { isPhoto, isVideo } from "@/lib/media";
 import { keys, useGroupMedia, type LocalMessage, type MessagesData } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { refreshAttachmentUrls } from "@/lib/useConversation";
@@ -67,6 +69,11 @@ export default function GroupMedia() {
 
   async function openFile(m: LocalMessage) {
     if (!m.attachment) return;
+    if (isVideo(m)) {
+      if (m.attachment.expired) Alert.alert("That video has expired.");
+      else router.push({ pathname: "/video", params: { groupId: id, messageId: String(m.id) } });
+      return;
+    }
     // Links in the cache may have expired: always ask for a fresh one before opening.
     const fresh = (await refreshAttachmentUrls(id, [{ ...m, attachment: { ...m.attachment, url: null } }])).get(m.attachment.id);
     const url = fresh ?? m.attachment.url;
@@ -82,25 +89,12 @@ export default function GroupMedia() {
   const header = (
     <View style={{ paddingTop: insets.top + 56, paddingBottom: 14, gap: 14 }}>
       <LargeTitle style={{ paddingHorizontal: 4 }}>Photos and files</LargeTitle>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 2, borderRadius: 10, backgroundColor: t.fill }}>
-        {(["photos", "files"] as Tab[]).map((k) => {
-          const on = tab === k;
-          return (
-            <Pressable
-              key={k}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                haptic.selection();
-                setTab(k);
-              }}
-              style={{ flex: 1, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: on ? t.card : "transparent" }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: on ? "600" : "400", color: t.text }}>{k === "photos" ? `Photos${photos.length ? ` (${photos.length})` : ""}` : `Files${files.length ? ` (${files.length})` : ""}`}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Segmented
+        accessibilityLabel="Show"
+        options={[`Photos${photos.length ? ` (${photos.length})` : ""}`, `Files${files.length ? ` (${files.length})` : ""}`]}
+        index={tab === "photos" ? 0 : 1}
+        onChange={(i) => setTab(i === 0 ? "photos" : "files")}
+      />
     </View>
   );
 
@@ -154,30 +148,61 @@ export default function GroupMedia() {
           ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           onEndReached={() => void loadOlder()}
           onEndReachedThreshold={0.5}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => void openFile(item)}
-              accessibilityRole="button"
-              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 16, backgroundColor: pressed ? t.fill : t.card })}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
-                <Icon name="doc" size={19} color="#FFFFFF" strokeWidth={1.9} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>
-                  {item.attachment?.mimeType === "application/pdf" ? "PDF document" : "File"}
-                </Text>
-                <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>
-                  {[item.mine ? "You" : item.sender?.displayName ?? "Former member", dayLabel(item.createdAt), fileMeta(item.attachment!.mimeType, item.attachment!.sizeBytes)].join(" · ")}
-                </Text>
-              </View>
-              <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
-            </Pressable>
-          )}
+          renderItem={({ item }) => <FileRow item={item} onOpen={() => void openFile(item)} />}
         />
       )}
       <FloatingBack background={t.grouped} />
     </View>
+  );
+}
+
+/** A row in Files. A voice message plays here, as it does in the chat; anything else opens on tap. */
+function FileRow({ item, onOpen }: { item: LocalMessage; onOpen: () => void }) {
+  const t = useTheme();
+  const a = item.attachment;
+  if (!a) return null;
+  const from = [item.mine ? "You" : item.sender?.displayName ?? "Former member", dayLabel(item.createdAt)];
+
+  if (a.mimeType.startsWith("audio/")) {
+    return (
+      <View style={{ gap: 8, padding: 12, borderRadius: 16, backgroundColor: t.card }}>
+        <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>
+          {[...from, fileMeta(a.mimeType, a.sizeBytes)].join(" · ")}
+        </Text>
+        <VoiceNote
+          url={a.url}
+          durationMs={a.durationMs ?? null}
+          color={t.text}
+          track={t.fill2}
+          fill={t.fill2}
+          attachment={a}
+          mine={item.mine}
+          freshUrl={async () => (await refreshAttachmentUrls(item.groupId, [item])).get(a.id) ?? null}
+        />
+      </View>
+    );
+  }
+
+  const video = a.mimeType.startsWith("video/");
+  return (
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 16, backgroundColor: pressed ? t.fill : t.card })}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={video ? "play" : "doc"} size={19} color="#FFFFFF" strokeWidth={1.9} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>
+          {a.mimeType === "application/pdf" ? "PDF document" : video ? "Video" : "File"}
+        </Text>
+        <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>
+          {[...from, fileMeta(a.mimeType, a.sizeBytes)].join(" · ")}
+        </Text>
+      </View>
+      <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
+    </Pressable>
   );
 }
 

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { CLOCK_AFTER_MS, clockDelay, isReadByAll, laterMark } from "../../apps/destiny-one/src/lib/sendStatus";
+import { CLOCK_AFTER_MS, answeredMark, clockDelay, isReadByAll, laterMark } from "../../apps/destiny-one/src/lib/sendStatus";
 
 test.describe("the clock on a slow message", () => {
   const at = (ms: number) => new Date(ms).toISOString();
@@ -31,5 +31,10 @@ test.describe("orange ticks", () => {
     expect(laterMark({ from: 1, to: 20 }, { from: 1, to: 12 }).to).toBe(20);
     expect(laterMark({ from: 1, to: 12 }, { from: 1, to: 20 }).to).toBe(20);
     expect(laterMark(null, mark)).toEqual(mark);
+  });
+  test("DestinyAI has read what it has answered, and nothing after", () => {
+    const chat = [{ id: 3, mine: true }, { id: 4, mine: false }, { id: 6, mine: true }, { id: -1, mine: true }];
+    expect(answeredMark(chat)).toEqual({ from: 1, to: 4 });
+    expect(answeredMark([{ id: 3, mine: true }])).toBeNull();
   });
 });

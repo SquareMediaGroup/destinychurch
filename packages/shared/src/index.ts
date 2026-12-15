@@ -25,5 +25,6 @@ export * from "./destinyOne/accountRules";
 export * from "./destinyOne/outage";
 export * from "./destinyOne/client";
 export * from "./destinyOne/signedUrls";
+export * from "./destinyOne/videoMetadata";
 export * from "./destinyOne/adminTypes";
 export * from "./destinyOne/adminClient";

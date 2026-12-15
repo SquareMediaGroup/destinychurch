@@ -67,7 +67,11 @@ export const pushTokenSchema = z.object({
   platform: z.enum(["ios", "android"]),
 });
 
-export const pushTokenDeleteSchema = z.object({ token: z.string().trim().min(10).max(300) });
+export const pushTokenDeleteSchema = z
+  .object({ token: z.string().trim().min(10).max(300).optional(), everywhere: z.boolean().optional() })
+  .refine((v) => Boolean(v.token) || v.everywhere === true, "Say which token to remove.");
+
+export const pushTokenReleaseSchema = z.object({ token: z.string().trim().min(10).max(300), memberId: uuid });
 
 export const createCommunitySchema = z.object({
   name,

@@ -22,6 +22,7 @@ import * as LocalAuthentication from "expo-local-authentication";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDestinyOneClient, needsOwnerCheck, nextSlot, switchedNoticeText, type AccountKind } from "@destiny/shared";
 import { config } from "@/lib/config";
+import { forgetAllDownloads } from "@/lib/downloads";
 import { makeClient } from "@/lib/supabase";
 import { secureStorage } from "@/lib/secureStorage";
 
@@ -282,7 +283,12 @@ export async function activate(slot: string, { announce = false }: { announce?: 
  */
 export async function removeAccount(slot: string, { signOut }: { signOut: boolean }): Promise<void> {
   const account = saved.accounts.find((a) => a.slot === slot);
-  if (signOut) await clientFor(slot).auth.signOut().catch(() => undefined);
+  if (signOut) {
+    // It's signed out on every phone, so none of them may go on getting its notifications.
+    await apiFor(slot).unregisterPushToken({ everywhere: true }).catch(() => undefined);
+    await clientFor(slot).auth.signOut().catch(() => undefined);
+    forgetAllDownloads();
+  }
   // The active slot keeps its client (the session listener is attached to
   // it) and simply stands empty until the next sign-in.
   if (slot === saved.active) await clearSavedSession(slot);

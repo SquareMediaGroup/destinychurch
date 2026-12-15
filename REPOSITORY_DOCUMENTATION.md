@@ -2205,6 +2205,7 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_reactions`, `d1_attachments` | Reactions; files in the private `d1-chat-media` bucket (images/PDF, 20 MB) |
 | `d1_reports`, `d1_safeguarding_events` | The safeguarding queue |
 | `d1_push_tokens` | Expo push tokens |
+| `d1_sent_keys` | The app's own id for each message it sent (`member_id`, `client_id` → `message_id`), so "Try again" after a lost reply can't post twice. Written by `d1_post_message_once`, which wraps `d1_post_message` (migration `20261215_01_destiny_one_send_once.sql`). Service role only; rows go with their message |
 | `d1_blocks` | Who has blocked whom (part 6). Hides the blocked person's messages and notifications for the blocker only |
 
 **There is no phone column anywhere, by rule** (the safeguarding policy forbids phone numbers), and
@@ -4980,7 +4981,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `members/[id]/block` | POST, DELETE | Block / unblock someone; returns `D1Me`. Hides their messages and notifications for me only; logged for safeguarding |
 | `me/consents` | POST | Current versions only (`REQUIRED_CONSENTS`) |
 | `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent |
-| `me/push-tokens` | POST, DELETE | Expo tokens. DELETE `{ token?, everywhere? }`: sign-out ends every session, so the app sends `everywhere: true` and all of that member's tokens go. Works for suspended members too |
+| `me/push-tokens` | POST, DELETE | Expo tokens. DELETE `{ token?, everywhere? }`: signing out removes this phone's `token`; "Sign out on all devices" sends `everywhere: true` and all of that member's tokens go. Works for suspended members too |
 | `me/push-tokens/release` | POST | No sign-in: `{ token, memberId }`. For a phone that signed out offline or was signed out from elsewhere and has no session left. Knowing the push token is the proof, and all it can do is stop that device's notifications for that member. Same answer whether or not it matched; 20 a minute per IP |
 | `deletions` | GET | `?since=<ISO>`: `{ deleted: [{ id, groupId }], until, more }`, messages deleted in my groups since then (at most 31 days back, 500 a page). Ids only. How a phone that was offline finds out; `syncDeletions()` in the app. 30 a minute |
 | `communities` | GET, POST | POST: any leader role. Each group's `lastMessage.preview` is the first line of its text; a poll or a shared event (no text) reads "Poll: …" / "Event: …" (`contentPreview` in `@destiny/shared`, filled in by `overview()` in `lib/destinyOne/chat.server.ts` with one extra query, no SQL change) |
@@ -4990,7 +4991,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `groups/[id]` | GET, PATCH | PATCH: rename/describe/archive (managers). A rename or new description sends `group_updated` on `d1-group:<id>` (`announceGroupUpdated`), so every member's chat list updates straight away |
 | `groups/[id]/members` | POST, DELETE | Leaving never blocked |
 | `groups/[id]/icon` | POST, DELETE | Group icon (multipart `file`, 5 MB). Any current member can change it, not just admins; not for Announcements or paused groups. Stored in `d1-avatars` as `d1_groups.icon_path`; `iconUrl` on group summaries is a signed link. Sends `group_updated` like a rename. The app asks people to avoid the church logo |
-| `groups/[id]/messages` | GET, POST | Only messages since you joined; POST takes `body`, an attachment, a `poll` draft, or an `event` ref (the event is re-fetched and snapshotted server-side) and pushes a notification via `after()` (group name, "Sender: first line", or "Poll: …" / "Event: …"). A message in the DestinyAI chat, or with "@DestinyAI" in it, is then answered by DestinyAI (part 18) |
+| `groups/[id]/messages` | GET, POST | Only messages since you joined; POST takes an optional `clientId` (a UUID the app makes per message and repeats on a retry: the first message comes back with a 200 and nothing is announced again; until migration `20261215_01` is applied it just posts), `body`, an attachment, a `poll` draft, or an `event` ref (the event is re-fetched and snapshotted server-side) and pushes a notification via `after()` (group name, "Sender: first line", or "Poll: …" / "Event: …"). A message in the DestinyAI chat, or with "@DestinyAI" in it, is then answered by DestinyAI (part 18) |
 | `messages/[id]/vote` | POST | `{ optionIds }` — your full vote set on a poll (empty clears it). 60 a minute |
 | `messages/[id]` | PATCH | `{ body }` — edit my own message's text (15 minutes, 10 times; `d1_edit_message`). Sealed with new search terms; `message_edited` goes to the group over the REST broadcast (it carries text). 20 a minute, no push |
 | `messages/[id]/pin` | POST, DELETE | Pin or unpin (group managers; at most 3, a fourth unpins the oldest). 30 a minute |
@@ -8265,6 +8266,13 @@ same database as the data rather than in a separate Synapse module.
   someone I've blocked). Each event shows that person for 6 seconds; their message arriving clears them.
   The chat header's subtitle swaps the member count for "Leah is typing…" / "Leah and Sam are typing…" /
   "3 people are typing…". `typingPing` throttles the API call to once every 4 seconds per group.
+- **Bad connections.** Every API call gives up after 30 s (`timeoutMs` in `createDestinyOneClient`; forward
+  and data export get 2 minutes) and fails as `network`, so a message turns to "not sent" instead of
+  sitting on "sending". A retry reuses the message's `clientId`, so it can't post twice
+  (`useConversation`, `send-event`, `share`). `share.tsx` also remembers how far each chat got and
+  carries on from there.
+- **Photo zoom on Android** is our own pinch and drag (`PinchPhoto` in `viewer.tsx`, sums in
+  `src/lib/zoom.ts`, unit-tested): Android's scroll view can't zoom. iPhone uses the native one.
 - **Photo viewer** (`viewer.tsx`, a transparent full-screen modal): tapping a photo in a chat opens it
   on black. Pinch or double-tap to zoom (the native scroll view's zoom), swipe sideways through every
   photo the chat has cached, swipe down to close, tap to hide the bars. Save to Photos asks for add-only
@@ -8368,9 +8376,10 @@ same database as the data rather than in a separate Synapse module.
   - **Add account** signs into a pending slot through `signInClient()` / `signInApi`, so the
     current account stays active and untouched until the code checks out. Signing into an account
     already on the phone replaces its old slot (locally; a server sign-out would end both).
-  - **Sign out** (Profile, after a confirmation) ends the active account everywhere (as before) and
-    switches to the next account on the phone, or shows Welcome if none. Notifications stop on every
-    phone too. If the server can't be told (offline, or the session was ended from another device),
+  - **Sign out** (Profile) asks: "Sign out" ends this phone's session only, "Sign out on all devices"
+    ends every session the account has (and its notifications on every phone). Deleting the account
+    always does the latter. Either way the app switches to the next account on the phone, or shows
+    Welcome if none. If the server can't be told (offline, or the session was ended from another device),
     the phone unregisters itself from notifications and keeps the token and member id
     (`d1.push.releases.v1`) to send to `me/push-tokens/release` when next online
     (`releasePush`/`flushPushReleases`, `src/lib/push.ts`). Files saved or shared from chats, picker

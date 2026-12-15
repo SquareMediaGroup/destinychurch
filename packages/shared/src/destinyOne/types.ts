@@ -349,8 +349,20 @@ export interface D1ReadReceipts {
   hidden: number;
 }
 
+/**
+ * How far everyone has read my messages in one group: each of mine from `from`
+ * to `to` (message ids) has been read by everyone who was there and shares
+ * read receipts. Never says who.
+ */
+export interface D1ReadMark {
+  from: number;
+  to: number;
+}
+
 export interface D1MessagePage {
   messages: D1Message[];
+  /** Null: nothing read by everyone yet, or my read receipts are off. Not sent with older pages or media. */
+  readMark?: D1ReadMark | null;
   /** Pass as `before` to load older messages. Null when there are no more. */
   nextBefore: number | null;
 }
@@ -406,6 +418,8 @@ export type D1RealtimeEvent =
   | { event: "assistant_status"; payload: { groupId: string; label: string | null } }
   /** DestinyAI's answer so far (the whole text, not a fragment). Live only; the finished message replaces it. */
   | { event: "assistant_delta"; payload: { groupId: string; text: string } }
+  /** Everyone has now read my messages up to here. Only on my own `d1-member:<id>` topic. */
+  | { event: "read_mark"; payload: { groupId: string } & D1ReadMark }
   /** Something was pinned or unpinned: re-fetch the group (it carries the pins). */
   | { event: "pins_changed"; payload: { groupId: string } }
   | { event: "group_state"; payload: { groupId: string; state: D1GroupState; reason: string | null } }

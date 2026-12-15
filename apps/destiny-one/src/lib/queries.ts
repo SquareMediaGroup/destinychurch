@@ -17,11 +17,12 @@
 // the background, only if something on screen is using it.
 
 import { useQuery } from "@tanstack/react-query";
-import { DESTINY_AI_ID, contentPreview, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1RealtimeEvent } from "@destiny/shared";
+import { DESTINY_AI_ID, contentPreview, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1MessagePage, type D1ReadMark, type D1RealtimeEvent } from "@destiny/shared";
 import { activeSlot } from "@/lib/accounts";
 import { api } from "@/lib/api";
 import { forgetDownloads } from "@/lib/downloads";
 import { queryClient } from "@/lib/queryClient";
+import { laterMark } from "@/lib/sendStatus";
 import { clearAssistantStream, setAssistantStatus, setAssistantText } from "@/state/assistantStream";
 import { typing } from "@/state/typing";
 
@@ -29,6 +30,8 @@ export type LocalMessage = D1Message & { status?: "sending" | "failed"; localAtt
 export interface MessagesData {
   messages: LocalMessage[];
   nextBefore: number | null;
+  /** How far everyone has read my messages (orange ticks). */
+  readMark?: D1ReadMark | null;
 }
 
 export const keys = {
@@ -72,14 +75,15 @@ export function upsert(list: LocalMessage[], msg: LocalMessage): LocalMessage[] 
  * back to anything cached (lots happened while we were away), the old copy
  * is dropped rather than leaving a silent gap in the conversation.
  */
-function mergeLatest(prev: MessagesData | undefined, page: { messages: D1Message[]; nextBefore: number | null }): MessagesData {
+function mergeLatest(prev: MessagesData | undefined, page: D1MessagePage): MessagesData {
+  const readMark = page.readMark ? laterMark(prev?.readMark, page.readMark) : page.readMark;
   const local = (prev?.messages ?? []).filter((m) => m.id < 0);
   const cached = (prev?.messages ?? []).filter((m) => m.id > 0);
   const overlaps = page.nextBefore === null || page.messages.some((m) => cached.some((c) => c.id === m.id));
-  if (!prev || !overlaps) return { messages: [...page.messages, ...local], nextBefore: page.nextBefore };
+  if (!prev || !overlaps) return { messages: [...page.messages, ...local], nextBefore: page.nextBefore, readMark };
   let messages = prev.messages;
   for (const m of page.messages) messages = upsert(messages, m);
-  return { messages, nextBefore: prev.nextBefore };
+  return { messages, nextBefore: prev.nextBefore, readMark };
 }
 
 export async function fetchLatestMessages(groupId: string): Promise<MessagesData> {
@@ -295,6 +299,11 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
     case "link_preview": {
       const { id, groupId, preview } = e.payload;
       updateMessages(groupId, (list) => list.map((m) => (m.id === id ? { ...m, linkPreview: preview } : m)));
+      return;
+    }
+    case "read_mark": {
+      const { groupId, from, to } = e.payload;
+      queryClient.setQueryData<MessagesData>(keys.messages(groupId), (old) => (old ? { ...old, readMark: laterMark(old.readMark, { from, to }) } : old));
       return;
     }
     case "assistant_status":

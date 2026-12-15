@@ -32,6 +32,7 @@ import {
   type D1MessageContent,
   type D1MessagePage,
   type D1MembershipRole,
+  type D1ReadMark,
 } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { OneError, fromDbError } from "@/lib/destinyOne/http";
@@ -313,6 +314,11 @@ export async function broadcastMessageEdited(message: D1Message): Promise<void> 
  * Use this for anything that carries message text. Best-effort.
  */
 export async function broadcastToGroup(groupId: string, event: string, payload: Record<string, unknown>): Promise<void> {
+  await broadcast(event, [{ topic: `d1-group:${groupId}`, payload }]);
+}
+
+/** The REST broadcast itself: one event, to one or more private topics in a single request. */
+async function broadcast(event: string, to: { topic: string; payload: Record<string, unknown> }[]): Promise<void> {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return;
@@ -320,12 +326,67 @@ export async function broadcastToGroup(groupId: string, event: string, payload: 
     const res = await fetch(`${url}/realtime/v1/api/broadcast`, {
       method: "POST",
       headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: [{ topic: `d1-group:${groupId}`, event, payload, private: true }] }),
+      body: JSON.stringify({ messages: to.map((m) => ({ ...m, event, private: true })) }),
     });
     if (!res.ok) console.error(`⚠️ Destiny One ${event} broadcast failed: ${res.status} ${await res.text()}`);
   } catch (err) {
     console.error(`⚠️ Destiny One ${event} broadcast failed:`, (err as Error).message);
   }
+}
+
+// ── Read ticks (d1_read_mark and friends, 20261215_02) ──────────────────────
+
+interface ReadNewsRow {
+  member_id: string;
+  read_from: number;
+  read_to: number;
+}
+
+/** PostgREST's "no such function": the migration isn't applied yet. */
+const MISSING_FUNCTION = "PGRST202";
+
+/** How far everyone has read my messages here. Best-effort: without it, ticks just stay grey. */
+async function readMark(memberId: string, groupId: string): Promise<D1ReadMark | null> {
+  const { data, error } = await createServiceClient().rpc("d1_read_mark", { p_actor: memberId, p_group: groupId });
+  if (error) {
+    if (error.code !== MISSING_FUNCTION) console.error("⚠️ Destiny One read mark failed:", error.message);
+    return null;
+  }
+  const [row] = (data ?? []) as Omit<ReadNewsRow, "member_id">[];
+  return row ? { from: row.read_from, to: row.read_to } : null;
+}
+
+/**
+ * Tells each sender, on their own private topic, that everyone has now read
+ * their messages up to here. Not the group's topic: nobody else needs to know.
+ */
+async function announceReads(groupId: string, rows: ReadNewsRow[]): Promise<void> {
+  if (!rows.length) return;
+  await broadcast("read_mark", rows.map((r) => ({ topic: `d1-member:${r.member_id}`, payload: { groupId, from: r.read_from, to: r.read_to } })));
+}
+
+/**
+ * Moves a member's read marker forward. Returns the follow-up that tells the
+ * senders whose messages everyone has now read, for the route's `after()`.
+ * Null when the migration isn't applied: the caller moves the marker itself.
+ */
+export async function markGroupRead(memberId: string, groupId: string, messageId: number): Promise<(() => Promise<void>) | null> {
+  const { data, error } = await createServiceClient().rpc("d1_mark_read", { p_actor: memberId, p_group: groupId, p_message: messageId });
+  if (error) {
+    if (error.code === MISSING_FUNCTION) return null;
+    throw fromDbError(error);
+  }
+  return () => announceReads(groupId, (data ?? []) as ReadNewsRow[]);
+}
+
+/** Posting also counts as reading what came before (d1_post_message moves the marker), e.g. when sharing into a chat without opening it. */
+export async function announceReadsAfterPost(memberId: string, groupId: string): Promise<void> {
+  const { data, error } = await createServiceClient().rpc("d1_read_news", { p_reader: memberId, p_group: groupId });
+  if (error) {
+    if (error.code !== MISSING_FUNCTION) console.error("⚠️ Destiny One read news failed:", error.message);
+    return;
+  }
+  await announceReads(groupId, (data ?? []) as ReadNewsRow[]);
 }
 
 /** The caller's live membership row, or not_found. Used before any group read or write. */
@@ -480,7 +541,9 @@ export async function listMessages(
   // (`or` keeps "Former member" messages, whose sender_id is null: NOT IN alone drops them.)
   if (blocked.length) query = query.or(`sender_id.is.null,sender_id.not.in.(${blocked.join(",")})`);
 
-  const { data, error } = await query;
+  // Only with the newest page: that's the one the app re-reads to catch up.
+  const wantsMark = !opts.before && !opts.attachmentsOnly;
+  const [{ data, error }, mark] = await Promise.all([query, wantsMark ? readMark(caller.member.id, groupId) : undefined]);
   if (error) throw fromDbError(error);
 
   const rows = (data ?? []) as unknown as MessageRow[];
@@ -489,6 +552,7 @@ export async function listMessages(
   return {
     messages: (await shape(page, caller.member.id)).reverse(),
     nextBefore: hasMore ? page[page.length - 1].id : null,
+    ...(wantsMark ? { readMark: mark ?? null } : {}),
   };
 }
 

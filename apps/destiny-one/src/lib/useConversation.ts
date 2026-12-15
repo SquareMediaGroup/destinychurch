@@ -70,6 +70,7 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
   const group = groupQuery.data ?? null;
   const messages = messagesQuery.data?.messages ?? null;
   const nextBefore = messagesQuery.data?.nextBefore ?? null;
+  const readMark = messagesQuery.data?.readMark ?? null;
   const [loadingOlder, setLoadingOlder] = useState(false);
   const lastRead = useRef(0);
 
@@ -82,7 +83,7 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
   }
 
   const setMessages = useCallback((fn: (list: LocalMessage[]) => LocalMessage[]) => {
-    queryClient.setQueryData<MessagesData>(keys.messages(groupId), (old) => ({ messages: fn(old?.messages ?? []), nextBefore: old?.nextBefore ?? null }));
+    queryClient.setQueryData<MessagesData>(keys.messages(groupId), (old) => ({ ...old, messages: fn(old?.messages ?? []), nextBefore: old?.nextBefore ?? null }));
   }, [groupId]);
 
   // Cached chats outlive their attachment links: refresh expired ones whenever the list changes.
@@ -110,6 +111,7 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
     try {
       const page = await api.messages(groupId, { before: nextBefore, limit: PAGE });
       queryClient.setQueryData<MessagesData>(keys.messages(groupId), (old) => ({
+        ...old,
         messages: [...page.messages, ...(old?.messages ?? []).filter((m) => !page.messages.some((p) => p.id === m.id))],
         nextBefore: page.nextBefore,
       }));
@@ -412,6 +414,7 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
     group,
     reloadGroup,
     messages,
+    readMark,
     // Only worth showing when there's nothing cached to fall back on.
     error: failed && !messages ? errorMessage(failed) : null,
     reload,

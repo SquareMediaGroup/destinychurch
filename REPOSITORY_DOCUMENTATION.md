@@ -5033,16 +5033,16 @@ so the broader one can't swallow it) and re-checked in every route by `requireDe
 `requireSafeguardingAdmin` (`lib/destinyOne/admin.server.ts`). Every mutation calls `recordAudit`
 (section `destiny_one` or `safeguarding`).
 
-**Bearer tokens (D1 Admin desktop app).** This is the one `/api/admin` area that also accepts a
-Supabase access token as `Authorization: Bearer …` when there's no cookie session: `middleware.ts`
-resolves the user from it and then runs the same role check and audit actor headers as for a cookie,
-and `requireRole` in `admin.server.ts` falls back to it the same way. Every other `/api/admin` path is
-cookie-only. Response shapes are typed in `@destiny/shared` (`destinyOne/adminTypes.ts`, re-exported by
+**Bearer tokens (D1 Admin desktop app).** This area, and the few others in
+[`lib/desktopApi.ts`](#libdesktopapits--libadmincallerserverts), also accept a Supabase access token as
+`Authorization: Bearer …` when there's no cookie session: `middleware.ts` resolves the user from it and
+then runs the same two-factor check, role check and audit actor headers as for a cookie, and
+`requireRole` in `admin.server.ts` finds the caller the same way through `adminCaller()`. Response shapes are typed in `@destiny/shared` (`destinyOne/adminTypes.ts`, re-exported by
 `lib/destinyOne/adminTypes.ts`) and the desktop app calls them through `createDestinyOneAdminClient`
 (`destinyOne/adminClient.ts`).
 
 - `GET whoami` — open to any signed-in user (OPEN_PATHS): `{ destinyOneAdmin, safeguardingAdmin,
-  transcriptReader, superAdmin }` for the caller, so the desktop app knows which sections to show.
+  transcriptReader, superAdmin, roles }` for the caller (`roles` is every access level they hold), so the desktop app knows which sections to show.
 
 **Destiny One Admin (`destiny_one_admin`) — runs the app, never sees message content:**
 - `GET overview` — counts for the landing page.
@@ -5543,6 +5543,21 @@ if a listed registry page isn't placed exactly once.
 Shared fail-state component: `FailNote` in `components/admin/AdminUI.tsx`
 (title = what happened, body = what still works and whether work is safe,
 `action` = the one next step; tones error, warning, success, info).
+
+### `lib/desktopApi.ts` / `lib/adminCaller.server.ts`
+
+How the D1 Admin Mac app reaches the website's admin API. The app has no cookie, so on the sections
+in `DESKTOP_API_SECTIONS` (Destiny One, dashboard, health, notifications, schedule) `middleware.ts`
+also accepts a Supabase access token as a bearer. Everything else under `/api/admin` is cookie-only.
+The list only says how a caller may identify themselves; two-factor, `ROUTE_RULES` and the route's
+own checks decide what they can open, the same as on the website.
+
+`adminCaller()` is the matching half for handlers that need the user's id: the cookie session, else
+the bearer token. Handlers that only need roles read middleware's `x-dc-actor-roles` header.
+
+To open another section, add it to the list in the PR where the app starts using it, and make sure
+its handlers don't look the caller up from the cookie alone (`tests/unit/desktop-api.spec.ts` fails if
+one does).
 
 ### `lib/adminNav.ts`
 
@@ -7205,7 +7220,7 @@ session learns nothing about what it could open:
   `"two_factor_setup_required"` (hasn't set one up). The D1 Admin desktop app
   reads these: it asks for the code itself, or tells the person to set up on the
   website first (setting up and backup codes only happen on the website).
-- The bearer path (D1 Admin desktop, `/api/admin/destiny-one/**`) is checked
+- The bearer path (D1 Admin desktop, the sections in `lib/desktopApi.ts`) is checked
   the same way, against the token `getUser()` just accepted.
 - Accounts with no admin role (Destiny One leaders asking `whoami`) are not asked.
 - `/api/admin/logout`, `/admin/forgot-password` and `/admin/reset-password` stay

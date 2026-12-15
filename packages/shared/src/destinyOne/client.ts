@@ -47,6 +47,33 @@ export interface DestinyOneClientOptions {
   /** The current Supabase access token, or null when signed out. */
   getAccessToken: () => Promise<string | null> | string | null;
   fetchImpl?: typeof fetch;
+  /** How long a call may take before it fails as "network". Default 30 seconds. */
+  timeoutMs?: number;
+}
+
+const TIMEOUT_MS = 30_000;
+/** Calls that copy files or gather a lot. */
+const SLOW_MS = 120_000;
+
+/**
+ * Runs `work`, giving up after `ms`. Without this a request on a bad connection
+ * can hang for minutes, and a message sits on "sending". Covers the whole call,
+ * getting the access token and reading the reply included.
+ */
+async function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new D1ApiError("network", "That took too long.", 0));
+      controller.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([work(controller.signal), timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function xhrSend(method: string, url: string, headers: Record<string, string>, body: FormData) {
@@ -67,11 +94,15 @@ function xhrSend(method: string, url: string, headers: Record<string, string>, b
   });
 }
 
-export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: DestinyOneClientOptions) {
+export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, timeoutMs = TIMEOUT_MS }: DestinyOneClientOptions) {
   const root = `${baseUrl.replace(/\/$/, "")}/api/app/v1/one`;
   const doFetch = fetchImpl ?? fetch;
 
-  async function call<T>(method: string, path: string, body?: unknown, opts: { anonymous?: boolean } = {}): Promise<T> {
+  function call<T>(method: string, path: string, body?: unknown, opts: { anonymous?: boolean; timeoutMs?: number } = {}): Promise<T> {
+    return within(opts.timeoutMs ?? timeoutMs, (signal) => request<T>(method, path, body, opts, signal));
+  }
+
+  async function request<T>(method: string, path: string, body: unknown, opts: { anonymous?: boolean }, signal: AbortSignal): Promise<T> {
     const token = opts.anonymous ? null : await getAccessToken();
     let res: Response;
     try {
@@ -83,6 +114,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
       });
     } catch (err) {
       throw new D1ApiError("network", err instanceof Error ? err.message : "Network error", 0);
@@ -168,7 +200,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     /** For `onboarding: "request_needed"` — ask the church team for access. */
     requestAccess: (input: D1AccessRequest) => call<D1Me>("POST", "/me/access-request", input),
     acceptConsents: (consents: D1Consent[]) => call<D1Me>("POST", "/me/consents", { consents }),
-    exportMyData: () => call<D1Export>("GET", "/me/export"),
+    exportMyData: () => call<D1Export>("GET", "/me/export", undefined, { timeoutMs: SLOW_MS }),
     /** Change my sign-in email, step 1: emails a code to the new address. Send the ticket back with it. */
     startEmailChange: (email: string) => call<{ ticket: string }>("POST", "/me/email", { email }),
     /** Step 2: the code from that email. Refresh the Supabase session afterwards to pick up the new address. */
@@ -242,11 +274,12 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     groupMedia: (groupId: string, opts: { before?: number; limit?: number } = {}) =>
       call<D1MessagePage>("GET", `/groups/${groupId}/media${q(opts)}`),
     /** `mentions`: ids of the group members "@named" in `body` (findMentions). */
-    send: (groupId: string, input: { body?: string; replyTo?: number; attachmentId?: string; poll?: D1PollDraft; event?: D1EventRef; mentions?: string[] }) =>
+    /** `clientId`: the same id on every try of one message, so a retry can't post it twice. */
+    send: (groupId: string, input: { clientId?: string; body?: string; replyTo?: number; attachmentId?: string; poll?: D1PollDraft; event?: D1EventRef; mentions?: string[] }) =>
       call<D1Message>("POST", `/groups/${groupId}/messages`, input),
     deleteMessage: (messageId: number) => call<{ ok: true }>("DELETE", `/messages/${messageId}`),
     /** Send a copy of a message to up to 5 other chats I can post in (not polls). */
-    forward: (messageId: number, groupIds: string[]) => call<{ messages: D1Message[] }>("POST", `/messages/${messageId}/forward`, { groupIds }),
+    forward: (messageId: number, groupIds: string[]) => call<{ messages: D1Message[] }>("POST", `/messages/${messageId}/forward`, { groupIds }, { timeoutMs: SLOW_MS }),
     /** "Seen by" for one message: my own messages, or any message in a group I manage. */
     receipts: (messageId: number) => call<D1ReadReceipts>("GET", `/messages/${messageId}/receipts`),
     /** Group managers: pin (up to 3; a fourth unpins the oldest) or unpin a message. */

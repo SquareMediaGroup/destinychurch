@@ -6,7 +6,7 @@ import { pushTokenDeleteSchema, pushTokenSchema } from "@/lib/destinyOne/schemas
 // POST   /api/app/v1/one/me/push-tokens  { token, platform }
 // DELETE /api/app/v1/one/me/push-tokens  { token?, everywhere? }   — on sign-out
 //
-// Signing out ends every session the account has, so the app sends
+// "Sign out on all devices" ends every session the account has, so the app sends
 // `everywhere: true` and every phone's token goes: a phone that has been signed
 // out must not keep showing message previews. DELETE works for a suspended or
 // unapproved account too. Signing out with no connection: see ./release.

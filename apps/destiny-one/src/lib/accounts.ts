@@ -284,9 +284,8 @@ export async function activate(slot: string, { announce = false }: { announce?: 
 export async function removeAccount(slot: string, { signOut }: { signOut: boolean }): Promise<void> {
   const account = saved.accounts.find((a) => a.slot === slot);
   if (signOut) {
-    // It's signed out on every phone, so none of them may go on getting its notifications.
-    await apiFor(slot).unregisterPushToken({ everywhere: true }).catch(() => undefined);
-    await clientFor(slot).auth.signOut().catch(() => undefined);
+    // This phone only; its other devices stay signed in.
+    await clientFor(slot).auth.signOut({ scope: "local" }).catch(() => undefined);
     forgetAllDownloads();
   }
   // The active slot keeps its client (the session listener is attached to

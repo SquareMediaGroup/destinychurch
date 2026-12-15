@@ -103,14 +103,15 @@ async function currentToken(): Promise<string | null> {
 }
 
 /**
- * Signing out: the account's sessions end on every phone, so its notifications
- * stop on every phone. If the server can't be told, this phone stops them
+ * Signing out: stop the account's notifications on this phone, or on all its
+ * phones (`everywhere`). If the server can't be told, this phone stops them
  * itself and tells the server later.
  */
-export async function unregisterPush(): Promise<void> {
+export async function unregisterPush({ everywhere }: { everywhere: boolean }): Promise<void> {
   const held = await load<Held>(HELD);
   try {
-    await within(api.unregisterPushToken({ token: held?.token, everywhere: true }), SIGN_OUT_WAIT_MS);
+    const token = held?.token ?? registeredToken ?? undefined;
+    if (token || everywhere) await within(api.unregisterPushToken({ token, everywhere }), SIGN_OUT_WAIT_MS);
     registeredToken = null;
     await save(HELD, null);
   } catch {
@@ -130,6 +131,16 @@ export async function releasePush(): Promise<void> {
   // Works offline on iPhone. The next account to register here turns it back on.
   await within(Notifications.unregisterForNotificationsAsync(), 3000).catch(() => undefined);
   void flushPushReleases();
+}
+
+/**
+ * An account that isn't the open one was signed out here. Its notifications
+ * normally moved to the open account long ago; if that never got through, stop them.
+ */
+export async function releasePushOf(memberId: string): Promise<void> {
+  if ((await load<Held>(HELD))?.memberId !== memberId) return;
+  await releasePush();
+  await movePushToActiveAccount();
 }
 
 let flushing: Promise<void> | null = null;

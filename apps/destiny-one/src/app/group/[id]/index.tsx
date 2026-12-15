@@ -79,6 +79,9 @@ function GroupChatScreen() {
   const [editing, setEditing] = useState<LocalMessage | null>(null);
   const [showJump, setShowJump] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Good news in the same place as `toast`, which is for things that went wrong.
+  const [notice, setNotice] = useState<string | null>(null);
+  const message = toast ?? notice;
 
   const rows = useMemo(() => (messages ? buildRows(messages, firstUnreadId).reverse() : []), [messages, firstUnreadId]);
   // DestinyAI's answer while it's being written sits at the bottom (index 0 of the inverted list).
@@ -138,6 +141,12 @@ function GroupChatScreen() {
     const id = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(id);
   }, [toast]);
+  useEffect(() => {
+    if (!notice) return;
+    haptic.success();
+    const id = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   // A search result asked to see one message: load back to it if need be,
   // scroll it into view and highlight it for a moment.
@@ -519,10 +528,10 @@ function GroupChatScreen() {
 
       {/* Footer */}
       <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: keyboard ? 12 : Math.max(insets.bottom, 12) }}>
-        {toast ? (
-          <Appear key={toast} from={{ y: 14, scale: 0.9 }} style={{ alignItems: "center", marginBottom: 8 }}>
+        {message ? (
+          <Appear key={message} from={{ y: 14, scale: 0.9 }} style={{ alignItems: "center", marginBottom: 8 }}>
             <GlassSurface style={{ borderRadius: 16, paddingVertical: 8, paddingHorizontal: 14 }}>
-              <Text style={{ fontSize: 14, color: t.text }}>{toast}</Text>
+              <Text style={{ fontSize: 14, color: t.text }}>{message}</Text>
             </GlassSurface>
           </Appear>
         ) : null}
@@ -558,7 +567,7 @@ function GroupChatScreen() {
           try {
             setMe(await api.block(blocking.id));
             hideSender(blocking.id);
-            setToast(`${blocking.name} is blocked. You can unblock them in Settings.`);
+            setNotice(`${blocking.name} is blocked. You can unblock them in Settings.`);
           } catch (err) {
             setToast(errorMessage(err));
           }

@@ -15,7 +15,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { useIsPreview } from "expo-router";
 import { Alert, Animated, Linking, Text, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState, type AudioPlayer } from "expo-audio";
-import { MAX_VOICE_MS, VOICE_MIME_TYPE } from "@destiny/shared";
+import { MAX_VOICE_MS, VOICE_MIME_TYPE, signedUrlNeedsRefresh } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
@@ -155,6 +155,8 @@ type VoiceNoteProps = {
   /** The sent attachment, for the auto-download setting and network usage. */
   attachment?: { id: string; mimeType: string; sizeBytes: number | null };
   mine?: boolean;
+  /** Fetches a link that works now, for when `url` has expired. */
+  freshUrl?: () => Promise<string | null>;
 };
 
 /** A voice note in a bubble: play/pause, a progress bar, the time. `url` null while it's still uploading. */
@@ -177,20 +179,23 @@ function VoiceNoteStatic({ durationMs, color, track, fill }: { durationMs: numbe
   );
 }
 
-function VoiceNotePlayer({ url, durationMs, color, track, fill, attachment, mine = false }: VoiceNoteProps) {
+function VoiceNotePlayer({ url, durationMs, color, track, fill, attachment, mine = false, freshUrl }: VoiceNoteProps) {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
-  // Whether the player has its source yet. A ref: nothing on screen depends on it.
-  const loaded = useRef(false);
+  // The link the player was given. Links last an hour but the chat is kept for
+  // weeks, so one that has expired since is replaced. A ref: nothing on screen depends on it.
+  const source = useRef<string | null>(null);
+  const starting = useRef(false);
   // Storage and data: someone else's voice note is fetched ahead when the setting allows it on this connection.
   const settings = useDataSettings();
   const on = useConnection();
   const preload = !!url && !mine && autoDownloads(settings.voice, on);
 
   useEffect(() => {
-    if (!preload || loaded.current || !url) return;
+    // An expired link is never fetched ahead: the chat swaps in a fresh one, which runs this again.
+    if (!preload || source.current || !url || signedUrlNeedsRefresh(url)) return;
     player.replace({ uri: url });
-    loaded.current = true;
+    source.current = url;
     if (attachment) noteLoaded(attachment, mine);
   }, [preload, url, player, attachment, mine]);
 
@@ -208,7 +213,7 @@ function VoiceNotePlayer({ url, durationMs, color, track, fill, attachment, mine
   );
 
   async function toggle() {
-    if (!url) return;
+    if (!url || starting.current) return;
     haptic.selection();
     if (status.playing) {
       player.pause();
@@ -217,10 +222,21 @@ function VoiceNotePlayer({ url, durationMs, color, track, fill, attachment, mine
     if (playing && playing !== player) playing.pause();
     playing = player;
     await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
-    if (!loaded.current) {
-      player.replace({ uri: url });
-      loaded.current = true;
-      if (attachment) noteLoaded(attachment, mine);
+    // Load it, or load it again if it never loaded or its link has run out.
+    if (!source.current || !player.isLoaded || signedUrlNeedsRefresh(source.current, Date.now(), 30_000)) {
+      starting.current = true;
+      try {
+        const first = !source.current;
+        const from = player.currentTime;
+        const link = signedUrlNeedsRefresh(url, Date.now(), 30_000) ? ((await freshUrl?.()) ?? url) : url;
+        if (playing !== player) return; // another one was started meanwhile, or this one has gone
+        player.replace({ uri: link });
+        source.current = link;
+        if (from > 0) await player.seekTo(from).catch(() => undefined);
+        if (first && attachment) noteLoaded(attachment, mine);
+      } finally {
+        starting.current = false;
+      }
     }
     player.play();
   }

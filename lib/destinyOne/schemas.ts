@@ -118,6 +118,8 @@ export const eventRefSchema = z.object({
 
 export const sendMessageSchema = z
   .object({
+    /** The same on every try of one message (d1_post_message_once). Older app versions don't send it. */
+    clientId: uuid.optional(),
     body: z.string().max(MAX_MESSAGE_LENGTH, `Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`).optional(),
     replyTo: z.number().int().positive().optional(),
     attachmentId: uuid.optional(),

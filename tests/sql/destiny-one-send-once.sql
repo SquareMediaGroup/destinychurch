@@ -59,8 +59,8 @@ insert into ids select 'other', public.d1_create_group(:lead::uuid, (select v fr
 -- ── A retry gets the first message back ─────────────────────────────────────
 
 create temp table tries (n int, message_id bigint, created boolean);
-insert into tries select 1, * from public.d1_post_message_once(:key::uuid, :lead::uuid, (select v from ids where k = 'group'), 'd1e:v1:hello', p_terms => array['t1']);
-insert into tries select 2, * from public.d1_post_message_once(:key::uuid, :lead::uuid, (select v from ids where k = 'group'), 'd1e:v1:hello', p_terms => array['t1']);
+insert into tries select 1, * from public.d1_post_message_once(:key::uuid, :lead::uuid, (select v from ids where k = 'group'), 'd1e:v1:hello', p_terms => array[repeat('a', 32)]);
+insert into tries select 2, * from public.d1_post_message_once(:key::uuid, :lead::uuid, (select v from ids where k = 'group'), 'd1e:v1:hello', p_terms => array[repeat('a', 32)]);
 
 select pg_temp.check((select created from tries where n = 1) and not (select created from tries where n = 2), 'only the first try creates a message');
 select pg_temp.check((select count(distinct message_id) from tries) = 1, 'both tries return the same message');

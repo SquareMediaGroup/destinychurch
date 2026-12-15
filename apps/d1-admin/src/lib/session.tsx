@@ -197,7 +197,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await load();
       },
       unlock: async () => {
-        const ok = await authenticate("open D1 Admin");
+        // macOS puts "D1 Admin is trying to" in front of this, so don't name the app again.
+        const ok = await authenticate("unlock your account");
         if (ok) await load();
       },
       signOut: async () => {

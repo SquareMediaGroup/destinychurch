@@ -50,7 +50,7 @@ Designed, engineered, and deployed by [Square Media Group](mailto:hello@squareme
 | Styling | Tailwind CSS v4 |
 | Backend / Auth | Supabase (PostgreSQL + Row-Level Security) |
 | Payments | Stripe (Payment Element + Express Checkout) |
-| AI Smart Search | OpenAI (tool-calling chat) |
+| AI Smart Search | OpenAI through Vercel AI Gateway (tool-calling chat) |
 | Web Search | Tavily (search + extract) |
 | Governance data | Charity Commission + Companies House public APIs |
 | Email | Resend |
@@ -72,7 +72,7 @@ Designed, engineered, and deployed by [Square Media Group](mailto:hello@squareme
 - A [Resend](https://resend.com) account
 - A Google [YouTube Data API v3](https://developers.google.com/youtube/v3) key
 - A [Stripe](https://stripe.com) account (for the shop)
-- An [OpenAI](https://openai.com) API key and a [Tavily](https://tavily.com) key (for Smart Search)
+- A [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) or [OpenAI](https://openai.com) API key, and a [Tavily](https://tavily.com) key (for Smart Search)
 
 ### Environment Variables
 
@@ -99,7 +99,7 @@ STRIPE_SECRET_KEY=your_stripe_secret_key
 STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
 
 # AI Smart Search
-OPENAI_API_KEY=your_openai_api_key
+AI_GATEWAY_API_KEY=your_ai_gateway_key   # or OPENAI_API_KEY to call OpenAI directly
 TAVILY_API_KEY=your_tavily_api_key
 NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY=your_google_maps_embed_key
 

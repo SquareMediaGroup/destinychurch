@@ -56,7 +56,7 @@ ChurchSuite client by an allow-list — `lib/destinyOne/churchsuite.ts` `toPerso
 | Processor | Role | Data | Location |
 |---|---|---|---|
 | Supabase | Database, auth, storage, realtime | Everything in §1 | **Confirm the project region is EU/UK** before launch |
-| Vercel | Runs the API | Transient (requests) | Confirm function region |
+| Vercel | Runs the API, and passes DestinyAI requests to OpenAI (AI Gateway) | Transient (requests, including DestinyAI questions) | Confirm function region |
 | ChurchSuite (optional) | Only if connected: staff sign-in and the approval lookup | Name, email, DOB (read-only by us; DOB reduced to the 18th birthday) | UK |
 | Resend | Sends invite emails | Invitee's email and first name | Confirm region / DPA |
 | Sentry | Crash reporting (only when `EXPO_PUBLIC_SENTRY_DSN` is set) | See "Crash reports" in §1 | EU (Germany); needs a DPA |

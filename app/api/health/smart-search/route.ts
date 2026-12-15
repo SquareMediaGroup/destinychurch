@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { getSmartSearchStatus, setSmartSearchStatus } from "@/lib/serviceStatus";
 import { sendSmartSearchAlert } from "@/lib/smartSearchAlertEmail";
 
@@ -19,19 +19,19 @@ function authorized(req: NextRequest): boolean {
   return req.nextUrl.searchParams.get("secret") === secret;
 }
 
-/** Live OpenAI ping. Returns ok=false with a reason on any failure/timeout. */
-async function pingOpenAI(): Promise<{ ok: boolean; reason: string | null }> {
+/** Live ping of the AI model, by the route real requests take. Returns ok=false with a reason on any failure/timeout. */
+async function pingAI(): Promise<{ ok: boolean; reason: string | null }> {
   const openai = getOpenAI();
-  if (!openai) return { ok: false, reason: "OPENAI_API_KEY not configured" };
+  if (!openai) return { ok: false, reason: "AI not configured" };
   try {
     const res = await openai.chat.completions.create(
-      { model: SMART_SEARCH_MODEL, max_tokens: 1, messages: [{ role: "user", content: "ping" }] },
+      { ...aiModel(), max_tokens: 1, messages: [{ role: "user", content: "ping" }] },
       { timeout: PING_TIMEOUT_MS, maxRetries: 0 },
     );
     if (res.choices?.[0]) return { ok: true, reason: null };
-    return { ok: false, reason: "Empty response from OpenAI" };
+    return { ok: false, reason: "Empty response from the AI model" };
   } catch (err) {
-    const reason = err instanceof Error ? `${err.name}: ${err.message}` : "Unknown OpenAI error";
+    const reason = err instanceof Error ? `${err.name}: ${err.message}` : "Unknown AI error";
     return { ok: false, reason: reason.slice(0, 300) };
   }
 }
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ skipped: true, enabled: true, nextCheckAt: status.nextCheckAt });
   }
 
-  const { ok, reason } = await pingOpenAI();
+  const { ok, reason } = await pingAI();
 
   if (ok) {
     const recovered = !status.enabled;

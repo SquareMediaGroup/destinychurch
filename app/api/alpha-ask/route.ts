@@ -1,4 +1,4 @@
-import { getOpenAI } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { checkRateLimit, clientIp } from "@/lib/rateLimit";
 
 const MAX_QUESTION_LENGTH = 500;
@@ -44,7 +44,7 @@ External resources (if relevant):
 
 export async function POST(req: Request) {
   try {
-    // Rate-limit per IP — this endpoint spends OpenAI credits, so it must not
+    // Rate-limit per IP — this endpoint spends AI credits, so it must not
     // be free to hammer.
     const { limited } = checkRateLimit(`alpha-ask:${clientIp(req)}`);
     if (limited) {
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     }
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      ...aiModel("gpt-4o-mini"),
       messages: [
         {
           role: "system",
@@ -89,7 +89,6 @@ export async function POST(req: Request) {
       ],
       temperature: 0.7,
       max_tokens: 300,
-      store: true,
     });
 
     const content = response.choices[0]?.message?.content;

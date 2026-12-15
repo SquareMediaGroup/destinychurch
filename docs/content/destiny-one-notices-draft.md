@@ -43,14 +43,14 @@
 
 **Read receipts.** When you open a chat, the person who sent a message (and the group's leaders) can see that you've read it. No time is shown. You can turn read receipts off in Profile, Privacy and safety. Then nobody sees whether you've read their messages, and you don't see anyone else's.
 
-**DestinyAI (from v0.10).** DestinyAI is an automated assistant that answers questions about Destiny, using our church information and calendar. When you message it, or tag @DestinyAI in a group, the text of your question is sent to OpenAI to write the answer. In a group, DestinyAI only receives the message that tagged it, and the message you replied to (with the messages that one replies to), along with the senders' names. It can't read anything else in your chats, and it knows nothing else about you. Your chat with DestinyAI is kept like any other chat (1 year), and can be reported, and reviewed by our safeguarding team, in the same way. Its answers can be wrong, so check anything important with a leader.
+**DestinyAI (from v0.10).** DestinyAI is an automated assistant that answers questions about Destiny, using our church information and calendar. When you message it, or tag @DestinyAI in a group, the text of your question is sent through Vercel, which runs our server, to OpenAI to write the answer. In a group, DestinyAI only receives the message that tagged it, and the message you replied to (with the messages that one replies to), along with the senders' names. It can't read anything else in your chats, and it knows nothing else about you. Your chat with DestinyAI is kept like any other chat (1 year), and can be reported, and reviewed by our safeguarding team, in the same way. Its answers can be wrong, so check anything important with a leader.
 
 **Who else handles your data (our processors)**
 
 | Company | What for | Where |
 |---|---|---|
 | Supabase | Stores the app's data, sign-in and files | EU (Ireland) |
-| Vercel | Runs the app's server | UK (London), by a US company `[confirm transfer cover]` |
+| Vercel | Runs the app's server, and passes DestinyAI's questions to OpenAI | UK (London), by a US company `[confirm transfer cover]` |
 | Resend | Sends sign-in codes and invites by email | `[confirm region]` |
 | Sentry | Crash reports, so we can fix problems (no names, emails or messages) | EU (Germany) |
 | Expo, Apple, Google | Deliver notifications (with a message preview) | USA |

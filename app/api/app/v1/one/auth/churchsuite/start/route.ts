@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createPkcePair, createState, isAllowedAppRedirect, seal } from "@/lib/destinyOne/churchsuite";
-import { CHURCHSUITE_AUTHORIZE_URL, oauthClient } from "@/lib/destinyOne/churchsuite.server";
+import { CHURCHSUITE_AUTHORIZE_URL, oauthClient, signInScopes } from "@/lib/destinyOne/churchsuite.server";
 import { oneError } from "@/lib/destinyOne/http";
 import {
   STATE_COOKIE,
@@ -23,8 +23,9 @@ import {
 // registers the destinyone:// scheme and intercepts the redirect gets nothing
 // usable.
 //
-// ChurchSuite's OAuth identifies ChurchSuite *users* (staff/leaders with a
-// ChurchSuite login). Members without one sign in with email instead.
+// This is OpenID Connect (scope `openid profile email`): since Aug 2026 it
+// signs in every My ChurchSuite member, children included, not just staff
+// users. The callback reads contact_id / child_id from userinfo.
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
     response_type: "code",
     client_id: client.id,
     redirect_uri: callbackUrl(),
-    scope: "user",
+    scope: signInScopes(),
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",

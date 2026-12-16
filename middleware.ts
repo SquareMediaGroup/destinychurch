@@ -3,6 +3,7 @@ import { createServiceClient } from "@/utils/supabase/service";
 import { ADMIN_ROLES, getRoles, hasAccess, type RoleFlags } from "@/lib/adminRoles";
 import { isLinkedToStaff } from "@/lib/staffPortalAuth";
 import { AUDIT_ACTOR_HEADERS } from "@/lib/audit";
+import { acceptsDesktopToken, bearerToken as bearerTokenFrom } from "@/lib/desktopApi";
 import { assuranceLevelOf, hasAuthenticator, TWO_FACTOR_CODES, TWO_FACTOR_PATH } from "@/lib/twoFactor";
 import { PORTAL_OPEN } from "@/lib/portalStatus";
 import type { User } from "@supabase/supabase-js";
@@ -63,16 +64,6 @@ async function getRolesCached(userId: string): Promise<RoleFlags> {
   return roles;
 }
 
-/** The Destiny One admin API, the one /api/admin area that also accepts a bearer token. */
-function isDestinyOneAdminApi(pathname: string): boolean {
-  return /^\/api\/admin\/destiny-one(\/|$)/.test(pathname);
-}
-
-function bearerFrom(request: NextRequest): string | null {
-  const m = /^Bearer\s+(.+)$/i.exec((request.headers.get("authorization") ?? "").trim());
-  return m ? m[1] : null;
-}
-
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -111,14 +102,14 @@ export async function middleware(request: NextRequest) {
   // session was silently dropped.
   const { supabaseResponse } = session;
 
-  // The D1 Admin desktop app (apps/d1-admin) has no cookie jar, so for the
-  // Destiny One admin API only, a Supabase access token in
+  // The D1 Admin desktop app (apps/d1-admin) has no cookie jar, so on the
+  // sections listed in lib/desktopApi.ts only, a Supabase access token in
   // `Authorization: Bearer …` stands in for the cookie session. Every check
   // below (roles, ROUTE_RULES, actor headers for the audit log) runs exactly
   // as it does for a cookie. Every other /api/admin path stays cookie-only.
   let bearerToken: string | null = null;
-  if (!user && isDestinyOneAdminApi(pathname)) {
-    const token = bearerFrom(request);
+  if (!user && acceptsDesktopToken(pathname)) {
+    const token = bearerTokenFrom(request.headers.get("authorization"));
     if (token) {
       const { data } = await createServiceClient().auth.getUser(token);
       user = data.user ?? null;

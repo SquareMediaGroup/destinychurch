@@ -1,22 +1,40 @@
 // Destiny One — ChurchSuite API v2 client (the network half; the pure mapping
 // lives in churchsuite.ts).
 //
-// Two credentials, both server-side only:
+// ONE credential is all it needs. In ChurchSuite: Account > OAuth Apps > add
+// an app, with the redirect URL
+//     <site>/api/app/v1/one/auth/churchsuite/callback
+// then "Add secret" on the app's page. Its Client Identifier and Client
+// Secret go in Vercel as:
 //
 //   CHURCHSUITE_CLIENT_ID / CHURCHSUITE_CLIENT_SECRET
-//     An OAuth app using client credentials — the BFF's own access for looking
-//     people up in the Address Book and Children modules. Scopes needed:
-//     addressbook.read children.read (docs/mobile-app-scope.md A.3).
+//     Used two ways:
+//       - client credentials: the server's own API access (look people up,
+//         create a newcomer's contact, add them to a flow, event sign-ups,
+//         small group members). Scopes: CHURCHSUITE_SCOPES, default below.
+//       - "Sign in with ChurchSuite": OpenID Connect, authorisation code +
+//         PKCE, scope `openid profile email` (CHURCHSUITE_SIGNIN_SCOPES). Since
+//         Aug 2026 this works for every My ChurchSuite member, children
+//         included, not just staff users.
 //
-//   CHURCHSUITE_OAUTH_CLIENT_ID / CHURCHSUITE_OAUTH_CLIENT_SECRET
-//     The OAuth app behind "Sign in with ChurchSuite" (authorisation code +
-//     PKCE, scope `user`). Falls back to the pair above when unset. NOTE: this
-//     identifies ChurchSuite *users* — staff and leaders with a ChurchSuite
-//     login — not every member. Everyone else signs in with email.
+// Everything else is optional and has a default (see docs/churchsuite-setup.md):
+//   CHURCHSUITE_OAUTH_CLIENT_ID / _SECRET  a separate app just for sign-in
+//   CHURCHSUITE_SCOPES                     API scopes for client credentials
+//   CHURCHSUITE_SIGNIN_SCOPES              OIDC scopes for sign-in
+//   CHURCHSUITE_ACCOUNT                    "destinytees" (destinytees.churchsuite.com)
+//   CHURCHSUITE_WELCOME_FLOW_ID / _STAGE_ID  newcomer flow (sends the My ChurchSuite invite)
+//   CHURCHSUITE_NEW_CONTACT_SITE_IDS       comma list; default all sites
+//   CHURCHSUITE_AUTO_APPROVE               all | adults | none (default all)
+//   D1_EMAIL_SIGN_IN                       admins | everyone
+//   D1_JOIN_URL                            fallback "I'm new" link
 //
 // The app never talks to ChurchSuite directly.
 //
-// Outage behaviour (§5.3): every function throws ChurchSuiteUnavailable rather
+// Token requests use HTTP Basic client authentication: ChurchSuite's token
+// endpoint advertises only client_secret_basic and none
+// (login.churchsuite.com/.well-known/openid-configuration).
+//
+// Outage behaviour (§5.3): every read throws ChurchSuiteUnavailable rather
 // than returning "not found" when ChurchSuite can't be reached, so callers can
 // treat an outage as "no change" instead of "this person is gone".
 
@@ -26,7 +44,20 @@ import { toPerson, type CsPerson } from "@/lib/destinyOne/churchsuite";
 const API = "https://api.churchsuite.com/v2";
 export const CHURCHSUITE_AUTHORIZE_URL = "https://login.churchsuite.com/oauth2/authorize";
 const TOKEN_URL = "https://login.churchsuite.com/oauth2/token";
+const USERINFO_URL = "https://login.churchsuite.com/oauth2/userinfo";
 const TIMEOUT_MS = 8000;
+
+/** What the server asks for by default. Read-only modules stay read-only. */
+export const DEFAULT_API_SCOPES = [
+  "addressbook.read",
+  "addressbook.write",
+  "children.read",
+  "calendar.read",
+  "calendar.write",
+  "smallgroups.read",
+  "smallgroups.write",
+].join(" ");
+export const DEFAULT_SIGNIN_SCOPES = "openid profile email";
 
 export class ChurchSuiteUnavailable extends Error {
   constructor(message: string) {
@@ -35,22 +66,115 @@ export class ChurchSuiteUnavailable extends Error {
   }
 }
 
+/** ChurchSuite answered, and said no (bad input, missing scope, duplicate). */
+export class ChurchSuiteRejected extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ChurchSuiteRejected";
+  }
+}
+
+// ── Configuration ───────────────────────────────────────────────────────────
+
+const env = (name: string): string | null => process.env[name]?.trim() || null;
+
+function positiveInt(name: string): number | null {
+  const v = Number(env(name));
+  return Number.isSafeInteger(v) && v > 0 ? v : null;
+}
+
+export function churchSuiteAccount(): string {
+  return (env("CHURCHSUITE_ACCOUNT") ?? "destinytees").replace(/\.churchsuite\.com.*$/i, "").replace(/^https?:\/\//, "");
+}
+
+/** https://destinytees.churchsuite.com — My ChurchSuite and the public forms. */
+export function churchSuiteOrigin(): string {
+  return `https://${churchSuiteAccount()}.churchsuite.com`;
+}
+
 export function churchSuiteConfigured(): boolean {
-  return Boolean(process.env.CHURCHSUITE_CLIENT_ID && process.env.CHURCHSUITE_CLIENT_SECRET);
+  return Boolean(env("CHURCHSUITE_CLIENT_ID") && env("CHURCHSUITE_CLIENT_SECRET"));
 }
 
 export function oauthClient(): { id: string; secret: string } | null {
-  const id = process.env.CHURCHSUITE_OAUTH_CLIENT_ID || process.env.CHURCHSUITE_CLIENT_ID;
-  const secret = process.env.CHURCHSUITE_OAUTH_CLIENT_SECRET || process.env.CHURCHSUITE_CLIENT_SECRET;
+  const id = env("CHURCHSUITE_OAUTH_CLIENT_ID") ?? env("CHURCHSUITE_CLIENT_ID");
+  const secret = env("CHURCHSUITE_OAUTH_CLIENT_SECRET") ?? env("CHURCHSUITE_CLIENT_SECRET");
   return id && secret ? { id, secret } : null;
 }
 
-async function post(url: string, form: Record<string, string>): Promise<Record<string, unknown>> {
+/** "Sign in with ChurchSuite" is on: the app shows it as the main way in. */
+export function churchSuiteSignInEnabled(): boolean {
+  return oauthClient() !== null && Boolean(env("DESTINY_ONE_SECRET"));
+}
+
+export function signInScopes(): string {
+  return env("CHURCHSUITE_SIGNIN_SCOPES") ?? DEFAULT_SIGNIN_SCOPES;
+}
+
+/**
+ * Who may sign in with an emailed code or a password. Kai, 2026-12-04: only
+ * people who can sign in to Destiny Admin; everyone else uses ChurchSuite. So
+ * the default is "admins" once ChurchSuite sign-in is on, and "everyone"
+ * before then (otherwise nobody but admins could get in at all).
+ */
+export function emailSignInPolicy(): "admins" | "everyone" {
+  const set = env("D1_EMAIL_SIGN_IN")?.toLowerCase();
+  if (set === "admins" || set === "everyone") return set;
+  return churchSuiteSignInEnabled() ? "admins" : "everyone";
+}
+
+/**
+ * Whether a ChurchSuite sign-in makes the member active straight away, or
+ * leaves them pending for a Destiny One Admin like any other request.
+ */
+export function autoApprovePolicy(): "all" | "adults" | "none" {
+  const set = env("CHURCHSUITE_AUTO_APPROVE")?.toLowerCase();
+  return set === "adults" || set === "none" ? set : "all";
+}
+
+export function welcomeFlow(): { flowId: number; stageId: number } | null {
+  const flowId = positiveInt("CHURCHSUITE_WELCOME_FLOW_ID");
+  const stageId = positiveInt("CHURCHSUITE_WELCOME_FLOW_STAGE_ID");
+  return flowId && stageId ? { flowId, stageId } : null;
+}
+
+function newContactSites(): { all_sites: boolean; site_ids: number[] } {
+  const ids = (env("CHURCHSUITE_NEW_CONTACT_SITE_IDS") ?? "")
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isSafeInteger(n) && n > 0);
+  return ids.length ? { all_sites: false, site_ids: ids } : { all_sites: true, site_ids: [] };
+}
+
+/** Where "New to Destiny Church?" sends people when the welcome flow isn't set up: the "I'm New" form. */
+export function joinUrl(): string {
+  return env("D1_JOIN_URL") ?? `${churchSuiteOrigin()}/embed/addressbook/form`;
+}
+
+// ── HTTP ────────────────────────────────────────────────────────────────────
+
+function basicAuth(id: string, secret: string): string {
+  // RFC 6749 §2.3.1: form-urlencode each part before joining.
+  const enc = (s: string) => encodeURIComponent(s).replace(/%20/g, "+");
+  return `Basic ${Buffer.from(`${enc(id)}:${enc(secret)}`).toString("base64")}`;
+}
+
+async function tokenRequest(
+  client: { id: string; secret: string },
+  form: Record<string, string>,
+): Promise<Record<string, unknown>> {
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetch(TOKEN_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+        Authorization: basicAuth(client.id, client.secret),
+      },
       body: new URLSearchParams(form),
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
@@ -60,9 +184,10 @@ async function post(url: string, form: Record<string, string>): Promise<Record<s
   }
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    // 4xx on the token endpoint is a bad code/credential, not an outage.
+    // 4xx on the token endpoint is a bad code/credential/scope, not an outage.
+    const detail = [json.error, json.error_description].filter(Boolean).join(": ");
     if (res.status >= 400 && res.status < 500) {
-      throw new Error(`ChurchSuite rejected the token request (${res.status}): ${String(json.error ?? "")}`);
+      throw new ChurchSuiteRejected(`ChurchSuite rejected the token request (${res.status}) ${detail}`.trim(), res.status);
     }
     throw new ChurchSuiteUnavailable(`ChurchSuite token endpoint returned ${res.status}`);
   }
@@ -71,46 +196,72 @@ async function post(url: string, form: Record<string, string>): Promise<Record<s
 
 // ── App credential (client credentials) ─────────────────────────────────────
 
-let cached: { token: string; expiresAt: number } | null = null;
+let cached: { token: string; expiresAt: number; scope: string | null } | null = null;
 
 async function appToken(): Promise<string> {
   if (cached && cached.expiresAt > Date.now() + 30_000) return cached.token;
 
-  const id = process.env.CHURCHSUITE_CLIENT_ID;
-  const secret = process.env.CHURCHSUITE_CLIENT_SECRET;
+  const id = env("CHURCHSUITE_CLIENT_ID");
+  const secret = env("CHURCHSUITE_CLIENT_SECRET");
   if (!id || !secret) throw new ChurchSuiteUnavailable("ChurchSuite API credentials are not configured.");
 
-  const json = await post(TOKEN_URL, {
-    grant_type: "client_credentials",
-    client_id: id,
-    client_secret: secret,
-    scope: process.env.CHURCHSUITE_SCOPES || "addressbook.read children.read",
-  });
+  const json = await tokenRequest(
+    { id, secret },
+    { grant_type: "client_credentials", scope: env("CHURCHSUITE_SCOPES") ?? DEFAULT_API_SCOPES },
+  );
   const token = typeof json.access_token === "string" ? json.access_token : null;
   if (!token) throw new ChurchSuiteUnavailable("ChurchSuite returned no access token.");
   const ttl = typeof json.expires_in === "number" ? json.expires_in : 3600;
-  cached = { token, expiresAt: Date.now() + ttl * 1000 };
+  cached = { token, expiresAt: Date.now() + ttl * 1000, scope: typeof json.scope === "string" ? json.scope : null };
   return token;
 }
 
-async function get(path: string, params: Record<string, string> = {}, bearer?: string): Promise<unknown> {
-  const token = bearer ?? (await appToken());
-  const url = `${API}${path}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ""}`;
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+async function request(
+  method: Method,
+  path: string,
+  opts: { params?: Record<string, string | string[]>; body?: unknown; bearer?: string } = {},
+): Promise<unknown> {
+  const token = opts.bearer ?? (await appToken());
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(opts.params ?? {})) {
+    for (const item of Array.isArray(v) ? v : [v]) qs.append(k, item);
+  }
+  const url = `${API}${path}${qs.size ? `?${qs}` : ""}`;
   let res: Response;
   try {
     res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });
   } catch (err) {
     throw new ChurchSuiteUnavailable(`ChurchSuite request failed: ${String(err)}`);
   }
-  if (res.status === 404) return null;
-  if (res.status === 401 && !bearer) cached = null;
-  if (!res.ok) throw new ChurchSuiteUnavailable(`ChurchSuite ${path} returned ${res.status}`);
-  return res.json().catch(() => null);
+  if (res.status === 401 && !opts.bearer) cached = null;
+  if (method === "GET" && res.status === 404) return null;
+  if (res.status === 204) return null;
+  if (res.status >= 500 || res.status === 429) {
+    throw new ChurchSuiteUnavailable(`ChurchSuite ${method} ${path} returned ${res.status}`);
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (json as { error?: { message?: string } | string } | null)?.error;
+    const text = typeof message === "string" ? message : message?.message;
+    if (method === "GET") throw new ChurchSuiteUnavailable(`ChurchSuite ${path} returned ${res.status}`);
+    throw new ChurchSuiteRejected(`ChurchSuite ${method} ${path} returned ${res.status}${text ? `: ${text}` : ""}`, res.status);
+  }
+  return json;
 }
+
+const get = (path: string, params: Record<string, string | string[]> = {}) => request("GET", path, { params });
 
 function dataArray(json: unknown): unknown[] {
   const data = (json as { data?: unknown } | null)?.data;
@@ -119,6 +270,11 @@ function dataArray(json: unknown): unknown[] {
 
 function dataObject(json: unknown): unknown {
   return (json as { data?: unknown } | null)?.data ?? null;
+}
+
+function idOf(json: unknown): number | null {
+  const id = Number((dataObject(json) as { id?: unknown } | null)?.id);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 // ── Lookups ─────────────────────────────────────────────────────────────────
@@ -147,7 +303,120 @@ export async function getChild(id: number): Promise<CsPerson | null> {
   return toPerson(dataObject(await get(`/children/children/${id}`)), "child");
 }
 
-// ── Sign in with ChurchSuite ────────────────────────────────────────────────
+// ── Writes ──────────────────────────────────────────────────────────────────
+//
+// What API v2 lets us change (researched 2026-12-05). Rotas, attendance,
+// giving and children's groups are read-only; there are no check-in
+// endpoints; and the API cannot send a My ChurchSuite invite (login.invited is
+// read-only), which is why newcomers go through a flow whose stage sends it.
+
+export type CsPersonRef = { type: "addressbook_contact" | "children_child"; id: number };
+
+export const personRef = (p: { kind: "contact" | "child"; id: number }): CsPersonRef => ({
+  type: p.kind === "child" ? "children_child" : "addressbook_contact",
+  id: p.id,
+});
+
+/** A new Address Book contact. Only what the person typed: no phone, no address. */
+export async function createContact(input: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  dateOfBirth?: string | null;
+}): Promise<number> {
+  const json = await request("POST", "/addressbook/contacts", {
+    body: {
+      first_name: input.firstName.slice(0, 50),
+      last_name: input.lastName.slice(0, 50),
+      email: input.email.slice(0, 100),
+      ...(input.dateOfBirth ? { date_of_birth: input.dateOfBirth } : {}),
+      ...newContactSites(),
+    },
+  });
+  const id = idOf(json);
+  if (!id) throw new ChurchSuiteUnavailable("ChurchSuite created the contact but returned no id.");
+  return id;
+}
+
+/** Puts a contact into an Address Book flow at a stage. Stage actions (like "Send My ChurchSuite invite") run in ChurchSuite. */
+export async function addContactToFlow(contactId: number, flow: { flowId: number; stageId: number }): Promise<void> {
+  const existing = await get("/addressbook/flow_trackings", {
+    "flow_ids[]": String(flow.flowId),
+    "contact_ids[]": String(contactId),
+  });
+  if (dataArray(existing).length) return; // already in it: don't send a second invite
+  await request("POST", "/addressbook/flow_trackings", {
+    body: { flow_id: flow.flowId, stage_id: flow.stageId, person: { type: "addressbook_contact", id: contactId } },
+  });
+}
+
+/** A calendar sign-up (a real RSVP in ChurchSuite). Returns the sign-up id. */
+export async function createEventSignup(eventId: number, person: CsPersonRef, ticketId?: number): Promise<number | null> {
+  const json = await request("POST", "/calendar/signups", {
+    body: { event_id: eventId, person, ...(ticketId ? { ticket_id: ticketId } : {}) },
+  });
+  return idOf(json);
+}
+
+export async function deleteEventSignup(signupId: number): Promise<void> {
+  await request("DELETE", `/calendar/signups/${signupId}`);
+}
+
+/** Adds someone to a small group, pending by default so the group leader confirms in ChurchSuite. */
+export async function addSmallGroupMember(
+  groupId: number,
+  person: CsPersonRef,
+  status: "active" | "pending" = "pending",
+): Promise<number | null> {
+  const json = await request("POST", "/smallgroups/members", { body: { group_id: groupId, person, status } });
+  return idOf(json);
+}
+
+// ── Connection check (admin) ────────────────────────────────────────────────
+
+export interface ChurchSuiteHealth {
+  account: string;
+  apiConfigured: boolean;
+  signInEnabled: boolean;
+  emailSignIn: "admins" | "everyone";
+  autoApprove: "all" | "adults" | "none";
+  welcomeFlow: boolean;
+  /** null when not configured; true when a token was issued and a read worked. */
+  apiWorking: boolean | null;
+  grantedScopes: string[];
+  problem: string | null;
+}
+
+export async function checkConnection(): Promise<ChurchSuiteHealth> {
+  const base: ChurchSuiteHealth = {
+    account: churchSuiteAccount(),
+    apiConfigured: churchSuiteConfigured(),
+    signInEnabled: churchSuiteSignInEnabled(),
+    emailSignIn: emailSignInPolicy(),
+    autoApprove: autoApprovePolicy(),
+    welcomeFlow: welcomeFlow() !== null,
+    apiWorking: null,
+    grantedScopes: [],
+    problem: null,
+  };
+  if (!base.apiConfigured) return base;
+  try {
+    cached = null;
+    await appToken();
+    await get("/addressbook/contacts", { per_page: "1" });
+    const flow = welcomeFlow();
+    if (flow && !(await get(`/addressbook/flows/${flow.flowId}`))) {
+      return { ...base, apiWorking: true, grantedScopes: scopesOf(), problem: `Flow ${flow.flowId} wasn't found in ChurchSuite.` };
+    }
+    return { ...base, apiWorking: true, grantedScopes: scopesOf() };
+  } catch (err) {
+    return { ...base, apiWorking: false, grantedScopes: scopesOf(), problem: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+const scopesOf = () => (cached?.scope ?? "").split(/\s+/).filter(Boolean);
+
+// ── Sign in with ChurchSuite (OpenID Connect) ───────────────────────────────
 
 export async function exchangeAuthCode(input: {
   code: string;
@@ -156,37 +425,65 @@ export async function exchangeAuthCode(input: {
 }): Promise<string> {
   const client = oauthClient();
   if (!client) throw new ChurchSuiteUnavailable("Sign in with ChurchSuite is not configured.");
-  const json = await post(TOKEN_URL, {
+  const json = await tokenRequest(client, {
     grant_type: "authorization_code",
     code: input.code,
     redirect_uri: input.redirectUri,
     code_verifier: input.verifier,
-    client_id: client.id,
-    client_secret: client.secret,
   });
   const token = typeof json.access_token === "string" ? json.access_token : null;
   if (!token) throw new Error("ChurchSuite returned no access token.");
   return token;
 }
 
-export interface CsCurrentUser {
-  userId: number;
+/** Who signed in: the OIDC userinfo claims we use. */
+export interface CsIdentity {
+  sub: string;
   contactId: number | null;
+  childId: number | null;
+  /** Staff/leaders who also have a ChurchSuite user login. */
+  userId: number | null;
   email: string | null;
+  emailVerified: boolean;
+  givenName: string | null;
+  familyName: string | null;
   name: string | null;
 }
 
-/** GET /account/users/current with the signed-in user's token (scope `user`). */
-export async function getCurrentUser(userToken: string): Promise<CsCurrentUser | null> {
-  const r = dataObject(await get("/account/users/current", {}, userToken)) as Record<string, unknown> | null;
-  if (!r) return null;
-  const userId = Number(r.id);
-  if (!Number.isSafeInteger(userId)) return null;
-  const contactId = Number(r.contact_id);
+function claimId(v: unknown): number | null {
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+function claimStr(v: unknown): string | null {
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+}
+
+export async function getUserInfo(accessToken: string): Promise<CsIdentity | null> {
+  let res: Response;
+  try {
+    res = await fetch(USERINFO_URL, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch (err) {
+    throw new ChurchSuiteUnavailable(`ChurchSuite userinfo failed: ${String(err)}`);
+  }
+  if (!res.ok) throw new ChurchSuiteUnavailable(`ChurchSuite userinfo returned ${res.status}`);
+  const r = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const sub = claimStr(r?.sub);
+  if (!r || !sub) return null;
   return {
-    userId,
-    contactId: Number.isSafeInteger(contactId) && contactId > 0 ? contactId : null,
-    email: typeof r.email === "string" ? r.email.trim().toLowerCase() : null,
-    name: typeof r.name === "string" ? r.name.trim() : null,
+    sub,
+    contactId: claimId(r.contact_id),
+    childId: claimId(r.child_id),
+    userId: claimId(r.user_id),
+    email: claimStr(r.email)?.toLowerCase() ?? null,
+    // Absent means ChurchSuite didn't say; only an explicit false counts against it.
+    emailVerified: r.email_verified !== false,
+    givenName: claimStr(r.given_name),
+    familyName: claimStr(r.family_name),
+    name: claimStr(r.name),
   };
 }

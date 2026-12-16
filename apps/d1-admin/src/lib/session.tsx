@@ -23,7 +23,7 @@ import { getPrefs } from "@/lib/prefs";
 import { queryClient } from "@/lib/queryClient";
 import { supabase } from "@/lib/supabase";
 
-const NO_ADMIN: AdminWhoami = { destinyOneAdmin: false, safeguardingAdmin: false, transcriptReader: false, superAdmin: false };
+const NO_ADMIN: AdminWhoami = { destinyOneAdmin: false, safeguardingAdmin: false, transcriptReader: false, superAdmin: false, roles: [] };
 
 export type SessionState =
   | { status: "loading" }

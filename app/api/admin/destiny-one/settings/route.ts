@@ -11,7 +11,8 @@ import type { AdminSettings } from "@/lib/destinyOne/adminTypes";
 // PATCH /api/admin/destiny-one/settings  { allowAccessRequests?, inviteExpiryDays?,
 //                                          minBuildIos?, minBuildAndroid?,
 //                                          forceUpdateMessage?, maintenanceMessage?,
-//                                          latestVersion?, latestVersionNotes? }
+//                                          latestVersion?, latestVersionNotes?,
+//                                          assistantEnabled? }
 //
 // allowAccessRequests off = invite-only: people without an invite are told to
 // ask for one instead of seeing the request form. Retention is read-only here
@@ -21,6 +22,7 @@ import type { AdminSettings } from "@/lib/destinyOne/adminTypes";
 // (/api/app/v1/one/config): raising a minimum sends everyone on an older build
 // to the "update the app" screen. latestVersion only offers an update: apps on
 // an older X.X see a dismissible prompt once, with latestVersionNotes.
+// assistantEnabled switches DestinyAI on or off for everyone (off for V1).
 
 export const dynamic = "force-dynamic";
 
@@ -33,11 +35,17 @@ function auditSummary(before: D1Settings, after: D1Settings): string {
   if (before.allowAccessRequests !== after.allowAccessRequests) {
     return after.allowAccessRequests ? "Opened Destiny One to access requests" : "Made Destiny One invite-only";
   }
+  if (before.assistantEnabled !== after.assistantEnabled) {
+    return after.assistantEnabled ? "Switched DestinyAI on in Destiny One" : "Switched DestinyAI off in Destiny One";
+  }
   if (before.maintenanceMessage !== after.maintenanceMessage) {
     return after.maintenanceMessage ? "Took the Destiny One app offline for maintenance" : "Brought the Destiny One app back online";
   }
   if (before.minBuildIos !== after.minBuildIos || before.minBuildAndroid !== after.minBuildAndroid) {
     return `Set the minimum Destiny One app build to iOS ${after.minBuildIos}, Android ${after.minBuildAndroid}`;
+  }
+  if (before.bibleId !== after.bibleId) {
+    return `Changed the Destiny One Bible version to YouVersion id ${after.bibleId}`;
   }
   if (before.latestVersion !== after.latestVersion) {
     return after.latestVersion ? `Offered the Destiny One ${after.latestVersion} update to older apps` : "Turned off the Destiny One update prompt";
@@ -69,6 +77,8 @@ export async function PATCH(request: Request) {
       ...(body.data.maintenanceMessage !== undefined ? { maintenance_message: body.data.maintenanceMessage } : {}),
       ...(body.data.latestVersion !== undefined ? { latest_version: body.data.latestVersion } : {}),
       ...(body.data.latestVersionNotes !== undefined ? { latest_version_notes: body.data.latestVersionNotes } : {}),
+      ...(body.data.assistantEnabled !== undefined ? { assistant_enabled: body.data.assistantEnabled } : {}),
+      ...(body.data.bibleId !== undefined ? { bible_id: body.data.bibleId } : {}),
       updated_at: new Date().toISOString(),
       updated_by: admin.userId,
     })

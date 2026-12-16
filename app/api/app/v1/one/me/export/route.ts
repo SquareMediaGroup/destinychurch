@@ -1,4 +1,4 @@
-import type { D1Export, D1FeedbackKind, D1FeedbackStatus } from "@destiny/shared";
+import type { D1Export, D1FeedbackKind, D1FeedbackStatus, D1RsvpStatus } from "@destiny/shared";
 import { isAdult } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { authenticate, avatarUrl, loadConsents, loadMemberByAuthUser } from "@/lib/destinyOne/auth.server";
@@ -29,7 +29,7 @@ export const GET = oneRoute(async (request) => {
   if (!member) throw new OneError("not_found", "We don't hold any Destiny One data for this account.");
 
   const supabase = createServiceClient();
-  const [consents, extra, communities, groups, messages, attachments, reactions, blocks, reports, feedback, picture] = await Promise.all([
+  const [consents, extra, communities, groups, messages, attachments, reactions, blocks, reports, feedback, rsvps, picture] = await Promise.all([
     loadConsents(member.id),
     supabase
       .from("d1_members")
@@ -72,6 +72,11 @@ export const GET = oneRoute(async (request) => {
       .select("id, kind, body, created_at, status")
       .eq("member_id", member.id)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("d1_event_rsvps")
+      .select("event_name, starts_at, status, updated_at")
+      .eq("member_id", member.id)
+      .order("starts_at", { ascending: true }),
     avatarUrl(member.avatar_url),
   ]);
 
@@ -146,6 +151,12 @@ export const GET = oneRoute(async (request) => {
       body: f.body as string,
       createdAt: f.created_at as string,
       status: f.status as D1FeedbackStatus,
+    })),
+    eventRsvps: (rsvps.data ?? []).map((r) => ({
+      event: r.event_name as string,
+      startsAt: r.starts_at as string,
+      status: r.status as D1RsvpStatus,
+      answeredAt: r.updated_at as string,
     })),
   };
 

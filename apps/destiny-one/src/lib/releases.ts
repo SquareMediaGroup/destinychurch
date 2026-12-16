@@ -24,6 +24,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.9",
+    // For foldables only: no splash.
+    features: [
+      { icon: "chats", title: "Chats beside your chat", body: "On an unfolded iPhone Duo, your chat list stays on the left while the chat you're reading opens on the right." },
+    ],
+  },
+  {
     version: "0.14.8",
     // A new way to do something, so it gets the splash.
     splash: true,

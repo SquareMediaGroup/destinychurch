@@ -14,7 +14,9 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { ChatList } from "@/components/ChatList";
 import { UpdateScreen } from "@/components/UpdateScreen";
+import { LIST_PANE_WIDTH, useSplitView } from "@/lib/splitView";
 import { useAppGate } from "@/lib/appGate";
 import { api } from "@/lib/api";
 import { flushPushReleases, groupIdFrom } from "@/lib/push";
@@ -212,7 +214,13 @@ function App() {
   // the photo viewer) opt out with their own contentStyle and inset what's on
   // top themselves. See components/ScreenInsets.tsx.
   const insets = useSafeAreaInsets();
-  const content = (backgroundColor: string) => ({ backgroundColor, paddingLeft: insets.left, paddingRight: insets.right });
+  // On a wide screen (iPhone Duo unfolded) the chat list is a pane on the left
+  // of the Chats tab and of every chat, and the stack fills the rest. The pane
+  // takes the left inset, so the screens beside it don't.
+  const split = useSplitView();
+  const first = useSegments()[0] as string | undefined;
+  const showList = split && (first === "(tabs)" || first === "group");
+  const content = (backgroundColor: string) => ({ backgroundColor, paddingLeft: showList ? 0 : insets.left, paddingRight: insets.right });
   return (
     <SessionProvider>
       <StatusBar style="auto" />
@@ -221,6 +229,13 @@ function App() {
       <ReleaseSplash />
       <UpdatePrompt />
       <ShakeToReport />
+      <View style={{ flex: 1, flexDirection: "row", backgroundColor: t.bg }}>
+      {showList ? (
+        <View style={{ width: LIST_PANE_WIDTH + insets.left, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: t.sep }}>
+          <ChatList embedded />
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }}>
         <Stack.Screen name="(tabs)" options={{ animation: "fade", contentStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="group/[id]/index" options={{ contentStyle: { backgroundColor: t.bg } }} />
@@ -254,6 +269,8 @@ function App() {
           options={sheetOptions(content(t.grouped))}
         />
       </Stack>
+      </View>
+      </View>
       <SwitchBanner />
     </SessionProvider>
   );

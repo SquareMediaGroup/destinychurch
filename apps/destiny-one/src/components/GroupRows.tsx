@@ -31,7 +31,7 @@ export function previewParts(g: D1GroupSummary): { who: string; line: string; it
 
 /** 1B "Cards" row: rounded-square avatar, count badge, one-line preview. */
 // onPress is optional: inside a <Link asChild> the link supplies it.
-export function CardGroupRow({ group, onPress, onPressIn, ...linkProps }: { group: D1GroupSummary; onPress?: () => void; onPressIn?: () => void } & Omit<PressableProps, "children" | "style">) {
+export function CardGroupRow({ group, selected, onPress, onPressIn, ...linkProps }: { group: D1GroupSummary; selected?: boolean; onPress?: () => void; onPressIn?: () => void } & Omit<PressableProps, "children" | "style">) {
   const t = useTheme();
   const unread = group.unreadCount > 0;
   const frozen = group.state === "frozen";
@@ -56,7 +56,7 @@ export function CardGroupRow({ group, onPress, onPressIn, ...linkProps }: { grou
       onPressIn={onPressIn}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, backgroundColor: pressed ? t.fill : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, backgroundColor: pressed || selected ? t.fill : "transparent" })}
     >
       <Avatar name={group.name} size={44} radius={14} announcements={group.kind === "announcements"} assistant={group.kind === "assistant"} uri={group.iconUrl} />
       <View style={{ flex: 1, minWidth: 0, gap: 1, paddingVertical: 12, paddingRight: 14 }}>

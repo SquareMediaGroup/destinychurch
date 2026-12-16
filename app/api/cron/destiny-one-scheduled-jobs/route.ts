@@ -28,7 +28,10 @@ export async function GET(request: Request) {
     if (summary.claimed > 0) console.log("⏰ Destiny One scheduled jobs:", summary);
     // Something was given up on: say so (the message is left unsent, so a person needs to know).
     if (summary.failed > 0) {
-      await sendOpsAlert("scheduled jobs", `${summary.failed} scheduled job(s) failed after 3 tries and were not run.`, "They will not run again on their own");
+      await sendOpsAlert("scheduled jobs", `${summary.failed} scheduled job(s) failed after 3 tries and were not run.`, {
+        route: "destiny-one-scheduled-jobs",
+        whatNext: "They will not run again on their own",
+      });
     }
     return NextResponse.json({ ok: true, ...summary });
   } catch (e) {

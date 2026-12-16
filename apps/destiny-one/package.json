@@ -70,5 +70,8 @@
     "lint": "expo lint"
   },
   "private": true,
-  "description": "Destiny One — the Destiny Church members app (iOS + Android, Expo). Backend: /api/app/v1/one in the parent repo."
+  "description": "Destiny One — the Destiny Church members app (iOS + Android, Expo). Backend: /api/app/v1/one in the parent repo.",
+  "overrides": {
+    "node-forge": "^1.4.4"
+  }
 }

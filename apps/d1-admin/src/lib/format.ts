@@ -13,6 +13,24 @@ export function initials(name: string | null | undefined): string {
     .toUpperCase();
 }
 
+/** The London calendar day a moment falls on, "2026-12-20". */
+export function londonDay(d: Date): string {
+  const [day, month, year] = dayKey(d).split("/");
+  return `${year}-${month}-${day}`;
+}
+
+/** The seven London days, Monday first, of the week `offset` weeks from this one. */
+export function weekDays(offset = 0, now = new Date()): string[] {
+  const today = new Date(`${londonDay(now)}T12:00:00Z`);
+  const monday = today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000 + offset * 7 * 86_400_000;
+  return Array.from({ length: 7 }, (_, i) => new Date(monday + i * 86_400_000).toISOString().slice(0, 10));
+}
+
+/** A "2026-12-20" day in words, e.g. `{ weekday: "short", day: "numeric" }` gives "Sun 20". */
+export function dayText(day: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: TZ, ...opts }).replace(",", "");
+}
+
 function dayKey(d: Date): string {
   return d.toLocaleDateString("en-GB", { timeZone: TZ });
 }

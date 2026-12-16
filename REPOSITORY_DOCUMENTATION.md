@@ -7093,10 +7093,31 @@ Tauri 2 (Rust shell, `src-tauri/`) around a React + Vite UI (`src/`). Its own np
 Expo app; imports `@destiny/shared` through a `file:` link.
 
 **Who can use it.** After sign-in it calls `GET /api/app/v1/one/me` and
-`GET /api/admin/destiny-one/whoami`. Leaders (any `D1LeaderRole`) and admins get in; anyone else sees
-"use the phone app". The sidebar's Admin section is filtered by role: Destiny One Admin → Access
+`GET /api/admin/destiny-one/whoami`. Leaders (any `D1LeaderRole`) and anyone with an admin role get in;
+anyone else sees "use the phone app". An admin whose Destiny One account isn't active gets in without
+Messages (`chat: false` on the ready session, which also turns off the chat queries and Realtime). The Admin
+area is filtered by role: Destiny One Admin → Access
 requests, People, Invites, Communities, Feedback, App settings; Safeguarding Admin → Reports, Paused
 groups, Audit log. Leaders get chat and can manage groups they lead. Every route still checks for itself.
+
+**Areas** (`src/lib/areas.ts`, `components/Rail.tsx`, `components/AreaSidebar.tsx`). A rail down the left: Today,
+Messages, Church, Website, Store, Team, Admin, each shown only if a role opens something in it. `areas.ts`
+lists every section with its role (keep in step with `lib/adminNav.ts`). Church, Website, Store and Team
+(`features/hub/Hub.tsx`) list website sections that open in the browser; as each is built into the app it
+moves from a `path` to a page.
+
+**Today, Inbox and Schedule** (`src/features/today/`, data in `src/lib/siteData.ts`) read the website's
+`/api/admin/{dashboard,health,notifications,schedule}` with the bearer token (`lib/desktopApi.ts`), plus church
+events from `/api/app/v1/one/events`. `useWaiting` (`src/lib/waiting.ts`) counts what's waiting once for the rail's
+dots, the sidebars and Today. Days are London days.
+
+**Touch ID** (`src/lib/locks.ts`). The app opens straight in. Touch ID or the Mac's password is asked for by:
+chats the person locks (padlock in the chat header; contents are also hidden from the list, Today, search,
+banners and the menu bar), Reports and the Safeguarding log, and sensitive actions. Actions are wrapped in
+`src/lib/api.ts` (`protect`), so a new button can't skip the check; add new destructive calls there. Escalating a
+report is left out on purpose. One confirmation covers actions for 2 minutes, and everything locks again
+after 2 minutes away or on sign-out. Choices live in this Mac's preferences: this protects an open Mac and
+isn't a permission.
 
 **How it talks to the backend.**
 - Chat: `createDestinyOneClient` (`/api/app/v1/one/*`), exactly as the phone app.
@@ -7107,8 +7128,8 @@ groups, Audit log. Leaders get chat and can manage groups they lead. Every route
 - Supabase is used only for auth and Realtime; the session is stored in the macOS Keychain
   (`keychain_*` commands in `src-tauri/src/lib.rs`).
 
-**Native pieces** (`src-tauri/src/lib.rs`): Touch ID / Mac password on launch (`touch_id.rs`,
-LocalAuthentication, setting "Require Touch ID"); a menu bar item with a count and a popover window
+**Native pieces** (`src-tauri/src/lib.rs`): Touch ID / Mac password (`touch_id.rs`,
+LocalAuthentication, see "Touch ID" above); a menu bar item with a count and a popover window
 (`menubar.html` → `src/menubar/`); closing the window hides it so notifications keep coming; open at
 login (autostart plugin, starts hidden). The popover holds no session: the main window sends it state
 and acts for it over Tauri events (`src/lib/menubarTypes.ts`, `src/lib/live.ts`).
@@ -7119,7 +7140,7 @@ requests refresh on a timer (1 and 2 minutes). Banners respect mute, "Show messa
 "Pause notifications for 1 hour".
 
 **Keyboard and menus** (`src/lib/shortcuts.ts`, `src/components/Floating.tsx`, `ContextMenu.tsx`,
-`EmojiPicker.tsx`). One window-level key listener holds the shortcuts (Cmd-K search, Cmd-N new group,
+`EmojiPicker.tsx`). One window-level key listener holds the shortcuts (Cmd-K search, Cmd-0 Today, Cmd-N new group,
 Cmd-1 to 9 open the Nth chat in sidebar order via `orderedGroups`, Option-Up/Down previous or next chat,
 Cmd-I group info, Cmd-comma settings, Cmd-slash lists them); the list shown in the shortcuts sheet is the
 same `SHORTCUTS` array, so the two can't drift. Right-clicking a message opens `ContextMenu` (quick

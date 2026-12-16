@@ -1,13 +1,14 @@
 // Who is signed in, and whether they may use D1 Admin.
 //
-// D1 Admin is for leaders and admins. After sign-in the app asks two things:
+// D1 Admin is for leaders and admins, website admins included. After sign-in the app asks two things:
 //   GET /api/app/v1/one/me              — the Destiny One member (leader roles)
 //   GET /api/admin/destiny-one/whoami   — the admin roles (sidebar sections)
 // Anyone who is neither a leader nor an admin is shown "use the phone app".
+// An admin whose Destiny One account isn't active (never asked to join, say)
+// still gets in, without Messages: `chat` is false.
 // Every API route still checks for itself; this only decides what to show.
 //
-// Touch ID: with "Require Touch ID" on (the default) a saved session opens
-// on the lock screen, not straight into reports.
+// A saved session opens straight in. What asks for Touch ID is in src/lib/locks.ts.
 //
 // Two-factor: website admins need a code from their authenticator app as well
 // as a password or email code (middleware.ts refuses /api/admin otherwise).
@@ -18,8 +19,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { D1AdminApiError, D1ApiError, isLeaderRole, type AdminWhoami, type D1Me } from "@destiny/shared";
 import { admin, api } from "@/lib/api";
-import { authenticate } from "@/lib/native";
-import { getPrefs } from "@/lib/prefs";
+import { relock } from "@/lib/locks";
+import { nav } from "@/lib/nav";
 import { queryClient } from "@/lib/queryClient";
 import { supabase } from "@/lib/supabase";
 
@@ -28,11 +29,10 @@ const NO_ADMIN: AdminWhoami = { destinyOneAdmin: false, safeguardingAdmin: false
 export type SessionState =
   | { status: "loading" }
   | { status: "signedOut" }
-  | { status: "locked" }
   | { status: "twoFactor" }
   | { status: "notAllowed"; me: D1Me | null; message: string }
   | { status: "unreachable"; message: string }
-  | { status: "ready"; me: D1Me; roles: AdminWhoami; leader: boolean };
+  | { status: "ready"; me: D1Me; roles: AdminWhoami; leader: boolean; chat: boolean };
 
 interface SessionApi {
   state: SessionState;
@@ -40,15 +40,12 @@ interface SessionApi {
   verifyCode: (email: string, code: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   verifyTwoFactor: (code: string) => Promise<void>;
-  unlock: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshMe: () => Promise<void>;
 }
 
 const Ctx = createContext<SessionApi | null>(null);
 
-/** Away from the app (window hidden, another app in front, or the Mac asleep) this long, and it locks again. */
-const RELOCK_AFTER_MS = 2 * 60 * 1000;
 /** While the server can't be reached, try again this often. */
 const RETRY_UNREACHABLE_MS = 15 * 1000;
 
@@ -83,6 +80,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (err instanceof D1AdminApiError) twoFactor = err.code;
         return NO_ADMIN;
       });
+      // A website older than the app doesn't send the full list.
+      roles.roles ??= [];
       if (twoFactor === "two_factor_required") {
         setState({ status: "twoFactor" });
         return;
@@ -91,9 +90,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setState({ status: "notAllowed", me, message: TWO_FACTOR_SETUP });
         return;
       }
-      const anyAdmin = roles.destinyOneAdmin || roles.safeguardingAdmin;
+      const anyAdmin = roles.destinyOneAdmin || roles.safeguardingAdmin || roles.roles.length > 0;
       const leader = isLeaderRole(me.roles);
-      if (me.onboarding !== "active") {
+      const chat = me.onboarding === "active";
+      if (!chat && !anyAdmin) {
         setState({ status: "notAllowed", me, message: me.onboardingMessage ?? "Your Destiny One account isn't active yet." });
       } else if (!leader && !anyAdmin) {
         setState({
@@ -102,7 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           message: "D1 Admin is for leaders and admins. Please use the Destiny One app on your phone.",
         });
       } else {
-        setState({ status: "ready", me, roles, leader });
+        setState({ status: "ready", me, roles, leader: leader && chat, chat });
       }
     } catch (err) {
       if (err instanceof D1ApiError && err.code === "unauthenticated") {
@@ -121,12 +121,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
       if (!data.session) setState({ status: "signedOut" });
-      else if (getPrefs().touchId) setState({ status: "locked" });
       else void load();
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         queryClient.clear();
+        nav.reset();
+        relock();
         setState({ status: "signedOut" });
       }
     });
@@ -139,36 +140,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const t = setInterval(() => void load(), RETRY_UNREACHABLE_MS);
     return () => clearInterval(t);
   }, [state.status, load]);
-
-  // Lock again after time away. Timers stop while the Mac sleeps, so the
-  // clock is compared on return rather than counted down.
-  useEffect(() => {
-    if (state.status !== "ready") return;
-    let awayAt: number | null = null;
-    const away = () => (awayAt ??= Date.now());
-    const back = () => {
-      const was = awayAt;
-      awayAt = null;
-      if (was !== null && getPrefs().touchId && Date.now() - was >= RELOCK_AFTER_MS) setState({ status: "locked" });
-    };
-    const onVisibility = () => (document.visibilityState === "hidden" ? away() : back());
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("blur", away);
-    window.addEventListener("focus", back);
-    // A sleep with the window in front never blurs, so also catch a gap in a steady tick.
-    let last = Date.now();
-    const tick = setInterval(() => {
-      const now = Date.now();
-      if (now - last >= RELOCK_AFTER_MS && getPrefs().touchId) setState({ status: "locked" });
-      last = now;
-    }, 15_000);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("blur", away);
-      window.removeEventListener("focus", back);
-      clearInterval(tick);
-    };
-  }, [state.status]);
 
   const value = useMemo<SessionApi>(
     () => ({
@@ -196,14 +167,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (error) throw new Error("That code didn't work. Check the time on your phone is right, and use the newest code.");
         await load();
       },
-      unlock: async () => {
-        // macOS puts "D1 Admin is trying to" in front of this, so don't name the app again.
-        const ok = await authenticate("unlock your account");
-        if (ok) await load();
-      },
       signOut: async () => {
         await supabase.auth.signOut().catch(() => undefined);
         queryClient.clear();
+        nav.reset();
+        relock();
         setState({ status: "signedOut" });
       },
       refreshMe: load,

@@ -3,12 +3,16 @@
 import { Avatar, Empty, Loading } from "@/components/ui";
 import { allGroups, useCommunities, useSearch } from "@/lib/chat";
 import { whenTime } from "@/lib/format";
+import { useChatLocks } from "@/lib/locks";
 import { nav } from "@/lib/nav";
 
 export function SearchResults({ query }: { query: string }) {
   const q = query.trim().toLowerCase();
   const communities = useCommunities();
   const hits = useSearch(q);
+  const locks = useChatLocks();
+  const shown = (hits.data ?? []).filter((h) => !locks.hidden(h.groupId));
+  const held = (hits.data?.length ?? 0) - shown.length;
   const groups = allGroups(communities.data).filter((g) => g.name.toLowerCase().includes(q) || (g.department ?? "").toLowerCase().includes(q));
 
   return (
@@ -29,10 +33,11 @@ export function SearchResults({ query }: { query: string }) {
           )}
           {q.length < 2 && <Empty title="Keep typing" sub="Search needs at least 2 letters." />}
           {q.length >= 2 && hits.isLoading && <Loading what="Searching" />}
-          {(hits.data?.length ?? 0) > 0 && (
+          {held > 0 && <p className="note">{held === 1 ? "1 message is" : `${held} messages are`} in a locked chat. Unlock the chat to see {held === 1 ? "it" : "them"} here.</p>}
+          {shown.length > 0 && (
             <section style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <h3 className="label-caps" style={{ marginBottom: 4 }}>Messages</h3>
-              {hits.data!.map((h) => {
+              {shown.map((h) => {
                 const at = h.body.toLowerCase().indexOf(q);
                 const who = h.mine ? "You" : h.sender?.displayName ?? "Former member";
                 return (

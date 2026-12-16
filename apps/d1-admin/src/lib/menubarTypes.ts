@@ -7,7 +7,7 @@ import type { AdminPage } from "@/lib/nav";
 export interface MenubarState {
   signedIn: boolean;
   attention: { key: string; label: string; count: number | null; accent: boolean; action: string | null; target: MenubarTarget }[];
-  unread: { groupId: string; name: string; initials: string; announcements: boolean; count: number; line: string }[];
+  unread: { groupId: string; name: string; initials: string; announcements: boolean; count: number; line: string; locked: boolean }[];
   pausedUntil: number;
 }
 

@@ -8871,8 +8871,17 @@ same database as the data rather than in a separate Synapse module.
   (`MessageMenu` via `lib/menuLayout.ts`, `AttachSheet`, `SwitchBanner`) stay inside the side insets.
   Photo grids use an even column count on wide screens (Group media 6/8, Appearance 4), so a partly
   folded display splits them cleanly at the fold. On every other iPhone in portrait the side insets
-  are 0, so none of this changes the layout there. Not done yet: a list + chat split view on the
-  open display, keeping custom popups off the fold (React Native doesn't expose `ReservedRegion`
+  are 0, so none of this changes the layout there.
+  **Split view:** when the window is at least 800 points wide (`useSplitView` in `src/lib/splitView.ts`;
+  the open landscape Duo is 951, the closed outer display and open portrait are about 655-670), the
+  chat list is a 340-point pane on the left of the Chats tab and of every chat, with the stack filling
+  the rest (`App` in `app/_layout.tsx`, shown when the first route segment is `(tabs)` or `group`).
+  The list is `src/components/ChatList.tsx` (`embedded` drops the tab-bar bottom padding); the Chats tab
+  (`(tabs)/chats.tsx`) shows "Select a chat" beside it. The open chat's row is shaded, and tapping another
+  chat replaces the open one (`router.replace`, from the row's `onPress`) instead of stacking. The pane
+  takes the left inset, so the stack's `content()` drops its left padding while the pane shows. Routes
+  outside `(tabs)` and `group` (community, search, archived, modals) still fill the width. Not done
+  yet: those routes, keeping custom popups off the fold (React Native doesn't expose `ReservedRegion`
   yet), and the app's portrait lock.
 - `app.config.js`: a dynamic layer over `app.json` that only adds what can't be committed. Android push
   goes through Firebase Cloud Messaging, so builds need the Firebase project's `google-services.json`:

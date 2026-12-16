@@ -24,6 +24,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.4",
+    // Only changes the sign-in screen, which people see before any splash: no splash.
+    features: [
+      { icon: "person", title: "Sign in with ChurchSuite", body: "Sign in with your My ChurchSuite login. New to Destiny Church? Tap New to Destiny Church to get started." },
+    ],
+  },
+  {
     version: "0.14.3",
     // A new tab and RSVPs, so it gets the splash.
     splash: true,

@@ -21,7 +21,7 @@ import * as WebBrowser from "expo-web-browser";
 import { isAuthError, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { OUTAGE_MESSAGE, SIGN_IN_FAILED, passwordRejection, validateNewPassword, type D1Me, type PasswordRejection } from "@destiny/shared";
 import { client, signInClient } from "@/lib/accounts";
-import { api, signInApi } from "@/lib/api";
+import { D1ApiError, api, signInApi } from "@/lib/api";
 import { unregisterPush } from "@/lib/push";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -90,7 +90,24 @@ export async function signInWithPassword(email: string, password: string): Promi
   // With leaked password protection on, Supabase still lets an existing password
   // sign in but flags it if it has since turned up in a data breach.
   const leaked = !!data.weakPassword?.reasons.includes("pwned");
-  return { me: await signInApi.link(), leaked };
+  try {
+    return { me: await signInApi.link(), leaked };
+  } catch (err) {
+    // Passwords are for church staff once Sign in with ChurchSuite is on: don't keep the session.
+    if (err instanceof D1ApiError && err.code === "forbidden") {
+      await signInClient().auth.signOut({ scope: "local" }).catch(() => undefined);
+      throw new StaffOnlyError(err.message);
+    }
+    throw err;
+  }
+}
+
+/** The server said this account must sign in with ChurchSuite, not email or password. */
+export class StaffOnlyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "StaffOnlyError";
+  }
 }
 
 /** Supabase refused the new password: too weak, or found in a data breach (leaked password protection). */

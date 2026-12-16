@@ -8,9 +8,10 @@
 //                                     roles / communities the admin set. The
 //                                     email one-time code already proved they
 //                                     own the address.
-//   3. Sign in with ChurchSuite     → OPTIONAL: if ChurchSuite is configured and
-//                                     the ChurchSuite user is linked to an
-//                                     active contact, verified from that.
+//   3. Sign in with ChurchSuite     → linked to the ChurchSuite contact or
+//                                     child it signed in as, and (per
+//                                     CHURCHSUITE_AUTO_APPROVE, default all)
+//                                     active if that record is active.
 //   4. Anyone else                  → pending. They fill in an access request
 //                                     (or are told it's invite-only), and a
 //                                     Destiny One Admin approves them.
@@ -19,11 +20,12 @@
 // downgrades anyone.
 
 import "server-only";
-import { UNDER_MINIMUM_AGE_MESSAGE, adultOnFromDateOfBirth, isUnderMinimumAge, todayInLondon, type D1AccessRequest } from "@destiny/shared";
+import { UNDER_MINIMUM_AGE_MESSAGE, adultOnFromDateOfBirth, isAdult, isUnderMinimumAge, todayInLondon, type D1AccessRequest } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { type CsPerson } from "@/lib/destinyOne/churchsuite";
 import {
   ChurchSuiteUnavailable,
+  autoApprovePolicy,
   churchSuiteConfigured,
   getChild,
   getContact,
@@ -37,9 +39,13 @@ import { recordNotification } from "@/lib/notify.server";
 const UNNAMED = "New sign-in";
 
 export interface SignInHint {
-  /** From Sign in with ChurchSuite: the ChurchSuite user and their linked contact. */
-  churchsuiteUserId: number;
+  /** From Sign in with ChurchSuite (OIDC claims): the record(s) behind the login. */
   contactId: number | null;
+  childId: number | null;
+  /** Only staff/leaders with a ChurchSuite user login have one. */
+  churchsuiteUserId: number | null;
+  /** From the claims, used when the API can't be reached to read the record. */
+  name: string | null;
 }
 
 async function load(memberId: string): Promise<MemberRow> {
@@ -96,47 +102,77 @@ async function acceptInvite(user: AuthUser): Promise<MemberRow | null> {
   return member;
 }
 
-/** Optional ChurchSuite verification for staff who used Sign in with ChurchSuite. */
-async function verifyFromChurchSuite(existing: MemberRow | null, authUserId: string, hint: SignInHint): Promise<MemberRow | null> {
-  if (!churchSuiteConfigured() || !hint.contactId) return null;
-
-  let person: CsPerson | null;
-  try {
-    person = await getContact(hint.contactId);
-  } catch (err) {
-    if (err instanceof ChurchSuiteUnavailable) return null;
-    throw err;
-  }
-  if (!person || person.status !== "active") return null;
-
+/**
+ * Sign in with ChurchSuite: record which ChurchSuite person this account is
+ * and, depending on CHURCHSUITE_AUTO_APPROVE, make them active from it.
+ *
+ * The link is recorded even when the member stays pending (approval off, an
+ * under-18 with "adults" approval, an archived record, or ChurchSuite's API
+ * not answering), so staff approving the request can see who it is and the
+ * next sign-in doesn't land somewhere else.
+ */
+async function linkFromChurchSuite(existing: MemberRow | null, authUserId: string, hint: SignInHint): Promise<MemberRow | null> {
   const supabase = createServiceClient();
+  const ids = {
+    churchsuite_contact_id: hint.contactId,
+    churchsuite_child_id: hint.contactId ? null : hint.childId,
+    churchsuite_user_id: hint.churchsuiteUserId,
+  };
+
+  // Someone else already holds this record: leave it for staff, never guess.
+  const filters = [
+    ids.churchsuite_contact_id ? `churchsuite_contact_id.eq.${ids.churchsuite_contact_id}` : null,
+    ids.churchsuite_child_id ? `churchsuite_child_id.eq.${ids.churchsuite_child_id}` : null,
+    ids.churchsuite_user_id ? `churchsuite_user_id.eq.${ids.churchsuite_user_id}` : null,
+  ].filter(Boolean);
+  if (!filters.length) return null;
   const { data: clash } = await supabase
     .from("d1_members")
     .select("id")
-    .eq("churchsuite_contact_id", person.id)
+    .or(filters.join(","))
     .neq("id", existing?.id ?? "00000000-0000-0000-0000-000000000000")
     .limit(1);
   if ((clash ?? []).length) {
-    console.warn("⚠️ ChurchSuite contact already linked to another Destiny One account; leaving for staff.");
+    console.warn("⚠️ ChurchSuite record already linked to another Destiny One account; leaving for staff.");
     return null;
   }
 
+  let person: CsPerson | null = null;
+  if (churchSuiteConfigured()) {
+    try {
+      person = ids.churchsuite_contact_id
+        ? await getContact(ids.churchsuite_contact_id)
+        : ids.churchsuite_child_id
+          ? await getChild(ids.churchsuite_child_id)
+          : null;
+    } catch (err) {
+      if (!(err instanceof ChurchSuiteUnavailable)) throw err;
+    }
+  }
+
+  const policy = autoApprovePolicy();
+  const approve =
+    person !== null &&
+    person.status === "active" &&
+    (policy === "all" || (policy === "adults" && isAdult(person.adultOn)));
+
+  const name = person?.displayName ?? hint.name;
   // A name the member changed themselves is theirs; ChurchSuite doesn't overwrite it.
-  const fields = {
-    ...(existing?.name_edited_at ? {} : { display_name: person.displayName }),
-    adult_on: person.adultOn,
-    churchsuite_contact_id: person.id,
-    churchsuite_user_id: hint.churchsuiteUserId,
-    status: "active",
-    verified_at: new Date().toISOString(),
-    verification_source: "churchsuite",
-    last_synced_at: new Date().toISOString(),
+  const fields: Record<string, unknown> = {
+    ...ids,
+    ...(name && !existing?.name_edited_at ? { display_name: name.slice(0, 120) } : {}),
+    ...(person ? { adult_on: person.adultOn, last_synced_at: new Date().toISOString() } : {}),
+    ...(approve ? { status: "active", verified_at: new Date().toISOString(), verification_source: "churchsuite" } : {}),
   };
   const result = existing
     ? await supabase.from("d1_members").update(fields).eq("id", existing.id).select(MEMBER_COLUMNS).single()
-    : await supabase.from("d1_members").insert({ auth_user_id: authUserId, ...fields }).select(MEMBER_COLUMNS).single();
+    : await supabase
+        .from("d1_members")
+        .insert({ auth_user_id: authUserId, display_name: UNNAMED, status: "pending", ...fields })
+        .select(MEMBER_COLUMNS)
+        .single();
   if (result.error) {
-    console.error("⚠️ Destiny One ChurchSuite verification refused:", result.error.message);
+    console.error("⚠️ Destiny One ChurchSuite link refused:", result.error.message);
     return null;
   }
   return result.data as MemberRow;
@@ -148,14 +184,29 @@ async function verifyFromChurchSuite(existing: MemberRow | null, authUserId: str
  */
 export async function onboardMember(user: AuthUser, hint?: SignInHint): Promise<MemberRow> {
   const existing = await loadMemberByAuthUser(user.id);
-  if (existing && existing.status !== "pending") return existing;
+  if (existing && existing.status !== "pending") {
+    // A member who used to sign in by email, now through ChurchSuite: remember
+    // which record they are, so the next sign-in finds this account by id.
+    if (hint && existing.status === "active" && !existing.churchsuite_contact_id && !existing.churchsuite_child_id) {
+      const { error } = await createServiceClient()
+        .from("d1_members")
+        .update({
+          churchsuite_contact_id: hint.contactId,
+          churchsuite_child_id: hint.contactId ? null : hint.childId,
+          churchsuite_user_id: existing.churchsuite_user_id ?? hint.churchsuiteUserId,
+        })
+        .eq("id", existing.id);
+      if (error) console.warn("⚠️ Destiny One: couldn't record ChurchSuite link:", error.message);
+    }
+    return existing;
+  }
 
   const invited = await acceptInvite(user);
   if (invited) return invited;
 
   if (hint && !user.phone) {
-    const verified = await verifyFromChurchSuite(existing, user.id, hint);
-    if (verified) return verified;
+    const linked = await linkFromChurchSuite(existing, user.id, hint);
+    if (linked) return linked;
   }
 
   return existing ?? createPending(user.id);

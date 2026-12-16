@@ -74,6 +74,36 @@ export interface D1AppConfig {
   latestVersionNotes?: string[];
   /** DestinyAI switched on: its chat, "@DestinyAI" suggestions and its help. Optional: older servers leave it out (treat as on). */
   destinyAI?: boolean;
+  /**
+   * How people sign in. Optional: older servers leave it out, which means
+   * email for everyone and no ChurchSuite button.
+   *   churchSuite   — "Sign in with ChurchSuite" is set up: show it first.
+   *   emailFor      — "admins": the email option is for church staff only.
+   *   join          — what "New to Destiny Church?" does: "flow" asks for
+   *                   name/email/DOB (POST /auth/join, ChurchSuite emails an
+   *                   invite); "link" opens joinUrl.
+   */
+  signIn?: {
+    churchSuite: boolean;
+    emailFor: "admins" | "everyone";
+    join: "flow" | "link";
+    joinUrl: string;
+    myChurchSuiteUrl: string;
+  };
+}
+
+/** POST /auth/join, "New to Destiny Church?". */
+export interface D1SignUpRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  dateOfBirth: string;
+}
+
+export interface D1JoinResult {
+  mode: "flow" | "link";
+  url: string | null;
+  myChurchSuiteUrl: string;
 }
 
 export interface D1Consent {

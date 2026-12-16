@@ -3,6 +3,7 @@ import AnimateIn from "@/components/AnimateIn";
 import MediaEmbed from "@/components/missions/MediaEmbed";
 import WorshipWithUsSection from "@/components/home/WorshipWithUsSection";
 import Button from "@/components/ui/Button";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Missions",
@@ -68,10 +69,7 @@ export default function MissionsPage() {
       {/* Hero */}
       <div className="px-4 pt-8 pb-8 lg:px-8">
         <section className="relative overflow-hidden rounded-3xl">
-          <div
-            className="absolute inset-0 scale-105 bg-cover bg-center blur-sm"
-            style={{ backgroundImage: "url('/img/photos/mission/together-on-mission.webp')" }}
-          />
+          <Image src="/img/photos/mission/together-on-mission.webp" alt="" fill sizes="100vw" className="scale-105 object-cover blur-sm" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/80" />
           <div className="relative flex flex-col items-center justify-center py-48 px-4 text-center">
             <AnimateIn>

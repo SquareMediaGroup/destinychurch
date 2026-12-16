@@ -90,10 +90,7 @@ export default function TwoFactorClient({
 function Shell({ email, children }: { email: string; children: ReactNode }) {
   return (
     <div className="relative flex min-h-screen w-full overflow-hidden bg-destiny-grey">
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/img/photos/Hero%20BKG.webp')" }}
-      />
+      <Image src="/img/photos/Hero BKG.webp" alt="" fill sizes="100vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/65 to-destiny-grey/90" />
       <div className="relative z-10 flex w-full flex-col items-center justify-center px-4 py-16">
         <div className="w-full max-w-md">

@@ -5,6 +5,7 @@ import FaqAccordion from "./FaqAccordion";
 import SpacesGrid from "@/components/hire/SpacesGrid";
 import { getPageContent } from "@/lib/pageContent";
 import Button, { buttonClasses } from "@/components/ui/Button";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Hire Our Venue",
@@ -70,7 +71,7 @@ export default async function HirePage() {
           className="relative overflow-hidden rounded-3xl py-[10rem] px-4 text-center"
           style={{ background: "linear-gradient(135deg, #1c0f06 0%, #0d0d0d 100%)" }}
         >
-          <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "url('/img/photos/Plan a Visit.webp')", backgroundSize: "cover", backgroundPosition: "center" }} />
+          <Image src="/img/photos/Plan a Visit.webp" alt="" fill sizes="100vw" className="object-cover opacity-20" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/80" />
           <AnimateIn className="relative z-10">
             <p className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-orange">Venue Hire</p>

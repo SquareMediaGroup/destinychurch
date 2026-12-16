@@ -4,6 +4,7 @@ import Link from "next/link";
 import AnimateIn from "@/components/AnimateIn";
 import ConnectCardCTAs from "@/components/connect-card/ConnectCardCTAs";
 import WorshipWithUsSection from "@/components/home/WorshipWithUsSection";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Connect Card",
@@ -40,10 +41,7 @@ export default function ConnectCardPage() {
       {/* Hero */}
       <div className="px-4 pt-8 pb-8 lg:px-8">
         <section className="relative overflow-hidden rounded-3xl">
-          <div
-            className="absolute inset-0 scale-105 bg-cover bg-center blur-sm"
-            style={{ backgroundImage: "url('/img/photos/Community.webp')" }}
-          />
+          <Image src="/img/photos/Community.webp" alt="" fill sizes="100vw" className="scale-105 object-cover blur-sm" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/85" />
           <div className="relative flex flex-col items-center justify-center py-[10rem] px-4 text-center">
             <AnimateIn>

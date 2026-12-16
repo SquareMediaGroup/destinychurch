@@ -1,29 +1,28 @@
-// The sidebar for every area but Messages: Today's pages, the Admin pages, or
-// a website area's sections (an arrow marks the ones that open in the browser).
+// The sidebar for every area but Messages: Today's pages, or the sections of
+// the area that's open.
 
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
-import { ADMIN_SECTIONS, AREA_LABELS, HUBS, isAdmin, openSite, visible } from "@/lib/areas";
-import { areaOf, nav, useNav, type AdminPage, type TodayPage, type View } from "@/lib/nav";
+import { ADMIN_SECTIONS, AREA_LABELS, HUBS, isAdmin, visible } from "@/lib/areas";
+import { areaOf, nav, useNav, type AdminPage, type HubArea, type TodayPage, type View } from "@/lib/nav";
 import { useReady } from "@/lib/session";
 import { useHealth } from "@/lib/siteData";
 import { useWaiting } from "@/lib/waiting";
 
-function Row({ icon, label, current = false, count = 0, quiet = false, external = false, onClick }: { icon: IconName; label: string; current?: boolean; count?: number; quiet?: boolean; external?: boolean; onClick: () => void }) {
+function Row({ icon, label, current = false, count = 0, quiet = false, onClick }: { icon: IconName; label: string; current?: boolean; count?: number; quiet?: boolean; onClick: () => void }) {
   return (
     <button className="row side-row" aria-current={current ? "page" : undefined} onClick={onClick}>
       <Icon name={icon} color="var(--text2)" />
       <span className="ellipsis" style={{ flex: 1 }}>{label}</span>
       {count > 0 && <span className={`badge${quiet ? " quiet" : ""}`}>{count}</span>}
-      {external && <Icon name="arrowUpRight" size={13} color="var(--subtle)" label="Opens in your browser" />}
     </button>
   );
 }
 
 function Group({ label, children }: { label?: string; children: ReactNode }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 1, paddingBottom: 8 }}>
-      {label && <div className="label-caps" style={{ height: 28, display: "flex", alignItems: "center", padding: "0 10px" }}>{label}</div>}
+    <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      {label && <div className="label-caps" style={{ height: 34, display: "flex", alignItems: "flex-end", padding: "0 8px 6px" }}>{label}</div>}
       {children}
     </div>
   );
@@ -55,10 +54,12 @@ export function AreaSidebar({ view }: { view: Exclude<View, { kind: "chat" }> })
   const waiting = useWaiting();
   const counts: Partial<Record<AdminPage, number>> = { reports: waiting.reports, requests: waiting.requests, paused: waiting.paused.length };
   const on = (page: TodayPage) => !query && view.kind === "today" && view.page === page;
-  const title = AREA_LABELS[areaOf(view)].label;
+  const area = areaOf(view);
+  const title = AREA_LABELS[area].label;
+  const siteCounts: Record<string, number> = { "/admin/store/orders": waiting.orders, "/admin/design": waiting.unclaimed, "/admin/hr/leave": waiting.leave };
 
   return (
-    <nav aria-label={title} className="side" style={{ width: 232, flex: "none", display: "flex", flexDirection: "column", minHeight: 0 }}>
+    <nav aria-label={title} className="side" style={{ width: 248, flex: "none", display: "flex", flexDirection: "column", minHeight: 0 }}>
       <div className="drag" data-tauri-drag-region style={{ height: 52, flex: "none", display: "flex", alignItems: "center", padding: "0 18px" }}>
         <h2 style={{ fontSize: 15, fontWeight: 700 }}>{title}</h2>
       </div>
@@ -70,23 +71,23 @@ export function AreaSidebar({ view }: { view: Exclude<View, { kind: "chat" }> })
             <Row icon="calendar" label="Schedule" current={on("schedule")} onClick={() => nav.openToday("schedule")} />
           </Group>
         )}
-        {view.kind === "hub" &&
+        {view.kind === "site" && view.area !== "admin" &&
           visible(HUBS[view.area], roles).map((s, i) => (
             <Group key={s.label ?? i} label={s.label}>
               {s.items.map((item) => (
-                <Row key={item.path} icon={item.icon} label={item.label} external count={item.path === "/admin/store/orders" ? waiting.orders : 0} onClick={() => openSite(item.path)} />
+                <Row key={item.path} icon={item.icon} label={item.label} current={view.path === item.path} count={siteCounts[item.path]} onClick={() => nav.openSite(area as HubArea, item.path)} />
               ))}
             </Group>
           ))}
-        {view.kind === "admin" &&
+        {area === "admin" &&
           visible(ADMIN_SECTIONS, roles).map((s) => (
             <Group key={s.label} label={s.label}>
               {s.items.map((item) => {
                 const { page, path } = item;
                 return page ? (
-                  <Row key={page} icon={item.icon} label={item.label} current={!query && view.page === page} count={counts[page]} quiet={page !== "reports"} onClick={() => nav.openAdmin(page)} />
+                  <Row key={page} icon={item.icon} label={item.label} current={!query && view.kind === "admin" && view.page === page} count={counts[page]} quiet={page !== "reports"} onClick={() => nav.openAdmin(page)} />
                 ) : (
-                  <Row key={path} icon={item.icon} label={item.label} external onClick={() => openSite(path ?? "/admin")} />
+                  <Row key={path} icon={item.icon} label={item.label} current={view.kind === "site" && view.path === path} onClick={() => nav.openSite("admin", path!)} />
                 );
               })}
             </Group>

@@ -1,19 +1,19 @@
 // Where everything goes: the rail's areas and what each one's sidebar lists.
 //
-// Destiny One's own pages open here. The website's sections open in the
-// browser for now; as each one is built into the app, it moves from a `path`
-// to a page. Keep the roles in step with the website's lib/adminNav.ts. They
-// only decide what's shown: the website checks for itself when a page opens.
+// The website's admin sections are named by their address there, so a
+// notification, a search result or a schedule entry that points at one opens
+// it here (openSite). What draws each one is in features/site/pages.tsx. Keep
+// the roles in step with the website's lib/adminRoles.ts. They only decide
+// what's shown: the website checks for itself on every request.
 
 import type { AdminAccessLevel, AdminWhoami } from "@destiny/shared";
 import type { IconName } from "@/components/Icon";
 import { config } from "@/lib/config";
 import { openExternal } from "@/lib/native";
-import type { AdminPage, Area, HubArea } from "@/lib/nav";
+import { nav, type AdminPage, type Area, type HubArea } from "@/lib/nav";
 
 export interface SiteLink {
   label: string;
-  about: string;
   icon: IconName;
   /** On the website, e.g. "/admin/posts". */
   path: string;
@@ -36,40 +36,12 @@ export const AREA_LABELS: Record<Area, { label: string; icon: IconName }> = {
   admin: { label: "Admin", icon: "shield" },
 };
 
-export const HUB_ABOUT: Record<HubArea, string> = {
-  church: "What the website offers everyone",
-  website: "Everything that changes the website",
-  store: "The shop, from order to door",
-  team: "Staff, leave and design work",
-};
-
 export const HUBS: Record<HubArea, Section<SiteLink>[]> = {
   church: [
     {
-      label: "Watch and read",
       items: [
-        { label: "Sermons", about: "Watch or listen to every message", icon: "play", path: "/sermons" },
-        { label: "Training", about: "Guides for teams and volunteers", icon: "book", path: "/training" },
-      ],
-    },
-    {
-      label: "Take part",
-      items: [
-        { label: "What's on", about: "Events and sign-ups", icon: "calendar", path: "/whats-on" },
-        { label: "Alpha", about: "Explore the Christian faith", icon: "book", path: "/alpha" },
-        { label: "The Bible Course", about: "See how the whole Bible fits together", icon: "book", path: "/bible-course" },
-        { label: "CAP Money", about: "Help with budgeting", icon: "book", path: "/cap-money" },
-        { label: "Connect", about: "Get to know people", icon: "people", path: "/connect" },
-        { label: "Serve", about: "Join a team", icon: "heart", path: "/serve" },
-        { label: "Give", about: "Ways to give", icon: "heart", path: "/give" },
-        { label: "Shop", about: "The church shop", icon: "bag", path: "/shop" },
-      ],
-    },
-    {
-      label: "New people",
-      items: [
-        { label: "Connect card", about: "For someone new to fill in", icon: "page", path: "/connect-card" },
-        { label: "Visit", about: "Times, place and what to expect", icon: "pin", path: "/visit" },
+        { label: "Watch", icon: "play", path: "/sermons" },
+        { label: "What's on", icon: "calendar", path: "/whats-on" },
       ],
     },
   ],
@@ -77,69 +49,62 @@ export const HUBS: Record<HubArea, Section<SiteLink>[]> = {
     {
       label: "Pages",
       items: [
-        { label: "Posts", about: "Campaigns, temporary pages and one-offs", icon: "page", path: "/admin/posts", role: "site_admin" },
-        { label: "Sermons", about: "Publish sermon audio to the podcast", icon: "play", path: "/admin/sermons", role: "sermon_admin" },
-        { label: "Training", about: "Team training categories and posts", icon: "book", path: "/admin/training", role: "training_admin" },
-        { label: "Featured course", about: "Which course leads the What's On page", icon: "calendar", path: "/admin/featured-course", role: "event_admin" },
-        { label: "Alpha", about: "Alpha and Youth Alpha dates", icon: "calendar", path: "/admin/alpha", role: "event_admin" },
-        { label: "The Bible Course", about: "Dates and sign-up links", icon: "calendar", path: "/admin/bible-course", role: "event_admin" },
-        { label: "CAP Money", about: "Dates and sign-up links", icon: "calendar", path: "/admin/cap-money", role: "event_admin" },
-        { label: "Destiny 12:2", about: "Group dates and sign-up information", icon: "calendar", path: "/admin/recovery", role: "event_admin" },
+        { label: "Posts", icon: "page", path: "/admin/posts", role: "site_admin" },
+        { label: "Sermons", icon: "play", path: "/admin/sermons", role: "sermon_admin" },
+        { label: "Training", icon: "book", path: "/admin/training", role: "training_admin" },
+        { label: "Courses", icon: "calendar", path: "/admin/alpha", role: "event_admin" },
       ],
     },
     {
       label: "Out front",
       items: [
-        { label: "Banner", about: "The strip across the top of every page", icon: "megaphone", path: "/admin/banner", role: "super_admin" },
-        { label: "Popup", about: "The pop-up for first-time visitors", icon: "megaphone", path: "/admin/popup", role: "event_admin" },
-        { label: "Featured event", about: "Promote one event across the site", icon: "calendar", path: "/admin/featured-event", role: "event_admin" },
-        { label: "Event popup", about: "The pop-up for the featured event", icon: "megaphone", path: "/admin/event-popup", role: "event_admin" },
-        { label: "Links pages", about: "Link pages for bios and QR codes", icon: "link", path: "/admin/links", role: "event_admin" },
-        { label: "NFC page", about: "Tiles people see when they tap a card", icon: "layers", path: "/admin/nfc", role: "event_admin" },
-        { label: "Redirects", about: "Short web addresses that point anywhere", icon: "arrowUpRight", path: "/admin/redirects", role: "site_admin" },
+        { label: "Announcements", icon: "megaphone", path: "/admin/popup", role: "event_admin" },
+        { label: "Links pages", icon: "link", path: "/admin/links", role: "event_admin" },
+        { label: "NFC page", icon: "card", path: "/admin/nfc", role: "event_admin" },
+        { label: "Redirects", icon: "redirect", path: "/admin/redirects", role: "site_admin" },
       ],
     },
     {
       label: "Events on the night",
       items: [
-        { label: "Song requests", about: "Guests ask for songs", icon: "music", path: "/admin/song-requests", role: "event_admin" },
-        { label: "Talent show", about: "Audience voting and results", icon: "check", path: "/admin/talent-show", role: "event_admin" },
+        { label: "Song requests", icon: "music", path: "/admin/song-requests", role: "event_admin" },
+        { label: "Talent show", icon: "star", path: "/admin/talent-show", role: "event_admin" },
       ],
     },
     {
       label: "Health",
       items: [
-        { label: "Analytics", about: "What people use on the website", icon: "chart", path: "/admin/analytics", role: "site_admin" },
-        { label: "Status page", about: "Tell people about problems", icon: "pulse", path: "/admin/status", role: "site_admin" },
-        { label: "Clear cache", about: "Rebuild a page right now", icon: "refresh", path: "/admin/cache", role: "super_admin" },
+        { label: "Analytics", icon: "chart", path: "/admin/analytics", role: "site_admin" },
+        { label: "Status page", icon: "pulse", path: "/admin/status", role: "site_admin" },
+        { label: "Refresh content", icon: "refresh", path: "/admin/cache", role: "super_admin" },
       ],
     },
   ],
   store: [
     {
       items: [
-        { label: "Orders", about: "Send, fulfil and refund orders", icon: "truck", path: "/admin/store/orders", role: "store_admin" },
-        { label: "Products", about: "Products, photos and stock", icon: "box", path: "/admin/store", role: "store_admin" },
-        { label: "Store hero", about: "Slides at the top of the shop", icon: "image", path: "/admin/store/hero", role: "store_admin" },
+        { label: "Orders", icon: "truck", path: "/admin/store/orders", role: "store_admin" },
+        { label: "Products", icon: "box", path: "/admin/store", role: "store_admin" },
+        { label: "Store hero", icon: "image", path: "/admin/store/hero", role: "store_admin" },
       ],
     },
   ],
   team: [
     {
       label: "Design",
-      items: [{ label: "Design tickets", about: "Claim requests and deliver files", icon: "pencil", path: "/admin/design", role: "design_admin" }],
+      items: [{ label: "Design tickets", icon: "pencil", path: "/admin/design", role: "design_admin" }],
     },
     {
       label: "People and HR",
       items: [
-        { label: "Overview", about: "People, leave, documents and reviews", icon: "briefcase", path: "/admin/hr", role: "hr_admin" },
-        { label: "Staff", about: "Everyone on the team", icon: "people", path: "/admin/hr/staff", role: "hr_admin" },
-        { label: "Leave", about: "Requests and holiday balances", icon: "calendar", path: "/admin/hr/leave", role: "hr_admin" },
-        { label: "Jobs", about: "Roles on the public jobs page", icon: "briefcase", path: "/admin/hr/jobs", role: "hr_admin" },
-        { label: "Applications", about: "People who applied", icon: "inbox", path: "/admin/hr/applications", role: "hr_admin" },
-        { label: "Documents", about: "Contracts, policies and files", icon: "folder", path: "/admin/hr/documents", role: "hr_admin" },
-        { label: "Reviews", about: "Appraisals and one-to-ones", icon: "chat", path: "/admin/hr/reviews", role: "hr_admin" },
-        { label: "Checklists", about: "Starting and leaving", icon: "list", path: "/admin/hr/checklists", role: "hr_admin" },
+        { label: "Overview", icon: "briefcase", path: "/admin/hr", role: "hr_admin" },
+        { label: "Staff", icon: "people", path: "/admin/hr/staff", role: "hr_admin" },
+        { label: "Leave", icon: "calendar", path: "/admin/hr/leave", role: "hr_admin" },
+        { label: "Jobs", icon: "tag", path: "/admin/hr/jobs", role: "hr_admin" },
+        { label: "Applications", icon: "inbox", path: "/admin/hr/applications", role: "hr_admin" },
+        { label: "Documents", icon: "folder", path: "/admin/hr/documents", role: "hr_admin" },
+        { label: "Reviews", icon: "chat", path: "/admin/hr/reviews", role: "hr_admin" },
+        { label: "Checklists", icon: "list", path: "/admin/hr/checklists", role: "hr_admin" },
       ],
     },
   ],
@@ -150,7 +115,7 @@ export interface AdminItem {
   icon: IconName;
   /** A page in the app… */
   page?: AdminPage;
-  /** …or one on the website. */
+  /** …or one of the website's sections. */
   path?: string;
   role: "safeguarding" | "d1" | "admin" | "super_admin";
 }
@@ -179,8 +144,7 @@ export const ADMIN_SECTIONS: Section<AdminItem>[] = [
     label: "System",
     items: [
       { path: "/admin/users", label: "Users and access", icon: "lock", role: "super_admin" },
-      { path: "/admin/audit", label: "Website audit log", icon: "clock", role: "super_admin" },
-      { path: "/admin/onboarding", label: "Onboarding", icon: "book", role: "super_admin" },
+      { path: "/admin/audit", label: "Audit log", icon: "clock", role: "super_admin" },
       { path: "/admin/help", label: "Help", icon: "help", role: "admin" },
     ],
   },
@@ -213,11 +177,7 @@ export function areasFor(roles: AdminWhoami, chat: boolean): Area[] {
   });
 }
 
-export function openSite(path: string) {
-  void openExternal(new URL(path, config.apiBaseUrl).toString());
-}
-
-const IN_APP: Record<string, AdminPage> = {
+const DESTINY_ONE: Record<string, AdminPage> = {
   "/admin/destiny-one/requests": "requests",
   "/admin/destiny-one/safeguarding": "reports",
   "/admin/destiny-one/members": "people",
@@ -227,7 +187,81 @@ const IN_APP: Record<string, AdminPage> = {
   "/admin/destiny-one/settings": "settings",
 };
 
-/** The app's own page for a website admin address, when there is one. */
-export function inAppPage(href: string): AdminPage | null {
-  return IN_APP[href.split(/[?#]/)[0]] ?? null;
+/** Pages the website keeps apart that are one page here, and which part of it. */
+const PART_OF: Record<string, [path: string, part: string]> = {
+  "/admin/banner": ["/admin/popup", "banner"],
+  "/admin/featured-event": ["/admin/popup", "featured"],
+  "/admin/event-popup": ["/admin/popup", "event-popup"],
+  "/admin/bible-course": ["/admin/alpha", "bible_course"],
+  "/admin/cap-money": ["/admin/alpha", "cap"],
+  "/admin/recovery": ["/admin/alpha", "recovery"],
+  "/admin/featured-course": ["/admin/alpha", "featured"],
+  "/admin/store/products": ["/admin/store", ""],
+};
+
+const SITE_PAGES = [
+  ...(Object.keys(HUBS) as HubArea[]).flatMap((area) => HUBS[area].flatMap((s) => s.items.map((i) => ({ area, path: i.path })))),
+  ...ADMIN_SECTIONS.flatMap((s) => s.items.flatMap((i) => (i.path ? [{ area: "admin" as const, path: i.path }] : []))),
+].sort((a, b) => b.path.length - a.path.length);
+
+export type Place = { kind: "d1"; page: AdminPage } | { kind: "site"; area: HubArea | "admin"; path: string; id?: string };
+
+/** The app's own page for a website address, when there is one. */
+export function placeFor(href: string): Place | null {
+  const url = new URL(href, config.apiBaseUrl);
+  if (url.origin !== new URL(config.apiBaseUrl).origin) return null;
+  const path = url.pathname.replace(/\/$/, "");
+  if (DESTINY_ONE[path]) return { kind: "d1", page: DESTINY_ONE[path] };
+  const under = (base: string) => path === base || path.startsWith(`${base}/`);
+  const wanted = url.searchParams.get("open") ?? url.searchParams.get("q");
+  const part = Object.keys(PART_OF).find(under);
+  if (part) {
+    const [base, id] = PART_OF[part];
+    const page = SITE_PAGES.find((p) => p.path === base)!;
+    return { kind: "site", ...page, id: id || path.slice(part.length + 1) || wanted || undefined };
+  }
+  const page = SITE_PAGES.find((p) => under(p.path));
+  return page ? { kind: "site", ...page, id: path.slice(page.path.length + 1) || wanted || undefined } : null;
+}
+
+/** Who can open a website section. */
+export function roleFor(path: string): SiteLink["role"] | AdminItem["role"] {
+  for (const s of Object.values(HUBS).flat()) for (const i of s.items) if (i.path === path) return i.role;
+  for (const s of ADMIN_SECTIONS) for (const i of s.items) if (i.path === path) return i.role;
+  return "super_admin";
+}
+
+/** A website address in the browser, for the public pages. */
+export function openOnWeb(path: string) {
+  void openExternal(new URL(path, config.apiBaseUrl).toString());
+}
+
+/** Open a website address: here when it's one of our pages, otherwise in the browser. */
+export function openSite(href: string) {
+  const place = placeFor(href);
+  if (!place) openOnWeb(href);
+  else if (place.kind === "d1") nav.openAdmin(place.page);
+  else nav.openSite(place.area, place.path, place.id);
+}
+
+const RECENT = "d1admin.recent";
+const recentPaths = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+};
+
+/** Remember a section was used, for "Where you left off" on Today. Only its address is kept. */
+export function remember(path: string) {
+  localStorage.setItem(RECENT, JSON.stringify([path, ...recentPaths().filter((p) => p !== path)].slice(0, 8)));
+}
+
+/** The last few website sections used on this Mac that this person can open. */
+export function recent(roles: AdminWhoami): { label: string; icon: IconName; path: string }[] {
+  const all = [...Object.values(HUBS).flatMap((h) => visible(h, roles)), ...visible(ADMIN_SECTIONS, roles)].flatMap((s) => s.items as (SiteLink | AdminItem)[]);
+  return recentPaths()
+    .flatMap((p) => all.filter((i) => i.path === p).map((i) => ({ label: i.label, icon: i.icon, path: p })))
+    .slice(0, 3);
 }

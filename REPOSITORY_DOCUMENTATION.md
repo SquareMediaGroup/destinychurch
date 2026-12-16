@@ -5692,8 +5692,9 @@ Shared fail-state component: `FailNote` in `components/admin/AdminUI.tsx`
 ### `lib/desktopApi.ts` / `lib/adminCaller.server.ts`
 
 How the D1 Admin Mac app reaches the website's admin API. The app has no cookie, so on the sections
-in `DESKTOP_API_SECTIONS` (Destiny One, dashboard, health, notifications, schedule) `middleware.ts`
-also accepts a Supabase access token as a bearer. Everything else under `/api/admin` is cookie-only.
+in `DESKTOP_API_SECTIONS` (every section the app has a page for) `middleware.ts`
+also accepts a Supabase access token as a bearer. Everything else under `/api/admin` (a person's own
+account and two-factor, signing out, onboarding) is cookie-only.
 The list only says how a caller may identify themselves; two-factor, `ROUTE_RULES` and the route's
 own checks decide what they can open, the same as on the website.
 
@@ -7102,12 +7103,29 @@ groups, Audit log. Leaders get chat and can manage groups they lead. Every route
 
 **Areas** (`src/lib/areas.ts`, `components/Rail.tsx`, `components/AreaSidebar.tsx`). A rail down the left: Today,
 Messages, Church, Website, Store, Team, Admin, each shown only if a role opens something in it. `areas.ts`
-lists every section with its role (keep in step with `lib/adminNav.ts`). Church, Website, Store and Team
-(`features/hub/Hub.tsx`) list website sections that open in the browser; as each is built into the app it
-moves from a `path` to a page.
+lists every section with its role (keep in step with `lib/adminNav.ts`), named by its address on the website.
+
+**The website's admin, in the app.** `features/site/pages.tsx` maps each address to its page: `features/church`
+(Watch, What's on), `website` (Posts, Sermons, Training, Courses, Announcements, Links, NFC, Redirects, Song
+requests, Talent show, Analytics, Status, Refresh), `store` (Orders, Products, Hero), `team` (Design, HR) and
+`system` (Users, Audit log, Help). `openSite(href)` turns any admin link (a notification, a search result, a
+schedule entry) into the page and the thing to open in it, and only falls back to the browser for an address
+the app has no page for. To add a section: a page, a line in `pages.tsx` and `areas.ts`, and its API in
+`lib/desktopApi.ts`.
+- `src/lib/site.ts` talks to `/api/admin/*`: `useSite` reads, `useSiteFresh` reads something about to be edited,
+  `send(method, path, body, confirm?)` changes it and refreshes what's shown, `upload` sends a file. Pass
+  `confirm` for anything that deletes or changes who has access, so Touch ID is asked for.
+- `components/kit.tsx` has `Resource` (the list, search, tabs, side panel and forms most sections are made of),
+  `components/form.tsx` the fields, `components/Prose.tsx` the writing editor. It keeps website blocks in a page
+  untouched and shows them as boxes. `useUnsaved` in `lib/nav.ts` is why leaving a changed form asks first.
+- Files shared with the website are imported as `@web/…` (link themes, course and role names, audit labels,
+  status components, help videos). CI installs only this folder's packages, so import only files that need
+  nothing from the website's `node_modules` (`zod` is aliased to this app's own).
+- **Search** (Cmd-K, `features/search/Palette.tsx`): pages, quick actions, `/api/admin/search`, messages and
+  DestinyAI. HR and safeguarding records are never in it.
 
 **Today, Inbox and Schedule** (`src/features/today/`, data in `src/lib/siteData.ts`) read the website's
-`/api/admin/{dashboard,health,notifications,schedule}` with the bearer token (`lib/desktopApi.ts`), plus church
+`/api/admin/{dashboard,health,notifications,schedule}` with the bearer token, plus church
 events from `/api/app/v1/one/events`. `useWaiting` (`src/lib/waiting.ts`) counts what's waiting once for the rail's
 dots, the sidebars and Today. Days are London days.
 
@@ -7140,7 +7158,7 @@ requests refresh on a timer (1 and 2 minutes). Banners respect mute, "Show messa
 "Pause notifications for 1 hour".
 
 **Keyboard and menus** (`src/lib/shortcuts.ts`, `src/components/Floating.tsx`, `ContextMenu.tsx`,
-`EmojiPicker.tsx`). One window-level key listener holds the shortcuts (Cmd-K search, Cmd-0 Today, Cmd-N new group,
+`EmojiPicker.tsx`). One window-level key listener holds the shortcuts (Cmd-K search everything, Cmd-0 Today, Cmd-N new group,
 Cmd-1 to 9 open the Nth chat in sidebar order via `orderedGroups`, Option-Up/Down previous or next chat,
 Cmd-I group info, Cmd-comma settings, Cmd-slash lists them); the list shown in the shortcuts sheet is the
 same `SHORTCUTS` array, so the two can't drift. Right-clicking a message opens `ContextMenu` (quick

@@ -10,7 +10,7 @@ import { orderedGroups, useCommunities } from "@/lib/chat";
 import { nav } from "@/lib/nav";
 
 export const SHORTCUTS: { keys: string; does: string }[] = [
-  { keys: "Cmd K", does: "Search messages and groups" },
+  { keys: "Cmd K", does: "Search everything" },
   { keys: "Cmd 0", does: "Today" },
   { keys: "Cmd N", does: "New group" },
   { keys: "Cmd 1 to 9", does: "Open the 1st to 9th chat in the list" },
@@ -27,18 +27,7 @@ function typingInto(el: EventTarget | null): boolean {
   return el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
 }
 
-/** Go to Messages and put the cursor in its search box. */
-export function searchMessages() {
-  if (nav.get().view.kind !== "chat") nav.openMessages();
-  // After React has drawn the Messages sidebar.
-  setTimeout(() => {
-    const input = document.getElementById("sidebar-search") as HTMLInputElement | null;
-    input?.focus();
-    input?.select();
-  }, 0);
-}
-
-export function useShortcuts(canCreateGroup: boolean, canSearch: boolean) {
+export function useShortcuts(canCreateGroup: boolean) {
   const communities = useCommunities();
 
   useEffect(() => {
@@ -61,7 +50,7 @@ export function useShortcuts(canCreateGroup: boolean, canSearch: boolean) {
 
       if (cmd && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (canSearch) searchMessages();
+        nav.openSheet({ kind: "palette" });
       } else if (cmd && e.key === "0") {
         e.preventDefault();
         nav.openToday();
@@ -90,5 +79,5 @@ export function useShortcuts(canCreateGroup: boolean, canSearch: boolean) {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [communities.data, canCreateGroup, canSearch]);
+  }, [communities.data, canCreateGroup]);
 }

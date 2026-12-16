@@ -57,6 +57,13 @@ const PATHS = {
   help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.500 1.200-1.500 2.500M12 17h.01",
   pin: "M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",
   arrowUpRight: "M7 17L17 7M8 7h9v9",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+  phone: "M7 2h10v20H7zM11 18h2",
+  redirect: "M4 7h12a4 4 0 010 8H8M12 11l-4 4 4 4",
+  star: "M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.2 1.2-6.3L3 9.6l6.3-.8z",
+  card: "M3 6h18v12H3zM3 10h18",
+  chevronUp: "M6 15l6-6 6 6",
+  tag: "M3 12V4h8l10 10-8 8zM7.5 8h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

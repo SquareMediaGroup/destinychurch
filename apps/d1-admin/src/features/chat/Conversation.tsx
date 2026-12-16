@@ -55,10 +55,13 @@ function Composer({
   const lastTyping = useRef(0);
 
   useEffect(() => {
-    setDraft("");
+    // "Ask DestinyAI" in the search palette leaves its question here.
+    const asked = assistant ? sessionStorage.getItem("d1admin.ask") : null;
+    if (asked) sessionStorage.removeItem("d1admin.ask");
+    setDraft(asked ?? "");
     setFiles([]);
     setError(null);
-  }, [groupId]);
+  }, [groupId, assistant]);
   useEffect(() => {
     if (replyTo) textRef.current?.focus();
   }, [replyTo]);

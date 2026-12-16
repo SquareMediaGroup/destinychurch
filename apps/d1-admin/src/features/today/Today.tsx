@@ -3,9 +3,10 @@
 
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
+import { HealthLight } from "@/components/AreaSidebar";
 import { Avatar, PageHeader } from "@/components/ui";
 import { openNotice, sectionName } from "@/features/today/Inbox";
-import { inAppPage, openSite } from "@/lib/areas";
+import { openSite, placeFor, recent } from "@/lib/areas";
 import { allGroups, useCommunities } from "@/lib/chat";
 import { clockTime, dayText, londonDay, plural, shortTime, weekDays } from "@/lib/format";
 import { useChatLocks } from "@/lib/locks";
@@ -37,7 +38,7 @@ function Heading({ children, action }: { children: ReactNode; action?: { label: 
 }
 
 export function Today() {
-  const { chat } = useReady();
+  const { chat, roles } = useReady();
   const waiting = useWaiting();
   const locks = useChatLocks();
   const notices = useNotices();
@@ -49,8 +50,9 @@ export function Today() {
 
   // Reports, requests and orders have their own line below, so their notices aren't repeated.
   const counted = (href: string) => {
-    const page = inAppPage(href);
-    return (page === "reports" && waiting.reports > 0) || (page === "requests" && waiting.requests > 0) || (href.startsWith("/admin/store/orders") && waiting.orders > 0);
+    const place = placeFor(href);
+    if (place?.kind === "d1") return (place.page === "reports" && waiting.reports > 0) || (place.page === "requests" && waiting.requests > 0);
+    return (place?.path === "/admin/store/orders" && waiting.orders > 0) || (place?.path === "/admin/design" && waiting.unclaimed > 0) || (place?.path === "/admin/hr/leave" && waiting.leave > 0);
   };
   const unreadNotices = (notices.data ?? []).filter((n) => !n.read && !counted(n.href));
   const needs: Need[] = [];
@@ -58,6 +60,8 @@ export function Today() {
   for (const g of waiting.paused) needs.push({ key: `paused-${g.id}`, icon: "pause", title: `${g.name} is paused`, sub: "Needs another adult", action: "Review", open: () => nav.openAdmin("paused") });
   if (waiting.requests) needs.push({ key: "requests", icon: "personAdd", title: `${plural(waiting.requests, "person", "people")} asked to join Destiny One`, sub: "Access requests", action: "Answer", open: () => nav.openAdmin("requests") });
   if (waiting.orders) needs.push({ key: "orders", icon: "truck", title: `${plural(waiting.orders, "order")} to send`, sub: "Store. Paid, not sent yet", action: "Open orders", open: () => openSite("/admin/store/orders") });
+  if (waiting.unclaimed) needs.push({ key: "design", icon: "pencil", title: `${plural(waiting.unclaimed, "design ticket needs", "design tickets need")} someone`, sub: "Design. Nobody has claimed them yet", action: "Open", open: () => openSite("/admin/design") });
+  if (waiting.leave) needs.push({ key: "leave", icon: "calendar", title: `${plural(waiting.leave, "leave request")} to answer`, sub: "People and HR", action: "Answer", open: () => openSite("/admin/hr/leave") });
   if (waiting.lowStock.length) needs.push({ key: "stock", icon: "box", title: `${plural(waiting.lowStock.length, "product is", "products are")} running low`, sub: waiting.lowStock.map((p) => `${p.name} (${p.units})`).join(", "), action: "Open products", open: () => openSite("/admin/store") });
   for (const i of week.items) {
     if (i.kind !== "site" || i.inactive || i.day !== today || new Date(i.at) < now) continue;
@@ -70,11 +74,14 @@ export function Today() {
     .sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
   const failed = [...new Set([...waiting.failed, ...week.failed])];
   const next = week.nextEvent;
+  const lately = recent(roles);
   const moreNotices = unreadNotices.length - MAX_NOTICES;
 
   return (
     <>
-      <PageHeader title="Today" />
+      <PageHeader title="Today">
+        <button className="search" style={{ flex: "0 1 260px" }} onClick={() => nav.openSheet({ kind: "palette" })}><Icon name="search" size={14} /><span>Search or ask</span></button>
+      </PageHeader>
       <div className="scroll" style={{ flex: 1, minHeight: 0 }}>
         <div className="today">
           <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 24 }}>
@@ -163,6 +170,18 @@ export function Today() {
                 {communities.data && unread.length === 0 && <p className="subtle" style={{ fontSize: 13 }}>No unread messages.</p>}
               </section>
             )}
+            {lately.length > 0 && (
+              <section aria-label="Where you left off">
+                <Heading>Where you left off</Heading>
+                {lately.map((r) => (
+                  <button key={r.path} className="row" onClick={() => openSite(r.path)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 10 }}>
+                    <span className="need-icon"><Icon name={r.icon} /></span>
+                    <span style={{ fontWeight: 600 }}>{r.label}</span>
+                  </button>
+                ))}
+              </section>
+            )}
+            <HealthLight />
           </aside>
         </div>
       </div>

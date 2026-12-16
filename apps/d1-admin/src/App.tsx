@@ -12,6 +12,7 @@ import { useLive } from "@/lib/live";
 import { useAssistant } from "@/lib/chat";
 import { useShortcuts } from "@/lib/shortcuts";
 import { justLocked, removeChatLock, unlockChat, unlockSafeguarding, useChatLocks, useRelock, useSafeguardingHidden } from "@/lib/locks";
+import { can, remember, roleFor } from "@/lib/areas";
 import { useNav, type AdminPage, type TodayPage } from "@/lib/nav";
 import { setWindowTheme } from "@/lib/native";
 import { usePrefs } from "@/lib/prefs";
@@ -31,7 +32,7 @@ import { SignIn } from "@/features/auth/SignIn";
 import { Conversation, NoChat } from "@/features/chat/Conversation";
 import { Inspector } from "@/features/chat/Inspector";
 import { SearchResults } from "@/features/chat/SearchResults";
-import { Hub } from "@/features/hub/Hub";
+import { SITE_PAGE } from "@/features/site/pages";
 import { Inbox } from "@/features/today/Inbox";
 import { Schedule } from "@/features/today/Schedule";
 import { Today } from "@/features/today/Today";
@@ -76,11 +77,15 @@ function Shell() {
   useRelock();
   const locks = useChatLocks();
   const safeguardingHidden = useSafeguardingHidden();
-  const { roles, leader, chat } = useReady();
-  useShortcuts(leader, chat);
+  const { roles, leader } = useReady();
+  useShortcuts(leader);
   const assistant = useAssistant();
-  const { view, query, infoOpen } = useNav();
+  const { view, query, infoOpen, sheet } = useNav();
   const searching = query.trim().length > 0;
+  const path = view.kind === "site" ? view.path : null;
+  useEffect(() => {
+    if (path) remember(path);
+  }, [path]);
 
   let main: ReactElement;
   if (searching) main = <SearchResults query={query} />;
@@ -97,8 +102,10 @@ function Shell() {
   } else if (view.kind === "today") {
     const Page = TODAY[view.page];
     main = <Page />;
-  } else if (view.kind === "hub") main = <Hub area={view.area} />;
-  else if (view.groupId && locks.hidden(view.groupId)) main = <LockedChat key={view.groupId} groupId={view.groupId} />;
+  } else if (view.kind === "site") {
+    const Page = can(roles, roleFor(view.path)) ? SITE_PAGE[view.path] : undefined;
+    main = Page ? <Page key={`${view.path}:${view.id ?? ""}`} id={view.id} /> : <Empty title="Not available" sub="Your role doesn't include this page." />;
+  } else if (view.groupId && locks.hidden(view.groupId)) main = <LockedChat key={view.groupId} groupId={view.groupId} />;
   else if (view.groupId) main = <Conversation key={view.groupId} groupId={view.groupId} />;
   else main = <NoChat />;
 
@@ -112,7 +119,7 @@ function Shell() {
         </main>
         {!searching && view.kind === "chat" && view.groupId && infoOpen && !locks.hidden(view.groupId) && view.groupId !== assistant.data?.id && <Inspector key={view.groupId} groupId={view.groupId} />}
       </div>
-      <Sheets />
+      <ErrorBoundary resetKey={sheet?.kind ?? ""}><Sheets /></ErrorBoundary>
     </div>
   );
 }

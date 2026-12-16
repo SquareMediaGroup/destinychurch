@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { Empty, ErrorNote, Loading, PageHeader, Seg } from "@/components/ui";
 import { errorText } from "@/lib/api";
-import { inAppPage, openSite } from "@/lib/areas";
+import { openSite } from "@/lib/areas";
 import { plural, whenTime } from "@/lib/format";
-import { nav } from "@/lib/nav";
 import { markAllNoticesRead, markNoticeRead, useNotices, type Notice } from "@/lib/siteData";
 
 const SECTIONS: Record<string, string> = {
@@ -28,9 +27,7 @@ export const sectionName = (section: string) => SECTIONS[section] ?? "Website";
 export function openNotice(n: Notice) {
   // Not being able to mark it read shouldn't stop it opening; the refresh shows it unread again.
   if (!n.read) void markNoticeRead(n.id).catch(() => undefined);
-  const page = inAppPage(n.href);
-  if (page) nav.openAdmin(page);
-  else openSite(n.href);
+  openSite(n.href);
 }
 
 export function Inbox() {

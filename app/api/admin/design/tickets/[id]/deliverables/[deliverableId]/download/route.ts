@@ -11,7 +11,7 @@ import { DESIGN_DELIVERABLES_BUCKET } from "@/lib/designTickets.server";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; deliverableId: string }> },
 ) {
   const { id, deliverableId } = await params;
@@ -40,6 +40,12 @@ export async function GET(
 
   if (!url) {
     return NextResponse.json({ error: "That file is no longer available" }, { status: 404 });
+  }
+
+  // The D1 Admin desktop app can't follow a redirect into the browser with its
+  // token, so it asks for the address and opens that instead.
+  if (new URL(request.url).searchParams.get("format") === "json") {
+    return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   }
 
   return NextResponse.redirect(url, {

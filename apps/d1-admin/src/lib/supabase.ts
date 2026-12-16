@@ -30,3 +30,9 @@ export async function accessToken(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.access_token ?? null;
 }
+
+/** The email signed in with: how the website names who's doing something. */
+export async function signedInEmail(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.email?.toLowerCase() ?? null;
+}

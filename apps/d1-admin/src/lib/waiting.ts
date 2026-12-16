@@ -4,7 +4,7 @@
 import { usePausedGroups, usePending, useReports } from "@/lib/adminData";
 import { allGroups, useCommunities } from "@/lib/chat";
 import { useReady } from "@/lib/session";
-import { useDashboard, useNotices } from "@/lib/siteData";
+import { useDashboard, useNotices, useTeamWaiting } from "@/lib/siteData";
 
 export function useWaiting() {
   const { roles } = useReady();
@@ -14,6 +14,7 @@ export function useWaiting() {
   const dashboard = useDashboard();
   const notices = useNotices();
   const communities = useCommunities();
+  const team = useTeamWaiting();
   const failed = [
     reports.error && "reports",
     pending.error && "access requests",
@@ -21,6 +22,7 @@ export function useWaiting() {
     (dashboard.error || dashboard.data?.failed) && "the shop",
     notices.error && "your inbox",
     communities.error && "messages",
+    ...team.failed,
   ].filter((f): f is string => Boolean(f));
 
   return {
@@ -29,6 +31,8 @@ export function useWaiting() {
     paused: paused.data ?? [],
     orders: dashboard.data?.shop?.paidUnfulfilled ?? 0,
     lowStock: dashboard.data?.shop?.lowStock ?? [],
+    unclaimed: team.unclaimed,
+    leave: team.leave,
     notices: notices.data?.filter((n) => !n.read).length ?? 0,
     unreadChats: allGroups(communities.data).filter((g) => g.unreadCount > 0 && !g.muted && !g.archived).length,
     failed,

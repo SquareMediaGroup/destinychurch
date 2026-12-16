@@ -15,6 +15,7 @@ import { setPrefs, usePrefs, type Protection } from "@/lib/prefs";
 import { queryClient } from "@/lib/queryClient";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { useReady, useSession } from "@/lib/session";
+import { Palette } from "@/features/search/Palette";
 import { PeoplePicker } from "@/features/sheets/PeoplePicker";
 
 const REASONS = ["Inappropriate", "Bullying or harassment", "Makes me feel unsafe", "Spam", "Something else"];
@@ -51,6 +52,21 @@ function ConfirmSheet({ title, text, action, onConfirm }: { title: string; text:
         <Actions>
           <button className="btn" onClick={nav.closeSheet}>Cancel</button>
           <button className="btn danger" disabled={busy} onClick={() => void run(async () => { await onConfirm(); nav.closeSheet(); })}>{action}</button>
+        </Actions>
+      </div>
+    </Sheet>
+  );
+}
+
+function UnsavedSheet({ go }: { go: () => void }) {
+  return (
+    <Sheet label="Leave without saving?" onClose={nav.closeSheet}>
+      <div style={{ padding: "22px 22px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 700 }}>Leave without saving?</h2>
+        <p className="muted" style={{ fontSize: 13, lineHeight: "18px" }}>What you've changed here hasn't been saved and will be lost.</p>
+        <Actions>
+          <button className="btn danger-text" onClick={() => { nav.closeSheet(); go(); }}>Leave anyway</button>
+          <button className="btn primary" onClick={nav.closeSheet}>Keep editing</button>
         </Actions>
       </div>
     </Sheet>
@@ -432,6 +448,10 @@ function SheetFor({ sheet }: { sheet: SheetT }) {
   switch (sheet.kind) {
     case "settings":
       return <SettingsSheet />;
+    case "palette":
+      return <Palette />;
+    case "unsaved":
+      return <UnsavedSheet go={sheet.go} />;
     case "shortcuts":
       return <ShortcutsSheet />;
     case "poll":

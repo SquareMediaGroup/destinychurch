@@ -6,13 +6,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { isAdmin } from "@/lib/areas";
-import { config } from "@/lib/config";
+import { can, isAdmin } from "@/lib/areas";
 import { londonDay } from "@/lib/format";
-import { apiFetch } from "@/lib/native";
 import { queryClient } from "@/lib/queryClient";
 import { useReady } from "@/lib/session";
-import { accessToken } from "@/lib/supabase";
+import { site } from "@/lib/site";
 
 export interface Dashboard {
   shop: { lowStock: { id: string; name: string; units: number }[]; paidUnfulfilled: number } | null;
@@ -45,14 +43,6 @@ export interface ScheduleEntry {
   inactive: boolean;
 }
 
-async function site<T>(path: string, method: "GET" | "POST" = "GET"): Promise<T> {
-  const token = await accessToken();
-  const res = await apiFetch(`${config.apiBaseUrl}/api/admin/${path}`, { method, headers: { Authorization: `Bearer ${token ?? ""}` } });
-  const json = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || json === null) throw new Error(json?.error ?? "Couldn't reach the website. Please try again.");
-  return json;
-}
-
 const MINUTE = 60_000;
 const NOTICES = ["site", "notices"] as const;
 
@@ -71,11 +61,23 @@ export function useNotices() {
   return useQuery({ queryKey: NOTICES, queryFn: () => site<Notice[]>("notifications"), enabled: isAdmin(roles), refetchInterval: MINUTE });
 }
 
+/** Design requests nobody has taken, and leave nobody has answered. */
+export function useTeamWaiting() {
+  const { roles } = useReady();
+  const tickets = useQuery({ queryKey: ["site", "design/tickets"], queryFn: () => site<{ status: string }[]>("design/tickets"), enabled: can(roles, "design_admin"), refetchInterval: 5 * MINUTE });
+  const leave = useQuery({ queryKey: ["site", "hr/leave"], queryFn: () => site<{ status: string }[]>("hr/leave"), enabled: can(roles, "hr_admin"), refetchInterval: 5 * MINUTE });
+  return {
+    unclaimed: tickets.data?.filter((t) => t.status === "open").length ?? 0,
+    leave: leave.data?.filter((l) => l.status === "pending").length ?? 0,
+    failed: [tickets.error && "design tickets", leave.error && "leave requests"].filter((f): f is string => Boolean(f)),
+  };
+}
+
 /** Shown as read at once; if the website didn't take it, the next refresh puts it back. */
 async function markRead(path: string, matches: (n: Notice) => boolean) {
   queryClient.setQueryData<Notice[]>(NOTICES, (old) => old?.map((n) => (matches(n) ? { ...n, read: true } : n)));
   try {
-    await site(path, "POST");
+    await site(path, { method: "POST" });
   } finally {
     void queryClient.invalidateQueries({ queryKey: NOTICES });
   }

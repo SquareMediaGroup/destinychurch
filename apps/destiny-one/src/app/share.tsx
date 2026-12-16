@@ -7,8 +7,9 @@
 // Text and links become the message text. Anything else is refused with a
 // reason. Up to 5 photos at a time (the share extension's limit too).
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import * as Crypto from "expo-crypto";
 import { router } from "expo-router";
 import { useIncomingShare, type ResolvedSharePayload } from "expo-sharing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -73,6 +74,9 @@ export default function Share() {
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // How far each chat got, so trying again carries on instead of sending everything again.
+  const progress = useRef(new Map<string, { clientId: string; attachmentId?: string; sent?: boolean }>());
+
   const signedIn = me?.onboarding === "active";
   const groups = (communities ?? []).flatMap((c) => postable(c.groups).map((g) => ({ g, community: c.name })));
 
@@ -86,16 +90,25 @@ export default function Share() {
     setSending(groupId);
     setError(null);
     try {
-      for (const item of items) {
+      for (const [i, item] of items.entries()) {
+        const key = JSON.stringify([groupId, i, item.kind === "text" ? item.text : item.uri]);
+        const step = progress.current.get(key) ?? { clientId: Crypto.randomUUID() };
+        progress.current.set(key, step);
+        if (step.sent) continue;
         if (item.kind === "text") {
-          await api.send(groupId, { body: item.text });
+          await api.send(groupId, { clientId: step.clientId, body: item.text });
+          step.sent = true;
           continue;
         }
-        // Photos get a clean copy first, exactly as from the composer.
-        const file = item.mimeType.startsWith("image/") ? await cleanImage(item.uri, item.name, item.mimeType, { quality: dataSettings.get().uploadQuality }).then((c) => ({ uri: c.uri, name: c.name, mimeType: c.mimeType, size: null })) : item;
-        const attachmentId = await uploadAttachment(groupId, file);
-        await api.send(groupId, { attachmentId });
+        if (!step.attachmentId) {
+          // Photos get a clean copy first, exactly as from the composer.
+          const file = item.mimeType.startsWith("image/") ? await cleanImage(item.uri, item.name, item.mimeType, { quality: dataSettings.get().uploadQuality }).then((c) => ({ uri: c.uri, name: c.name, mimeType: c.mimeType, size: null })) : item;
+          step.attachmentId = await uploadAttachment(groupId, file);
+        }
+        await api.send(groupId, { clientId: step.clientId, attachmentId: step.attachmentId });
+        step.sent = true;
       }
+      progress.current.clear();
       haptic.success();
       clearSharedPayloads();
       void queryClient.invalidateQueries({ queryKey: keys.messages(groupId) });

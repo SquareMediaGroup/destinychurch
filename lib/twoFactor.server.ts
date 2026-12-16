@@ -82,8 +82,8 @@ export type BackupCodeResult =
   | { ok: false; reason: "locked"; lockedUntil: string }
   | { ok: false; reason: "wrong" };
 
-/** When backup codes are locked for this admin, or null. */
-async function lockedUntil(supabase: ServiceClient, userId: string): Promise<string | null> {
+/** When this admin is locked out after repeated wrong codes, or null. */
+export async function codeLockedUntil(supabase: ServiceClient, userId: string): Promise<string | null> {
   const { data } = await supabase
     .from("admin_mfa_lockouts")
     .select("locked_until")
@@ -91,6 +91,17 @@ async function lockedUntil(supabase: ServiceClient, userId: string): Promise<str
     .maybeSingle();
   const until = data?.locked_until as string | null | undefined;
   return until && new Date(until).getTime() > Date.now() ? until : null;
+}
+
+/**
+ * Count one wrong code; five in fifteen minutes locks for fifteen. Returns
+ * when the lock ends if this one tripped it. Shared by backup codes and the
+ * emailed code for changing your sign-in email (lib/adminEmailChange.ts).
+ */
+export async function recordWrongCode(supabase: ServiceClient, userId: string): Promise<string | null> {
+  const { data: until, error } = await supabase.rpc("admin_mfa_record_failure", { p_user: userId });
+  if (error) console.error("⚠️ Wrong code not counted:", error.message);
+  return typeof until === "string" ? until : null;
 }
 
 /**
@@ -102,7 +113,7 @@ export async function spendBackupCode(
   userId: string,
   input: string,
 ): Promise<BackupCodeResult> {
-  const locked = await lockedUntil(supabase, userId);
+  const locked = await codeLockedUntil(supabase, userId);
   if (locked) return { ok: false, reason: "locked", lockedUntil: locked };
 
   if (looksLikeBackupCode(input)) {
@@ -119,8 +130,8 @@ export async function spendBackupCode(
     }
   }
 
-  const { data: until } = await supabase.rpc("admin_mfa_record_failure", { p_user: userId });
-  if (typeof until === "string") return { ok: false, reason: "locked", lockedUntil: until };
+  const until = await recordWrongCode(supabase, userId);
+  if (until) return { ok: false, reason: "locked", lockedUntil: until };
   return { ok: false, reason: "wrong" };
 }
 

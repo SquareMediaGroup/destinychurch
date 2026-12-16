@@ -21,6 +21,7 @@
 // or failing answer never holds that up. On failure DestinyAI says so in the
 // chat rather than going quiet.
 
+import { assistantEnabled } from "@/lib/destinyOne/settings.server";
 import "server-only";
 import type OpenAI from "openai";
 import {
@@ -437,6 +438,8 @@ export function asksDestinyAI(kind: D1GroupKind, message: D1Message): boolean {
  */
 export async function answer(caller: Caller, kind: D1GroupKind, joinedAt: string, message: D1Message): Promise<void> {
   if (!asksDestinyAI(kind, message)) return;
+  // Switched off at /admin/destiny-one/settings: "@DestinyAI" is just text, and its own chat is closed (messages route).
+  if (!(await assistantEnabled())) return;
   const inDm = kind === "assistant";
   // In a group the answer is threaded under the question; in its own chat it doesn't need to be.
   const replyTo = inDm ? null : message.id;

@@ -24,6 +24,7 @@
 // safe once the week containing them has been summarised and sent.
 
 import { NextResponse } from "next/server";
+import { reportCronOpsFailure } from "@/lib/cronOpsAlert.server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
 import { sendAuditReportEmail, type AuditReportStat } from "@/lib/auditEmail";
@@ -34,6 +35,7 @@ import {
   siteDateTime,
   type AuditEntry,
 } from "@/lib/audit";
+import { refuseCron } from "@/lib/cronAuth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -148,17 +150,9 @@ ${lines.join("\n") || "(nothing was recorded this week)"}`,
 }
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-
-  // Fail closed, same as the other crons: an unset secret would make this an
-  // open "email every Super Admin on demand" endpoint.
-  if (!secret) {
-    console.error("⚠️ CRON_SECRET is not set — refusing to run the audit report.");
-    return NextResponse.json({ error: "Not configured." }, { status: 503 });
-  }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  // CRON_SECRET bearer only, failing closed when it isn't set (lib/cronAuth.ts).
+  const refused = refuseCron(request, "run the audit report");
+  if (refused) return refused;
 
   const supabase = createServiceClient();
   const periodEnd = new Date();
@@ -174,7 +168,10 @@ export async function GET(request: Request) {
     .limit(MAX_ENTRIES);
 
   if (error) {
-    console.error("⚠️ Weekly audit report query failed:", error.message);
+    await reportCronOpsFailure("weekly audit report", error.message, {
+      route: "audit-weekly-report",
+      stage: "query",
+    });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -244,7 +241,11 @@ export async function GET(request: Request) {
     { onConflict: "period_start,period_end" },
   );
   if (saveError) {
-    console.error("⚠️ Weekly audit report save failed:", saveError.message);
+    await reportCronOpsFailure(
+      "weekly audit report",
+      `Could not store the report for ${periodLabel}: ${saveError.message}`,
+      { route: "audit-weekly-report", stage: "save", entryCount: entries.length },
+    );
   }
 
   const statTiles: AuditReportStat[] = [
@@ -265,7 +266,12 @@ export async function GET(request: Request) {
         .map(([email, count]) => `${email} — ${count} change${count === 1 ? "" : "s"}`),
     });
   } catch (err) {
-    console.error("⚠️ Weekly audit report email failed:", err);
+    const message = err instanceof Error ? err.message : String(err);
+    await reportCronOpsFailure(
+      "weekly audit report",
+      `Report saved but email to Super Admins failed: ${message}`,
+      { route: "audit-weekly-report", stage: "email", recipients: to.length },
+    );
   }
 
   // Retention purge — see the note at the top of this file for why it lives here.
@@ -276,12 +282,19 @@ export async function GET(request: Request) {
     .delete()
     .lt("created_at", cutoff.toISOString());
   if (purgeError) {
-    console.error("⚠️ Audit log purge failed:", purgeError.message);
+    await reportCronOpsFailure("weekly audit report", `Audit log retention purge failed: ${purgeError.message}`, {
+      route: "audit-weekly-report",
+      stage: "audit_log_purge",
+    });
   }
 
   const { error: notificationPurgeError } = await supabase.rpc("purge_old_notifications");
   if (notificationPurgeError) {
-    console.error("⚠️ Notification purge failed:", notificationPurgeError.message);
+    await reportCronOpsFailure(
+      "weekly audit report",
+      `Notification retention purge failed: ${notificationPurgeError.message}`,
+      { route: "audit-weekly-report", stage: "notification_purge" },
+    );
   }
 
   console.log(

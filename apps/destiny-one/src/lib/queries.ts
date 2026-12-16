@@ -8,6 +8,7 @@
 //   ["messages", groupId]  { messages, nextBefore }, oldest first
 //   ["media", groupId]     Group info → Photos and files: the same shape, only messages with a file
 //   ["appConfig"]          minimum builds, maintenance switch, latest version (src/lib/appGate.ts, updatePrompt.ts)
+//   ["deletionsSeen"]      up to when deletions missed while offline have been applied (syncDeletions)
 //   ["events"]             upcoming church events (the one entry that goes stale on a timer: the calendar changes)
 //
 // applyEvent() is the "database told us something changed" path. Where the
@@ -16,8 +17,10 @@
 // the background, only if something on screen is using it.
 
 import { useQuery } from "@tanstack/react-query";
-import { DESTINY_AI_ID, contentPreview, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1RealtimeEvent } from "@destiny/shared";
+import { DESTINY_AI_ID, contentPreview, type D1EventRsvp, type D1EventSummary, type D1RsvpStatus, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1RealtimeEvent } from "@destiny/shared";
+import { activeSlot } from "@/lib/accounts";
 import { api } from "@/lib/api";
+import { forgetDownloads } from "@/lib/downloads";
 import { queryClient } from "@/lib/queryClient";
 import { clearAssistantStream, setAssistantStatus, setAssistantText } from "@/state/assistantStream";
 import { typing } from "@/state/typing";
@@ -36,8 +39,13 @@ export const keys = {
   group: (id: string) => ["group", id] as const,
   messages: (groupId: string) => ["messages", groupId] as const,
   media: (groupId: string) => ["media", groupId] as const,
+  scheduled: (groupId: string) => ["scheduled", groupId] as const,
+  prayers: (groupId: string) => ["prayers", groupId] as const,
   appConfig: ["appConfig"] as const,
+  deletionsSeen: ["deletionsSeen"] as const,
   events: ["events"] as const,
+  church: ["church"] as const,
+  rsvpPeople: (seriesKey: string, startsAt: string) => ["rsvpPeople", seriesKey, startsAt] as const,
 };
 
 export const PAGE = 40;
@@ -109,8 +117,42 @@ export function toggleChatArchive(g: D1GroupSummary) {
     .catch(() => updateGroupSummary(g.id, (x) => ({ ...x, archived: g.archived })));
 }
 
+/** The files in a chat's cached messages (or just one message's). */
+function attachmentIdsIn(groupId: string, messageId?: number): string[] {
+  const ids = [keys.messages(groupId), keys.media(groupId)].flatMap((key) =>
+    (queryClient.getQueryData<MessagesData>(key)?.messages ?? []).filter((m) => m.attachment && (messageId === undefined || m.id === messageId)).map((m) => m.attachment!.id),
+  );
+  return [...new Set(ids)];
+}
+
+/** Chats found to be gone while they were on screen: dropped as they close. */
+const leftWhileOpen = new Set<string>();
+
+/**
+ * Drop what's saved of chats I'm no longer in. Being removed normally arrives
+ * live (group_left); a phone that was offline finds out when the chat list
+ * comes back without the group. Call it with a chat list fresh from the server.
+ * (An archived group isn't in the list either: it's fetched again if opened.)
+ */
+export function dropLeftChats() {
+  const list = queryClient.getQueryData<D1CommunitySummary[]>(keys.communities);
+  if (!list) return;
+  const mine = new Set(list.flatMap((c) => c.groups.map((g) => g.id)));
+  const assistant = queryClient.getQueryData<D1GroupSummary>(keys.assistant)?.id;
+  const cached = new Set(
+    ["group", "messages", "media"].flatMap((key) => queryClient.getQueryCache().findAll({ queryKey: [key] }).map((q) => q.queryKey[1] as string)),
+  );
+  for (const id of cached) {
+    if (mine.has(id)) leftWhileOpen.delete(id);
+    else if (id === assistant || queryClient.getQueryData<D1GroupDetail>(keys.group(id))?.kind === "assistant") continue;
+    else if (id === openGroupId) leftWhileOpen.add(id);
+    else removeGroupLocally(id);
+  }
+}
+
 /** Drop a group from the chat list at once (leaving it), without waiting for the server. */
 export function removeGroupLocally(groupId: string) {
+  forgetDownloads(attachmentIdsIn(groupId));
   queryClient.setQueryData<D1CommunitySummary[]>(keys.communities, (old) => old?.map((c) => ({ ...c, groups: c.groups.filter((g) => g.id !== groupId) })));
   queryClient.removeQueries({ queryKey: keys.group(groupId) });
   queryClient.removeQueries({ queryKey: keys.messages(groupId) });
@@ -168,7 +210,9 @@ export function currentOpenGroup(): string | null {
 }
 /** The chat screen calls this on focus / blur, so messages there don't count as unread. */
 export function setOpenGroup(groupId: string | null) {
+  const closed = openGroupId;
   openGroupId = groupId;
+  if (closed && closed !== groupId && leftWhileOpen.delete(closed)) removeGroupLocally(closed);
   if (groupId) updateGroupSummary(groupId, (g) => (g.unreadCount ? { ...g, unreadCount: 0 } : g));
 }
 
@@ -204,6 +248,7 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
     }
     case "message_deleted": {
       const { id, groupId } = e.payload;
+      forgetDownloads(attachmentIdsIn(groupId, id));
       updateMessages(groupId, (list) => list.map((m) => (m.id === id ? { ...m, deleted: true, body: null, attachment: null, content: null, reactions: [] } : m)));
       queryClient.setQueryData<D1GroupDetail>(keys.group(groupId), (g) => (g?.pinned?.some((p) => p.id === id) ? { ...g, pinned: g.pinned.filter((p) => p.id !== id) } : g));
       queryClient.setQueryData<MessagesData>(keys.media(groupId), (old) => (old ? { ...old, messages: old.messages.filter((m) => m.id !== id) } : old));
@@ -225,6 +270,36 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
         list.map((m) => {
           if (m.id !== messageId || m.content?.kind !== "poll") return m;
           return { ...m, content: { kind: "poll", poll: { ...m.content.poll, votes, totalVoters } } };
+        }),
+      );
+      return;
+    }
+    case "verse_card": {
+      const { id, groupId, verse } = e.payload;
+      updateMessages(groupId, (list) => list.map((m) => (m.id === id ? { ...m, verse } : m)));
+      return;
+    }
+    case "prayer_tap": {
+      const { messageId, groupId, count } = e.payload;
+      updateMessages(groupId, (list) =>
+        list.map((m) => (m.id === messageId && m.content?.kind === "prayer" ? { ...m, content: { kind: "prayer", prayer: { ...m.content.prayer, prayedCount: count } } } : m)),
+      );
+      return;
+    }
+    case "prayer_answered": {
+      const { messageId, groupId, answeredAt, update } = e.payload;
+      updateMessages(groupId, (list) =>
+        list.map((m) => (m.id === messageId && m.content?.kind === "prayer" ? { ...m, content: { kind: "prayer", prayer: { ...m.content.prayer, answeredAt, answerUpdate: update } } } : m)),
+      );
+      void queryClient.invalidateQueries({ queryKey: keys.prayers(groupId) });
+      return;
+    }
+    case "poll_closed": {
+      const { messageId, groupId, closedAt } = e.payload;
+      updateMessages(groupId, (list) =>
+        list.map((m) => {
+          if (m.id !== messageId || m.content?.kind !== "poll") return m;
+          return { ...m, content: { kind: "poll", poll: { ...m.content.poll, closedAt } } };
         }),
       );
       return;
@@ -296,6 +371,29 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
   }
 }
 
+/**
+ * Apply deletions this phone missed. Realtime doesn't replay, and catching up
+ * only re-reads the newest page of a chat, so without this a message deleted
+ * while the phone was offline could stay readable on it. Covers every cached
+ * chat, open or not. Quiet: if it fails, the next catch-up asks from the same point.
+ */
+export async function syncDeletions(meId: string): Promise<void> {
+  const slot = activeSlot();
+  try {
+    for (;;) {
+      const since = queryClient.getQueryData<string>(keys.deletionsSeen);
+      const page = await api.deletions(since);
+      // Switched account meanwhile: this answer isn't about the chats now in memory.
+      if (activeSlot() !== slot || queryClient.getQueryData<D1Me>(keys.me)?.id !== meId) return;
+      for (const d of page.deleted) applyEvent({ event: "message_deleted", payload: d }, meId);
+      queryClient.setQueryData(keys.deletionsSeen, page.until);
+      if (!page.more) return;
+    }
+  } catch {
+    // Offline, or a server without this route yet.
+  }
+}
+
 // ── Hooks ───────────────────────────────────────────────────────────────────
 
 export function useGroup(id: string | undefined) {
@@ -313,7 +411,40 @@ export function useGroupMedia(groupId: string, opts: { fetch?: boolean } = {}) {
 
 /** Upcoming church events, refreshed after half an hour (the calendar isn't on Realtime). */
 export function useEvents() {
-  return useQuery({ queryKey: keys.events, queryFn: () => api.events(), staleTime: 30 * 60_000 });
+  // Carries RSVP counts too, so it goes stale sooner than the calendar itself would.
+  return useQuery({ queryKey: keys.events, queryFn: () => api.events(), staleTime: 5 * 60_000 });
+}
+
+/** The Church tab: live, next service, sermons, giving (events come from useEvents). */
+export function useChurch() {
+  return useQuery({ queryKey: keys.church, queryFn: () => api.church(), staleTime: 5 * 60_000 });
+}
+
+/** Who's going to an event: adult leaders only (the server refuses anyone else). */
+export function useRsvpPeople(seriesKey: string, startsAt: string, enabled: boolean) {
+  return useQuery({ queryKey: keys.rsvpPeople(seriesKey, startsAt), queryFn: () => api.rsvpPeople(seriesKey, startsAt), enabled });
+}
+
+/**
+ * Answer an event, showing it straight away. The counts are put back if the
+ * server refuses, and replaced by the server's own when it answers.
+ */
+export async function answerEvent(event: D1EventSummary, status: D1RsvpStatus | null): Promise<void> {
+  const before = queryClient.getQueryData<D1EventSummary[]>(keys.events);
+  const patch = (rsvp: D1EventRsvp) =>
+    queryClient.setQueryData<D1EventSummary[]>(keys.events, (list) => list?.map((e) => (e.seriesKey === event.seriesKey ? { ...e, rsvp } : e)));
+  const old = event.rsvp ?? { going: 0, maybe: 0, mine: null };
+  const guess = { ...old, mine: status };
+  if (old.mine) guess[old.mine] = Math.max(0, guess[old.mine] - 1);
+  if (status) guess[status] += 1;
+  patch(guess);
+  try {
+    patch(await api.rsvp({ seriesKey: event.seriesKey, slug: event.slug, startsAt: event.startsAt, status }));
+    void queryClient.invalidateQueries({ queryKey: ["rsvpPeople", event.seriesKey] });
+  } catch (err) {
+    queryClient.setQueryData(keys.events, before);
+    throw err;
+  }
 }
 
 /** A community page: straight from the chat list when it's there (it's the same data), otherwise fetched. */

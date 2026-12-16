@@ -10,11 +10,13 @@ import { D1ApiError } from "@/lib/api";
 import { OUTAGE_MESSAGE } from "@destiny/shared";
 import { requestEmailCode } from "@/lib/auth";
 import { useTheme } from "@/theme/tokens";
+import { useSignInOptions } from "@/lib/signInOptions";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Email() {
   const t = useTheme();
+  const staffOnly = useSignInOptions().emailFor === "admins";
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +64,11 @@ export default function Email() {
     >
       <View style={{ paddingTop: 14, paddingHorizontal: 4, gap: 8 }}>
         <LargeTitle>Your email</LargeTitle>
-        <Lead>Use the email the church office has for you. Sign in with your password, or we&apos;ll email you a 6-digit code.</Lead>
+        <Lead>
+          {staffOnly
+            ? "Email sign-in is for church staff who use Destiny Admin. Everyone else, go back and sign in with ChurchSuite."
+            : "Use the email the church office has for you. Sign in with your password, or we'll email you a 6-digit code."}
+        </Lead>
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <Field

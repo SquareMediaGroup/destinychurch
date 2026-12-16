@@ -12,7 +12,7 @@
 // maintenance) in .env.local and restart Expo with -c. Development builds only:
 // a release build ignores it.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import * as Application from "expo-application";
 import { useQuery } from "@tanstack/react-query";
@@ -45,4 +45,22 @@ export function useAppGate(): { gate: D1AppGate; config: D1AppConfig | undefined
 
   if (PREVIEW_GATE) return { gate: PREVIEW_GATE, config: data };
   return { gate: appGate(data, Platform.OS, BUILD), config: data };
+}
+
+/**
+ * Whether DestinyAI is switched on (/admin/destiny-one/settings, off for V1).
+ * Read from the same /config answer. Unknown (first launch, offline) or an
+ * older server that doesn't say counts as on, matching what the server does.
+ */
+export function useDestinyAIEnabled(): boolean {
+  const { data } = useQuery({ queryKey: keys.appConfig, queryFn: () => api.appConfig() });
+  const enabled = data?.destinyAI !== false;
+  // When it's switched on or off, fetch the DestinyAI chat again so it appears or disappears from Chats.
+  const last = useRef(enabled);
+  useEffect(() => {
+    if (last.current === enabled) return;
+    last.current = enabled;
+    void queryClient.invalidateQueries({ queryKey: keys.assistant });
+  }, [enabled]);
+  return enabled;
 }

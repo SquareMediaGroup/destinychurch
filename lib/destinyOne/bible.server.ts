@@ -14,6 +14,7 @@
 
 import "server-only";
 import { bibleWebUrl, findReference, isPassageId, passageLabel, type D1Passage, type D1VerseRef } from "@destiny/shared";
+import { searchReferences } from "@/lib/connectors/bibleSearch";
 import { createServiceClient } from "@/utils/supabase/service";
 import { broadcastToGroup } from "@/lib/destinyOne/chat.server";
 import { sealBody } from "@/lib/destinyOne/crypto.server";
@@ -144,9 +145,25 @@ export async function verseOfTheDay(): Promise<{ date: string; result: PassageRe
   return { date, result: await getPassage(passageId) };
 }
 
+/**
+ * References YouVersion finds for a theme ("John 14:27"), best first, for
+ * DestinyAI. Null when it couldn't be asked. YouVersion's search returns
+ * references only, never the words.
+ */
+export async function searchVerses(theme: string): Promise<string[] | null> {
+  const params = new URLSearchParams({ query: theme, bible_id: String(await defaultBibleId()), page_size: "8" });
+  const res = await yv(`/search-verses?${params}`);
+  if (!res?.ok) {
+    if (res) console.error(`⚠️ YouVersion search returned ${res.status}`);
+    return null;
+  }
+  return searchReferences(await res.json().catch(() => null));
+}
+
 // ── Verse cards on messages ─────────────────────────────────────────────────
 
-async function setVerseRef(messageId: number, groupId: string, verse: D1VerseRef | null): Promise<void> {
+/** Puts a verse card on a message (or takes it off) without telling the group. False if it couldn't be saved. */
+async function storeVerseRef(messageId: number, groupId: string, verse: D1VerseRef | null): Promise<boolean> {
   const { error } = await createServiceClient()
     .from("d1_messages")
     .update({ verse_ref: verse ? sealBody(JSON.stringify({ passageId: verse.passageId, bibleId: verse.bibleId }), groupId) : null })
@@ -154,9 +171,18 @@ async function setVerseRef(messageId: number, groupId: string, verse: D1VerseRef
     .is("deleted_at", null);
   if (error) {
     console.error("⚠️ Destiny One verse card save failed:", error.message);
-    return;
+    return false;
   }
-  await broadcastToGroup(groupId, "verse_card", { id: messageId, groupId, verse });
+  return true;
+}
+
+async function setVerseRef(messageId: number, groupId: string, verse: D1VerseRef | null): Promise<void> {
+  if (await storeVerseRef(messageId, groupId, verse)) await broadcastToGroup(groupId, "verse_card", { id: messageId, groupId, verse });
+}
+
+/** The card for a passage DestinyAI looked up. Called before its message is broadcast, so the two arrive together. */
+export async function setAnswerVerse(messageId: number, groupId: string, verse: { passageId: string; label: string }): Promise<void> {
+  await storeVerseRef(messageId, groupId, { ...verse, bibleId: await defaultBibleId() });
 }
 
 /**

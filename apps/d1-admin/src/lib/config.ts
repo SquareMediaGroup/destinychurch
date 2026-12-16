@@ -10,5 +10,5 @@ export const config = {
   supabaseUrl: required("VITE_SUPABASE_URL", import.meta.env.VITE_SUPABASE_URL),
   supabaseKey: required("VITE_SUPABASE_PUBLISHABLE_KEY", import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY),
   apiBaseUrl: (import.meta.env.VITE_API_BASE_URL as string | undefined) || "https://destinychurch.vercel.app",
-  version: "1.0",
+  version: "1.2",
 } as const;

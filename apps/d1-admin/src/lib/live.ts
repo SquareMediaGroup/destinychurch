@@ -14,6 +14,7 @@ import { allGroups, applyEvent, currentOpenGroup, invalidateCommunities, useAssi
 import { initials, plural } from "@/lib/format";
 import { MENUBAR_HELLO, MENUBAR_OPEN, MENUBAR_PAUSE, MENUBAR_REPLY, MENUBAR_STATE, type MenubarState, type MenubarTarget } from "@/lib/menubarTypes";
 import { emitTo, listenTo, notify, setTrayCount, showMain } from "@/lib/native";
+import { isChatHidden, useChatLocks } from "@/lib/locks";
 import { nav } from "@/lib/nav";
 import { getPrefs, setPrefs, usePrefs } from "@/lib/prefs";
 import { queryClient } from "@/lib/queryClient";
@@ -36,7 +37,7 @@ function groupName(communities: D1CommunitySummary[] | undefined, id: string, as
 }
 
 export function useLive() {
-  const { me, roles } = useReady();
+  const { me, roles, chat } = useReady();
   const prefs = usePrefs();
   const communities = useCommunities();
   const assistant = useAssistant();
@@ -52,6 +53,7 @@ export function useLive() {
 
   // Realtime, for the whole signed-in session.
   useEffect(() => {
+    if (!chat) return;
     hub.current = startHub(
       supabase,
       me.id,
@@ -63,7 +65,7 @@ export function useLive() {
         const { name, muted } = groupName(communitiesRef.current, p.groupId, assistantRef.current ?? undefined);
         if (muted) return;
         if (document.hasFocus() && currentOpenGroup() === p.groupId) return;
-        const body = getPrefs().previews ? `${p.sender.displayName}: ${p.body ?? (p.attachmentId ? "Sent a file" : "New message")}` : "New message";
+        const body = getPrefs().previews && !isChatHidden(p.groupId) ? `${p.sender.displayName}: ${p.body ?? (p.attachmentId ? "Sent a file" : "New message")}` : "New message";
         void notify(name, body);
       },
       // Broadcast doesn't replay: after a drop, everything cached (open chats
@@ -71,7 +73,7 @@ export function useLive() {
       () => void queryClient.invalidateQueries(),
     );
     return () => hub.current?.stop();
-  }, [me.id]);
+  }, [me.id, chat]);
 
   const groupIds = useMemo(
     () => [...allGroups(communities.data).map((g) => g.id), ...(assistant.data ? [assistant.data.id] : [])].join(","),
@@ -110,6 +112,8 @@ export function useLive() {
   }, [pending.data]);
 
   // The menu bar: icon count and popover contents.
+  const locks = useChatLocks();
+  const hiddenKey = prefs.lockedChats.filter(locks.hidden).join(",");
   const state = useMemo<MenubarState>(() => {
     const attention: MenubarState["attention"] = [];
     const openReports = reports.data?.length ?? 0;
@@ -128,13 +132,14 @@ export function useLive() {
           initials: initials(g.name),
           announcements: g.kind === "announcements",
           count: g.unreadCount,
-          line: g.lastMessage
+          locked: locks.hidden(g.id),
+          line: locks.hidden(g.id) ? "Locked" : g.lastMessage
             ? `${g.lastMessage.senderName ? `${g.lastMessage.senderName.split(" ")[0]}: ` : ""}${g.lastMessage.deleted ? "Message deleted" : g.lastMessage.preview ?? (g.lastMessage.hasAttachment ? "File" : "")}`
             : "",
         })),
     );
     return { signedIn: true, attention, unread, pausedUntil: prefs.pausedUntil };
-  }, [reports.data, pending.data, paused.data, communities.data, prefs.pausedUntil]);
+  }, [reports.data, pending.data, paused.data, communities.data, prefs.pausedUntil, hiddenKey]);
 
   useEffect(() => {
     const count = state.attention.reduce((n, a) => n + (a.count ?? 1), 0) + state.unread.length;

@@ -20,15 +20,16 @@ test("the listed sections accept the app's token, at the top and below", () => {
 test("everything else in the admin stays cookie-only", () => {
   for (const path of [
     "/api/admin",
-    "/api/admin/users",
-    "/api/admin/hr/staff",
-    "/api/admin/store/orders",
     "/api/admin/me",
     "/api/admin/me/two-factor",
-    "/api/admin/audit",
+    "/api/admin/me/backup-codes",
+    "/api/admin/logout",
+    "/api/admin/onboarding",
     // Starts like a listed section, but isn't one.
     "/api/admin/schedule-export",
     "/api/admin/destiny-one-secrets",
+    "/api/admin/hr-export",
+    "/api/admin/storefront",
     // Pages, and paths that only contain a listed one.
     "/admin/schedule",
     "/api/portal/api/admin/schedule",

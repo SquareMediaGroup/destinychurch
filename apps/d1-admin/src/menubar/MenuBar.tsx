@@ -77,7 +77,7 @@ export function MenuBar() {
                     <span className="muted ellipsis" style={{ fontSize: 12 }}>{u.line}</span>
                   </div>
                 </button>
-                {!u.announcements && (replyTo === u.groupId ? (
+                {!u.announcements && !u.locked && (replyTo === u.groupId ? (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();

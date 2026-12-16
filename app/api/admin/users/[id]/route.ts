@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { adminCaller } from "@/lib/adminCaller.server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { deleteLogin, updateLoginEmail } from "@/lib/staffLogins";
 import { ADMIN_ROLES, roleList, type AdminRole } from "@/lib/adminRoles";
@@ -139,11 +138,7 @@ export async function DELETE(
 ) {
   const { id } = await params;
 
-  const cookieStore = await cookies();
-  const userClient = createClient(cookieStore);
-  const {
-    data: { user: currentUser },
-  } = await userClient.auth.getUser();
+  const currentUser = await adminCaller();
   if (currentUser?.id === id) {
     return NextResponse.json({ error: "You can't remove your own access." }, { status: 400 });
   }

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { adminCaller } from "@/lib/adminCaller.server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { getRoles, type AdminRole, type RoleFlags } from "@/lib/adminRoles";
 
@@ -67,10 +66,7 @@ export async function GET(request: Request) {
   // Single characters match almost everything and cost a full round trip.
   if (query.length < 2) return NextResponse.json({ hits: [] });
 
-  const cookieStore = await cookies();
-  const {
-    data: { user },
-  } = await createClient(cookieStore).auth.getUser();
+  const user = await adminCaller();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const supabase = createServiceClient();

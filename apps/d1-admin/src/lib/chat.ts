@@ -6,6 +6,7 @@ import { DESTINY_AI_ID, type D1CommunitySummary, type D1GroupSummary, type D1Mes
 import { api } from "@/lib/api";
 import { clearAssistantStream, setAssistantStatus, setAssistantText } from "@/lib/assistantStream";
 import { queryClient } from "@/lib/queryClient";
+import { useReady } from "@/lib/session";
 
 export const keys = {
   communities: ["communities"] as const,
@@ -16,12 +17,14 @@ export const keys = {
 };
 
 export function useCommunities() {
-  return useQuery({ queryKey: keys.communities, queryFn: () => api.communities() });
+  const { chat } = useReady();
+  return useQuery({ queryKey: keys.communities, queryFn: () => api.communities(), enabled: chat });
 }
 
 /** My one-to-one chat with DestinyAI. It belongs to no community, so it isn't in the communities list. */
 export function useAssistant() {
-  return useQuery({ queryKey: keys.assistant, queryFn: () => api.assistant(), staleTime: 60_000 });
+  const { chat } = useReady();
+  return useQuery({ queryKey: keys.assistant, queryFn: () => api.assistant(), staleTime: 60_000, enabled: chat });
 }
 
 export function useGroup(id: string | null) {

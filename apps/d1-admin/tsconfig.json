@@ -15,7 +15,7 @@
     "allowImportingTsExtensions": false,
     "noEmit": true,
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": { "@/utils/supabase/service": ["./src/web.d.ts"], "@/lib/adminRoles": ["../../lib/adminRoles"], "@/*": ["./src/*"], "@web/*": ["../../*"], "zod": ["./node_modules/zod"] }
   },
   "include": ["src", "vite.config.ts"]
 }

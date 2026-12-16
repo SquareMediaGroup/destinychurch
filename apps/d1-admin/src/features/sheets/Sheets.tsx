@@ -8,11 +8,14 @@ import { api, errorText } from "@/lib/api";
 import { invalidateCommunities, keys, orderedGroups, updateMessages, useCommunities, useGroup } from "@/lib/chat";
 import { config } from "@/lib/config";
 import { isOpenAtLogin, setOpenAtLogin } from "@/lib/native";
+import { isAdmin } from "@/lib/areas";
+import { setProtection } from "@/lib/locks";
 import { nav, useNav, type Sheet as SheetT } from "@/lib/nav";
-import { setPrefs, usePrefs } from "@/lib/prefs";
+import { setPrefs, usePrefs, type Protection } from "@/lib/prefs";
 import { queryClient } from "@/lib/queryClient";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { useReady, useSession } from "@/lib/session";
+import { Palette } from "@/features/search/Palette";
 import { PeoplePicker } from "@/features/sheets/PeoplePicker";
 
 const REASONS = ["Inappropriate", "Bullying or harassment", "Makes me feel unsafe", "Spam", "Something else"];
@@ -49,6 +52,21 @@ function ConfirmSheet({ title, text, action, onConfirm }: { title: string; text:
         <Actions>
           <button className="btn" onClick={nav.closeSheet}>Cancel</button>
           <button className="btn danger" disabled={busy} onClick={() => void run(async () => { await onConfirm(); nav.closeSheet(); })}>{action}</button>
+        </Actions>
+      </div>
+    </Sheet>
+  );
+}
+
+function UnsavedSheet({ go }: { go: () => void }) {
+  return (
+    <Sheet label="Leave without saving?" onClose={nav.closeSheet}>
+      <div style={{ padding: "22px 22px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 700 }}>Leave without saving?</h2>
+        <p className="muted" style={{ fontSize: 13, lineHeight: "18px" }}>What you've changed here hasn't been saved and will be lost.</p>
+        <Actions>
+          <button className="btn danger-text" onClick={() => { nav.closeSheet(); go(); }}>Leave anyway</button>
+          <button className="btn primary" onClick={nav.closeSheet}>Keep editing</button>
         </Actions>
       </div>
     </Sheet>
@@ -203,7 +221,7 @@ function AddPeopleSheet({ groupId }: { groupId: string }) {
 }
 
 function SettingsSheet() {
-  const { me, roles } = useReady();
+  const { me, roles, chat } = useReady();
   const { signOut } = useSession();
   const prefs = usePrefs();
   const [login, setLogin] = useState(false);
@@ -214,10 +232,15 @@ function SettingsSheet() {
   const toggles: { label: string; note: string; on: boolean; set: (v: boolean) => void }[] = [
     { label: "Notifications", note: "Banners for new messages, reports and access requests while D1 Admin is running.", on: prefs.notifications, set: (v) => setPrefs({ notifications: v }) },
     { label: "Show message previews", note: "Shows the sender and first line in banners.", on: prefs.previews, set: (v) => setPrefs({ previews: v }) },
-    { label: "Require Touch ID", note: "Ask for Touch ID or your Mac's password when D1 Admin opens.", on: prefs.touchId, set: (v) => setPrefs({ touchId: v }) },
     { label: "Open at login", note: "Start D1 Admin in the menu bar when you log in to your Mac.", on: login, set: (v) => void setOpenAtLogin(v).then(() => setLogin(v)) },
   ];
-  const roleText = [roles.destinyOneAdmin && "Destiny One Admin", roles.safeguardingAdmin && "Safeguarding Admin"].filter(Boolean).join(" · ") || "Leader";
+  const isAdminUser = roles.destinyOneAdmin || roles.safeguardingAdmin;
+  const protections: { kind: Protection; label: string; note: string }[] = [
+    ...(roles.safeguardingAdmin ? [{ kind: "safeguarding" as const, label: "Safeguarding pages", note: "Opening Reports and the Safeguarding log." }] : []),
+    ...(isAdminUser ? [{ kind: "people" as const, label: "Changes to people and settings", note: "Approving, changing roles, restricting, suspending, and app settings." }] : []),
+    { kind: "removing", label: "Deleting and removing", note: "Deleting messages, removing people, leaving and archiving." },
+  ];
+  const roleText = [roles.destinyOneAdmin && "Destiny One Admin", roles.safeguardingAdmin && "Safeguarding Admin"].filter(Boolean).join(" · ") || (isAdmin(roles) ? "Website admin" : "Leader");
 
   return (
     <Sheet label="Settings" width={460} onClose={nav.closeSheet}>
@@ -245,6 +268,22 @@ function SettingsSheet() {
               <span className="subtle" style={{ fontSize: 11, lineHeight: "15px" }}>{t.note}</span>
             </div>
             <Switch on={t.on} label={t.label} onChange={t.set} />
+          </div>
+        ))}
+        <div style={{ height: 0.5, background: "var(--sep)" }} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <h3 style={{ fontSize: 13, fontWeight: 700 }}>Ask for Touch ID</h3>
+          <span className="subtle" style={{ fontSize: 11, lineHeight: "15px" }}>
+            {chat ? "To lock a chat, open it and click the padlock at the top. " : ""}Everything locks again after 2 minutes away.
+          </span>
+        </div>
+        {protections.map((p) => (
+          <div key={p.kind} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span>{p.label}</span>
+              <span className="subtle" style={{ fontSize: 11, lineHeight: "15px" }}>{p.note}</span>
+            </div>
+            <Switch on={prefs.protect[p.kind]} label={`Ask for Touch ID: ${p.label}`} onChange={(on) => void setProtection(p.kind, on)} />
           </div>
         ))}
         <div style={{ height: 0.5, background: "var(--sep)" }} />
@@ -409,6 +448,10 @@ function SheetFor({ sheet }: { sheet: SheetT }) {
   switch (sheet.kind) {
     case "settings":
       return <SettingsSheet />;
+    case "palette":
+      return <Palette />;
+    case "unsaved":
+      return <UnsavedSheet go={sheet.go} />;
     case "shortcuts":
       return <ShortcutsSheet />;
     case "poll":

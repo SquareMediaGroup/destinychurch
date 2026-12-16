@@ -3,7 +3,10 @@
 Destiny One for leaders and admins, on the Mac. Built from the design canvas (kept in `design/`)
 "The One App — Mac": group chat plus the admin queues (reports, access
 requests, paused groups, people, invites, communities, feedback, audit log,
-app settings), a menu bar popover, notifications and Touch ID.
+app settings), the website's admin (posts, sermons, announcements, links pages,
+the shop, design tickets, HR and the rest), Today, Inbox and Schedule, search
+across all of it, a menu bar popover, notifications, and chats you can lock
+with Touch ID.
 
 Tauri 2 (Rust, `src-tauri/`) around a React + Vite UI (`src/`). It uses the
 same backend as the phone app (`/api/app/v1/one`) and the website's admin
@@ -12,13 +15,29 @@ same backend as the phone app (`/api/app/v1/one`) and the website's admin
 
 ## Who can sign in
 
-Leaders and admins. The sidebar shows only the admin pages your roles open:
+Leaders and admins, website admins included. The rail shows only the areas your
+roles open. An admin without an active Destiny One account gets in without
+Messages.
 
 | Role | Pages |
 |---|---|
 | Destiny One Admin | Access requests, People, Invites, Communities, Feedback, App settings |
-| Safeguarding Admin | Reports, Paused groups, Audit log |
+| Safeguarding Admin | Reports, Paused groups, Safeguarding log |
+| Any admin role | Today, Inbox, Schedule, and the website sections that role opens, worked on inside the app |
 | Leader (no admin role) | Chat, and managing the groups you lead |
+
+## What asks for Touch ID
+
+The app opens straight in. Touch ID (or the Mac's password) is asked for:
+
+- chats you lock, with the padlock at the top of the chat
+- Reports and the Safeguarding log
+- approving or changing people, and app settings
+- deleting, removing, leaving and archiving, on the website too
+- giving someone access to the admin, changing it or taking it away
+
+All but the first two can be turned off in Settings. Everything locks again after
+2 minutes away from the app.
 
 ## Running it (on a Mac)
 
@@ -70,9 +89,18 @@ A signed, notarised build opens without the warning, and auto-update
 - Migration `supabase/migrations/20261011_01_destiny_one_restrictions_escalation.sql`
   applied (timed restrictions and report escalation). Without it, Restrict and
   Escalate fail; everything else works.
+- The website deployed with every section the app opens listed in
+  `lib/desktopApi.ts`. A section that isn't deployed yet says it can't be
+  reached; the rest keeps working.
 - The website deployed with the bearer-token support for
   `/api/admin/destiny-one` and the new `whoami`, `restrict`, `escalate` and
   `audit` routes.
+
+## Still done on the website
+
+Adding a new website block (event cards, buttons) while writing a post,
+connecting Spotify for song requests, refunds (in Stripe), and playing videos
+(on YouTube; podcast episodes play in the app).
 
 ## Icons
 

@@ -11,6 +11,7 @@ import { api, errorText } from "@/lib/api";
 import { findGroup, flattenMessages, invalidateCommunities, setOpenGroup, castVote, toggleReaction, updateMessages, useCommunities, useGroup, useMessages } from "@/lib/chat";
 import { useAssistantStream } from "@/lib/assistantStream";
 import { dayLabel, plural, sameDay } from "@/lib/format";
+import { lockChat, useChatLocks } from "@/lib/locks";
 import { nav, useNav } from "@/lib/nav";
 import { openExternal } from "@/lib/native";
 import { useReady } from "@/lib/session";
@@ -54,10 +55,13 @@ function Composer({
   const lastTyping = useRef(0);
 
   useEffect(() => {
-    setDraft("");
+    // "Ask DestinyAI" in the search palette leaves its question here.
+    const asked = assistant ? sessionStorage.getItem("d1admin.ask") : null;
+    if (asked) sessionStorage.removeItem("d1admin.ask");
+    setDraft(asked ?? "");
     setFiles([]);
     setError(null);
-  }, [groupId]);
+  }, [groupId, assistant]);
   useEffect(() => {
     if (replyTo) textRef.current?.focus();
   }, [replyTo]);
@@ -319,6 +323,7 @@ function Composer({
 
 export function Conversation({ groupId }: { groupId: string }) {
   const { infoOpen } = useNav();
+  const locked = useChatLocks().locked(groupId);
   const communities = useCommunities();
   const found = findGroup(communities.data, groupId);
   const group = useGroup(groupId);
@@ -400,6 +405,9 @@ export function Conversation({ groupId }: { groupId: string }) {
           <span className="sub ellipsis">{sub}</span>
         </div>
         {g.muted && <span className="subtle" style={{ fontSize: 12, padding: "0 6px" }}>Muted</span>}
+        <button className="ib" onClick={() => lockChat(groupId)} aria-label={locked ? "Lock now" : "Lock this chat"} title={locked ? "Lock now" : "Lock this chat with Touch ID"}>
+          <Icon name={locked ? "unlock" : "lock"} size={17} />
+        </button>
         {!isAssistant && (
           <button className="ib" onClick={nav.toggleInfo} aria-label="Group info" aria-pressed={infoOpen} style={{ background: infoOpen ? "var(--fill2)" : "transparent" }}>
             <Icon name="sidebar" size={18} />
@@ -511,7 +519,7 @@ export function NoChat() {
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
       <header className="page-header drag" data-tauri-drag-region />
-      <Empty title="Pick a group" sub="Choose a chat or an admin page from the sidebar." />
+      <Empty title="Pick a group" sub="Choose a chat from the sidebar." />
     </div>
   );
 }

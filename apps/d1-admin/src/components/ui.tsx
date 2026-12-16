@@ -46,7 +46,7 @@ export function Switch({ on, label, onChange }: { on: boolean; label: string; on
 export function PageHeader({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
     <header className="page-header drag" data-tauri-drag-region>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <h1>{title}</h1>
         {sub ? <span className="sub ellipsis">{sub}</span> : null}
       </div>

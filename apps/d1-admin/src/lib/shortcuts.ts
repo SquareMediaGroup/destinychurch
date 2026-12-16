@@ -10,7 +10,8 @@ import { orderedGroups, useCommunities } from "@/lib/chat";
 import { nav } from "@/lib/nav";
 
 export const SHORTCUTS: { keys: string; does: string }[] = [
-  { keys: "Cmd K", does: "Search messages and groups" },
+  { keys: "Cmd K", does: "Search everything" },
+  { keys: "Cmd 0", does: "Today" },
   { keys: "Cmd N", does: "New group" },
   { keys: "Cmd 1 to 9", does: "Open the 1st to 9th chat in the list" },
   { keys: "Option Up / Down", does: "Previous or next chat" },
@@ -49,9 +50,10 @@ export function useShortcuts(canCreateGroup: boolean) {
 
       if (cmd && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        const input = document.getElementById("sidebar-search") as HTMLInputElement | null;
-        input?.focus();
-        input?.select();
+        nav.openSheet({ kind: "palette" });
+      } else if (cmd && e.key === "0") {
+        e.preventDefault();
+        nav.openToday();
       } else if (cmd && e.key.toLowerCase() === "n") {
         e.preventDefault();
         if (canCreateGroup) nav.openSheet({ kind: "newGroup" });

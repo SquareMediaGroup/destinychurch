@@ -3,7 +3,8 @@
 // The website signs admins in with a cookie. The desktop app has no cookie jar,
 // so on the sections listed here a Supabase access token in
 // `Authorization: Bearer …` stands in for it. Everything else under /api/admin
-// stays cookie-only, so a token on its own opens nothing the app doesn't use.
+// (a person's own account and two-factor, signing out, onboarding) stays
+// cookie-only, so a token on its own opens nothing the app doesn't use.
 //
 // Being listed only decides how the caller may identify themselves. What they
 // can open is decided afterwards, exactly as on the website: two-factor, then
@@ -24,6 +25,34 @@ export const DESKTOP_API_SECTIONS = [
   "health",
   "notifications",
   "schedule",
+  "search",
+  // Store
+  "store",
+  "shop-hero",
+  // Website
+  "posts",
+  "sermons",
+  "training",
+  "alpha-events",
+  "featured-course",
+  "events",
+  "banner",
+  "popup",
+  "featured-event",
+  "links",
+  "nfc",
+  "redirects",
+  "song-requests",
+  "talent-show",
+  "analytics",
+  "status",
+  "revalidate",
+  // Team
+  "design",
+  "hr",
+  // System
+  "users",
+  "audit",
 ] as const;
 
 /** Whether this path accepts the desktop app's token when there's no cookie session. */

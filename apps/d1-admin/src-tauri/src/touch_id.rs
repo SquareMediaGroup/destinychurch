@@ -1,7 +1,7 @@
-// Touch ID (or the Mac's password) before the app shows anything.
+// Touch ID (or the Mac's password) before something locked opens.
 //
-// D1 Admin shows safeguarding reports and people's ages, so when "Require
-// Touch ID" is on (the default) it asks on launch and after waking. Uses
+// The app asks for locked chats, the safeguarding pages and sensitive actions
+// (src/lib/locks.ts), not on launch. Uses
 // LocalAuthentication's DeviceOwnerAuthentication policy: Touch ID where the
 // Mac has it, the login password where it doesn't, so nobody is locked out.
 

@@ -24,6 +24,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.10",
+    // A hidden extra: no splash.
+    features: [
+      { icon: "check", title: "A secret black", body: "Tap True dark ten times in a row for a pure black page that switches off OLED pixels. Do it again to go back." },
+    ],
+  },
+  {
     version: "0.14.9",
     // Small fixes: no splash.
     features: [

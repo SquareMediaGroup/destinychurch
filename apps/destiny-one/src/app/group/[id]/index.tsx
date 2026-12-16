@@ -29,6 +29,7 @@ import { api } from "@/lib/api";
 import { downloadAttachment, isPhoto, shareFile } from "@/lib/media";
 import { haptic } from "@/lib/haptics";
 import { hideSender, keys, setOpenGroup, updateMessages } from "@/lib/queries";
+import { answeredMark, isReadByAll } from "@/lib/sendStatus";
 import { uploadAttachment } from "@/lib/upload";
 import { useConversation, type LocalMessage } from "@/lib/useConversation";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
@@ -75,7 +76,7 @@ function GroupChatScreen() {
   // Read before the chat marks itself read, for the "New messages" divider.
   const [unreadAtOpen] = useState(() => summary?.group.unreadCount ?? 0);
   const convo = useConversation(id, me, unreadAtOpen);
-  const { group, messages, firstUnreadId, markRead } = convo;
+  const { group, messages, firstUnreadId, markRead, readMark } = convo;
 
   const list = useRef<FlatList<Row>>(null);
   const input = useRef<TextInputInstance>(null);
@@ -119,6 +120,7 @@ function GroupChatScreen() {
   // Everyone in the group, for drawing "@Name"; everyone but me, for the composer's suggestions.
   // DestinyAI is always among them: in a group, "@DestinyAI" asks it something.
   const isAssistant = (group?.kind ?? summary?.group.kind) === "assistant";
+  const answered = useMemo(() => (isAssistant ? answeredMark(messages ?? []) : null), [isAssistant, messages]);
   const people = useMemo(
     () => [DESTINY_AI, ...(group?.members ?? []).filter((m) => m.id !== DESTINY_AI.id).map((m) => ({ id: m.id, displayName: m.displayName }))],
     [group],
@@ -514,6 +516,7 @@ function GroupChatScreen() {
                 senderIsGroupAdmin={!!item.m.sender && admins.has(item.m.sender.id)}
                 roomy={isAssistant}
                 arriving={arriving(item.m)}
+                read={isReadByAll(item.m, isAssistant ? answered : readMark, isAssistant || me?.readReceipts !== false)}
                 people={people}
                 meId={me?.id}
                 actions={rowActions}
@@ -697,6 +700,7 @@ type ChatRowProps = {
   senderIsGroupAdmin: boolean;
   roomy: boolean;
   arriving: boolean;
+  read: boolean;
   people: Parameters<typeof MessageBubble>[0]["people"];
   meId: string | undefined;
   actions: RefObject<RowActions | null>;
@@ -709,7 +713,7 @@ type ChatRowProps = {
  * props, so it redraws exactly when one of them changes; what it does goes
  * through `actions`, which always holds the screen's latest handlers.
  */
-const ChatRow = memo(function ChatRow({ row, groupId, group, highlighted, replyTo, senderTag, senderIsGroupAdmin, roomy, arriving, people, meId, actions }: ChatRowProps) {
+const ChatRow = memo(function ChatRow({ row, groupId, group, highlighted, replyTo, senderTag, senderIsGroupAdmin, roomy, arriving, read, people, meId, actions }: ChatRowProps) {
   const { m } = row;
   const run = () => actions.current!;
   const frozen = group?.state === "frozen";
@@ -752,6 +756,7 @@ const ChatRow = memo(function ChatRow({ row, groupId, group, highlighted, replyT
         canReply={canPost}
         roomy={roomy}
         arriving={arriving}
+        read={read}
         onReply={() => run().reply(m)}
         menu={menu}
         onOpenAttachment={(url) => run().openAttachment(m, url)}

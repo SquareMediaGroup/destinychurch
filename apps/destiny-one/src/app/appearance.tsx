@@ -417,9 +417,10 @@ function Preview() {
             <Tail color={t.send} mine />
           </View>
         </Pop>
-        <Text maxFontSizeMultiplier={1.2} style={[{ alignSelf: "flex-end", marginRight: 6, paddingTop: 2, fontSize: 11, color: t.muted }, photoChip(t)]}>
-          Read 10:42
-        </Text>
+        <View accessible accessibilityLabel="Read, 10:42" style={[{ alignSelf: "flex-end", flexDirection: "row", alignItems: "center", gap: 4, marginRight: 6, paddingTop: 2 }, photoChip(t)]}>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 11, color: t.muted }}>10:42</Text>
+          <Icon name="checks" size={16} color={t.tint} strokeWidth={2.4} />
+        </View>
       </View>
 
       <View style={{ position: "absolute", left: 12, right: 12, bottom: 14, flexDirection: "row", alignItems: "center", gap: 8 }}>

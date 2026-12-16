@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { canPost, contentPreview, isLeaderRole, validatePollDeadline, type D1MessageContent } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { requireMember } from "@/lib/destinyOne/auth.server";
-import { broadcastNewMessage, getMessage, listMessages, requireGroupMembership } from "@/lib/destinyOne/chat.server";
+import { announceReadsAfterPost, broadcastNewMessage, getMessage, listMessages, requireGroupMembership } from "@/lib/destinyOne/chat.server";
 import { messageTerms, sealBody, sealContent } from "@/lib/destinyOne/crypto.server";
 import { buildEventSnapshot } from "@/lib/destinyOne/events.server";
 import { pushNewMessage } from "@/lib/destinyOne/push.server";
@@ -127,6 +127,7 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
   after(() =>
     Promise.all([
       broadcastNewMessage(message),
+      announceReadsAfterPost(caller.member.id, id),
       pushNewMessage(
         id,
         caller.member.id,

@@ -17,14 +17,17 @@ import { Icon } from "@/components/Icon";
 import { expiresIn, formatBytes } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { SaveRefusedError, downloadAttachment, isVideo, savePhoto, shareFile } from "@/lib/media";
-import { useMessages } from "@/lib/queries";
+import { useGroupMedia, useMessages } from "@/lib/queries";
 import { refreshAttachmentUrls } from "@/lib/useConversation";
 import { errorMessage } from "@/state/session";
 
 export default function VideoScreen() {
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
   const insets = useSafeAreaInsets();
-  const message = useMessages(groupId).data?.messages.find((m) => m.id === Number(messageId));
+  // From the chat, or an older one loaded in Group info → Photos and files.
+  const inChat = useMessages(groupId).data?.messages.find((m) => m.id === Number(messageId));
+  const inMedia = useGroupMedia(groupId, { fetch: false }).data?.messages.find((m) => m.id === Number(messageId));
+  const message = inChat ?? inMedia;
   const video = message && isVideo(message) && !message.attachment.expired ? message : null;
   const [busy, setBusy] = useState<"keep" | "share" | null>(null);
   const [toast, setToast] = useState<string | null>(null);

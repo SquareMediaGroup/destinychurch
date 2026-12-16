@@ -24,6 +24,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.6",
+    // A new thing to see on every message, so it gets the splash.
+    splash: true,
+    features: [
+      { icon: "check", title: "Sent and read ticks", body: "A clock means your message is still sending. Two grey ticks mean it's sent, and two orange ticks mean everyone has read it." },
+    ],
+  },
+  {
     version: "0.14.4",
     // Only changes the sign-in screen, which people see before any splash: no splash.
     features: [

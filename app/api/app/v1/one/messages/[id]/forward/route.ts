@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { canPost, contentPreview, type D1Message, type D1MessageContent } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { requireMember } from "@/lib/destinyOne/auth.server";
-import { MEDIA_BUCKET, broadcastNewMessage, getMessage, requireGroupMembership } from "@/lib/destinyOne/chat.server";
+import { MEDIA_BUCKET, announceReadsAfterPost, broadcastNewMessage, getMessage, requireGroupMembership } from "@/lib/destinyOne/chat.server";
 import { messageTerms, openBody, openContent, sealBody, sealContent } from "@/lib/destinyOne/crypto.server";
 import { OneError, fromDbError, limit, oneJson, oneRoute, readBody, requireMessageId, type IdParams } from "@/lib/destinyOne/http";
 import { attachLinkPreview } from "@/lib/destinyOne/linkPreview.server";
@@ -106,6 +106,7 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
     after(() =>
       Promise.all([
         broadcastNewMessage(message),
+        announceReadsAfterPost(caller.member.id, target),
         pushNewMessage(target, caller.member.id, { senderName: caller.member.display_name, body: body ?? contentPreview(content), attachmentMime: message.attachment?.mimeType ?? null }, [], message.id),
         attachLinkPreview(message.id, target, body),
       ]),

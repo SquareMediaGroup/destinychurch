@@ -1,7 +1,7 @@
 // Conversation variant 1F "Avatars": bubbles, with the sender's avatar beside
 // the LAST message of each run and their name above the FIRST. Mine are in
 // the person's own send colour (src/theme/appearance.ts) on the right, with
-// the time underneath.
+// the time and ticks underneath (SentLine).
 //
 // Bubbles in a run are joined: the corner facing the sender flattens between
 // neighbours, and the last one in the run gets a small tail, as in Apple's
@@ -28,6 +28,7 @@ import { clock, dayLabel, eventWhen, expiresIn, fileMeta, formatBytes, formatUkT
 import { haptic } from "@/lib/haptics";
 import { noteLoaded, useAutoDownload } from "@/state/dataSettings";
 import type { Rect } from "@/lib/menuLayout";
+import { clockDelay } from "@/lib/sendStatus";
 import { refreshAttachmentUrls, type LocalMessage } from "@/lib/useConversation";
 import { PHOTO_CHIP_ALPHA } from "@/theme/appearance";
 import { ORANGE, useTheme, type Theme } from "@/theme/tokens";
@@ -123,9 +124,60 @@ interface BubbleProps {
   onShowPrayed?: () => void;
   onAnswerPrayer?: () => void;
   onRetry: () => void;
+  /** Mine, and everyone has read it: orange ticks. */
+  read?: boolean;
   /** The group's members, to draw "@Name" mentions; mentions of me are highlighted. */
   people?: Mentionable[];
   meId?: string;
+}
+
+/** True once a message has been sending long enough to say so. Counted from when it was written, so scrolling away and back (or a retry) doesn't start again. */
+function useSlowToSend(m: LocalMessage): boolean {
+  const sending = m.status === "sending";
+  const [slowId, setSlowId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!sending) return;
+    const id = setTimeout(() => setSlowId(m.id), clockDelay(m.createdAt));
+    return () => clearTimeout(id);
+  }, [sending, m.id, m.createdAt]);
+  return sending && slowId === m.id;
+}
+
+/**
+ * Under my messages: the time, then a clock (slow to send), two grey ticks
+ * (our server has it) or two orange ticks (read by everyone). Only under the
+ * last bubble of a run, like Messages, unless one is slow or didn't send.
+ */
+function SentLine({ m, last, read, onRetry }: { m: LocalMessage; last: boolean; read: boolean; onRetry: () => void }) {
+  const t = useTheme();
+  const slow = useSlowToSend(m);
+  const line = { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6 } as const;
+  if (m.status === "failed") {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel="Not sent. Tap to retry." hitSlop={8} onPress={onRetry} style={[line, photoChip(t)]}>
+        <Icon name="alertCircle" size={13} color={t.tint} strokeWidth={2.4} />
+        <Text style={{ fontSize: 11, color: t.tint }}>Not sent. Tap to retry.</Text>
+      </Pressable>
+    );
+  }
+  if (!last && !slow) return null;
+  const time = clock(m.createdAt);
+  const label = m.deleted ? time : m.status === "sending" ? `Sending, ${time}` : `${read ? "Read" : "Sent"}, ${time}`;
+  return (
+    <View accessible accessibilityLabel={label} style={[line, photoChip(t)]}>
+      <Text style={{ fontSize: 11, color: t.muted }}>{time}</Text>
+      {/* The space is kept while sending, so the time doesn't jump when the ticks arrive. */}
+      {m.deleted ? null : (
+        <View style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
+          {m.status !== "sending" ? (
+            <Icon name="checks" size={16} color={read ? t.tint : t.muted} strokeWidth={2.4} />
+          ) : slow ? (
+            <Icon name="clock" size={12} color={t.muted} strokeWidth={2.4} />
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
 }
 
 /** The little curl at the bottom of the last bubble in a run. Same fill as the bubble, drawn outside its corner. */
@@ -154,7 +206,7 @@ function tones(t: Theme, mine: boolean) {
     : { text: t.text, soft: t.muted, panel: t.bg, track: t.fill, bar: t.accentSoft, barMine: ORANGE, name: t.tint };
 }
 
-export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, canReply, roomy, arriving, menu, onReply, onOpenAttachment, onToggleReaction, onVotePoll, onPray, onShowPrayed, onAnswerPrayer, onRetry, people, meId }: BubbleProps) {
+export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, canReply, roomy, arriving, menu, onReply, onOpenAttachment, onToggleReaction, onVotePoll, onPray, onShowPrayed, onAnswerPrayer, onRetry, read, people, meId }: BubbleProps) {
   const t = useTheme();
   const { m } = row;
   const k = tones(t, m.mine);
@@ -200,7 +252,6 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
         if (e.nativeEvent.actionName === "longpress") openMenu();
       }}
       wrapStyle={{ maxWidth: "100%" }}
-      style={{ opacity: m.status === "sending" ? 0.6 : 1 }}
     >
       <View style={{ ...corners, backgroundColor: m.mine ? t.send : t.bubbleIn, paddingTop: 8, paddingBottom: 9, paddingHorizontal: 14, gap: 6 }}>
         {m.forwarded ? (
@@ -298,12 +349,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
         <View style={{ alignItems: "flex-end", gap: 3, paddingTop: roomy ? row.gapTop + 6 : row.gapTop, paddingRight: roomy ? 20 : 14, paddingLeft: 64 }}>
           {shown}
           {reactions}
-          {/* The time only shows under the last bubble of a run, like Messages. */}
-          {!row.joinBelow || m.status ? (
-            <Text style={[{ paddingHorizontal: 6, fontSize: 11, color: m.status === "failed" ? t.tint : t.muted }, photoChip(t)]}>
-              {m.status === "sending" ? "Sending..." : m.status === "failed" ? "Not sent. Tap to retry." : clock(m.createdAt)}
-            </Text>
-          ) : null}
+          <SentLine m={m} last={!row.joinBelow} read={!!read} onRetry={onRetry} />
         </View>
       </SwipeToReply>,
     );

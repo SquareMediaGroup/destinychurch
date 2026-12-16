@@ -60,15 +60,14 @@ export function Floating({ at, label, onClose, children, width }: { at: Point; l
       role="menu"
       aria-label={label}
       onContextMenu={(e) => e.preventDefault()}
+      className="glass-pop"
       style={{
         position: "fixed",
         left: pos.x,
         top: pos.y,
         width,
         zIndex: 30,
-        borderRadius: 12,
-        background: "var(--sheet)",
-        boxShadow: "0 12px 36px rgba(0,0,0,0.24), 0 0 0 0.5px var(--glass-line)",
+        borderRadius: 14,
         overflow: "hidden",
       }}
     >

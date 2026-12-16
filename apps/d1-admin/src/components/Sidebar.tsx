@@ -35,7 +35,7 @@ function GroupRow({ g, current }: { g: D1GroupSummary; current: boolean }) {
       className="row"
       onClick={() => nav.openGroup(g.id)}
       aria-current={current ? "page" : undefined}
-      style={{ width: "100%", borderRadius: 9, background: current ? "var(--sel)" : "transparent", display: "flex", alignItems: "center", gap: 10, padding: 8 }}
+      style={{ width: "100%", borderRadius: 12, background: "transparent", display: "flex", alignItems: "center", gap: 11, padding: "8px 10px" }}
     >
       <Avatar name={g.name} size={36} square ann={g.kind === "announcements"} url={g.iconUrl} />
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
@@ -85,7 +85,7 @@ export function Sidebar() {
   ].filter(Boolean).join(" · ");
 
   return (
-    <nav aria-label="Groups" style={{ width: 286, flex: "none", display: "flex", flexDirection: "column", background: "var(--side)", borderRight: "0.5px solid var(--sep)", minHeight: 0 }}>
+    <nav aria-label="Groups" className="side" style={{ width: 300, flex: "none", display: "flex", flexDirection: "column", minHeight: 0 }}>
       <div className="drag" data-tauri-drag-region style={{ height: 52, flex: "none", display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "0 12px 0 20px" }}>
         {leader && (
           <button className="ib" onClick={() => nav.openSheet({ kind: "newGroup" })} aria-label="New group">
@@ -94,8 +94,8 @@ export function Sidebar() {
         )}
       </div>
 
-      <div style={{ padding: "0 12px 10px", display: "flex", flexDirection: "column", gap: 10 }}>
-        <label style={{ height: 32, borderRadius: 8, background: "var(--fill2)", display: "flex", alignItems: "center", gap: 7, padding: "0 10px", color: "var(--subtle)" }}>
+      <div style={{ padding: "0 14px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <label style={{ height: 36, borderRadius: 12, background: "var(--tfill)", boxShadow: "inset 0 0 0 0.5px var(--glass-line)", display: "flex", alignItems: "center", gap: 8, padding: "0 12px", color: "var(--subtle)" }}>
           <Icon name="search" size={15} stroke={2} />
           <input
             id="sidebar-search"
@@ -106,7 +106,7 @@ export function Sidebar() {
             onKeyDown={(e) => {
               if (e.key === "Escape") nav.setQuery("");
             }}
-            style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: "transparent", fontSize: 13, padding: 0 }}
+            style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: "transparent", fontSize: 14, padding: 0 }}
           />
           {query && (
             <button onClick={() => nav.setQuery("")} aria-label="Clear search" style={{ width: 18, height: 18, border: 0, borderRadius: 9, background: "var(--subtle)", color: "var(--side)", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
@@ -121,7 +121,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <div className="scroll" style={{ flex: 1, minHeight: 0, padding: "0 8px 12px" }}>
+      <div className="scroll" style={{ flex: 1, minHeight: 0, padding: "0 10px 12px" }}>
         {assistant.data && filter === "All" && (
           <div style={{ paddingTop: 4 }}>
             <GroupRow g={assistant.data} current={view.kind === "chat" && view.groupId === assistant.data.id && !query} />
@@ -140,10 +140,10 @@ export function Sidebar() {
                   className="row"
                   onClick={() => nav.openAdmin(n.page)}
                   aria-current={current ? "page" : undefined}
-                  style={{ height: 32, borderRadius: 8, background: current ? "var(--sel)" : "transparent", display: "flex", alignItems: "center", gap: 10, padding: "0 8px" }}
+                  style={{ height: 36, borderRadius: 10, background: "transparent", display: "flex", alignItems: "center", gap: 12, padding: "0 10px" }}
                 >
                   <span style={{ color: "var(--text2)", display: "flex" }}><Icon name={n.icon} /></span>
-                  <span style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>{n.label}</span>
+                  <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>{n.label}</span>
                   {count > 0 && <span className={`badge${n.page === "reports" ? "" : " quiet"}`}>{count}</span>}
                 </button>
               );
@@ -185,7 +185,7 @@ export function Sidebar() {
         })}
       </div>
 
-      <div style={{ flex: "none", borderTop: "0.5px solid var(--sep)", padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ flex: "none", borderTop: "0.5px solid var(--sep)", padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
         <Avatar name={me.displayName} size={32} url={me.avatarUrl} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <span className="ellipsis" style={{ fontSize: 13, fontWeight: 600 }}>{me.displayName}</span>

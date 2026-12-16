@@ -9,6 +9,7 @@ import { useLive } from "@/lib/live";
 import { useAssistant } from "@/lib/chat";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useNav, type AdminPage } from "@/lib/nav";
+import { setWindowTheme } from "@/lib/native";
 import { usePrefs } from "@/lib/prefs";
 import { useReady, useSession } from "@/lib/session";
 import { AppSettings } from "@/features/admin/AppSettings";
@@ -62,10 +63,12 @@ function Shell() {
   return (
     <div style={{ display: "flex", height: "100%", overflow: "hidden" }}>
       <Sidebar />
-      <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", background: "var(--bg)", minHeight: 0 }}>
-        <ErrorBoundary resetKey={searching ? `search:${query}` : JSON.stringify(view)}>{main}</ErrorBoundary>
-      </main>
-      {!searching && view.kind === "chat" && view.groupId && infoOpen && view.groupId !== assistant.data?.id && <Inspector key={view.groupId} groupId={view.groupId} />}
+      <div className="panel">
+        <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
+          <ErrorBoundary resetKey={searching ? `search:${query}` : JSON.stringify(view)}>{main}</ErrorBoundary>
+        </main>
+        {!searching && view.kind === "chat" && view.groupId && infoOpen && view.groupId !== assistant.data?.id && <Inspector key={view.groupId} groupId={view.groupId} />}
+      </div>
       <Sheets />
     </div>
   );
@@ -77,11 +80,14 @@ export function App() {
   useEffect(() => {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
+    // The window's glass is drawn by macOS, so tell the window too, or a dark
+    // page would sit on light glass when the Mac is in light mode.
+    setWindowTheme(theme);
   }, [theme]);
 
   switch (state.status) {
     case "loading":
-      return <div className="drag" data-tauri-drag-region style={{ height: "100%", background: "var(--grouped)" }} />;
+      return <div className="drag auth-bg" data-tauri-drag-region style={{ height: "100%" }} />;
     case "signedOut":
       return <SignIn />;
     case "locked":

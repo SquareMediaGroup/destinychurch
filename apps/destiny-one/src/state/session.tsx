@@ -37,6 +37,8 @@ import { startHub, type Hub } from "@/lib/realtime";
 import { typing } from "@/state/typing";
 import { setReportingMember } from "@/lib/sentry";
 import { chatDrafts } from "@/state/drafts";
+import { forgetWelcome } from "@/state/welcomeChecklist";
+import { forgetNotes } from "@/state/notes";
 import { hasSeenSetup } from "@/state/setupSeen";
 
 type Href = "/welcome" | "/request" | "/waiting" | "/notices" | "/chats";
@@ -106,7 +108,7 @@ async function fetchMe(): Promise<D1Me | null> {
 }
 
 /** Screens you can be on without an active, consented account. Everything else is "in the app". */
-const OUTSIDE_APP = new Set(["", "index", "welcome", "email", "code", "request", "waiting", "notices", "setup"]);
+const OUTSIDE_APP = new Set(["", "index", "welcome", "email", "code", "join", "request", "waiting", "notices", "setup"]);
 
 /** Whether the first route segment is one of the app's own screens (not launch or sign-in). */
 export function isInApp(segment: string | undefined): boolean {
@@ -195,7 +197,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Signed out from elsewhere (session revoked, account deleted): forget
       // this account here too. Our own sign-out and switching tidy up themselves.
       if (event === "SIGNED_OUT" && !busy.current) {
-        if (meRef.current) chatDrafts.forget(meRef.current.id);
+        if (meRef.current) {
+          chatDrafts.forget(meRef.current.id);
+          forgetWelcome(meRef.current.id);
+          forgetNotes(meRef.current.id);
+        }
         // Nobody is signed in to this account here now, so its message previews must stop too.
         void releasePush();
         void clearCache().then(() => accounts.removeAccount(activeSlot, { signOut: false }));
@@ -380,7 +386,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // forgets the account whatever happens: chats, drafts and the saved session.
       await authSignOut(opts).catch(() => undefined);
       await clearCache();
-      if (memberId) chatDrafts.forget(memberId);
+      if (memberId) {
+        chatDrafts.forget(memberId);
+        forgetWelcome(memberId);
+        forgetNotes(memberId);
+      }
       await accounts.removeAccount(slot, { signOut: false });
       const next = accounts.accounts()[0];
       if (next) await runSwitch(next.slot);
@@ -396,6 +406,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await accounts.removeAccount(slot, { signOut: true });
     if (memberId) {
       chatDrafts.forget(memberId);
+      forgetWelcome(memberId);
+      forgetNotes(memberId);
       void releasePushOf(memberId).catch(() => undefined);
     }
   }, []);

@@ -24,7 +24,9 @@
 
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { reportCronOpsFailure } from "@/lib/cronOpsAlert.server";
 import { createServiceClient } from "@/utils/supabase/service";
+import { refuseCron } from "@/lib/cronAuth";
 
 export const dynamic = "force-dynamic";
 // Loading ~345k rows in ~10k-row chunks is comfortably under a minute in
@@ -93,14 +95,9 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    console.error("⚠️ CRON_SECRET is not set — refusing to refresh IP reputation ranges.");
-    return NextResponse.json({ error: "Not configured." }, { status: 503 });
-  }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  // CRON_SECRET bearer only, failing closed when it isn't set (lib/cronAuth.ts).
+  const refused = refuseCron(request, "refresh IP reputation ranges");
+  if (refused) return refused;
 
   const supabase = createServiceClient();
   const batchId = randomUUID();
@@ -137,6 +134,27 @@ export async function GET(request: Request) {
     }
   }
 
+  const failedSources = Object.entries(results)
+    .filter(([, row]) => row.error)
+    .map(([source, row]) => `${source}: ${row.error}`);
+
+  if (failedSources.length) {
+    await reportCronOpsFailure(
+      "IP reputation refresh",
+      failedSources.join("; ").slice(0, 480),
+      {
+        route: "ip-reputation-refresh",
+        failedSources: failedSources.length,
+        totalSources: SOURCES.length,
+      },
+    );
+  }
+
   console.log("🧭 ip-reputation-refresh:", results);
-  return NextResponse.json({ ok: true, batchId, results });
+  return NextResponse.json({
+    ok: failedSources.length === 0,
+    batchId,
+    results,
+    partial: failedSources.length > 0 && failedSources.length < SOURCES.length,
+  });
 }

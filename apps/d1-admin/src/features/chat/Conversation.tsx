@@ -167,7 +167,7 @@ function Composer({
       style={{ position: "relative" }}
     >
       {showSuggestions && (
-        <div role="listbox" aria-label="People to mention" style={{ position: "absolute", left: 40, bottom: "calc(100% - 6px)", width: 260, zIndex: 5, borderRadius: 12, background: "var(--sheet)", boxShadow: "0 12px 36px rgba(0,0,0,0.24), 0 0 0 0.5px var(--glass-line)", padding: 4 }}>
+        <div role="listbox" aria-label="People to mention" className="glass-pop" style={{ position: "absolute", left: 40, bottom: "calc(100% - 6px)", width: 260, zIndex: 5, borderRadius: 14, padding: 4 }}>
           {suggestions.map((p, i) => (
             <button
               key={p.id}
@@ -186,7 +186,7 @@ function Composer({
           ))}
         </div>
       )}
-      <div className="card" style={{ borderRadius: 14, boxShadow: dragging ? "0 0 0 2px var(--orange)" : "0 1px 2px rgba(14,16,19,0.04)", display: "flex", flexDirection: "column" }}>
+      <div className="glass" style={{ borderRadius: 20, ...(dragging ? { boxShadow: "0 0 0 2px var(--orange)" } : null), display: "flex", flexDirection: "column" }}>
         {replyTo && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 8px 0 14px" }}>
             <div style={{ width: 3, alignSelf: "stretch", borderRadius: 2, background: "var(--orange)" }} />

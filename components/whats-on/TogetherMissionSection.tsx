@@ -7,10 +7,7 @@ export default function TogetherMissionSection() {
     <section className="py-8 px-4 lg:px-8">
       <div className="relative overflow-hidden rounded-3xl">
         {/* Blurred background */}
-        <div
-          className="absolute inset-0 scale-105 bg-cover bg-center blur-sm"
-          style={{ backgroundImage: "url('/img/photos/mission/Mission-3.webp')" }}
-        />
+        <Image src="/img/photos/mission/Mission-3.webp" alt="" fill sizes="100vw" className="scale-105 object-cover blur-sm" />
         {/* Black to transparent gradient */}
         <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-black/20" />
 

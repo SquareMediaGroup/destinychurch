@@ -2514,7 +2514,8 @@ not the website's Smart Search.
   anyway, and `withoutVerseWords` removes any sentence sharing four words in a row with the passage.
 - **YouTube** (`youtube.server.ts`): `latest_sermons` and `get_sermon` (title, speaker, date, description), only
   from the church's channel. Most videos carry the same welcome text, so `ownDescription` passes on
-  only lines no other video has. Transcripts aren't available, so it's told not to say what was preached beyond that.
+  only lines no other video has, and every sermon result (`find_sermons` too, which this connector runs for
+  DestinyAI) says UNKNOWN when there are none. Transcripts aren't available, so it's told not to say what was preached beyond that.
 - **ChurchSuite** is next. Its calendar is still Smart Search's `find_events`.
 
 **Scope, beta, sermons (0.11.x).** DestinyAI answers only about Destiny (its services, events, groups,

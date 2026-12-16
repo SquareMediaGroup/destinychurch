@@ -24,6 +24,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.9",
+    // Small fixes: no splash.
+    features: [
+      { icon: "person", title: "Your picture stays put", body: "Your profile picture no longer disappears from the tab bar when you leave the app and come back." },
+      { icon: "heart", title: "A church for Church", body: "The Church tab has its own church icon." },
+    ],
+  },
+  {
     version: "0.14.8",
     // A new way to do something, so it gets the splash.
     splash: true,

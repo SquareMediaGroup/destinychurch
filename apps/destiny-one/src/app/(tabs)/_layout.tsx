@@ -18,6 +18,8 @@ import { haptic } from "@/lib/haptics";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
+const CHURCH_ICON = { default: require("../../../assets/tabs/church.png"), selected: require("../../../assets/tabs/church-fill.png") };
+
 export default function TabsLayout() {
   const t = useTheme();
   const { switchTo, accounts, me, communities } = useSession();
@@ -51,7 +53,8 @@ export default function TabsLayout() {
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="church" accessibilityLabel="Church" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label hidden>Church</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "building.columns", selected: "building.columns.fill" }} />
+          {/* Our own drawing: Apple has no church symbol, and building.columns reads as a bank. */}
+          <NativeTabs.Trigger.Icon src={CHURCH_ICON} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="find" accessibilityLabel="Search" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label hidden>Search</NativeTabs.Trigger.Label>

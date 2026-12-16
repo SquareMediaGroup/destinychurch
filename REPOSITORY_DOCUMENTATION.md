@@ -8532,6 +8532,10 @@ same database as the data rather than in a separate Synapse module.
   inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
   phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)
   and `useEvents()`. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
+  The Church icon is our own (`assets/tabs/church*.png`, template images), because Apple has no
+  church symbol. The Profile icon is your photo, drawn by `TabAvatar.tsx` once per photo and tint.
+  iOS returns no image if that happens as the app leaves the screen, so an empty snapshot is never
+  used: it's retried, and the person symbol shows until a real one arrives.
 - **Event page and RSVPs** (`event/[slug].tsx`, `components/Rsvp.tsx`): picture, when and where,
   Going / Maybe (tap again to take it back; `answerEvent()` in `queries.ts` updates the list straight
   away and rolls back on failure), summary, Share to a chat, Full details on the website. Adult leaders

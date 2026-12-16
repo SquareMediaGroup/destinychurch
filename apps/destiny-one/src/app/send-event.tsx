@@ -4,7 +4,8 @@
 //
 // Params: seriesKey, slug, name.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import * as Crypto from "expo-crypto";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +25,7 @@ export default function SendEvent() {
   const { communities } = useSession();
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clientIds = useRef<Record<string, string>>({});
   const targets = (communities ?? []).flatMap((c) =>
     c.groups.filter((g) => g.state === "active" && (g.kind !== "announcements" || g.myRole === "admin")).map((g) => ({ g, community: c.name })),
   );
@@ -33,7 +35,9 @@ export default function SendEvent() {
     setSending(groupId);
     setError(null);
     try {
-      await api.send(groupId, { event: { seriesKey, slug } });
+      // Trying again after a lost reply must not share it twice.
+      const clientId = (clientIds.current[groupId] ??= Crypto.randomUUID());
+      await api.send(groupId, { clientId, event: { seriesKey, slug } });
       haptic.success();
       void queryClient.invalidateQueries({ queryKey: keys.messages(groupId) });
       router.back();

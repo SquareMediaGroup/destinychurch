@@ -18,6 +18,7 @@ import {
   Badge,
   EmptyState,
   ErrorNote,
+  LoadFailed,
   ListToolbar,
   FilterChips,
   CardSkeleton,
@@ -47,7 +48,7 @@ export default function LeavePage() {
     setLeave(l);
   }, []);
 
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, loadFailed, error, setError, reload } = useAdminLoader(load);
 
   async function decide(id: string, status: "approved" | "rejected") {
     const res = await fetch(`${API}/leave/${id}`, {
@@ -114,15 +115,17 @@ export default function LeavePage() {
         }
       />
 
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed ? "" : error}</ErrorNote>
 
       {loading ? (
         <CardSkeleton count={4} />
+      ) : loadFailed ? (
+        <LoadFailed what="leave requests" onRetry={reload} />
       ) : (
         <div className="flex flex-col gap-8">
           {/* Approvals queue */}
           {pending.length > 0 && (
-            <section className="rounded-3xl border border-destiny-orange/30 bg-white shadow-sm dark:bg-destiny-grey-800">
+            <section className="rounded-2xl border border-destiny-orange/30 bg-white shadow-sm dark:bg-destiny-grey-800">
               <div className="border-b border-black/5 px-5 py-4">
                 <h2 className="font-black text-destiny-grey dark:text-white">
                   Awaiting approval ({pending.length})
@@ -169,7 +172,7 @@ export default function LeavePage() {
           {/* Balances */}
           {balances.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+              <h2 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
                 Holiday balances
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -197,7 +200,7 @@ export default function LeavePage() {
 
           {/* All requests */}
           <section>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+            <h2 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
               All requests
             </h2>
             {leave.length === 0 ? (
@@ -246,9 +249,9 @@ export default function LeavePage() {
                   }
                 />
               ) : (
-              <div className="overflow-x-auto rounded-3xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
+              <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/8 dark:bg-destiny-grey-800">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-black/5 text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                  <thead className="border-b border-black/10 text-xs font-semibold text-[#6e6e73] dark:border-white/10 dark:text-white/50">
                     <tr>
                       <th className="px-5 py-3.5">Staff</th>
                       <th className="hidden px-5 py-3.5 sm:table-cell">Type</th>

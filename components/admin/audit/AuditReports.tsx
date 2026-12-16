@@ -134,7 +134,7 @@ export function AuditReports() {
               className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[#f5f7fa] dark:hover:bg-white/5"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                <p className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                   {periodLabel(report)}
                 </p>
                 <p className="mt-0.5 font-bold text-destiny-grey dark:text-white">
@@ -189,17 +189,17 @@ export function AuditReports() {
                       <ReactMarkdown
                         components={{
                           h1: ({ children }) => (
-                            <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+                            <p className="mb-2 mt-4 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
                               {children}
                             </p>
                           ),
                           h2: ({ children }) => (
-                            <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+                            <p className="mb-2 mt-4 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
                               {children}
                             </p>
                           ),
                           h3: ({ children }) => (
-                            <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+                            <p className="mb-2 mt-4 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
                               {children}
                             </p>
                           ),

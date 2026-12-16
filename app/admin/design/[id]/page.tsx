@@ -447,13 +447,13 @@ export default function DesignTicketPage({ params }: { params: Promise<{ id: str
             </h2>
             <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                   Name
                 </dt>
                 <dd className="text-destiny-grey dark:text-white">{ticket.requester_name}</dd>
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                   Email
                 </dt>
                 <dd className="break-all">
@@ -467,7 +467,7 @@ export default function DesignTicketPage({ params }: { params: Promise<{ id: str
               </div>
               {ticket.requester_phone ? (
                 <div>
-                  <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                  <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                     Phone
                   </dt>
                   <dd className="text-destiny-grey dark:text-white">
@@ -476,7 +476,7 @@ export default function DesignTicketPage({ params }: { params: Promise<{ id: str
                 </div>
               ) : null}
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                   Priority
                 </dt>
                 <dd className="text-destiny-grey dark:text-white">
@@ -491,7 +491,7 @@ export default function DesignTicketPage({ params }: { params: Promise<{ id: str
               </div>
               {ticket.needed_by ? (
                 <div>
-                  <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                  <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                     Needed by
                   </dt>
                   <dd className="text-destiny-grey dark:text-white">
@@ -504,14 +504,14 @@ export default function DesignTicketPage({ params }: { params: Promise<{ id: str
                 </div>
               ) : null}
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                   Raised
                 </dt>
                 <dd className="text-destiny-grey dark:text-white">{when(ticket.created_at)}</dd>
               </div>
               {ticket.assignee_name ? (
                 <div>
-                  <dt className="text-xs font-bold uppercase tracking-wider text-destiny-grey/40 dark:text-white/40">
+                  <dt className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
                     Owner
                   </dt>
                   <dd className="text-destiny-grey dark:text-white">{ticket.assignee_name}</dd>

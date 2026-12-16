@@ -2501,6 +2501,20 @@ absolute by `absolutizeCards`, because the app has no site origin. `ChurchCards.
 uses `expo-clipboard`. The team emails on a person card are the public work emails already on /about, never a
 member's details. No migration is needed (`content` is unconstrained jsonb for non-poll kinds).
 
+**Connectors (`lib/connectors/`).** DestinyAI's direct lines to a source, so it looks things up instead of
+answering from memory. A connector (`types.ts`) is one file with its tools, the prompt guidance for them, the
+status labels and `run()`; `index.ts` lists them, and one with no key isn't offered. Only DestinyAI has them,
+not the website's Smart Search.
+- **YouVersion** (`youversion.server.ts`): `show_verse`, `search_bible` (`GET /search-verses`, which returns
+  references only) and `verse_of_the_day`. The model is **never given Bible text**: it names a passage,
+  YouVersion confirms it exists, and the answer carries a verse card with the real words (`setAnswerVerse`).
+  This stops misquotes and keeps licensed text away from the AI provider. `searchTheme` cuts a search to four
+  plain words, so a member's own message never reaches YouVersion whole. If an answer names a verse it
+  didn't look up, `attachVerseCard` adds the card anyway.
+- **YouTube** (`youtube.server.ts`): `latest_sermons` and `get_sermon` (title, speaker, date, description), only
+  from the church's channel. Transcripts aren't available, so it's told not to say what was preached beyond that.
+- **ChurchSuite** is next. Its calendar is still Smart Search's `find_events`.
+
 **Scope, beta, sermons (0.11.x).** DestinyAI answers only about Destiny (its services, events, groups,
 beliefs, giving, shop, sermons, charity and company records, visiting). Everything else gets one line
 saying so, and no tool call; safeguarding replies still apply. Its label says **beta** (`BetaTag` in
@@ -4997,8 +5011,8 @@ its card. Broadcast `verse_card`. `lib/destinyOne/verseRef.ts` opens a stored ca
 counts). Careful about false alarms: abbreviations need a capital and chapter:verse, books that are also
 names or words (Mark, Job, James, Numbers, Judges, Ruth) need chapter:verse, a bare chapter needs a capital,
 no abbreviation is a common word, and chapters must exist. Cross-chapter ranges are cut to where they start
-(the API can't return one). **Not yet**: the scope doc's verse on a prayer request, and Scripture cards in
-DestinyAI (V2). **Setup**: register on the YouVersion Platform, accept the NIV UK licence, set
+(the API can't return one). **Not yet**: the scope doc's verse on a prayer request. Scripture cards in
+DestinyAI come from its YouVersion connector (see Connectors). **Setup**: register on the YouVersion Platform, accept the NIV UK licence, set
 `YOUVERSION_APP_KEY` on Vercel, read the licence for caching (then set `D1_BIBLE_CACHE_HOURS`), and ask
 YouVersion to mark the app live before release so the hourly limit goes up.
 

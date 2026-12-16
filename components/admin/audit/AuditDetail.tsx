@@ -199,7 +199,7 @@ export function AuditDetail({
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+          <p className="mb-2 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
             What changed
           </p>
           {changes.length === 0 ? (
@@ -217,7 +217,7 @@ export function AuditDetail({
 
         {metadata.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+            <p className="mb-2 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
               Extra detail
             </p>
             <div className={`overflow-hidden ${cardClass}`}>

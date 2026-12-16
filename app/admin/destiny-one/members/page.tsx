@@ -16,6 +16,7 @@ import {
   inputClass,
   labelClass,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useDialog } from "@/components/DialogProvider";
 import { useAdminList } from "@/lib/useAdminList";
@@ -37,7 +38,7 @@ export default function MembersPage() {
   const load = useCallback(async () => {
     setMembers(await fetchAdminArray<AdminMember>(`${ADMIN_API}/members`));
   }, []);
-  const { loading, error, reload } = useAdminLoader(load);
+  const { loading, error, reload, loadFailed } = useAdminLoader(load);
 
   const list = useAdminList<AdminMember>({
     items: members,
@@ -77,10 +78,12 @@ export default function MembersPage() {
         subtitle="Everyone with a Destiny One account. Staff set names and ages here; ChurchSuite isn't needed."
         back={{ href: "/admin/destiny-one", label: "Destiny One" }}
       />
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && members.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={4} />
+      ) : loadFailed && members.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : members.length === 0 ? (
         <EmptyState icon="group" title="No members yet" hint="Invite people, or approve access requests." />
       ) : (

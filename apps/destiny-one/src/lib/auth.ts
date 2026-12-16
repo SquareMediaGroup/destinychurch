@@ -198,9 +198,12 @@ export async function signInWithChurchSuite(): Promise<ChurchSuiteResult> {
 
 // ── Sign out ────────────────────────────────────────────────────────────────
 
-/** Signs the active account out everywhere. accounts.removeAccount forgets it on this device. */
-export async function signOut(): Promise<void> {
-  await unregisterPush().catch(() => undefined);
+/**
+ * Signs the active account out on this device, or on all of them (`everywhere`),
+ * notifications included. accounts.removeAccount forgets it on this device.
+ */
+export async function signOut({ everywhere = false }: { everywhere?: boolean } = {}): Promise<void> {
+  await unregisterPush({ everywhere }).catch(() => undefined);
   await client().removeAllChannels();
-  await client().auth.signOut();
+  await client().auth.signOut({ scope: everywhere ? "global" : "local" });
 }

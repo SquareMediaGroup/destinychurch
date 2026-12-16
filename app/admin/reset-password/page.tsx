@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
           </div>
 
           {/* Card */}
-          <div className="glass rounded-3xl p-8">
+          <div className="glass rounded-2xl p-8">
             <form action={formAction} className="flex flex-col gap-5">
               <div>
                 <label htmlFor="reset-password" className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/40">

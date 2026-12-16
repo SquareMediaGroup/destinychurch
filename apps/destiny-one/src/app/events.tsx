@@ -1,9 +1,11 @@
-// Upcoming events, from the Search tab: the church calendar (ChurchSuite,
-// the same feed as the website's What's On), soonest first, with a search.
-// Tap an event for Share to a chat or View details.
+// Upcoming events, from the Church tab's "See all": the church calendar
+// (ChurchSuite, the same feed as the website's What's On), soonest first, with
+// a search. Tap an event for its page (Going / Maybe); press and hold for
+// Share to a chat or View details.
 
 import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EventRow } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
@@ -48,7 +50,9 @@ export default function Events() {
             <EmptyState title="No events found" body={query ? "Try a different search." : "Nothing is on the calendar right now."} />
           )
         }
-        renderItem={({ item }) => <EventRow event={item} onPress={() => eventActions(item)} />}
+        renderItem={({ item }) => (
+          <EventRow event={item} onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: item.slug } })} onLongPress={() => eventActions(item)} />
+        )}
       />
       <FloatingBack background={t.grouped} />
     </View>

@@ -112,6 +112,8 @@ export interface AdminSettings {
   maintenanceMessage: string | null;
   latestVersion: string | null;
   latestVersionNotes: string | null;
+  /** DestinyAI on or off for everyone. */
+  assistantEnabled: boolean;
   retentionDays: number;
   churchSuiteConfigured: boolean;
   /** The church's default Bible version (YouVersion Platform id; 113 = NIV UK). */

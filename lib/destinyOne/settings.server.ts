@@ -18,6 +18,8 @@ export interface D1Settings {
   latestVersion: string | null;
   /** What's in it, one feature per line, shown on that prompt. */
   latestVersionNotes: string | null;
+  /** DestinyAI on or off for everyone: its chat, @DestinyAI in groups, and answers. Off for V1. */
+  assistantEnabled: boolean;
   /** The church's default Bible version (YouVersion Platform id; 113 = NIV UK). */
   bibleId: number;
 }
@@ -31,6 +33,7 @@ const DEFAULTS: D1Settings = {
   maintenanceMessage: null,
   latestVersion: null,
   latestVersionNotes: null,
+  assistantEnabled: false,
   bibleId: 113,
 };
 
@@ -50,9 +53,16 @@ export async function getSettings(): Promise<D1Settings> {
     maintenanceMessage: data.maintenance_message,
     latestVersion: data.latest_version,
     latestVersionNotes: data.latest_version_notes,
+    // "*" above, so a server deployed before 20261130_01 still reads the row; until then DestinyAI stays as it was (on).
+    assistantEnabled: (data as { assistant_enabled?: boolean }).assistant_enabled ?? true,
     // Read with select("*") so the settings still load before migration 20261113_01 adds it.
     bibleId: Number((data as { bible_id?: number }).bible_id) || 113,
   };
+}
+
+/** Whether DestinyAI is switched on (/admin/destiny-one/settings). */
+export async function assistantEnabled(): Promise<boolean> {
+  return (await getSettings()).assistantEnabled;
 }
 
 /** The retention window the purge cron uses (env-configured, shown read-only in the admin). */

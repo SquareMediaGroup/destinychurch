@@ -121,6 +121,12 @@ export const eventRefSchema = z.object({
   slug: z.string().trim().min(1).max(200),
 });
 
+// An answer to an event: the occurrence is the series' next one, named by its start time.
+export const rsvpSchema = eventRefSchema.extend({
+  startsAt: z.string().datetime({ offset: true }),
+  status: z.enum(["going", "maybe"]).nullable(),
+});
+
 /** A prayer request: short text. It is sent as its own message, with nothing else attached. */
 export const prayerDraftSchema = z.object({
   text: z.string().trim().min(1, "Write what you'd like prayer for.").max(MAX_PRAYER_LENGTH, `Prayer requests can be up to ${MAX_PRAYER_LENGTH} characters.`),
@@ -331,6 +337,7 @@ export const adminSettingsSchema = z
       .nullable()
       .optional(),
     latestVersionNotes: z.string().trim().max(1000).transform((v) => v || null).nullable().optional(),
+    assistantEnabled: z.boolean().optional(),
     bibleId: z.number().int().min(1).max(100000).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");

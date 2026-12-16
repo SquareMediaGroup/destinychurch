@@ -24,6 +24,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.3",
+    // A new tab and RSVPs, so it gets the splash.
+    splash: true,
+    features: [
+      { icon: "calendar", title: "Church tab", body: "Live services, what's coming up, the latest sermons and Give, all in one new tab." },
+      { icon: "check", title: "Say you're going", body: "Tap an event to say Going or Maybe. You can see how many others are going too." },
+    ],
+  },
+  {
     version: "0.14.1",
     // New features, not a small fix, so it gets the splash.
     splash: true,

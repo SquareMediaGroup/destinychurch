@@ -22,6 +22,7 @@ import {
   BulkBar,
   primaryBtn,
   ghostBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList, useRowSelection } from "@/lib/useAdminList";
 import { useDialog } from "@/components/DialogProvider";
@@ -37,11 +38,20 @@ export default function AdminStorePage() {
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
 
+  // A failed load used to read as an empty shop ("No products yet"). It now
+  // shows <LoadFailed> with a retry, and keeps whatever was already loaded.
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = () => {
     fetch(`${SHOP_ADMIN_API}/products`)
-      .then((r) => r.json())
-      .then((data) => setProducts(Array.isArray(data) ? data : []))
-      .catch(() => setProducts([]))
+      .then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
+      .then((data) => {
+        setProducts(Array.isArray(data) ? data : []);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   };
 
@@ -168,7 +178,7 @@ export default function AdminStorePage() {
       <PageHeader
         title="Products"
         subtitle="Products, variants, photos and stock."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <div className="flex items-center gap-2">
             <Link href="/admin/store/orders" className={ghostBtn}>
@@ -187,6 +197,8 @@ export default function AdminStorePage() {
 
       {loading ? (
         <CardSkeleton count={4} />
+      ) : loadFailed && products.length === 0 ? (
+        <LoadFailed what="products" onRetry={load} />
       ) : products.length === 0 ? (
         <EmptyState
           icon="inventory_2"

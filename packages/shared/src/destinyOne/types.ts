@@ -447,6 +447,15 @@ export interface D1MessagePage {
   nextBefore: number | null;
 }
 
+/** GET /deletions: what to take off a phone that missed the live events. */
+export interface D1Deletions {
+  deleted: { id: number; groupId: string }[];
+  /** Ask from here next time. */
+  until: string;
+  /** There are more: ask again from `until` now. */
+  more: boolean;
+}
+
 /** A message found by search. Only ever from groups the caller is in, since they joined. */
 export interface D1MessageHit {
   id: number;

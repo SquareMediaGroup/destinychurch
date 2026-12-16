@@ -29,8 +29,9 @@ import * as accounts from "@/lib/accounts";
 import type { Account } from "@/lib/accounts";
 import { api, D1ApiError, setAccessChangedHandler } from "@/lib/api";
 import { signOut as authSignOut } from "@/lib/auth";
-import { movePushToActiveAccount } from "@/lib/push";
-import { applyEvent, keys } from "@/lib/queries";
+import { forgetAllDownloads } from "@/lib/downloads";
+import { movePushToActiveAccount, releasePush, releasePushOf } from "@/lib/push";
+import { applyEvent, dropLeftChats, keys, syncDeletions } from "@/lib/queries";
 import { clearCache, queryClient, saveCacheNow, swapInActiveCache } from "@/lib/queryClient";
 import { startHub, type Hub } from "@/lib/realtime";
 import { typing } from "@/state/typing";
@@ -76,7 +77,8 @@ interface SessionValue {
   /** Pull-to-refresh and "Try again". Everything else updates by itself. */
   refreshCommunities: () => Promise<void>;
   /** Signs the active account out. If another account is signed in, switches to it. */
-  signOut: () => Promise<void>;
+  /** On this phone, or `everywhere` the account is signed in. */
+  signOut: (opts?: { everywhere?: boolean }) => Promise<void>;
   /** Every account signed in on this device, the active one included. */
   accounts: Account[];
   activeSlot: string;
@@ -96,7 +98,8 @@ async function fetchMe(): Promise<D1Me | null> {
   } catch (err) {
     if (err instanceof D1ApiError && err.code === "unauthenticated") {
       // The listener in SessionProvider forgets the account.
-      await accounts.client().auth.signOut();
+      // This phone only: one bad session mustn't end the person's others.
+      await accounts.client().auth.signOut({ scope: "local" });
       return null;
     }
     throw err;
@@ -114,11 +117,14 @@ export function isInApp(segment: string | undefined): boolean {
 /** Chats, groups and messages: dropped from the device when someone loses access. */
 function forgetChats() {
   for (const key of ["communities", "community", "assistant", "group", "messages", "media"]) queryClient.removeQueries({ queryKey: [key] });
+  forgetAllDownloads();
 }
 
 /** Every cached entry goes stale; whatever is on screen re-fetches in the background. */
 function catchUp() {
   void queryClient.invalidateQueries();
+  const me = queryClient.getQueryData<D1Me | null>(keys.me);
+  if (me?.onboarding === "active" && me.outstandingConsents.length === 0) void syncDeletions(me.id);
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -194,6 +200,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           chatDrafts.forget(meRef.current.id);
           forgetWelcome(meRef.current.id);
         }
+        // Nobody is signed in to this account here now, so its message previews must stop too.
+        void releasePush();
         void clearCache().then(() => accounts.removeAccount(activeSlot, { signOut: false }));
       }
     });
@@ -231,6 +239,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (active && meId) void movePushToActiveAccount().catch(() => undefined);
   }, [active, meId]);
+
+  // Each launch or sign-in: messages deleted while this phone wasn't listening.
+  useEffect(() => {
+    if (active && meId && !restoring && !switching) void syncDeletions(meId);
+  }, [active, meId, restoring, switching]);
+
+  // And chats I was taken out of meanwhile. Only once the list has come from
+  // the server this session: the saved copy can't know.
+  const listIsFresh = communitiesQuery.isFetchedAfterMount && !communitiesQuery.isStale && !switching;
+  useEffect(() => {
+    if (communities && listIsFresh) dropLeftChats();
+  }, [communities, listIsFresh]);
 
   const assistantId = assistant?.id;
   const groupIds = useMemo(
@@ -355,14 +375,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [runSwitch],
   );
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (opts?: { everywhere?: boolean }) => {
     busy.current = true;
     try {
       const slot = accounts.activeSlot();
       const memberId = meRef.current?.id;
       // Ending the session on the server can fail (offline, say). This phone
       // forgets the account whatever happens: chats, drafts and the saved session.
-      await authSignOut().catch(() => undefined);
+      await authSignOut(opts).catch(() => undefined);
       await clearCache();
       if (memberId) {
         chatDrafts.forget(memberId);
@@ -384,6 +404,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (memberId) {
       chatDrafts.forget(memberId);
       forgetWelcome(memberId);
+      void releasePushOf(memberId).catch(() => undefined);
     }
   }, []);
 

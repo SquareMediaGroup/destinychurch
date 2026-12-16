@@ -11,6 +11,7 @@
 // already applied locally).
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import * as Crypto from "expo-crypto";
 import { canSendAs, sendAsCandidates, signedUrlNeedsRefresh, type D1EventRef, type D1EventSummary, type D1Me, type D1MessageContent, type D1PollDraft } from "@destiny/shared";
 import * as accounts from "@/lib/accounts";
 import { api } from "@/lib/api";
@@ -22,10 +23,13 @@ export type { LocalMessage };
 
 let localIds = -1;
 
-type SendInput = { body?: string; replyTo?: number; attachmentId?: string; poll?: D1PollDraft; event?: D1EventRef; prayer?: { text: string }; mentions?: string[] };
+type SendInput = { clientId: string; body?: string; replyTo?: number; attachmentId?: string; poll?: D1PollDraft; event?: D1EventRef; prayer?: { text: string }; mentions?: string[] };
 type Pending = { input: SendInput; upload?: () => Promise<string> };
 /** Unsent messages, kept outside the screen so "tap to retry" still works after leaving and coming back. */
 const pending = new Map<number, Pending>();
+
+/** The last "send as" that failed: sending the same thing again is a retry, not a second message. */
+let failedSendAs: { key: string; clientId: string } | null = null;
 
 /** Attachment ids whose fresh links are already being fetched, so a re-render doesn't ask twice. */
 const refreshing = new Set<string>();
@@ -179,7 +183,7 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
         status: "sending",
         localAttachment: attach?.file,
       };
-      const p: Pending = { input: { ...input }, upload: attach?.upload };
+      const p: Pending = { input: { ...input, clientId: Crypto.randomUUID() }, upload: attach?.upload };
       pending.set(local.id, p);
       setMessages((list) => [...list, local]);
       await deliver(local, p);
@@ -219,7 +223,7 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
         mine: true,
         status: "sending",
       };
-      const p: Pending = { input };
+      const p: Pending = { input: { ...input, clientId: Crypto.randomUUID() } };
       pending.set(local.id, p);
       setMessages((list) => [...list, local]);
       await deliver(local, p);
@@ -419,7 +423,11 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
    */
   const sendAs = useCallback(
     async (slot: string, input: { body: string; replyTo?: number; mentions?: string[] }) => {
-      await accounts.apiFor(slot).send(groupId, input);
+      const key = JSON.stringify([slot, groupId, input.body, input.replyTo ?? null]);
+      const clientId = failedSendAs?.key === key ? failedSendAs.clientId : Crypto.randomUUID();
+      failedSendAs = { key, clientId };
+      await accounts.apiFor(slot).send(groupId, { ...input, clientId });
+      failedSendAs = null;
       void reload();
     },
     [groupId, reload],

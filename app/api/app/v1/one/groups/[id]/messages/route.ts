@@ -15,7 +15,7 @@ import { buildPollContent } from "@/lib/destinyOne/pollContent";
 // GET  /api/app/v1/one/groups/[id]/messages?before=<id>&limit=<n>
 //        Newest page first, returned oldest→newest. Only messages from after
 //        you joined. Deleted messages come back without their content.
-// POST /api/app/v1/one/groups/[id]/messages  { body?, replyTo?, attachmentId?, poll?, event?, mentions? }
+// POST /api/app/v1/one/groups/[id]/messages  { clientId?, body?, replyTo?, attachmentId?, poll?, event?, mentions? }
 //        `prayer: { text }` posts a prayer request (on its own, no body or attachment).
 //        A poll can carry `closesAt` (voting stops then; DestinyAI posts the result) and `pinResult`.
 //        Send. The database refuses frozen groups, non-members, and
@@ -23,6 +23,9 @@ import { buildPollContent } from "@/lib/destinyOne/pollContent";
 //        rest). Everyone in the group receives it on the d1-group:<id>
 //        Realtime topic, then a push goes out. In the chat with DestinyAI, or
 //        with "@DestinyAI" in it, DestinyAI then answers (assistant.server.ts).
+//        `clientId` is the app's own id for the message: sent again with the
+//        same one (a retry after a lost reply), the first message comes back
+//        and nobody is told twice.
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +40,23 @@ export const GET = oneRoute<IdParams>(async (request, { params }) => {
   const size = Math.min(Math.max(Number(url.searchParams.get("limit")) || DEFAULT_LIMIT, 1), MAX_LIMIT);
   return oneJson(await listMessages(caller, id, { before, limit: size }));
 });
+
+/** Posts once per `clientId`. Without one (older apps), or before migration 20261215_01 is applied, just posts. */
+async function postMessage(post: Record<string, unknown>, clientId?: string): Promise<{ id: number; created: boolean }> {
+  const supabase = createServiceClient();
+  if (clientId) {
+    const { data, error } = await supabase.rpc("d1_post_message_once", { p_client_id: clientId, ...post });
+    if (!error) {
+      const [row] = data as { message_id: number; created: boolean }[];
+      return { id: row.message_id, created: row.created };
+    }
+    if (error.code !== "PGRST202") throw fromDbError(error);
+    console.warn("⚠️ d1_post_message_once is missing: apply migration 20261215_01");
+  }
+  const { data, error } = await supabase.rpc("d1_post_message", post);
+  if (error) throw fromDbError(error);
+  return { id: data as number, created: true };
+}
 
 export const POST = oneRoute<IdParams>(async (request, { params }) => {
   const caller = await requireMember(request);
@@ -71,7 +91,7 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
   // Text is sealed here, before it reaches the database (crypto.server.ts),
   // with the search terms for it stored alongside in the same transaction.
   const body = input.body?.trim() || null;
-  const { data, error } = await createServiceClient().rpc("d1_post_message", {
+  const post = {
     p_actor: caller.member.id,
     p_group: id,
     p_body: sealBody(body, id),
@@ -81,13 +101,13 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
     p_terms: messageTerms(body, id),
     // Only ids that are current members are kept (d1_valid_mentions).
     p_mentions: body ? input.mentions ?? null : null,
-  });
-  if (error) throw fromDbError(error);
+  };
+  const { id: messageId, created } = await postMessage(post, input.clientId);
 
-  if (input.poll?.closesAt) {
+  if (created && input.poll?.closesAt) {
     // Stamps the deadline and queues the job that closes the poll (migration 20261110_03).
     const { error: deadlineError } = await createServiceClient().rpc("d1_start_poll_deadline", {
-      p_message: data as number,
+      p_message: messageId,
       p_closes_at: input.poll.closesAt,
       // Only admins and leaders can pin; a request from anyone else just doesn't pin.
       p_pin_result: input.poll.pinResult === true && (membership.role === "admin" || isLeaderRole(caller.policy.roles)),
@@ -95,7 +115,9 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
     if (deadlineError) throw fromDbError(deadlineError);
   }
 
-  const message = await getMessage(caller, data as number);
+  const message = await getMessage(caller, messageId);
+  // Already announced, the first time.
+  if (!created) return oneJson(message);
   after(() =>
     Promise.all([
       broadcastNewMessage(message),

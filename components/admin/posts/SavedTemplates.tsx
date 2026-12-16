@@ -57,7 +57,7 @@ export function SavedTemplates({ onPick }: { onPick: (template: PostTemplate) =>
   if (rows.length === 0) return null;
   return (
     <div className="mb-5">
-      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+      <p className="mb-2 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
         Saved templates
       </p>
       <ul className="grid gap-2 sm:grid-cols-2">

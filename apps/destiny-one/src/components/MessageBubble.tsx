@@ -25,7 +25,7 @@ import { clock, dayLabel, eventWhen, expiresIn, fileMeta, formatBytes, formatUkT
 import { haptic } from "@/lib/haptics";
 import { noteLoaded, useAutoDownload } from "@/state/dataSettings";
 import type { Rect } from "@/lib/menuLayout";
-import type { LocalMessage } from "@/lib/useConversation";
+import { refreshAttachmentUrls, type LocalMessage } from "@/lib/useConversation";
 import { PHOTO_CHIP_ALPHA } from "@/theme/appearance";
 import { ORANGE, useTheme, type Theme } from "@/theme/tokens";
 
@@ -428,6 +428,7 @@ function Attachment({ m, onOpen }: { m: LocalMessage; onOpen: (url: string) => v
         fill={k.panel}
         attachment={a ?? undefined}
         mine={m.mine}
+        freshUrl={async () => (a ? (await refreshAttachmentUrls(m.groupId, [m])).get(a.id) ?? null : null)}
       />
     );
   }

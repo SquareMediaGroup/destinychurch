@@ -14,6 +14,7 @@ import {
   inputClass,
   labelClass,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
 import { adminSend } from "@/lib/destinyOne/adminClient";
@@ -27,7 +28,7 @@ export default function CommunitiesPage() {
   const load = useCallback(async () => {
     setCommunities(await fetchAdminArray<AdminCommunity>(`${ADMIN_API}/communities`));
   }, []);
-  const { loading, error, reload } = useAdminLoader(load);
+  const { loading, error, reload, loadFailed } = useAdminLoader(load);
 
   const shown = communities.filter((c) => showArchived || !c.archived);
 
@@ -44,10 +45,12 @@ export default function CommunitiesPage() {
           </button>
         }
       />
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && communities.length === 0 ? "" : error}</ErrorNote>
 
       {loading ? (
         <TableSkeleton columns={3} />
+      ) : loadFailed && communities.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : communities.length === 0 ? (
         <EmptyState icon="diversity_3" title="No communities yet" hint="Start with one for the whole church, then add department groups inside it." />
       ) : (

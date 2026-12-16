@@ -13,6 +13,7 @@ import {
   inputClass,
   labelClass,
   primaryBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useDialog } from "@/components/DialogProvider";
 import { fetchAdminArray, fetchAdminJson, useAdminLoader } from "@/lib/useAdminLoader";
@@ -44,7 +45,7 @@ export default function AccessRequestsPage() {
     setCommunities(c.filter((x) => !x.archived));
     setSettings(s);
   }, []);
-  const { loading, error, setError, reload } = useAdminLoader(load);
+  const { loading, error, setError, reload, loadFailed } = useAdminLoader(load);
 
   const submitted = pending.filter((m) => m.requestSubmittedAt);
 
@@ -68,7 +69,7 @@ export default function AccessRequestsPage() {
         subtitle="People who signed in without an invite and asked to join. You decide whether each is an adult or under 18."
         back={{ href: "/admin/destiny-one", label: "Destiny One" }}
       />
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && submitted.length === 0 ? "" : error}</ErrorNote>
       {settings && !settings.allowAccessRequests && (
         <p className="mb-4 rounded-xl bg-warning/15 px-4 py-3 text-sm text-warning">
           Destiny One is invite-only right now, so no new requests can be made. Change this in App settings.
@@ -77,6 +78,8 @@ export default function AccessRequestsPage() {
 
       {loading ? (
         <TableSkeleton columns={3} />
+      ) : loadFailed && submitted.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : submitted.length === 0 ? (
         <EmptyState icon="how_to_reg" title="No requests waiting" hint="New requests will appear here, and in your notifications." />
       ) : (

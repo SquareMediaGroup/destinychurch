@@ -281,6 +281,7 @@ destinychurch/
 │   ├── hrEmail.ts                 # HR notification emails (leave request/decision, review digest) via Resend
 │   ├── staffPortalAuth.ts         # /portal + /api/portal auth boundary (linked hr_staff row, not admin_roles)
 │   ├── twoFactor.ts / twoFactor.server.ts / backupCodes.ts  # Admin two-factor sign-in: aal2 check (middleware), backup codes, resets
+│   ├── adminEmailChange.ts / adminEmailChange.server.ts # An admin changing their own sign-in email: rules (unit-tested) and the real calls
 │   ├── portalStatus.ts            # PORTAL_OPEN switch — the portal is closed, "Coming Summer 2027"; lists every place that reads it
 │   ├── designTickets.ts           # Design queue vocabulary + the canTransition state machine (client-safe)
 │   ├── designTickets.server.ts    # applyTransition (the only writer of status), requester identity, requesterView
@@ -478,7 +479,10 @@ destinychurch/
 │   └── workflows/                 # ci.yml (every PR), playwright.yml (manual e2e), AI content jobs, talent-buzzer-release.yml
 │
 ├── .claude/                       # Claude Code settings
-│   └── skills/                    # Project skills: vibe-security, remotion-* (Remotion video skills from remotion-dev/skills)
+│   └── skills/                    # Project skills: vibe-security, real-motion (symlink to plugins/real-motion), remotion-* (Remotion video skills from remotion-dev/skills)
+├── .claude-plugin/                # marketplace.json: lists plugins/ for `/plugin marketplace add`
+├── plugins/
+│   └── real-motion/               # Claude Code plugin: the Real Motion video skill (promo films, walkthroughs) and its kit
 ├── .vscode/                       # VS Code workspace settings
 ├── next.config.ts                 # Next.js configuration
 ├── playwright.config.ts           # E2E test configuration
@@ -2206,6 +2210,7 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_reactions`, `d1_attachments` | Reactions; files in the private `d1-chat-media` bucket (images/PDF, 20 MB) |
 | `d1_reports`, `d1_safeguarding_events` | The safeguarding queue |
 | `d1_push_tokens` | Expo push tokens |
+| `d1_sent_keys` | The app's own id for each message it sent (`member_id`, `client_id` → `message_id`), so "Try again" after a lost reply can't post twice. Written by `d1_post_message_once`, which wraps `d1_post_message` (migration `20261215_01_destiny_one_send_once.sql`). Service role only; rows go with their message |
 | `d1_blocks` | Who has blocked whom (part 6). Hides the blocked person's messages and notifications for the blocker only |
 
 **There is no phone column anywhere, by rule** (the safeguarding policy forbids phone numbers), and
@@ -3029,6 +3034,8 @@ Each section requires a specific access-level role (see
 | `/admin/users` | `app/admin/users/page.tsx` | Manage admin logins and their access-level roles (Super Admin only) |
 | `/admin/help` | `app/admin/help/page.tsx` | Help: the admin video series. The welcome video for everyone, then one how-to per role the viewer holds (Super Admin sees all; unfilmed ones read "Coming soon"), links to the sandbox and a full re-run of onboarding, and the music credit. The list is `lib/adminHelpVideos.ts`. Open to every admin (`OPEN_PATHS`) |
 | `/admin/onboarding` | `app/admin/onboarding/page.tsx` | What each access level gets (welcome, videos, sandbox), open the sandbox or their videos as that role, and the admin previewed from their side (Super Admin only) |
+| `/admin/schedule` | `app/admin/schedule/page.tsx` | Schedule (any admin): a week at a time, everything set to go live or come down at a set time: posts (`publish_from`/`publish_until`), the sitewide banner and popup (`starts_at`/`ends_at`), and `/links` blocks. Data from `GET /api/admin/schedule?from&to` (open path; reads only the sources the caller's roles cover, and lists any it couldn't read in `failed`). Logic in `lib/adminSchedule.ts`, tested in `tests/unit/admin-schedule.spec.ts` |
+| `/admin/inbox` | `app/admin/inbox/page.tsx` | Inbox (any admin): the full-page view of the notification bell, filtered to the caller's roles. Unread, All and per-section filters, mark all as read, and a LoadFailed state when the list can't be fetched (`failed` from `lib/useNotifications.ts`) |
 | `/admin/audit` | `app/admin/audit/page.tsx` | Audit log — everything anyone does in the admin. Ask it in plain English ("who added the Faith Hoodie to the store?") or read it: search, filter by person/area/kind/date, open any entry for the field-by-field before and after. Second tab holds the weekly AI reports (Super Admin only) |
 
 #### Admin navigation, search and keyboard shortcuts
@@ -3037,6 +3044,17 @@ Everywhere you can go inside `/admin` is declared once, in
 [`lib/adminNav.ts`](#libadminnavts). The sidebar, the header breadcrumbs, the
 dashboard's "Manage" grid, the mobile tab bar and the ⌘K palette all render from
 that one list, so adding a section means editing one file.
+
+**The desktop sidebar is arranged by [`lib/adminSidebar.ts`](#libadminsidebarts)**
+(December 2026 Apple-style refresh). Pages sit under always-open section
+headings (Destiny One, Website, Store, Team, Admin) with no dropdowns. Three
+families of pages are one sidebar row each and become a segmented row of tabs
+in the toolbar instead: Announcements (Banner, Popup, Featured event, Event
+popup), Courses (Featured, Alpha, Bible Course, CAP Money, 12:2) and People and
+HR (its eight pages). The footer has the health light, fed by
+`GET /api/admin/health` (open incidents on the status page, open to every
+admin; "Status unknown" rather than "All systems working" when it can't tell),
+and the account row linking to `/admin/profile`.
 
 **On a phone the sidebar becomes a tab bar.** Below `md` the desktop `<aside>`
 is replaced by `components/admin/AdminTabBar.tsx`, pinned to the bottom of the
@@ -3424,6 +3442,14 @@ The "Two-factor sign-in" card on `/admin/profile`: unused backup code count (wit
 a warning at two or fewer) and "Make new backup codes", which confirms first,
 cancels the old codes and shows the new 8 once (copy / download). Calls
 `/api/admin/me/two-factor`.
+
+#### `components/admin/EmailSettings.tsx`
+The "Sign-in email" card on `/admin/profile`, for every admin. Step 1: the new
+address plus a code from the authenticator app; step 2: the code emailed to the
+new address. Says plainly that it's one account everywhere (Destiny One, D1
+Admin, staff portal). Afterwards calls `refreshAdminSession()`
+(`lib/useAdminSession.ts`), so the page header shows the new address without a
+reload. Calls `/api/admin/me/email` and `/api/admin/me/email/confirm`.
 
 ### Page-Specific Components
 
@@ -4544,6 +4570,20 @@ drifting copy of the RBAC table.
 // shortcuts".
 ```
 
+#### `POST /api/admin/me/email` and `POST /api/admin/me/email/confirm`
+```typescript
+// POST /api/admin/me/email          { email, authenticatorCode } → { ticket }
+//   Checks a fresh code from the caller's authenticator app, then emails a
+//   6-digit code to the new address. Nothing changes yet.
+// POST /api/admin/me/email/confirm  { ticket, code } → { email }
+//   Checks the emailed code, changes the sign-in email, updates the copies,
+//   writes the audit log and emails a notice to the old address.
+//
+// AUTHORIZATION: OPEN_PATHS (any admin, own account only). Both start from
+// signedInAdmin() and re-check aal2; the account is never read from the body.
+```
+See [Changing your own sign-in email](#admin-own-email-change).
+
 #### `GET /api/admin/me`
 ```typescript
 // The signed-in admin's own email, id and role flags, in one request.
@@ -5031,7 +5071,9 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `members/[id]/block` | POST, DELETE | Block / unblock someone; returns `D1Me`. Hides their messages and notifications for me only; logged for safeguarding |
 | `me/consents` | POST | Current versions only (`REQUIRED_CONSENTS`) |
 | `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent |
-| `me/push-tokens` | POST, DELETE | Expo tokens |
+| `me/push-tokens` | POST, DELETE | Expo tokens. DELETE `{ token?, everywhere? }`: signing out removes this phone's `token`; "Sign out on all devices" sends `everywhere: true` and all of that member's tokens go. Works for suspended members too |
+| `me/push-tokens/release` | POST | No sign-in: `{ token, memberId }`. For a phone that signed out offline or was signed out from elsewhere and has no session left. Knowing the push token is the proof, and all it can do is stop that device's notifications for that member. Same answer whether or not it matched; 20 a minute per IP |
+| `deletions` | GET | `?since=<ISO>`: `{ deleted: [{ id, groupId }], until, more }`, messages deleted in my groups since then (at most 31 days back, 500 a page). Ids only. How a phone that was offline finds out; `syncDeletions()` in the app. 30 a minute |
 | `communities` | GET, POST | POST: any leader role. Each group's `lastMessage.preview` is the first line of its text; a poll or a shared event (no text) reads "Poll: …" / "Event: …" (`contentPreview` in `@destiny/shared`, filled in by `overview()` in `lib/destinyOne/chat.server.ts` with one extra query, no SQL change) |
 | `communities/[id]` | GET | |
 | `communities/[id]/members` | POST, DELETE | DELETE without `memberId` = leave |
@@ -5039,7 +5081,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `groups/[id]` | GET, PATCH | PATCH: rename/describe/archive (managers). A rename or new description sends `group_updated` on `d1-group:<id>` (`announceGroupUpdated`), so every member's chat list updates straight away |
 | `groups/[id]/members` | POST, DELETE | Leaving never blocked |
 | `groups/[id]/icon` | POST, DELETE | Group icon (multipart `file`, 5 MB). Any current member can change it, not just admins; not for Announcements or paused groups. Stored in `d1-avatars` as `d1_groups.icon_path`; `iconUrl` on group summaries is a signed link. Sends `group_updated` like a rename. The app asks people to avoid the church logo |
-| `groups/[id]/messages` | GET, POST | Only messages since you joined; POST takes `body`, an attachment, `prayer: { text }` (a prayer request, up to 500 characters, sent on its own), a `poll` draft (optionally with `closesAt`, when voting stops, and `pinResult`), or an `event` ref (the event is re-fetched and snapshotted server-side) and pushes a notification via `after()` (group name, "Sender: first line", or "Poll: …" / "Event: …"). A message in the DestinyAI chat, or with "@DestinyAI" in it, is then answered by DestinyAI (part 18) |
+| `groups/[id]/messages` | GET, POST | Only messages since you joined; POST takes an optional `clientId` (a UUID the app makes per message and repeats on a retry: the first message comes back with a 200 and nothing is announced again; until migration `20261215_01` is applied it just posts), `body`, an attachment, `prayer: { text }` (a prayer request, up to 500 characters, sent on its own), a `poll` draft (optionally with `closesAt`, when voting stops, and `pinResult`), or an `event` ref (the event is re-fetched and snapshotted server-side) and pushes a notification via `after()` (group name, "Sender: first line", or "Poll: …" / "Event: …"). A message in the DestinyAI chat, or with "@DestinyAI" in it, is then answered by DestinyAI (part 18) |
 | `messages/[id]/vote` | POST | `{ optionIds }` — your full vote set on a poll (empty clears it). 60 a minute |
 | `messages/[id]` | PATCH | `{ body }` — edit my own message's text (15 minutes, 10 times; `d1_edit_message`). Sealed with new search terms; `message_edited` goes to the group over the REST broadcast (it carries text). 20 a minute, no push |
 | `discover` | GET | Discover groups for the caller (see `d1_can_discover`). Each carries their own waiting request id, or when a decline lets them ask again |
@@ -5589,6 +5631,20 @@ a `youtubeId` plays as a youtube-nocookie embed behind the media-cookie gate (`M
 poster (`public/img/admin-help/`) or nothing, marked "Coming soon". The videos are not kept in this repository: they
 are rendered from `apps/campaign-videos` (`AdminWelcome`, and one tutorial per role built on `src/Tutorial.tsx`) and
 handed over as files for YouTube. To publish one, upload it and set its `youtubeId`.
+
+### `lib/adminSidebar.ts`
+
+Where each `lib/adminNav` page sits in the desktop sidebar: `SIDEBAR_SECTIONS`
+(sections of rows, by href, with optional shorter labels) and
+`SIDEBAR_CLUSTERS` (families of pages shown as one row and as toolbar tabs).
+`sidebarFor(roles)` resolves and role-filters it, `activeRowKey` picks the
+highlighted row (longest match), and `clusterForPath(pathname, roles)` gives
+the toolbar tabs for the current page. `tests/unit/admin-sidebar.spec.ts` fails
+if a listed registry page isn't placed exactly once.
+
+Shared fail-state component: `FailNote` in `components/admin/AdminUI.tsx`
+(title = what happened, body = what still works and whether work is safe,
+`action` = the one next step; tones error, warning, success, info).
 
 ### `lib/adminNav.ts`
 
@@ -7272,6 +7328,32 @@ Supabase has built-in recovery codes behind an experimental client flag
 (`auth.mfa.recoveryCodes`); this uses its own table instead so it doesn't depend
 on a feature that can change. Worth revisiting once that is stable.
 
+<a id="admin-own-email-change"></a>
+**Changing your own sign-in email (admins).** On `/admin/profile`, without a
+Super Admin. Rules in `lib/adminEmailChange.ts` (effects injected, tested in
+`tests/unit/admin-email-change.spec.ts`), real calls in
+`lib/adminEmailChange.server.ts`:
+
+- *It's really them:* a fresh authenticator code, not the password. Every admin
+  session is already `aal2`, so everyone has an app, and the risk left is an
+  unlocked computer, where the browser may fill the password in.
+- *The new address is theirs:* a 6-digit code emailed there, with a sealed
+  15-minute ticket (Destiny One's `emailChange.ts`). The ticket is bound to the
+  account and its current email, so Destiny One's own tickets don't work here
+  and any email change kills outstanding ones. "Already has an account" is only
+  said after the right code.
+- *Guessing:* 5 tries a minute, counted in the database (`d1_rate_limit`), and
+  wrong codes count towards the backup-code lockout (`admin_mfa_lockouts`: five
+  in 15 minutes locks both for 15).
+- *Copies kept in step:* `admin_roles.email` (Users page; safeguarding, outage,
+  design and audit emails), `hr_staff.email` on the linked record only if it was
+  the same address, and `design_tickets.assignee_email`. If `admin_roles` can't
+  be updated the login is put back. Audit and design history keep the old
+  address. Roles, two-factor, HR and reviewer links key on the auth user id, so
+  they need nothing.
+- *Not covered:* `AUDIT_REPORT_EMAIL` and `EMERGENCY_LOGIN_EMAIL` are environment
+  variables and don't follow the change.
+
 The project must have **App Authenticator (TOTP)** enabled under Supabase
 Authentication → Multi-Factor (it is on by default for hosted projects).
 
@@ -7291,7 +7373,8 @@ always passes and isn't repeated per rule; anything under `/admin` or
 
 **`OPEN_PATHS`** — reachable by any authenticated admin regardless of role:
 `/admin` (the dashboard), `/api/admin/logout`, `/api/admin/me`,
-`/api/admin/me/roles`, `/api/admin/me/two-factor` (the caller's own backup codes)
+`/api/admin/me/roles`, `/api/admin/me/two-factor` (the caller's own backup codes),
+`/api/admin/me/email` and `/api/admin/me/email/confirm` (the caller's own sign-in email)
 and `/api/admin/search`.
 
 The first four are trivially safe: a signed-in admin's own identity and roles
@@ -8312,6 +8395,13 @@ same database as the data rather than in a separate Synapse module.
   someone I've blocked). Each event shows that person for 6 seconds; their message arriving clears them.
   The chat header's subtitle swaps the member count for "Leah is typing…" / "Leah and Sam are typing…" /
   "3 people are typing…". `typingPing` throttles the API call to once every 4 seconds per group.
+- **Bad connections.** Every API call gives up after 30 s (`timeoutMs` in `createDestinyOneClient`; forward
+  and data export get 2 minutes) and fails as `network`, so a message turns to "not sent" instead of
+  sitting on "sending". A retry reuses the message's `clientId`, so it can't post twice
+  (`useConversation`, `send-event`, `share`). `share.tsx` also remembers how far each chat got and
+  carries on from there.
+- **Photo zoom on Android** is our own pinch and drag (`PinchPhoto` in `viewer.tsx`, sums in
+  `src/lib/zoom.ts`, unit-tested): Android's scroll view can't zoom. iPhone uses the native one.
 - **Photo viewer** (`viewer.tsx`, a transparent full-screen modal): tapping a photo in a chat opens it
   on black. Pinch or double-tap to zoom (the native scroll view's zoom), swipe sideways through every
   photo the chat has cached, swipe down to close, tap to hide the bars. Save to Photos asks for add-only
@@ -8407,7 +8497,12 @@ same database as the data rather than in a separate Synapse module.
      re-fetch quietly, others when next opened) on cold start, on returning after more than 30s
      in the background, and when the member channel re-joins after a socket drop. A re-fetched
      message page is **merged** by id; if it doesn't overlap the cached messages the old copy is
-     replaced, so a long absence can't leave a silent gap.
+     replaced, so a long absence can't leave a silent gap. The newest page can't show that an *older*
+     cached message was deleted, so catching up (and each launch) also runs `syncDeletions()`, which
+     applies `GET deletions` to every cached chat and remembers how far it got (`["deletionsSeen"]`,
+     saved with the cache). And once the chat list has come fresh from the server, `dropLeftChats()`
+     drops the saved messages, media and files of any chat that isn't in it (removed while offline);
+     a chat on screen at that moment is dropped as it closes.
   3. **The app's own writes** update the cache from the server's reply or optimistically (sends,
      reactions, leave group/community, mute, edit, new group). Nothing waits on a chat-list refresh.
   Rows prefetch on touch-down (`prefetchGroup`). Only the newest 60 messages per chat are saved to
@@ -8456,8 +8551,15 @@ same database as the data rather than in a separate Synapse module.
   - **Add account** signs into a pending slot through `signInClient()` / `signInApi`, so the
     current account stays active and untouched until the code checks out. Signing into an account
     already on the phone replaces its old slot (locally; a server sign-out would end both).
-  - **Sign out** (Profile, after a confirmation) ends the active account everywhere (as before) and
-    switches to the next account on the phone, or shows Welcome if none. If the server can't be
+  - **Sign out** (Profile) asks: "Sign out" ends this phone's session only, "Sign out on all devices"
+    ends every session the account has (and its notifications on every phone). Deleting the account
+    always does the latter. Either way the app switches to the next account on the phone, or shows
+    Welcome if none. If the server can't be told (offline, or the session was ended from another device),
+    the phone unregisters itself from notifications and keeps the token and member id
+    (`d1.push.releases.v1`) to send to `me/push-tokens/release` when next online
+    (`releasePush`/`flushPushReleases`, `src/lib/push.ts`). Files saved or shared from chats, picker
+    and recorder leftovers and any data export are deleted from the cache folder
+    (`src/lib/downloads.ts`), also when access is lost; a deleted message takes its own file with it. If the server can't be
     reached the phone still forgets the account (cache, drafts, saved session). Holding an account in
     the switcher signs that one out.
     A session revoked elsewhere is forgotten on its next use. Up to 5 accounts.
@@ -8499,6 +8601,12 @@ same database as the data rather than in a separate Synapse module.
   (camera, photo library, images picked as files, and the profile picture) with
   `expo-image-manipulator`, which drops EXIF metadata including GPS location; HEIC becomes JPEG, PNG
   stays PNG, and the longest side is capped at 2048 px. PDFs are sent as they are.
+- **So do videos.** `src/lib/cleanVideo.ts` runs `stripVideoMetadata` (`@destiny/shared`, pure,
+  unit-tested) on the picker's copy before upload: every `udta`/`meta`/`uuid` box, unknown top-level box
+  and timed-metadata track (where phones and action cameras put GPS) is renamed `free` and zeroed *in
+  place*, so nothing is re-encoded and the picture and sound are untouched. A file it can't make sense
+  of is refused ("Couldn't prepare that video"), never sent uncleaned. Videos sent by older app
+  versions aren't cleaned.
 - **Expired attachment links.** Signed links last an hour but cached chats last up to 30 days.
   `useConversation` reads each link's expiry from its token (`signedUrlNeedsRefresh` in
   `@destiny/shared`, unit-tested) and swaps in fresh links in one `api.attachmentUrls` request when the
@@ -8647,6 +8755,9 @@ A small **Next.js app deployed as its own Vercel project** (root directory `apps
 - No uptime history or alerting yet: that needs somewhere to store results that isn't Supabase.
 
 ### Campaign videos — `apps/campaign-videos/`
+
+Videos are made with the **Real Motion** skill (`plugins/real-motion/skills/real-motion`, linked into `.claude/skills/real-motion`): promo films and walkthroughs in the house motion style, with a portable kit. The same folder is a Claude Code plugin, listed in `.claude-plugin/marketplace.json`, so other repos can install it. The /admin tutorial setup is in `apps/campaign-videos/TUTORIALS.md`.
+
 A **Remotion** project (React, rendered to MP4) holding the launch films for the refreshed website and Destiny One. Two compositions share one timeline (`src/Campaign.tsx`) and differ only in the ending: `ComingIn2027` and `DownloadToday` (Apple's official App Store badge, unmodified; iOS only, see below). 1920x1080, 30 fps, 3:30. Both endings point to destinytees.uk/app.
 - **Structure**: "Introducing our new website", why it changed (four plain-language reasons, one per screen), before/after wipes from the old destinytees.uk pages, Lighthouse figures as old-vs-new bar charts, then the home page, Smart Search (typed out, desktop and phone), sermons, What's On, plan your visit, the shop's move from shop.destinytees.uk with on-page checkout, ministries and the little things (accessibility, NFC seats, help, training, governance, links). It ends on the logo, then "Oh, and one more thing" introduces Destiny One (communities, chat, DestinyAI, appearance, safeguarding). Light pages, no glows, one aggressive ease in-out for every move, punch-ins on details.
 - **Device frames** are Apple's iPhone 18 Pro and MacBook Pro 14" product bezels, fetched by `scripts/get-bezels.sh` into the gitignored `public/bezels/`: Apple's licence bans redistributing them and only covers mock-ups of Apple-only software, so the films show Destiny One for iOS only.

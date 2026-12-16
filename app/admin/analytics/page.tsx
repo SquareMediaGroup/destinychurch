@@ -65,7 +65,7 @@ export default function AnalyticsPage() {
       <PageHeader
         title="Analytics"
         subtitle="Which links, QR codes and tiles people actually use — and how the whole site is doing."
-        back={{ href: "/admin", label: "Dashboard" }}
+        back={{ href: "/admin", label: "Today" }}
         action={
           <div
             className="flex rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-destiny-grey-800 p-1"

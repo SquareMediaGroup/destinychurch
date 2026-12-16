@@ -1,295 +1,50 @@
 "use client";
 
-// The admin sidebar. Everything it shows comes from lib/adminNav — it used to
-// carry its own copy of the navigation, which drifted from the dashboard's.
+// The admin sidebar, in the Apple-style layout from the December 2026 admin
+// refresh. What it lists comes from lib/adminNav (the registry) arranged by
+// lib/adminSidebar (sections, and the families of pages that are one row here
+// and tabs on the page).
 //
-// Dropdown groups remember whether you left them open, per browser, so the
-// Store group isn't collapsed again every time you land on a Store page from
-// somewhere else.
+// Every section is always open: no dropdowns to remember or hunt through.
+// The footer carries the health light (open incidents on the status page) and
+// who you're signed in as.
 //
 // Below md this renders only a slim top bar: the logo, where you are, search,
 // the theme toggle and an account button. Navigation itself lives in
-// AdminTabBar, which replaced the hamburger drawer this file used to carry.
-// The account sheet is what keeps "View site" and Sign out reachable on a
-// phone now that the drawer's footer is gone.
+// AdminTabBar. The account sheet keeps "View site" and Sign out reachable on
+// a phone.
 
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useCallback, useState, useSyncExternalStore } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import type { AdminNavGroup, AdminNavItem } from "@/lib/adminNav";
-import { breadcrumbsFor, groupLanding, isActive, visibleGroups } from "@/lib/adminNav";
+import { useState } from "react";
+import { breadcrumbsFor, canSee } from "@/lib/adminNav";
+import { activeRowKey, sidebarFor, type SidebarSection } from "@/lib/adminSidebar";
 import { useAdminSession } from "@/lib/useAdminSession";
+import { HEALTH_DOT, healthLabel, useAdminHealth } from "@/lib/useAdminHealth";
+import { STATUS_PAGE_URL } from "@/lib/outage";
 import { CommandTrigger, CommandTriggerIcon } from "@/components/admin/AdminCommandPalette";
 import { AdminThemeToggle } from "@/components/admin/AdminThemeToggle";
 import { Sheet } from "@/components/admin/Sheet";
 
-/* ── Remembered dropdown state ─────────────────────────────────────────────
- * Which groups are expanded lives in localStorage, modelled as an external
- * store rather than component state: useSyncExternalStore gives the server an
- * explicit empty snapshot (no hydration mismatch on the expanded groups) and
- * keeps the desktop sidebar and the mobile drawer in step without lifting
- * state between them.
- *
- * getSnapshot has to return a stable reference or React re-renders forever,
- * hence the cache — it's only invalidated when we write.
- */
+/** The admin accent: Destiny orange, darkened so white text on it is readable. */
+const ACCENT_BG = "bg-[#c2560a]";
+const ACCENT_TEXT = "text-[#c2560a] dark:text-[#ff9f5a]";
 
-const OPEN_GROUPS_KEY = "dc-admin-open-groups";
-const OPEN_GROUPS_EVENT = "dc-admin-open-groups-change";
-
-type OpenGroups = Record<string, boolean>;
-
-const EMPTY_GROUPS: OpenGroups = {};
-let groupsCache: OpenGroups | null = null;
-
-function readOpenGroups(): OpenGroups {
-  if (groupsCache) return groupsCache;
-  try {
-    const raw = window.localStorage.getItem(OPEN_GROUPS_KEY);
-    groupsCache = raw ? (JSON.parse(raw) as OpenGroups) : EMPTY_GROUPS;
-  } catch {
-    groupsCache = EMPTY_GROUPS;
+function initials(name: string | null, email: string | null): string {
+  if (name) {
+    const parts = name.trim().split(/\s+/);
+    return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
   }
-  return groupsCache;
-}
-
-function readOpenGroupsServer(): OpenGroups {
-  return EMPTY_GROUPS;
-}
-
-function subscribeToOpenGroups(onChange: () => void): () => void {
-  window.addEventListener(OPEN_GROUPS_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(OPEN_GROUPS_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function writeOpenGroups(next: OpenGroups) {
-  groupsCache = next;
-  try {
-    window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(next));
-  } catch {
-    // Private browsing — the sidebar just won't remember across reloads.
-  }
-  window.dispatchEvent(new Event(OPEN_GROUPS_EVENT));
-}
-
-const linkClass = (active: boolean) =>
-  `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
-    active
-      ? "text-destiny-orange"
-      : "text-destiny-grey/60 hover:bg-[#f5f7fa] hover:text-destiny-grey dark:text-white/60 dark:hover:bg-white/5 dark:hover:text-white"
-  }`;
-
-function NavLink({
-  item,
-  pathname,
-  onNavigate,
-}: {
-  item: AdminNavItem;
-  pathname: string;
-  onNavigate?: () => void;
-}) {
-  const active = isActive(item, pathname);
-  const reduceMotion = useReducedMotion();
-
-  return (
-    <Link
-      href={item.href}
-      onClick={onNavigate}
-      aria-current={active ? "page" : undefined}
-      className={linkClass(active)}
-    >
-      {active &&
-        (reduceMotion ? (
-          <span className="absolute inset-0 rounded-xl bg-destiny-orange/10" aria-hidden />
-        ) : (
-          // The active pill slides between nav items on navigation rather than
-          // snapping — the one place in the sidebar that had zero motion at all.
-          <motion.span
-            layoutId="admin-nav-active"
-            className="absolute inset-0 rounded-xl bg-destiny-orange/10"
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            aria-hidden
-          />
-        ))}
-      <span
-        className={`material-symbols-rounded relative z-10 text-xl ${active ? "text-destiny-orange" : ""}`}
-      >
-        {item.icon}
-      </span>
-      <span className="relative z-10">{item.label}</span>
-    </Link>
-  );
-}
-
-function NavDropdown({
-  group,
-  pathname,
-  onNavigate,
-  openGroups,
-  onToggle,
-}: {
-  group: AdminNavGroup;
-  pathname: string;
-  onNavigate?: () => void;
-  openGroups: Record<string, boolean>;
-  onToggle: (label: string) => void;
-}) {
-  const label = group.label!;
-  const groupActive = group.items.some((i) => isActive(i, pathname));
-  // Being inside the group always wins; otherwise honour the remembered state.
-  const open = groupActive || (openGroups[label] ?? false);
-  // A group with its own overview page (Destiny One, HR): the heading is the
-  // link to it, rather than the same name repeated as the first child.
-  const landing = groupLanding(group);
-  const children = landing ? group.items.filter((i) => i !== landing) : group.items;
-
-  const headingClass = `flex w-full items-center gap-3 rounded-xl text-sm font-bold transition ${
-    groupActive
-      ? "bg-destiny-orange/10 text-destiny-orange"
-      : "text-destiny-grey/60 hover:bg-[#f5f7fa] hover:text-destiny-grey dark:text-white/60 dark:hover:bg-white/5 dark:hover:text-white"
-  }`;
-  const icon = (
-    <span className={`material-symbols-rounded text-xl ${groupActive ? "text-destiny-orange" : ""}`}>
-      {group.icon}
-    </span>
-  );
-  const chevron = (
-    <span className="material-symbols-rounded text-base opacity-50" aria-hidden="true">
-      {open ? "expand_less" : "expand_more"}
-    </span>
-  );
-
-  return (
-    <div>
-      {landing ? (
-        <div className={headingClass}>
-          <Link
-            href={landing.href}
-            onClick={onNavigate}
-            aria-current={pathname === landing.href ? "page" : undefined}
-            className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3"
-          >
-            {icon}
-            <span className="flex-1 text-left">{label}</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => onToggle(label)}
-            aria-expanded={open}
-            aria-label={`${open ? "Hide" : "Show"} ${label} pages`}
-            className="flex items-center self-stretch px-3"
-          >
-            {chevron}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onToggle(label)}
-          aria-expanded={open}
-          className={`${headingClass} px-3 py-2.5`}
-        >
-          {icon}
-          <span className="flex-1 text-left">{label}</span>
-          {chevron}
-        </button>
-      )}
-      {open && (
-        <div className="ml-9 mt-0.5 flex flex-col gap-0.5">
-          {children.map((item) => {
-            const active = isActive(item, pathname);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-sm font-bold transition ${
-                  active
-                    ? "text-destiny-orange"
-                    : "text-destiny-grey/50 hover:text-destiny-grey dark:text-white/50 dark:hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function NavItems({
-  groups,
-  pathname,
-  onNavigate,
-  openGroups,
-  onToggle,
-}: {
-  groups: AdminNavGroup[];
-  pathname: string;
-  onNavigate?: () => void;
-  openGroups: Record<string, boolean>;
-  onToggle: (label: string) => void;
-}) {
-  return (
-    <>
-      {groups.map((group) =>
-        group.label === null ? (
-          group.items.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              pathname={pathname}
-              onNavigate={onNavigate}
-            />
-          ))
-        ) : group.items.length === 1 ? (
-          // A group of one is a link, not a dropdown to open for a single child.
-          <NavLink
-            key={group.items[0].href}
-            item={group.items[0]}
-            pathname={pathname}
-            onNavigate={onNavigate}
-          />
-        ) : (
-          <NavDropdown
-            key={group.label}
-            group={group}
-            pathname={pathname}
-            onNavigate={onNavigate}
-            openGroups={openGroups}
-            onToggle={onToggle}
-          />
-        ),
-      )}
-    </>
-  );
+  return (email?.[0] ?? "?").toUpperCase();
 }
 
 export default function AdminSidebar() {
   const pathname = usePathname();
   const [accountOpen, setAccountOpen] = useState(false);
-  const { roles, email } = useAdminSession();
-  const openGroups = useSyncExternalStore(
-    subscribeToOpenGroups,
-    readOpenGroups,
-    readOpenGroupsServer,
-  );
-
-  const toggleGroup = useCallback((label: string) => {
-    const current = readOpenGroups();
-    writeOpenGroups({ ...current, [label]: !current[label] });
-  }, []);
-
-  const groups = visibleGroups(roles);
+  const session = useAdminSession();
+  const { roles, email, name, avatarUrl } = session;
+  const sections = sidebarFor(roles);
   // The mobile bar has no breadcrumbs to hide behind a menu the way the desktop
   // header does, and below md there was previously nothing on screen saying
   // where you were at all. The last crumb is the page; the ones before it are
@@ -299,13 +54,14 @@ export default function AdminSidebar() {
   return (
     <>
       {/* ── Desktop sidebar ───────────────────────────────────────────── */}
-      <aside className="hidden md:flex md:w-56 md:shrink-0 md:flex-col md:border-r md:border-black/8 md:bg-white dark:md:border-white/8 dark:md:bg-destiny-grey-800">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-black/[0.08] md:bg-[#f2f2f4] dark:md:border-white/8 dark:md:bg-destiny-grey-800">
         <SidebarContents
-          groups={groups}
+          sections={sections}
           pathname={pathname}
           email={email}
-          openGroups={openGroups}
-          onToggle={toggleGroup}
+          name={name}
+          avatarUrl={avatarUrl}
+          canOpenStatus={canSee(roles, "site_admin")}
         />
       </aside>
 
@@ -419,22 +175,37 @@ export default function AdminSidebar() {
 }
 
 function SidebarContents({
-  groups,
+  sections,
   pathname,
   email,
-  openGroups,
-  onToggle,
+  name,
+  avatarUrl,
+  canOpenStatus,
 }: {
-  groups: AdminNavGroup[];
+  sections: SidebarSection[];
   pathname: string;
   email: string | null;
-  openGroups: Record<string, boolean>;
-  onToggle: (label: string) => void;
+  name: string | null;
+  avatarUrl: string | null;
+  canOpenStatus: boolean;
 }) {
+  const activeKey = activeRowKey(sections, pathname);
+  const health = useAdminHealth();
+  const dot = HEALTH_DOT[health?.state ?? "loading"];
+  const statusLabel = healthLabel(health);
+  const statusTitle = health?.title ? `${statusLabel}: ${health.title}` : statusLabel;
+
+  const rowClass = (active: boolean) =>
+    `flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition ${
+      active
+        ? `${ACCENT_BG} text-white`
+        : "text-[#1d1d1f] hover:bg-black/[0.05] dark:text-white/85 dark:hover:bg-white/5"
+    }`;
+
   return (
     <div className="flex h-full flex-col">
       {/* Logo */}
-      <div className="flex items-center px-5 py-5">
+      <div className="flex items-center px-5 pb-3 pt-5">
         <Link href="/admin" className="relative h-7 w-[140px]">
           <Image
             src="/img/brand/Destiny SVG Logos/Destiny Full Logo SVG/Full Logo Colour.svg"
@@ -453,52 +224,99 @@ function SidebarContents({
         </Link>
       </div>
 
-      {/* Search — the sidebar is where people look for it first */}
-      <div className="mb-4 px-3">
+      {/* Search: the sidebar is where people look for it first */}
+      <div className="mb-2 px-3">
         <CommandTrigger className="w-full justify-start" />
       </div>
 
-      {/* Nav */}
       <nav
         aria-label="Admin sections"
         data-tour="sidebar"
-        className="flex flex-col gap-1 overflow-y-auto px-3"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3"
       >
-        <NavItems
-          groups={groups}
-          pathname={pathname}
-          openGroups={openGroups}
-          onToggle={onToggle}
-        />
+        {sections.map((section) => (
+          <div key={section.label ?? "top"} className="flex flex-col gap-px">
+            {section.label && (
+              <h2 className="mb-1 mt-4 px-2.5 text-[11px] font-semibold text-black/45 dark:text-white/45">
+                {section.label}
+              </h2>
+            )}
+            {section.rows.map((row) => {
+              const active = row.key === activeKey;
+              return (
+                <Link
+                  key={row.key}
+                  href={row.href}
+                  aria-current={active ? "page" : undefined}
+                  className={rowClass(active)}
+                >
+                  <span
+                    className={`material-symbols-rounded text-[18px] ${active ? "text-white" : ACCENT_TEXT}`}
+                    aria-hidden="true"
+                  >
+                    {row.icon}
+                  </span>
+                  <span className="truncate">{row.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      {/* Bottom — who you are, view site, sign out */}
-      <div className="mt-auto flex flex-col gap-1 border-t border-black/5 px-3 py-4 dark:border-white/8">
-        {email && (
-          <p
-            className="truncate px-3 pb-1 text-[11px] font-bold text-destiny-grey/35 dark:text-white/35"
-            title={email}
-          >
-            {email}
-          </p>
-        )}
+      {/* Footer: health light, who you are, view site, sign out */}
+      <div className="flex flex-col gap-1 border-t border-black/[0.08] px-3 py-3 dark:border-white/8">
         <Link
-          href="/"
-          target="_blank"
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-destiny-grey/50 transition hover:bg-[#f5f7fa] hover:text-destiny-grey dark:text-white/50 dark:hover:bg-white/5 dark:hover:text-white"
+          href={canOpenStatus ? "/admin/status" : STATUS_PAGE_URL}
+          target={canOpenStatus ? undefined : "_blank"}
+          title={statusTitle}
+          className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[12px] text-black/55 transition hover:bg-black/[0.05] dark:text-white/55 dark:hover:bg-white/5"
         >
-          <span className="material-symbols-rounded text-xl" aria-hidden="true">open_in_new</span>
-          View site
+          <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
+          <span className="truncate">{statusLabel}</span>
         </Link>
-        <form action="/api/admin/logout" method="POST">
-          <button
-            type="submit"
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-destiny-grey/50 transition hover:bg-[#f5f7fa] hover:text-destiny-grey dark:text-white/50 dark:hover:bg-white/5 dark:hover:text-white"
+        <Link
+          href="/admin/profile"
+          className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition hover:bg-black/[0.05] dark:hover:bg-white/5"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-black/[0.08] text-[11px] font-semibold text-[#48484a] dark:bg-white/10 dark:text-white/70">
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initials(name, email)
+            )}
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-[13px] font-medium text-[#1d1d1f] dark:text-white">
+              {name ?? "My profile"}
+            </span>
+            {email && (
+              <span className="truncate text-[11px] text-black/45 dark:text-white/45" title={email}>
+                {email}
+              </span>
+            )}
+          </span>
+        </Link>
+        <div className="flex gap-1">
+          <Link
+            href="/"
+            target="_blank"
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium text-black/55 transition hover:bg-black/[0.05] dark:text-white/55 dark:hover:bg-white/5"
           >
-            <span className="material-symbols-rounded text-xl" aria-hidden="true">logout</span>
-            Sign out
-          </button>
-        </form>
+            <span className="material-symbols-rounded text-[16px]" aria-hidden="true">open_in_new</span>
+            View site
+          </Link>
+          <form action="/api/admin/logout" method="POST" className="flex flex-1">
+            <button
+              type="submit"
+              className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium text-black/55 transition hover:bg-black/[0.05] dark:text-white/55 dark:hover:bg-white/5"
+            >
+              <span className="material-symbols-rounded text-[16px]" aria-hidden="true">logout</span>
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

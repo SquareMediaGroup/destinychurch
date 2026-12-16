@@ -15,7 +15,8 @@
 //
 // It has every Smart Search tool (lib/smartSearch/tools.ts, which includes the
 // ChurchSuite calendar, find_events), plus an event card it can attach to its
-// answer (share_event).
+// answer (share_event), and the connectors (lib/connectors): YouVersion for the
+// Bible and YouTube for sermons, asked directly so it needn't rely on memory.
 //
 // Runs from after(): the asker's own message has already been sent, so a slow
 // or failing answer never holds that up. On failure DestinyAI says so in the
@@ -40,7 +41,10 @@ import { createServiceClient } from "@/utils/supabase/service";
 import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { CHURCH_FACTS } from "@/lib/siteKnowledge";
 import { TOOL_DEFINITIONS, createToolContext, executeTool, modelPayload, type ToolContext } from "@/lib/smartSearch/tools";
+import { connectorFor, connectorGuidance, connectorTools } from "@/lib/connectors";
+import { attachVerseCard, setAnswerVerse } from "@/lib/destinyOne/bible.server";
 import { absolutizeCards, cardsFromToolResult } from "@/lib/churchCards";
+import type { ConnectorOutcome } from "@/lib/connectors/types";
 import type { Caller } from "@/lib/destinyOne/auth.server";
 import { blockedIds, broadcastNewMessage, broadcastToGroup, getMessage, listMessages } from "@/lib/destinyOne/chat.server";
 import { messageTerms, sealBody, sealContent } from "@/lib/destinyOne/crypto.server";
@@ -71,11 +75,11 @@ const EVENT_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
     function: {
       name: "share_sermon",
       description:
-        "Play ONE sermon in the chat, with an embedded YouTube player, so the visitor can watch it there. Use it when they want to watch or listen to a specific talk. Take video_id from a find_sermons result. At most once per answer, and never paste a YouTube link instead.",
+        "Play ONE sermon in the chat, with an embedded YouTube player, so the visitor can watch it there. Use it when they want to watch or listen to a specific talk. Take video_id from a find_sermons or latest_sermons result. At most once per answer, and never paste a YouTube link instead.",
       parameters: {
         type: "object",
         properties: {
-          video_id: { type: "string", description: "The sermon's id, copied from find_sermons (11 characters)." },
+          video_id: { type: "string", description: "The sermon's id, copied from find_sermons or latest_sermons (11 characters)." },
         },
         required: ["video_id"],
         additionalProperties: false,
@@ -130,7 +134,7 @@ GROUNDING
 - Only state facts from KNOWLEDGE below or from a tool result in this conversation. Never guess names, roles, dates, times, prices or contact details.
 - For anything about what's on, when something is, or signing up: ALWAYS call find_events first. It is the live ChurchSuite calendar. Resolve "this Sunday", "next week" etc. to dates using TODAY. Regular weekly things (Sunday services, Destiny Kids, Destiny Youth on Wednesdays) are in KNOWLEDGE: mention them too when they fit the question.
 - If your answer is about one particular event, also call share_event for it: the card shows its picture, date and link, so don't paste its link or offer to send one. Otherwise, give the sign-up link (signupUrl) when there is one. Never say "let me know if you want the link": just give it.
-- For talks and preaches, use find_sermons. For other real-world facts that help someone engage with Destiny, use search_web (and extract_page to read a result in full).
+- For talks and preaches, use the sermon tools. For other real-world facts that help someone engage with Destiny, use search_web (and extract_page to read a result in full).
 - If you can't find something, say so plainly and suggest asking a leader or emailing admin@destinytees.uk.
 - search_web is only for facts about Destiny itself (its charity or company record, its events, how to visit). Never use it for anything outside Destiny.
 
@@ -148,7 +152,7 @@ SAFEGUARDING (most important)
 - If anyone says they or someone else is being hurt, is unsafe, or is thinking about harming themselves: respond kindly and calmly, don't ask probing questions, and don't promise to keep secrets. Encourage them to tell a trusted adult or leader now. Always give these, by name and number: in danger right now, call 999; Childline 0800 1111 (under 19, free, any time); Samaritans 116 123 (anyone, free, any time). They can also contact Destiny's Designated Safeguarding Lead via admin@destinytees.uk.
 
 SCOPE — STRICT
-- You only answer questions about Destiny Church Tees Valley: its services, events, groups, teams and leaders, beliefs, giving, the shop, sermons, its charity and company records, and how to visit, get involved or contact us.
+- You only answer questions about Destiny Church Tees Valley: its services, events, groups, teams and leaders, beliefs, giving, the shop, sermons, its charity and company records, and how to visit, get involved or contact us. CONNECTORS below may add to this.
 - Anything else gets no answer, however simple or harmless it looks: general knowledge, homework, maths, news, politics, sport, celebrities, other churches or religions, coding, writing or translation, recipes, and advice on relationships, money, health or school. Don't answer it even partly, and don't call any tool for it.
 - For those, reply in one short line that you can only help with questions about Destiny, then offer one or two things you can help with, such as what's on this week, service times or a sermon.
 - Safeguarding always comes first: if someone is unsafe or hurting, give the caring reply in SAFEGUARDING even when the message isn't about Destiny.
@@ -156,10 +160,15 @@ SCOPE — STRICT
 
 TOOLS
 - find_events, share_event: the ChurchSuite calendar (see GROUNDING).
-- share_sermon: plays one sermon in the chat with an embedded player. When someone wants to watch or listen to a talk, call find_sermons, then share_sermon with the video_id of the best match. The player shows in the chat, so never paste a YouTube link.
+- share_sermon: plays one sermon in the chat with an embedded player. When someone wants to watch or listen to a talk, call find_sermons (or latest_sermons, if you have it), then share_sermon with the video_id of the best match. The player shows in the chat, so never paste a YouTube link.
 - find_person (who someone is or who leads something), find_ministry (Kids, Youth, Young Adults, Prayer, Recovery, Connect Groups, serving, baptism, child dedication, mission partners, courses like Alpha with dates), church_info (visit, giving, live) and find_jobs each show the member a card with the details. Call the tool, then reply in one or two short sentences. Don't repeat the card's details or quote bank details, times or contact details yourself. If one finds nothing, say you don't have that detail.
 - find_sermons, get_weather (dates within 16 days), get_directions (Destiny Centre), find_products (the Destiny shop: mention names and prices only), search_web, extract_page.
 - When a tool reports available: false, say that lookup isn't working right now.
+
+CONNECTORS
+These go straight to the source. Use them instead of your memory, and if one finds nothing, say so.
+
+${connectorGuidance() || "None are switched on."}
 
 ────────────────────────────────────────────────────────
 KNOWLEDGE
@@ -307,7 +316,7 @@ async function streamTurn(
     ...aiModel(),
     messages: convo,
     // On the last round, no more tools: it has to answer with what it has.
-    ...(withTools ? { tools: [...EVENT_TOOLS, ...TOOL_DEFINITIONS], tool_choice: "auto" as const } : {}),
+    ...(withTools ? { tools: [...EVENT_TOOLS, ...connectorTools(), ...TOOL_DEFINITIONS], tool_choice: "auto" as const } : {}),
     max_tokens: 700,
     temperature: 0.3,
     stream: true,
@@ -351,27 +360,36 @@ async function sermonSnapshot(videoId: string): Promise<D1SermonContent | null> 
   };
 }
 
-async function generate(openai: OpenAI, system: string, turns: Turn[], live: Live): Promise<{ text: string; card: D1MessageContent | null }> {
+interface Answer {
+  text: string;
+  card: D1MessageContent | null;
+  /** The Bible passage a connector confirmed, shown as a verse card. */
+  verse: ConnectorOutcome["verse"] | null;
+}
+
+async function generate(openai: OpenAI, system: string, turns: Turn[], live: Live): Promise<Answer> {
   const convo: Turn[] = [{ role: "system", content: system }, ...turns];
   const ctx: ToolContext = createToolContext();
   let card: D1MessageContent | null = null;
+  let verse: Answer["verse"] = null;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const { content, calls } = await streamTurn(openai, convo, round < MAX_TOOL_ROUNDS, (raw) => live.text(displayText(raw)));
-    if (!calls.length) return { text: tidy(content), card };
+    if (!calls.length) return { text: tidy(content), card, verse };
 
     convo.push({
       role: "assistant",
       content: content || null,
       tool_calls: calls.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: c.args } })),
     });
-    live.status(TOOL_LABELS[calls[0].name] ?? "Looking that up");
+    live.status(TOOL_LABELS[calls[0].name] ?? connectorFor(calls[0].name)?.statusLabels[calls[0].name] ?? "Looking that up");
 
     const results = await Promise.all(
       calls.map(async (c) => {
         let data: unknown;
         try {
           const args = c.args ? JSON.parse(c.args) : {};
+          const connector = connectorFor(c.name);
           if (c.name === "share_event") {
             if (card) data = { ok: false, reason: "Something is already attached to this answer." };
             else {
@@ -383,6 +401,14 @@ async function generate(openai: OpenAI, system: string, turns: Turn[], live: Liv
             else {
               card = await sermonSnapshot(String(args.video_id ?? "")).catch(() => null);
               data = card ? { ok: true } : { ok: false, reason: "That sermon couldn't be found. Use an id from find_sermons." };
+            }
+          } else if (connector) {
+            const outcome = await connector.run(c.name, args);
+            // One verse card per answer: a second passage would be named with no words under it.
+            if (outcome.verse && verse && verse.passageId !== outcome.verse.passageId) data = { available: true, shown: false, reason: `Only one passage fits on an answer, and ${verse.label} is already there. Don't mention this one.` };
+            else {
+              verse = outcome.verse ?? verse;
+              data = outcome.data;
             }
           } else {
             const result = await executeTool(c.name, c.args, ctx);
@@ -399,12 +425,12 @@ async function generate(openai: OpenAI, system: string, turns: Turn[], live: Liv
     );
     convo.push(...results);
   }
-  return { text: "", card };
+  return { text: "", card, verse };
 }
 
 // ── Posting ─────────────────────────────────────────────────────────────────
 
-async function post(caller: Caller, groupId: string, inDm: boolean, text: string, card: D1MessageContent | null, replyTo: number | null): Promise<void> {
+async function post(caller: Caller, groupId: string, inDm: boolean, text: string, card: D1MessageContent | null, replyTo: number | null, verse: Answer["verse"] = null): Promise<void> {
   const body = text.trim() || null;
   const { data, error } = await createServiceClient().rpc("d1_post_assistant_message", {
     p_group: groupId,
@@ -419,10 +445,13 @@ async function post(caller: Caller, groupId: string, inDm: boolean, text: string
     console.error("⚠️ DestinyAI couldn't post its answer:", error.message);
     return;
   }
+  if (verse) await setAnswerVerse(data as number, groupId, verse);
   const message = await getMessage(caller, data as number);
   await Promise.all([
     broadcastNewMessage(message),
     pushNewMessage(groupId, DESTINY_AI_ID, { senderName: DESTINY_AI_NAME, body: body ?? contentPreview(card), attachmentMime: null }, message.mentions, message.id),
+    // It named a verse without looking it up: show the real words anyway, so nobody has to take its word for it.
+    verse ? undefined : attachVerseCard(message.id, groupId, body),
   ]);
 }
 
@@ -472,10 +501,10 @@ export async function answer(caller: Caller, kind: D1GroupKind, joinedAt: string
     const where = inDm
       ? { kind: "dm" as const, firstName: caller.member.first_name || caller.member.display_name }
       : { kind: "group" as const, groupName: (group.data?.name as string | undefined) ?? "a group", askerName: caller.member.display_name };
-    const { text, card } = await generate(openai, systemPrompt(where), turns, live);
+    const { text, card, verse } = await generate(openai, systemPrompt(where), turns, live);
     clearInterval(timer);
     await live.done();
-    await post(caller, message.groupId, inDm, text || (card ? "" : SORRY), card, replyTo);
+    await post(caller, message.groupId, inDm, text || verse?.label || (card ? "" : SORRY), card, replyTo, verse);
   } catch (err) {
     clearInterval(timer);
     console.error("⚠️ DestinyAI failed:", err);

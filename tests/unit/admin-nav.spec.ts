@@ -75,9 +75,9 @@ test("quick actions point at paths their role can reach", () => {
 
 /* ── Role filtering ──────────────────────────────────────────────────────── */
 
-test("a user with no roles sees only the dashboard and help", () => {
+test("a user with no roles sees only the dashboard, inbox, schedule and help", () => {
   const items = visibleItems(NO_ROLES);
-  expect(items.map((i) => i.href)).toEqual(["/admin", "/admin/help"]);
+  expect(items.map((i) => i.href)).toEqual(["/admin", "/admin/inbox", "/admin/schedule", "/admin/help"]);
 });
 
 test("a store admin sees the store and nothing else", () => {
@@ -135,7 +135,7 @@ test("the longest matching href wins", () => {
 });
 
 test("the dashboard matches exactly and never by prefix", () => {
-  expect(itemForPath("/admin")?.label).toBe("Dashboard");
+  expect(itemForPath("/admin")?.label).toBe("Today");
   // /admin/redirects must not resolve to Dashboard just because /admin is a
   // prefix of it.
   expect(itemForPath("/admin/redirects")?.label).toBe("Redirects");
@@ -148,12 +148,12 @@ test("an unmapped path still gets a readable title", () => {
 /* ── Breadcrumbs ─────────────────────────────────────────────────────────── */
 
 test("the dashboard is a single crumb with no link", () => {
-  expect(breadcrumbsFor("/admin")).toEqual([{ label: "Dashboard" }]);
+  expect(breadcrumbsFor("/admin")).toEqual([{ label: "Today" }]);
 });
 
 test("a section page climbs back to the dashboard", () => {
   const crumbs = breadcrumbsFor("/admin/posts");
-  expect(crumbs.map((c) => c.label)).toEqual(["Dashboard", "Posts"]);
+  expect(crumbs.map((c) => c.label)).toEqual(["Today", "Posts"]);
   expect(crumbs[0].href).toBe("/admin");
   expect(crumbs[1].href).toBeUndefined(); // current page isn't a link
 });
@@ -161,7 +161,7 @@ test("a section page climbs back to the dashboard", () => {
 test("a deep page shows every level above it", () => {
   const crumbs = breadcrumbsFor("/admin/store/orders/9f8e7d6c5b4a3210");
   expect(crumbs.map((c) => c.label)).toEqual([
-    "Dashboard",
+    "Today",
     "Products",
     "Orders",
     "Details",
@@ -235,8 +235,8 @@ test("the tabs cover exactly the pages the sidebar shows", () => {
 
 test("a single-role user gets a short bar", () => {
   const tabs = tabsFor(roles("store_admin"));
-  // Dashboard, Help and their own section — nothing else, and few enough to fit.
-  expect(tabs.map((t) => t.key)).toEqual(["/admin", "/admin/help", "Store"]);
+  // Dashboard, Inbox, Schedule, Help and their own section — nothing else, and few enough to fit.
+  expect(tabs.map((t) => t.key)).toEqual(["/admin", "/admin/inbox", "/admin/schedule", "/admin/help", "Store"]);
 });
 
 test("a group with one visible item collapses to a link, not a sheet", () => {

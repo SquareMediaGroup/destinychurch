@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { PageHeader, Badge, EmptyState, ErrorNote, FilterChips, TableSkeleton, cardClass, ghostBtn } from "@/components/admin/AdminUI";
+import { PageHeader, Badge, EmptyState, ErrorNote, FilterChips, TableSkeleton, cardClass, ghostBtn, LoadFailed } from "@/components/admin/AdminUI";
 import { fetchAdminArray, useAdminLoader } from "@/lib/useAdminLoader";
 import { adminSend, formatDate } from "@/lib/destinyOne/adminClient";
 import { ADMIN_API, type AdminFeedback } from "@/lib/destinyOne/adminTypes";
@@ -21,7 +21,7 @@ export default function AppFeedbackPage() {
   const load = useCallback(async () => {
     setItems(await fetchAdminArray<AdminFeedback>(`${ADMIN_API}/feedback`));
   }, []);
-  const { loading, error, setError } = useAdminLoader(load);
+  const { loading, error, setError, loadFailed, reload } = useAdminLoader(load);
 
   async function setStatus(f: AdminFeedback, status: AdminFeedback["status"]) {
     const res = await adminSend<AdminFeedback>("PATCH", `/feedback/${f.id}`, { status });
@@ -39,7 +39,7 @@ export default function AppFeedbackPage() {
         subtitle="Problems and ideas people sent from Destiny One's Profile tab. If anything here is a safeguarding concern, pass it to the safeguarding team straight away."
         back={{ href: "/admin/destiny-one", label: "Destiny One" }}
       />
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadFailed && shown.length === 0 ? "" : error}</ErrorNote>
 
       <div className="mb-4">
         <FilterChips
@@ -56,6 +56,8 @@ export default function AppFeedbackPage() {
 
       {loading ? (
         <TableSkeleton columns={3} />
+      ) : loadFailed && shown.length === 0 ? (
+        <LoadFailed onRetry={reload} />
       ) : shown.length === 0 ? (
         <EmptyState
           icon="feedback"

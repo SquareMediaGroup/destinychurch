@@ -21,7 +21,7 @@ This document is the technical input for it.
 | Invites | `d1_invites` (email, name, adult flag, roles, communities) | Pre-approving people | Until accepted/revoked; review and prune periodically |
 | ChurchSuite ids (optional) | `d1_members.churchsuite_*_id` | Reference link only; ChurchSuite is not required | As above |
 | Sign-in email | Supabase Auth (`auth.users`) only | Sign-in. Not copied into Destiny One tables, never shown to other members | Until account deletion |
-| Messages, reactions, files | `d1_messages`, `d1_reactions`, `d1-chat-media` bucket. Photos are re-encoded on the phone before upload, which strips location (GPS) and other metadata | The service | Retention window (§4) |
+| Messages, reactions, files | `d1_messages`, `d1_reactions`, `d1-chat-media` bucket. Photos are re-encoded on the phone before upload (and videos have their hidden details blanked), which strips location (GPS) and other metadata | The service | Retention window (§4) |
 | Group membership history | `d1_group_members` (incl. `left_at`) | Safeguarding: who was present when | Until the group is deleted |
 | Consents | `d1_consents` | Evidence of what was accepted, when | While the account exists |
 | Push token | `d1_push_tokens` | Notifications | Until sign-out, uninstall or deletion |
@@ -76,6 +76,10 @@ and hold DPAs with each.
 - Messages, attachments, closed reports, resolved safeguarding events: **`D1_MESSAGE_RETENTION_DAYS`,
   1 year (365 days), agreed 2026-09-28**, enforced daily by `/api/cron/destiny-one-purge`
   (floor 30 days in SQL). ⚠️ **Must be set by the safeguarding policy (scoping doc D6)** before launch.
+- **Videos: 28 days.** The file is deleted from storage 28 days after it is sent, by
+  `/api/cron/destiny-one-video-expiry`; the message stays with an "expired" placeholder. A video under an
+  open report, or one a safeguarding lead has held, keeps its file. A member can Keep a copy on their own
+  phone, which the church can't remove. ⚠️ Confirm this period and the Keep button with safeguarding.
 - **A message under an open report is never purged**, however old, until the report is closed
   (`20260928_01_destiny_one_safeguarding.sql`).
 - Erased members' anonymised rows are removed once they own no remaining messages.

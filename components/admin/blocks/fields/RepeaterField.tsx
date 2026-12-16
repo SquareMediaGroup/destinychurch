@@ -49,7 +49,7 @@ export function RepeaterField({
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-destiny-grey/45 dark:text-white/45">
+        <span className="text-xs font-semibold text-[#6e6e73] dark:text-white/50">
           {field.label}
         </span>
         <span className="text-[11px] font-medium text-destiny-grey/35 dark:text-white/35">

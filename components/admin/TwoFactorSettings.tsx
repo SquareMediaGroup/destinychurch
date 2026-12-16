@@ -52,7 +52,7 @@ export default function TwoFactorSettings({ email }: { email: string | null }) {
   }
 
   return (
-    <section className="mb-6 rounded-3xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-900">
+    <section className="mb-6 rounded-2xl border border-black/5 bg-white p-6 shadow-sm dark:border-white/8 dark:bg-destiny-grey-900">
       <h2 className="text-base font-black text-destiny-grey dark:text-white">Two-factor sign-in</h2>
       <p className="mt-1 text-sm leading-relaxed text-destiny-grey/60 dark:text-white/60">
         On. Signing in needs your password and a code from your authenticator app.

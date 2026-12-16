@@ -2509,10 +2509,12 @@ not the website's Smart Search.
   references only) and `verse_of_the_day`. The model is **never given Bible text**: it names a passage,
   YouVersion confirms it exists, and the answer carries a verse card with the real words (`setAnswerVerse`).
   This stops misquotes and keeps licensed text away from the AI provider. `searchTheme` cuts a search to four
-  plain words, so a member's own message never reaches YouVersion whole. If an answer names a verse it
-  didn't look up, `attachVerseCard` adds the card anyway.
+  plain words, so a member's own message never reaches YouVersion whole. Being told not to quote isn't
+  enough, so `checkScripture` checks every answer: one that names a verse it didn't look up gets the card
+  anyway, and `withoutVerseWords` removes any sentence sharing four words in a row with the passage.
 - **YouTube** (`youtube.server.ts`): `latest_sermons` and `get_sermon` (title, speaker, date, description), only
-  from the church's channel. Transcripts aren't available, so it's told not to say what was preached beyond that.
+  from the church's channel. Most videos carry the same welcome text, so `ownDescription` passes on
+  only lines no other video has. Transcripts aren't available, so it's told not to say what was preached beyond that.
 - **ChurchSuite** is next. Its calendar is still Smart Search's `find_events`.
 
 **Scope, beta, sermons (0.11.x).** DestinyAI answers only about Destiny (its services, events, groups,

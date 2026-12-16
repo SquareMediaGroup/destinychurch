@@ -26,6 +26,7 @@ import { assistantEnabled } from "@/lib/destinyOne/settings.server";
 import "server-only";
 import type OpenAI from "openai";
 import {
+  findReference,
   DESTINY_AI_ID,
   DESTINY_AI_NAME,
   contentPreview,
@@ -42,7 +43,8 @@ import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { CHURCH_FACTS } from "@/lib/siteKnowledge";
 import { TOOL_DEFINITIONS, createToolContext, executeTool, modelPayload, type ToolContext } from "@/lib/smartSearch/tools";
 import { connectorFor, connectorGuidance, connectorTools } from "@/lib/connectors";
-import { attachVerseCard, setAnswerVerse } from "@/lib/destinyOne/bible.server";
+import { withoutVerseWords } from "@/lib/connectors/bibleSearch";
+import { getPassage, setAnswerVerse } from "@/lib/destinyOne/bible.server";
 import { absolutizeCards, cardsFromToolResult } from "@/lib/churchCards";
 import type { ConnectorOutcome } from "@/lib/connectors/types";
 import type { Caller } from "@/lib/destinyOne/auth.server";
@@ -374,7 +376,10 @@ async function generate(openai: OpenAI, system: string, turns: Turn[], live: Liv
   let verse: Answer["verse"] = null;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    const { content, calls } = await streamTurn(openai, convo, round < MAX_TOOL_ROUNDS, (raw) => live.text(displayText(raw)));
+    const { content, calls } = await streamTurn(openai, convo, round < MAX_TOOL_ROUNDS, (raw) => {
+      // With a verse card coming, the answer waits until checkScripture has read it.
+      if (!verse) live.text(displayText(raw));
+    });
     if (!calls.length) return { text: tidy(content), card, verse };
 
     convo.push({
@@ -430,6 +435,22 @@ async function generate(openai: OpenAI, system: string, turns: Turn[], live: Liv
 
 // ── Posting ─────────────────────────────────────────────────────────────────
 
+/**
+ * The model is told not to write Scripture out, and sometimes does anyway, from
+ * memory. So check: an answer that names a passage gets its card whether or not
+ * it was looked up, and any sentence repeating the passage's words comes out.
+ * The real ones are on the card.
+ */
+async function checkScripture({ text, card, verse }: Answer): Promise<Answer> {
+  const named = verse ? null : findReference(text);
+  const passageId = verse?.passageId ?? named?.passageId;
+  if (!passageId) return { text, card, verse };
+  const found = await getPassage(passageId);
+  if (found.status === "not_found") return { text, card, verse: null };
+  const label = verse?.label ?? named?.label ?? passageId;
+  return { text: found.status === "ok" ? withoutVerseWords(text, found.passage.text, label) : text, card, verse: { passageId, label } };
+}
+
 async function post(caller: Caller, groupId: string, inDm: boolean, text: string, card: D1MessageContent | null, replyTo: number | null, verse: Answer["verse"] = null): Promise<void> {
   const body = text.trim() || null;
   const { data, error } = await createServiceClient().rpc("d1_post_assistant_message", {
@@ -445,14 +466,13 @@ async function post(caller: Caller, groupId: string, inDm: boolean, text: string
     console.error("⚠️ DestinyAI couldn't post its answer:", error.message);
     return;
   }
-  if (verse) await setAnswerVerse(data as number, groupId, verse);
   const message = await getMessage(caller, data as number);
   await Promise.all([
     broadcastNewMessage(message),
     pushNewMessage(groupId, DESTINY_AI_ID, { senderName: DESTINY_AI_NAME, body: body ?? contentPreview(card), attachmentMime: null }, message.mentions, message.id),
-    // It named a verse without looking it up: show the real words anyway, so nobody has to take its word for it.
-    verse ? undefined : attachVerseCard(message.id, groupId, body),
   ]);
+  // After the message: the app takes a card for a message it already has.
+  if (verse) await setAnswerVerse(message.id, groupId, verse);
 }
 
 /** Whether this newly sent message is a question for DestinyAI. */
@@ -501,7 +521,7 @@ export async function answer(caller: Caller, kind: D1GroupKind, joinedAt: string
     const where = inDm
       ? { kind: "dm" as const, firstName: caller.member.first_name || caller.member.display_name }
       : { kind: "group" as const, groupName: (group.data?.name as string | undefined) ?? "a group", askerName: caller.member.display_name };
-    const { text, card, verse } = await generate(openai, systemPrompt(where), turns, live);
+    const { text, card, verse } = await checkScripture(await generate(openai, systemPrompt(where), turns, live));
     clearInterval(timer);
     await live.done();
     await post(caller, message.groupId, inDm, text || verse?.label || (card ? "" : SORRY), card, replyTo, verse);

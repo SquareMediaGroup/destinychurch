@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     version: "0.14.11",
     // A simplification: no splash.
     features: [
-      { icon: "image", title: "Simpler photo wallpapers", body: "Photo wallpapers now have one Blur switch instead of the dim and blur sliders." },
+      { icon: "check", title: "Simpler photo wallpapers", body: "Photo wallpapers now have one Blur switch instead of the dim and blur sliders." },
     ],
   },
   {

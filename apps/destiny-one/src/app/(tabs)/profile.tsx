@@ -255,6 +255,8 @@ function Profile() {
         <SettingsRow icon="doc" label="Privacy notice" onPress={() => openDocument("privacy")} />
         <Separator inset={62} />
         <SettingsRow icon="terms" label="Terms" onPress={() => openDocument("terms")} />
+        <Separator inset={62} />
+        <SettingsRow icon="docLines" label="Bible copyright" onPress={() => router.push("/bible-copyright")} />
       </Section>
 
       <Section title="Support">

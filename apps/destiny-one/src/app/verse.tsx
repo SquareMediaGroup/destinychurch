@@ -1,50 +1,82 @@
-// Find a passage and drop it in: type a reference ("John 3:16", "Rom 8:28-30",
-// "Psalm 23"), see it, and add it. From a chat (?groupId=) it is sent as a
-// message, which gets a verse card; from a sermon note (?note=) it is added to
-// the note.
+// Choose a passage and drop it in: tap a book, chapter and verse, or type a
+// reference ("John 3:16", "Rom 8:28-30", "Psalm 23"). From a chat (?groupId=) it
+// is sent as a message, which gets a verse card; from a sermon note (?note=) it
+// is added to the note.
 
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { findReference } from "@destiny/shared";
+import { findReference, pickedReference } from "@destiny/shared";
 import { VerseCard } from "@/components/VerseCard";
-import { Field, FieldLabel, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
+import { BookList, VerseGrid, type Picked } from "@/components/VersePicker";
+import { Field, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { appendToNote } from "@/state/notes";
 import { useSettled } from "@/lib/useSettled";
 import { verseDraft } from "@/state/verseDraft";
 import { useTheme } from "@/theme/tokens";
 
-export default function VersePicker() {
+export default function VerseScreen() {
   const t = useTheme();
   const { groupId, note } = useLocalSearchParams<{ groupId?: string; note?: string }>();
   const [query, setQuery] = useState("");
-  const ref = parse(query);
-  // The preview waits for typing to stop; the button follows every key.
-  const preview = parse(useSettled(query));
+  const [open, setOpen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+
+  const text = !picked ? query : picked.whole || picked.start !== null ? pickedReference(picked.book, picked.chapter, picked.start, picked.end) : "";
+  const ref = parse(text);
+  // The preview waits for typing (or tapping out a range) to stop; the button follows at once.
+  const preview = parse(useSettled(text));
 
   function add() {
     if (!ref) return;
-    if (groupId) verseDraft.set(`chat:${groupId}`, ref.label);
-    else if (note) void appendToNote(note, ref.label);
+    // A picked passage goes as written out, so it's read back as the same one.
+    const words = picked ? text : ref.label;
+    if (groupId) verseDraft.set(`chat:${groupId}`, words);
+    else if (note) void appendToNote(note, words);
     router.back();
   }
+
+  const card =
+    ref && preview ? (
+      // The bibleId is the church's default: the server answers in its version when none is given.
+      <VerseCard key={preview.passageId} verse={{ passageId: preview.passageId, bibleId: 0, label: preview.label }} />
+    ) : null;
 
   return (
     <ModalForm>
       <ModalHeader title="Verse" />
-      <ScrollView contentContainerStyle={{ gap: 14, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
-        <View style={{ gap: 8 }}>
-          <FieldLabel>Reference</FieldLabel>
-          <Field value={query} onChangeText={setQuery} placeholder="John 3:16, Romans 8:28-30, Psalm 23" background={t.card} autoFocus autoCorrect={false} returnKeyType="done" onSubmitEditing={add} />
-        </View>
-        {ref && preview ? (
-          // The bibleId is the church's default: the server answers in its version when none is given.
-          <VerseCard key={preview.passageId} verse={{ passageId: preview.passageId, bibleId: 0, label: preview.label }} />
-        ) : query.trim() && !ref ? (
-          <Text style={{ fontSize: 14, color: t.muted, paddingHorizontal: 4 }}>Type a book, chapter and verse, like John 3:16.</Text>
-        ) : null}
-      </ScrollView>
-      <PrimaryButton label={groupId ? `Send ${ref?.label ?? "verse"}` : `Add ${ref?.label ?? "verse"}`} disabled={!ref} onPress={add} style={{ marginTop: 14 }} />
+      {picked ? (
+        <>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 14 }}>
+            <VerseGrid picked={picked} onPick={setPicked} onBack={() => setPicked(null)} />
+          </ScrollView>
+          {/* Below the numbers, so they don't move between the first tap and the second. */}
+          {card ? <ScrollView style={{ flexGrow: 0, maxHeight: 280 }}>{card}</ScrollView> : null}
+        </>
+      ) : (
+        <>
+          <Field
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Find a book or type a reference"
+            placeholder="Find a book, or type John 3:16"
+            background={t.card}
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            returnKeyType="done"
+            onSubmitEditing={add}
+            containerStyle={{ marginTop: 6 }}
+          />
+          {ref ? (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 14 }} keyboardShouldPersistTaps="handled">
+              {card}
+            </ScrollView>
+          ) : (
+            <BookList query={query} open={open} onOpen={setOpen} onChapter={(book, chapter) => setPicked({ book, chapter, whole: false, start: null, end: null })} />
+          )}
+        </>
+      )}
+      {ref ? <PrimaryButton label={`${groupId ? "Send" : "Add"} ${ref.label}`} onPress={add} style={{ marginTop: 14 }} /> : null}
     </ModalForm>
   );
 }

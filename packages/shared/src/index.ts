@@ -22,6 +22,7 @@ export * from "./churchCards";
 export * from "./destinyOne/types";
 export * from "./destinyOne/policy";
 export * from "./destinyOne/bible";
+export * from "./destinyOne/bibleVerses";
 export * from "./destinyOne/accountRules";
 export * from "./destinyOne/outage";
 export * from "./destinyOne/client";

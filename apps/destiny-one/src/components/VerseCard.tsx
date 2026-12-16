@@ -63,7 +63,12 @@ export function VerseCard({ verse, tones: k, style }: { verse: D1VerseRef; tones
         </Pressable>
       )}
       {passage.data ? (
-        <Text style={{ fontSize: 11, lineHeight: 15, color: tone.soft }}>{[passage.data.abbreviation, passage.data.copyright].filter(Boolean).join(" · ")}</Text>
+        // One line, so it doesn't outweigh a short verse. YouVersion asks for it near the words; a tap opens all of it.
+        <Pressable onPress={() => router.push("/bible-copyright")} accessibilityRole="button" accessibilityHint="Opens the full copyright notice" hitSlop={6}>
+          <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 15, color: tone.soft }}>
+            {[passage.data.abbreviation, passage.data.copyright?.replace(/\s+/g, " ")].filter(Boolean).join(" · ")}
+          </Text>
+        </Pressable>
       ) : null}
       <Pressable onPress={() => void openInBibleApp(url)} accessibilityRole="link" hitSlop={6}>
         <Text style={{ fontSize: 13, fontWeight: "600", color: tone.name }}>Read in Bible App</Text>

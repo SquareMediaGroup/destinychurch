@@ -72,6 +72,8 @@ export interface D1AppConfig {
   latestVersion?: string | null;
   /** What's in it, one line per feature (may be empty). */
   latestVersionNotes?: string[];
+  /** DestinyAI switched on: its chat, "@DestinyAI" suggestions and its help. Optional: older servers leave it out (treat as on). */
+  destinyAI?: boolean;
   /**
    * How people sign in. Optional: older servers leave it out, which means
    * email for everyone and no ChurchSuite button.
@@ -91,7 +93,7 @@ export interface D1AppConfig {
 }
 
 /** POST /auth/join, "New to Destiny Church?". */
-export interface D1JoinRequest {
+export interface D1SignUpRequest {
   firstName: string;
   lastName: string;
   email: string;
@@ -125,6 +127,8 @@ export interface D1Me {
   blocked: { id: string; displayName: string }[];
   /** Shares read receipts, and so sees other people's (Profile → Privacy and safety). On by default. */
   readReceipts: boolean;
+  /** Opted in to one notification a day saying how many people prayed for their requests. Off by default. */
+  prayerSummary: boolean;
   status: D1MemberStatus;
   roles: D1LeaderRole[];
   isAdult: boolean;
@@ -211,6 +215,71 @@ export interface D1GroupMember {
   isAdult?: boolean;
 }
 
+/** A message's verse card: which passage, in which Bible. */
+export interface D1VerseRef {
+  passageId: string;
+  bibleId: number;
+  /** "John 3:16" */
+  label: string;
+}
+
+/** A passage's words, from YouVersion through our cache. */
+export interface D1Passage {
+  passageId: string;
+  bibleId: number;
+  /** As YouVersion writes it: "John 3:16". */
+  reference: string;
+  text: string;
+  /** "NIVUK" */
+  abbreviation: string | null;
+  /** "New International Version (Anglicised)" */
+  versionTitle: string | null;
+  /** The publisher's copyright line, shown under every passage. */
+  copyright: string | null;
+  /** On bible.com, which opens the Bible App when it is installed. */
+  webUrl: string;
+}
+
+/** A group offered in Discover groups, with the asking member's own request (if any). */
+export interface D1DiscoverGroup {
+  groupId: string;
+  communityId: string;
+  communityName: string;
+  name: string;
+  /** The leaders' one-line description. */
+  blurb: string | null;
+  /** 1 = Monday ... 7 = Sunday; null when it varies. */
+  meetingDay: number | null;
+  meetingArea: string | null;
+  /** A safeguarding admin has marked it suitable for under-18s. */
+  u18Suitable: boolean;
+  memberCount: number;
+  /** This member's waiting request, if they've asked. */
+  requestId: number | null;
+  /** When a declined member can ask again, if they were declined in the last 30 days. */
+  declinedUntil: string | null;
+}
+
+/** A request to join a group, as its leaders see it. */
+export interface D1JoinRequest {
+  id: number;
+  groupId: string;
+  member: { id: string; displayName: string };
+  /** The note they wrote, if any. */
+  note: string | null;
+  createdAt: string;
+}
+
+/** How a group is set up in Discover (leaders only). */
+export interface D1DiscoverSettings {
+  on: boolean;
+  blurb: string | null;
+  meetingDay: number | null;
+  meetingArea: string | null;
+  /** Set by a safeguarding admin, never by leaders. */
+  u18Suitable: boolean;
+}
+
 export interface D1GroupDetail extends D1GroupSummary {
   description: string | null;
   members: D1GroupMember[];
@@ -218,6 +287,10 @@ export interface D1GroupDetail extends D1GroupSummary {
   canPost: boolean;
   /** Pinned messages, newest pin first (at most 3). Only ones the caller can see. */
   pinned: D1Message[];
+  /** How it appears in Discover groups; leaders only. */
+  discover?: D1DiscoverSettings;
+  /** Requests to join waiting for a leader; leaders only. */
+  pendingJoinRequests?: number;
   /** Current counts against the rules, for leaders. */
   rules?: { members: number; adults: number; minMembers: number; minAdults: number };
 }
@@ -293,6 +366,10 @@ export interface D1PollContent {
     votes: D1PollTally[];
     /** This member's current choice(s). Empty if they haven't voted. */
     myOptionIds: string[];
+    /** When voting stops, if the poll has a deadline. Filled in by the server from the message row. */
+    closesAt?: string | null;
+    /** When voting actually stopped (at the deadline, or closed by hand). Voting is refused from then on. */
+    closedAt?: string | null;
   };
 }
 
@@ -320,13 +397,55 @@ export interface D1CardContent {
   cards: ChurchCardSet;
 }
 
-export type D1MessageContent = D1EventContent | D1PollContent | D1SermonContent | D1CardContent;
+/**
+ * A prayer request (1.2). A message like any other (sealed, reportable, kept a
+ * year); others tap "I prayed", and the person who asked can mark it answered.
+ */
+export interface D1PrayerContent {
+  kind: "prayer";
+  prayer: {
+    text: string;
+    /** How many people have tapped "I prayed". Names are fetched on request (api.prayedBy). */
+    prayedCount: number;
+    /** Whether this member has. */
+    iPrayed: boolean;
+    /** When its author marked it answered; null while it is open. */
+    answeredAt: string | null;
+    /** The author's short update when they marked it answered, if they wrote one. */
+    answerUpdate: string | null;
+  };
+}
+
+export type D1MessageContent = D1EventContent | D1PollContent | D1SermonContent | D1CardContent | D1PrayerContent;
 
 /** What the app sends to create a poll — the server mints option ids and tallies. */
 export interface D1PollDraft {
   question: string;
   options: string[];
   allowMultiple: boolean;
+  /** ISO time voting stops. Omitted for no deadline. */
+  closesAt?: string | null;
+  /** Pin DestinyAI's result message when the poll closes (group admins only). */
+  pinResult?: boolean;
+}
+
+/**
+ * A message a leader has scheduled and that hasn't gone out yet. The text is
+ * opened for the leaders and admins of the group, who can edit, send now or
+ * delete it; members never see this.
+ */
+export interface D1ScheduledMessage {
+  id: number;
+  groupId: string;
+  /** When it will be sent (ISO). */
+  runAt: string;
+  createdBy: { id: string; displayName: string } | null;
+  body: string | null;
+  attachmentId: string | null;
+  poll: D1PollDraft | null;
+  event: D1EventRef | null;
+  /** Always "pending" in a list; "running" only for a moment at send time. */
+  status: "pending" | "running";
 }
 
 /** What the app sends to attach an event — the server re-fetches and snapshots it. */
@@ -345,6 +464,64 @@ export interface D1EventSummary {
   thumbnailUrl: string | null;
   /** The event's page on the website (What's On). */
   webUrl: string;
+  /** When this occurrence ends. Optional: older servers leave it out. */
+  endsAt?: string;
+  /** Plain-text description, up to ~300 characters (may be empty). */
+  summary?: string;
+  /** A larger picture for the event page. */
+  imageUrl?: string | null;
+  /** Answers for this occurrence. Left out by older servers. */
+  rsvp?: D1EventRsvp;
+}
+
+/** "Not going" is no answer at all. */
+export type D1RsvpStatus = "going" | "maybe";
+
+/** Counts are for everyone; names are only for leaders and admins (D1EventRsvpPeople). */
+export interface D1EventRsvp {
+  going: number;
+  maybe: number;
+  mine: D1RsvpStatus | null;
+}
+
+/** What the app sends to answer: the event, the occurrence (its start), and the answer (null clears it). */
+export interface D1RsvpInput {
+  seriesKey: string;
+  slug: string;
+  startsAt: string;
+  status: D1RsvpStatus | null;
+}
+
+/** Who has answered, for leaders and admins only. */
+export interface D1EventRsvpPeople {
+  going: { id: string; displayName: string }[];
+  maybe: { id: string; displayName: string }[];
+}
+
+/** A sermon on the Church tab (a YouTube video). */
+export interface D1Sermon {
+  /** The YouTube video id. */
+  id: string;
+  title: string;
+  speaker: string | null;
+  thumbnailUrl: string;
+  publishedAt: string;
+  durationSeconds: number | null;
+}
+
+/** Everything on the Church tab except events (those come from /events, with RSVPs). */
+export interface D1Church {
+  /** null when the live status couldn't be checked. */
+  live: { live: boolean; videoId: string | null; title: string | null; scheduledFor: string | null } | null;
+  nextService: { startsAt: string; label: string };
+  /** Newest first. Empty when YouTube couldn't be reached (see degraded). */
+  sermons: D1Sermon[];
+  /** The website's giving page. Opened in Safari, outside the app (App Store rules on donations). */
+  giveUrl: string;
+  /** The YouTube channel, for "See all" and when sermons can't load. */
+  channelUrl: string;
+  /** Something couldn't be loaded; the app shows what it has. */
+  degraded: boolean;
 }
 
 export interface D1Message {
@@ -367,6 +544,8 @@ export interface D1Message {
   forwarded: boolean;
   /** The first link's preview. Arrives a moment after the message (a `link_preview` event). */
   linkPreview: D1LinkPreview | null;
+  /** The verse card for the first Bible reference in the text (found by the server after sending). The words are fetched separately (api.passage). */
+  verse?: D1VerseRef | null;
   deleted: boolean;
   mine: boolean;
 }
@@ -383,6 +562,15 @@ export interface D1MessagePage {
   messages: D1Message[];
   /** Pass as `before` to load older messages. Null when there are no more. */
   nextBefore: number | null;
+}
+
+/** GET /deletions: what to take off a phone that missed the live events. */
+export interface D1Deletions {
+  deleted: { id: number; groupId: string }[];
+  /** Ask from here next time. */
+  until: string;
+  /** There are more: ask again from `until` now. */
+  more: boolean;
 }
 
 /** A message found by search. Only ever from groups the caller is in, since they joined. */
@@ -418,6 +606,16 @@ export type D1RealtimeEvent =
   | { event: "message_edited"; payload: { id: number; groupId: string; body: string; editedAt: string; mentions: string[] } }
   | { event: "reaction"; payload: { messageId: number; groupId: string; memberId: string; emoji: string; added: boolean } }
   | { event: "poll_vote"; payload: { messageId: number; groupId: string; votes: D1PollTally[]; totalVoters: number } }
+  /** A message's verse card was found, changed or removed. */
+  | { event: "verse_card"; payload: { id: number; groupId: string; verse: D1VerseRef | null } }
+  /** Someone asked to join a group (or a request was answered or withdrawn): leaders re-fetch the list. */
+  | { event: "join_requests_changed"; payload: { groupId: string } }
+  /** Someone tapped (or untapped) "I prayed": the new count. Never who. */
+  | { event: "prayer_tap"; payload: { messageId: number; groupId: string; count: number } }
+  /** A prayer request was marked answered by the person who asked. */
+  | { event: "prayer_answered"; payload: { messageId: number; groupId: string; answeredAt: string; update: string | null } }
+  /** A poll stopped taking votes (its deadline passed, or it was closed by hand). */
+  | { event: "poll_closed"; payload: { messageId: number; groupId: string; closedAt: string } }
   | { event: "members_changed"; payload: { groupId: string } }
   /** A message's link preview is ready (or was removed by an edit). */
   | { event: "link_preview"; payload: { id: number; groupId: string; preview: D1LinkPreview | null } }
@@ -469,6 +667,8 @@ export interface D1Export {
   reports: { id: number; reason: string; createdAt: string; status: string }[];
   /** What they sent through "Report a problem" and "Send feedback". */
   feedback: { id: string; kind: D1FeedbackKind; body: string; createdAt: string; status: D1FeedbackStatus }[];
+  /** Their answers to church events (kept until 30 days after each event). Optional: older servers leave it out. */
+  eventRsvps?: { event: string; startsAt: string; status: D1RsvpStatus; answeredAt: string }[];
 }
 
 // ── Feedback ────────────────────────────────────────────────────────────────

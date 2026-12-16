@@ -12,7 +12,7 @@
 // Params: groupId, messageId (the photo to open on).
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, FlatList, Image, PanResponder, Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ActivityIndicator, Animated, FlatList, Image, PanResponder, Platform, Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signedUrlNeedsRefresh } from "@destiny/shared";
@@ -23,10 +23,10 @@ import { haptic } from "@/lib/haptics";
 import { SaveRefusedError, downloadAttachment, isPhoto, savePhoto, shareFile, type Photo } from "@/lib/media";
 import { useGroupMedia, useMessages } from "@/lib/queries";
 import { refreshAttachmentUrls } from "@/lib/useConversation";
+import { FITTED, MAX_ZOOM, fittedSize, settle, zoomAbout, type Zoom } from "@/lib/zoom";
 import { noteLoaded } from "@/state/dataSettings";
 import { errorMessage } from "@/state/session";
 
-const MAX_ZOOM = 4;
 const DOUBLE_TAP_ZOOM = 2.5;
 const DOUBLE_TAP_MS = 260;
 const DISMISS_DISTANCE = 120;
@@ -187,34 +187,170 @@ function BarButton({ icon, label, onPress, busy }: { icon: IconName; label: stri
   );
 }
 
-/**
- * One photo, zoomable with the native scroll view (pinch, and a double tap
- * that toggles between fitted and 2.5×). A single tap waits out the double-tap
- * window before it shows or hides the bars.
- */
-function ZoomablePhoto({ photo, width, height, onTap, onZoomChange }: { photo: Photo; width: number; height: number; onTap: () => void; onZoomChange: (zoomed: boolean) => void }) {
-  const [scale, setScale] = useState(1);
-  const [loaded, setLoaded] = useState(false);
+interface ZoomableProps {
+  photo: Photo;
+  width: number;
+  height: number;
+  onTap: () => void;
+  onZoomChange: (zoomed: boolean) => void;
+}
+
+/** A single tap waits out the double-tap window before it counts. */
+function useTaps(onTap: () => void, onDoubleTap: (e: GestureResponderEvent) => void) {
   const lastTap = useRef(0);
   const single = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (single.current) clearTimeout(single.current);
   }, []);
 
-  function tap() {
+  return (e: GestureResponderEvent) => {
     const now = Date.now();
     if (now - lastTap.current < DOUBLE_TAP_MS) {
       lastTap.current = 0;
       if (single.current) clearTimeout(single.current);
-      const next = scale > 1.05 ? 1 : DOUBLE_TAP_ZOOM;
       haptic.selection();
-      setScale(next);
-      onZoomChange(next > 1);
+      onDoubleTap(e);
       return;
     }
     lastTap.current = now;
     single.current = setTimeout(onTap, DOUBLE_TAP_MS);
-  }
+  };
+}
+
+/** One photo. Pinch to zoom, or double tap to toggle between fitted and 2.5×. */
+function ZoomablePhoto(props: ZoomableProps) {
+  // Android's scroll view can't zoom. A turn of the phone starts again from fitted.
+  return Platform.OS === "android" ? <PinchPhoto key={`${props.width}x${props.height}`} {...props} /> : <ScrollPhoto {...props} />;
+}
+
+function PhotoImage({ photo, width, height, onSize }: Pick<ZoomableProps, "photo" | "width" | "height"> & { onSize?: (size: { width: number; height: number }) => void }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <>
+      {photo.attachment.url ? (
+        <Image
+          source={{ uri: photo.attachment.url }}
+          style={{ width, height }}
+          resizeMode="contain"
+          onLoad={(e) => {
+            setLoaded(true);
+            onSize?.(e.nativeEvent.source);
+            noteLoaded(photo.attachment, photo.mine);
+          }}
+        />
+      ) : (
+        <View style={{ width, height }} />
+      )}
+      {!loaded ? <ActivityIndicator color="#FFF" style={{ position: "absolute", top: height / 2 - 10, left: width / 2 - 10 }} /> : null}
+    </>
+  );
+}
+
+const photoLabel = (photo: Photo) => `Photo from ${photo.mine ? "you" : photo.sender?.displayName ?? "a former member"}. Double tap to zoom.`;
+
+/** Where a pinched photo is: the numbers, what's on screen, and where the fingers started. */
+interface Pinch {
+  zoom: Zoom;
+  start: { zoom: Zoom; fingers: number; x: number; y: number; spread: number } | null;
+  scale: Animated.Value;
+  x: Animated.Value;
+  y: Animated.Value;
+}
+
+function pinchGestures(pinch: Pinch, size: { width: number; height: number } | null, width: number, height: number, onZoomChange: (zoomed: boolean) => void) {
+  const screen = { width, height };
+  const fitted = fittedSize(size, screen);
+  const show = (z: Zoom) => {
+    pinch.zoom = z;
+    pinch.scale.setValue(z.scale);
+    pinch.x.setValue(z.x);
+    pinch.y.setValue(z.y);
+  };
+  const glideTo = (z: Zoom) => {
+    if (reduceMotion()) show(z);
+    else {
+      pinch.zoom = z;
+      for (const key of ["scale", "x", "y"] as const) Animated.spring(pinch[key], { toValue: z[key], ...springs.enter, useNativeDriver: true }).start();
+    }
+    onZoomChange(z.scale > 1.05);
+  };
+  const read = (e: GestureResponderEvent) => {
+    const [a, b] = e.nativeEvent.touches;
+    const p = (t: typeof a) => ({ x: t.pageX - width / 2, y: t.pageY - height / 2 });
+    if (!a) return null;
+    if (!b) return { ...p(a), fingers: 1, spread: 0 };
+    const [m, n] = [p(a), p(b)];
+    return { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2, fingers: 2, spread: Math.hypot(m.x - n.x, m.y - n.y) };
+  };
+  const begin = (e: GestureResponderEvent) => {
+    const t = read(e);
+    pinch.start = t ? { zoom: pinch.zoom, ...t } : null;
+  };
+  const end = () => {
+    pinch.start = null;
+    const z = settle(pinch.zoom, fitted, screen);
+    glideTo(z.scale > 1.05 ? z : FITTED);
+  };
+  const pan = PanResponder.create({
+    onStartShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length === 2,
+    onMoveShouldSetPanResponderCapture: (e, g) => e.nativeEvent.touches.length === 2 || (pinch.zoom.scale > 1 && Math.hypot(g.dx, g.dy) > 4),
+    onPanResponderGrant: (e) => {
+      begin(e);
+      onZoomChange(true); // holds the list still while fingers are down
+    },
+    onPanResponderMove: (e) => {
+      const t = read(e);
+      const s = pinch.start;
+      if (!t) return;
+      // A finger came down or lifted: carry on from here, with no jump.
+      if (!s || s.fingers !== t.fingers) return begin(e);
+      const scale = t.fingers === 2 && s.spread > 0 ? (s.zoom.scale * t.spread) / s.spread : s.zoom.scale;
+      show(settle(zoomAbout(s.zoom, scale, s, t), fitted, screen));
+    },
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: end,
+    onPanResponderTerminate: end,
+  });
+  const toggle = (e: GestureResponderEvent) => {
+    if (pinch.zoom.scale > 1.05) return glideTo(FITTED);
+    const at = { x: e.nativeEvent.pageX - width / 2, y: e.nativeEvent.pageY - height / 2 };
+    glideTo(settle(zoomAbout(pinch.zoom, DOUBLE_TAP_ZOOM, at), fitted, screen));
+  };
+  return { pan, toggle };
+}
+
+/** Android: our own pinch and drag. One finger on a fitted photo is left to the list (swipe) and the viewer (close). */
+function PinchPhoto({ photo, width, height, onTap, onZoomChange }: ZoomableProps) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [pinch] = useState<Pinch>(() => ({ zoom: FITTED, start: null, scale: new Animated.Value(1), x: new Animated.Value(0), y: new Animated.Value(0) }));
+
+  // The list can swipe again if this photo goes away while zoomed in.
+  useEffect(() => () => {
+    if (pinch.zoom.scale > 1) onZoomChange(false);
+  }, [pinch, onZoomChange]);
+
+  const gestures = useMemo(() => pinchGestures(pinch, size, width, height, onZoomChange), [pinch, size, width, height, onZoomChange]);
+  const tap = useTaps(onTap, gestures.toggle);
+
+  return (
+    <View style={{ width, height, overflow: "hidden" }} {...gestures.pan.panHandlers}>
+      <Pressable onPress={tap} accessibilityRole="image" accessibilityLabel={photoLabel(photo)}>
+        <Animated.View style={{ transform: [{ translateX: pinch.x }, { translateY: pinch.y }, { scale: pinch.scale }] }}>
+          <PhotoImage photo={photo} width={width} height={height} onSize={setSize} />
+        </Animated.View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** iPhone: the native scroll view does the zooming. */
+function ScrollPhoto({ photo, width, height, onTap, onZoomChange }: ZoomableProps) {
+  const [scale, setScale] = useState(1);
+  const tap = useTaps(onTap, () => {
+    const next = scale > 1.05 ? 1 : DOUBLE_TAP_ZOOM;
+    setScale(next);
+    onZoomChange(next > 1);
+  });
 
   function zoomEnded(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const z = e.nativeEvent.zoomScale ?? 1;
@@ -236,21 +372,8 @@ function ZoomablePhoto({ photo, width, height, onTap, onZoomChange }: { photo: P
       onScrollEndDrag={zoomEnded}
       onMomentumScrollEnd={zoomEnded}
     >
-      <Pressable onPress={tap} accessibilityRole="image" accessibilityLabel={`Photo from ${photo.mine ? "you" : photo.sender?.displayName ?? "a former member"}. Double tap to zoom.`}>
-        {photo.attachment.url ? (
-          <Image
-            source={{ uri: photo.attachment.url }}
-            style={{ width, height }}
-            resizeMode="contain"
-            onLoad={() => {
-              setLoaded(true);
-              noteLoaded(photo.attachment, photo.mine);
-            }}
-          />
-        ) : (
-          <View style={{ width, height }} />
-        )}
-        {!loaded ? <ActivityIndicator color="#FFF" style={{ position: "absolute", top: height / 2 - 10, left: width / 2 - 10 }} /> : null}
+      <Pressable onPress={tap} accessibilityRole="image" accessibilityLabel={photoLabel(photo)}>
+        <PhotoImage photo={photo} width={width} height={height} />
       </Pressable>
     </ScrollView>
   );

@@ -30,7 +30,7 @@ export default function DeleteAccount() {
     try {
       await api.deleteAccount();
       // The account is gone; tidying up this phone mustn't turn that into an error.
-      await signOut().catch(() => undefined);
+      await signOut({ everywhere: true }).catch(() => undefined);
       router.dismissAll();
       router.replace("/");
     } catch (err) {

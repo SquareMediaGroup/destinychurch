@@ -21,10 +21,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="relative flex min-h-screen w-full overflow-hidden bg-destiny-grey">
       {/* Background */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/img/photos/Hero%20BKG.webp')" }}
-      />
+      <Image src="/img/photos/Hero BKG.webp" alt="" fill sizes="100vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-br from-black/80 via-black/60 to-destiny-grey/90" />
 
       {/* Content */}

@@ -46,6 +46,7 @@ export const GET = oneRoute(async () => {
       .map((line) => line.replace(/^\s*[-*\u2022]\s*/, "").trim())
       .filter(Boolean)
       .slice(0, 10),
+    destinyAI: s.assistantEnabled,
     signIn: {
       churchSuite: churchSuiteSignInEnabled(),
       emailFor: emailSignInPolicy(),

@@ -15,6 +15,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { persistQueryClientRestore, persistQueryClientSave, type PersistedClient } from "@tanstack/react-query-persist-client";
 import { CACHE_KEY, LEGACY_CACHE_KEY, activeMemberId, isFirstSlot, loadAccounts } from "@/lib/accounts";
+import { forgetAllDownloads } from "@/lib/downloads";
 import type { MessagesData } from "@/lib/queries";
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
@@ -93,7 +94,7 @@ export const persister = createAsyncStoragePersister({
 });
 
 /** Saved to disk. Anything else (e.g. directory searches) is memory-only. */
-const SAVED = new Set(["me", "communities", "community", "group", "messages", "appConfig"]);
+const SAVED = new Set(["me", "communities", "community", "group", "messages", "appConfig", "deletionsSeen"]);
 
 export const persistOptions = {
   persister,
@@ -109,6 +110,7 @@ export const persistOptions = {
 export async function clearCache(): Promise<void> {
   await queryClient.cancelQueries();
   queryClient.clear();
+  forgetAllDownloads();
   await persister.removeClient();
 }
 

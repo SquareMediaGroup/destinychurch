@@ -94,6 +94,7 @@ export default function DestinyOneSettingsPage() {
   const [maintenance, setMaintenance] = useState("");
   const [latest, setLatest] = useState("");
   const [latestNotes, setLatestNotes] = useState("");
+  const [bibleId, setBibleId] = useState("");
   const [saved, setSaved] = useState("");
 
   const load = useCallback(async () => {
@@ -106,10 +107,11 @@ export default function DestinyOneSettingsPage() {
     setMaintenance(s.maintenanceMessage ?? "");
     setLatest(s.latestVersion ?? "");
     setLatestNotes(s.latestVersionNotes ?? "");
+    setBibleId(String(s.bibleId ?? 113));
   }, []);
   const { error, setError } = useAdminLoader(load);
 
-  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes";
+  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes" | "assistantEnabled" | "bibleId";
 
   async function save(body: Partial<Pick<AdminSettings, Editable>>) {
     setSaved("");
@@ -154,6 +156,18 @@ export default function DestinyOneSettingsPage() {
             <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
               On: anyone who signs in without an invite can send a request for you to approve. Off: Destiny One is invite-only, and
               people without an invite are told to ask for one.
+            </p>
+          </section>
+
+          <section className={`${cardClass} p-6`}>
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-bold text-destiny-grey dark:text-white">DestinyAI</p>
+              <Toggle checked={settings.assistantEnabled} onChange={(next) => save({ assistantEnabled: next })} label="DestinyAI" />
+            </div>
+            <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
+              On: everyone has a chat with DestinyAI at the top of Chats and can ask it in any group with @DestinyAI. Off: its chat
+              disappears and @DestinyAI does nothing. Old answers stay in their chats. Keep it off until the DPIA and the decision on
+              under-18s are signed off.
             </p>
           </section>
 
@@ -223,6 +237,20 @@ export default function DestinyOneSettingsPage() {
               onChange={(e) => setLatestNotes(e.target.value)}
             />
             <button className={`${primaryBtn} mt-3`} onClick={() => save({ latestVersion: latest.trim(), latestVersionNotes: latestNotes })}>
+              Save
+            </button>
+          </section>
+
+          <section className={`${cardClass} p-6`}>
+            <h2 className="font-bold">Bible version</h2>
+            <p className="mt-1 mb-4 text-sm text-destiny-grey/60 dark:text-white/60">
+              The version used for verse cards, the verse of the day and sermon notes, from YouVersion. Use the number in the
+              version&apos;s bible.com address (bible.com/bible/<strong>113</strong>/JHN.3.16.NIVUK is the NIV UK). The church needs that
+              publisher&apos;s licence on the YouVersion Platform. Messages already sent keep the version they were sent with.
+            </p>
+            <label className={labelClass} htmlFor="s-bible">YouVersion Bible id</label>
+            <input id="s-bible" className={inputClass} inputMode="numeric" maxLength={6} value={bibleId} onChange={(e) => setBibleId(e.target.value.replace(/\D/g, ""))} />
+            <button className={`${primaryBtn} mt-3`} onClick={() => save({ bibleId: Number(bibleId) || 113 })}>
               Save
             </button>
           </section>

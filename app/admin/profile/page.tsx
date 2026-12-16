@@ -1,13 +1,14 @@
 "use client";
 
-// Self-service name + profile picture for admin accounts. The equivalent of
-// /portal/profile's Account section, but for admin_roles instead of hr_staff
-// — admin email/password changes go through Supabase invites, not here.
+// Self-service name, profile picture, sign-in email and two-factor for admin
+// accounts. The equivalent of /portal/profile's Account section, but for
+// admin_roles instead of hr_staff.
 
 import { useEffect, useRef, useState } from "react";
 import { useAdminSession, clearAdminSessionCache } from "@/lib/useAdminSession";
 import { PageHeader, PageLoading } from "@/components/admin/AdminUI";
 import { useToast } from "@/components/ToastProvider";
+import EmailSettings from "@/components/admin/EmailSettings";
 import TwoFactorSettings from "@/components/admin/TwoFactorSettings";
 
 const FIELD =
@@ -173,6 +174,8 @@ export default function AdminProfilePage() {
           </button>
         </form>
       </section>
+
+      <EmailSettings email={session.email} />
 
       <TwoFactorSettings email={session.email} />
     </div>

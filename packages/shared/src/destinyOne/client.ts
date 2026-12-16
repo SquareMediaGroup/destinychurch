@@ -5,11 +5,16 @@
 // D1ApiError carrying the server's stable error code.
 
 import type {
+  D1Church,
+  D1EventRsvp,
+  D1EventRsvpPeople,
+  D1RsvpInput,
   D1AppConfig,
-  D1JoinRequest,
+  D1SignUpRequest,
   D1JoinResult,
   D1CommunitySummary,
   D1Consent,
+  D1Deletions,
   D1DirectoryEntry,
   D1Envelope,
   D1AccessRequest,
@@ -27,6 +32,10 @@ import type {
   D1MessageHit,
   D1MessagePage,
   D1PollDraft,
+  D1ScheduledMessage,
+  D1Passage,
+  D1DiscoverGroup,
+  D1JoinRequest,
   D1ReadReceipts,
   D1UploadTicket,
 } from "./types";
@@ -48,6 +57,33 @@ export interface DestinyOneClientOptions {
   /** The current Supabase access token, or null when signed out. */
   getAccessToken: () => Promise<string | null> | string | null;
   fetchImpl?: typeof fetch;
+  /** How long a call may take before it fails as "network". Default 30 seconds. */
+  timeoutMs?: number;
+}
+
+const TIMEOUT_MS = 30_000;
+/** Calls that copy files or gather a lot. */
+const SLOW_MS = 120_000;
+
+/**
+ * Runs `work`, giving up after `ms`. Without this a request on a bad connection
+ * can hang for minutes, and a message sits on "sending". Covers the whole call,
+ * getting the access token and reading the reply included.
+ */
+async function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new D1ApiError("network", "That took too long.", 0));
+      controller.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([work(controller.signal), timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function xhrSend(method: string, url: string, headers: Record<string, string>, body: FormData) {
@@ -68,11 +104,15 @@ function xhrSend(method: string, url: string, headers: Record<string, string>, b
   });
 }
 
-export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: DestinyOneClientOptions) {
+export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, timeoutMs = TIMEOUT_MS }: DestinyOneClientOptions) {
   const root = `${baseUrl.replace(/\/$/, "")}/api/app/v1/one`;
   const doFetch = fetchImpl ?? fetch;
 
-  async function call<T>(method: string, path: string, body?: unknown, opts: { anonymous?: boolean } = {}): Promise<T> {
+  function call<T>(method: string, path: string, body?: unknown, opts: { anonymous?: boolean; timeoutMs?: number } = {}): Promise<T> {
+    return within(opts.timeoutMs ?? timeoutMs, (signal) => request<T>(method, path, body, opts, signal));
+  }
+
+  async function request<T>(method: string, path: string, body: unknown, opts: { anonymous?: boolean }, signal: AbortSignal): Promise<T> {
     const token = opts.anonymous ? null : await getAccessToken();
     let res: Response;
     try {
@@ -84,6 +124,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
       });
     } catch (err) {
       throw new D1ApiError("network", err instanceof Error ? err.message : "Network error", 0);
@@ -159,7 +200,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
      * "New to Destiny Church?": ChurchSuite emails them a My ChurchSuite invite (mode "flow"),
      * or the server says which form to open instead (mode "link"). Same answer for every email.
      */
-    join: (input: D1JoinRequest) => call<D1JoinResult>("POST", "/auth/join", input, { anonymous: true }),
+    join: (input: D1SignUpRequest) => call<D1JoinResult>("POST", "/auth/join", input, { anonymous: true }),
     /** Where to open the ChurchSuite sign-in (in an auth session browser). */
     churchSuiteStartUrl: (redirect: string, challenge: string) =>
       `${root}/auth/churchsuite/start${q({ redirect, challenge })}`,
@@ -168,13 +209,13 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
       call<{ tokenHash: string; type: "magiclink" }>("POST", "/auth/churchsuite/exchange", { code, verifier }),
     me: () => call<D1Me>("GET", "/me"),
     /** Account settings. `readReceipts: false` stops sharing (and seeing) read receipts. */
-    updateSettings: (input: { readReceipts?: boolean }) => call<D1Me>("PATCH", "/me/settings", input),
+    updateSettings: (input: { readReceipts?: boolean; prayerSummary?: boolean }) => call<D1Me>("PATCH", "/me/settings", input),
     /** Change my own name. */
     updateName: (firstName: string, lastName: string) => call<D1Me>("PATCH", "/me", { firstName, lastName }),
     /** For `onboarding: "request_needed"` — ask the church team for access. */
     requestAccess: (input: D1AccessRequest) => call<D1Me>("POST", "/me/access-request", input),
     acceptConsents: (consents: D1Consent[]) => call<D1Me>("POST", "/me/consents", { consents }),
-    exportMyData: () => call<D1Export>("GET", "/me/export"),
+    exportMyData: () => call<D1Export>("GET", "/me/export", undefined, { timeoutMs: SLOW_MS }),
     /** Change my sign-in email, step 1: emails a code to the new address. Send the ticket back with it. */
     startEmailChange: (email: string) => call<{ ticket: string }>("POST", "/me/email", { email }),
     /** Step 2: the code from that email. Refresh the Supabase session afterwards to pick up the new address. */
@@ -188,7 +229,13 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     deleteAccount: () => call<{ deleted: true }>("DELETE", "/me", { confirm: "DELETE" }),
     registerPushToken: (token: string, platform: "ios" | "android") =>
       call<{ ok: true }>("POST", "/me/push-tokens", { token, platform }),
-    unregisterPushToken: (token: string) => call<{ ok: true }>("DELETE", "/me/push-tokens", { token }),
+    /** Stop notifications: one device's token, or (`everywhere`) every device this account has. */
+    unregisterPushToken: (input: { token?: string; everywhere?: boolean }) => call<{ ok: true }>("DELETE", "/me/push-tokens", input),
+    /** The same for one device with no session left (it signed out offline). Sent without a token. */
+    releasePushToken: (token: string, memberId: string) =>
+      call<{ ok: true }>("POST", "/me/push-tokens/release", { token, memberId }, { anonymous: true }),
+    /** Messages deleted in my groups since a time, for a phone that was offline when it happened. */
+    deletions: (since?: string) => call<D1Deletions>("GET", `/deletions${q({ since })}`),
     /** Upload/replace my profile picture. `file` is a multipart form part (React Native's `{ uri, name, type }` shape works). */
     uploadAvatar: (file: Blob) => callForm<D1Me>("POST", "/me/avatar", file),
     removeAvatar: () => call<D1Me>("DELETE", "/me/avatar"),
@@ -197,7 +244,8 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     unblock: (memberId: string) => call<D1Me>("DELETE", `/members/${memberId}/block`),
 
     /** My one-to-one chat with DestinyAI (made the first time). Send to it like any group. */
-    assistant: () => call<D1GroupSummary>("GET", "/assistant"),
+    /** My chat with DestinyAI, or null while DestinyAI is switched off. */
+    assistant: () => call<D1GroupSummary | null>("GET", "/assistant"),
 
     // ── Communities ──
     communities: () => call<D1CommunitySummary[]>("GET", "/communities"),
@@ -242,11 +290,12 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     groupMedia: (groupId: string, opts: { before?: number; limit?: number } = {}) =>
       call<D1MessagePage>("GET", `/groups/${groupId}/media${q(opts)}`),
     /** `mentions`: ids of the group members "@named" in `body` (findMentions). */
-    send: (groupId: string, input: { body?: string; replyTo?: number; attachmentId?: string; poll?: D1PollDraft; event?: D1EventRef; mentions?: string[] }) =>
+    /** `clientId`: the same id on every try of one message, so a retry can't post it twice. */
+    send: (groupId: string, input: { clientId?: string; body?: string; replyTo?: number; attachmentId?: string; poll?: D1PollDraft; event?: D1EventRef; prayer?: { text: string }; mentions?: string[] }) =>
       call<D1Message>("POST", `/groups/${groupId}/messages`, input),
     deleteMessage: (messageId: number) => call<{ ok: true }>("DELETE", `/messages/${messageId}`),
     /** Send a copy of a message to up to 5 other chats I can post in (not polls). */
-    forward: (messageId: number, groupIds: string[]) => call<{ messages: D1Message[] }>("POST", `/messages/${messageId}/forward`, { groupIds }),
+    forward: (messageId: number, groupIds: string[]) => call<{ messages: D1Message[] }>("POST", `/messages/${messageId}/forward`, { groupIds }, { timeoutMs: SLOW_MS }),
     /** "Seen by" for one message: my own messages, or any message in a group I manage. */
     receipts: (messageId: number) => call<D1ReadReceipts>("GET", `/messages/${messageId}/receipts`),
     /** Group managers: pin (up to 3; a fourth unpins the oldest) or unpin a message. */
@@ -263,6 +312,47 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
     /** Cast (or clear, with an empty array) this member's vote(s) on a poll message. */
     vote: (messageId: number, optionIds: string[]) =>
       call<{ ok: true }>("POST", `/messages/${messageId}/vote`, { optionIds }),
+    /** A passage's words in the church's Bible (or `bibleId`), with its copyright line. "unavailable" when YouVersion can't be reached. */
+    passage: (passageId: string, bibleId?: number) => call<D1Passage>("GET", `/bible/passage${q({ id: passageId, bible: bibleId ? String(bibleId) : undefined })}`),
+    /** YouVersion's verse of the day, in the church's Bible. */
+    verseOfTheDay: () => call<D1Passage & { date: string }>("GET", "/bible/votd"),
+    /** Take the verse card off my own message. */
+    removeVerseCard: (messageId: number) => call<{ ok: true }>("DELETE", `/messages/${messageId}/verse`),
+    /** Groups open to join in my communities (and that I'm not in): for under-18s, only ones marked suitable. */
+    discoverGroups: () => call<D1DiscoverGroup[]>("GET", "/discover"),
+    /** Ask to join a group in Discover, with an optional note. */
+    requestJoin: (groupId: string, note?: string | null) => call<{ id: number }>("POST", `/groups/${groupId}/join-request`, { note: note ?? null }),
+    /** Take back my waiting request. */
+    withdrawJoin: (groupId: string) => call<{ ok: true }>("DELETE", `/groups/${groupId}/join-request`),
+    /** Leaders: the requests waiting for this group. */
+    joinRequests: (groupId: string) => call<D1JoinRequest[]>("GET", `/groups/${groupId}/join-requests`),
+    /** Leaders: approve (adds them) or decline a request. */
+    decideJoin: (requestId: number, approve: boolean) => call<{ ok: true }>("POST", `/join-requests/${requestId}`, { approve }),
+    /** Leaders: show or hide the group in Discover, with its one-line description, meeting day and area. */
+    setDiscover: (groupId: string, input: { on: boolean; blurb?: string | null; meetingDay?: number | null; meetingArea?: string | null }) =>
+      call<{ ok: true }>("PATCH", `/groups/${groupId}/discover`, input),
+    /** "I prayed" on a prayer request (not my own), or take it back. Returns the new count. */
+    pray: (messageId: number) => call<{ count: number }>("POST", `/messages/${messageId}/pray`),
+    unpray: (messageId: number) => call<{ count: number }>("DELETE", `/messages/${messageId}/pray`),
+    /** Who tapped "I prayed" (current members of the group can ask). */
+    prayedBy: (messageId: number) => call<{ people: { id: string; displayName: string }[] }>("GET", `/messages/${messageId}/pray`),
+    /** Mark my own prayer request answered, with an optional short update. The group is told. */
+    answerPrayer: (messageId: number, update?: string | null) => call<{ ok: true }>("POST", `/messages/${messageId}/answer`, { update: update ?? null }),
+    /** A group's prayer requests, open and answered, newest first. */
+    prayerRequests: (groupId: string) => call<D1Message[]>("GET", `/groups/${groupId}/prayers`),
+    /** Close a poll now: its author, or a leader or admin. DestinyAI replies under it with the result. */
+    closePoll: (messageId: number) => call<{ ok: true }>("POST", `/messages/${messageId}/close-poll`),
+    /** Leaders and admins: the messages waiting to go out in this group (an empty list for anyone else). */
+    scheduledMessages: (groupId: string) => call<D1ScheduledMessage[]>("GET", `/groups/${groupId}/scheduled`),
+    /** Schedule a message (text, a photo, a poll or an event card) for a minute to 30 days ahead. `runAt` is an ISO time. */
+    scheduleMessage: (groupId: string, input: { runAt: string; body?: string | null; attachmentId?: string | null; poll?: D1PollDraft | null; event?: D1EventRef | null; mentions?: string[] | null }) =>
+      call<D1ScheduledMessage>("POST", `/groups/${groupId}/scheduled`, input),
+    /** Change a scheduled message that hasn't gone out: its time, text or poll. */
+    updateScheduledMessage: (groupId: string, jobId: number, input: { runAt?: string; body?: string | null; poll?: D1PollDraft | null; mentions?: string[] | null }) =>
+      call<D1ScheduledMessage>("PATCH", `/groups/${groupId}/scheduled/${jobId}`, input),
+    deleteScheduledMessage: (groupId: string, jobId: number) => call<{ ok: true }>("DELETE", `/groups/${groupId}/scheduled/${jobId}`),
+    /** Send a scheduled message now rather than at its time. */
+    sendScheduledNow: (groupId: string, jobId: number) => call<{ ok: true }>("POST", `/groups/${groupId}/scheduled/${jobId}/send`),
     /** Fresh links for cached attachments whose signed URLs have expired (links last an hour). */
     attachmentUrls: (groupId: string, attachmentIds: string[]) =>
       call<{ urls: { id: string; url: string | null }[] }>("GET", `/groups/${groupId}/attachments${q({ ids: attachmentIds.join(",") })}`),
@@ -275,6 +365,13 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl }: D
 
     /** Upcoming ChurchSuite events, for the Event attach picker and Upcoming events. */
     events: () => call<D1EventSummary[]>("GET", "/events"),
+    /** Answer an event (status null clears it). */
+    rsvp: (input: D1RsvpInput) => call<D1EventRsvp>("PUT", "/events/rsvp", input),
+    /** Who's going: adult leaders only. */
+    rsvpPeople: (seriesKey: string, startsAt: string) =>
+      call<D1EventRsvpPeople>("GET", `/events/rsvp?seriesKey=${encodeURIComponent(seriesKey)}&startsAt=${encodeURIComponent(startsAt)}`),
+    /** The Church tab: live, next service, sermons, giving. */
+    church: () => call<D1Church>("GET", "/church"),
 
     // ── Directory (leaders) ──
     directory: (query: string, communityId?: string) =>

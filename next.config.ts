@@ -12,9 +12,6 @@ const nextConfig: NextConfig = {
     // Vercel's 4.5MB function request limit.
     serverActions: { bodySizeLimit: "4.5mb" },
   },
-  outputFileTracingIncludes: {
-    "*": ["node_modules/ffmpeg-static/ffmpeg"],
-  },
   // Serve the store at the legacy subdomain too: shop.destinytees.uk/* maps to
   // the canonical /shop/* pages. destinytees.uk/shop remains the default.
   // (The subdomain must also be added to the Vercel project's domains.)
@@ -139,6 +136,10 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // AVIF first for browsers that accept it (about 30% smaller than WebP at
+    // the same quality); everyone else still gets WebP. Source files in
+    // public/img stay WebP: the optimiser re-encodes them per request anyway.
+    formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 2592000, // 30 days
     remotePatterns: [
       {

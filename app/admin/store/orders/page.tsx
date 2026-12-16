@@ -18,6 +18,7 @@ import {
   CardSkeleton,
   BulkBar,
   ghostBtn,
+  LoadFailed,
 } from "@/components/admin/AdminUI";
 import { useAdminList, useRowSelection } from "@/lib/useAdminList";
 import { downloadCsv, toCsv } from "@/lib/csv";
@@ -64,11 +65,20 @@ export default function AdminOrdersPage() {
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
 
+  // A failed load used to read as an empty shop ("No orders yet"). It now
+  // shows <LoadFailed> with a retry, and keeps whatever was already loaded.
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = () => {
     fetch(`${SHOP_ADMIN_API}/orders`)
-      .then((r) => r.json())
-      .then((data) => setOrders(Array.isArray(data) ? data : []))
-      .catch(() => setOrders([]))
+      .then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
+      .then((data) => {
+        setOrders(Array.isArray(data) ? data : []);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   };
 
@@ -203,6 +213,8 @@ export default function AdminOrdersPage() {
 
       {loading ? (
         <CardSkeleton count={4} />
+      ) : loadFailed && orders.length === 0 ? (
+        <LoadFailed what="orders" onRetry={load} />
       ) : orders.length === 0 ? (
         <EmptyState
           icon="receipt_long"

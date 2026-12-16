@@ -1,4 +1,5 @@
 import { ICON_FONT_URL } from "@/lib/iconFont";
+import { jsonLdHtml } from "@/lib/jsonLd";
 import {
   ADDRESS,
   CHURCH_NAME,
@@ -91,7 +92,7 @@ export function RootHeadExtras() {
       <style dangerouslySetInnerHTML={{ __html: MATERIAL_SYMBOLS_CSS }} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(orgSchema) }}
       />
       <script
         dangerouslySetInnerHTML={{

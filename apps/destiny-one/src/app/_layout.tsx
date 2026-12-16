@@ -6,7 +6,7 @@
 import { withErrorReporting } from "@/lib/sentry";
 import { useEffect, useRef } from "react";
 import { liquidGlass } from "@/components/GlassSurface";
-import { Platform, StyleSheet, View } from "react-native";
+import { AppState, Platform, StyleSheet, View } from "react-native";
 import { Stack, router, usePathname, useSegments } from "expo-router";
 import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
@@ -17,7 +17,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { UpdateScreen } from "@/components/UpdateScreen";
 import { useAppGate } from "@/lib/appGate";
 import { api } from "@/lib/api";
-import { groupIdFrom } from "@/lib/push";
+import { flushPushReleases, groupIdFrom } from "@/lib/push";
 import { handleNotificationAction, registerMessageCategory, registerNotificationTask } from "@/lib/notificationActions";
 import { currentOpenGroup, keys } from "@/lib/queries";
 import { pendingSplash } from "@/lib/releaseSplash";
@@ -280,6 +280,12 @@ function RootLayout() {
   useEffect(() => {
     void dataSettings.load();
     void networkUsage.load();
+  }, []);
+  // Signed out offline last time? Tell the server now, so it stops sending that account's previews here.
+  useEffect(() => {
+    void flushPushReleases();
+    const sub = AppState.addEventListener("change", (s) => s === "active" && void flushPushReleases());
+    return () => sub.remove();
   }, []);
   useEffect(() => {
     // Hide even if loading fails; the splash must never stick.

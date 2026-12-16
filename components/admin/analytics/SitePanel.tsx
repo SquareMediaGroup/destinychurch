@@ -117,8 +117,8 @@ export function SitePanel({ range }: { range: string }) {
             />
           </div>
 
-          <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-            <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+          <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+            <h3 className="mb-4 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
               Page views per day
             </h3>
             <DayChart
@@ -128,32 +128,32 @@ export function SitePanel({ range }: { range: string }) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+            <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+              <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
                 Top routes
               </h3>
               <BarRows
                 rows={data.byRoute.map((b) => ({ key: b.key, label: b.key, value: b.pageviews }))}
               />
             </div>
-            <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+            <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+              <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
                 Countries
               </h3>
               <BarRows
                 rows={data.byCountry.map((b) => ({ key: b.key, label: b.key, value: b.pageviews }))}
               />
             </div>
-            <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+            <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+              <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
                 Devices
               </h3>
               <BarRows
                 rows={data.byDevice.map((b) => ({ key: b.key, label: b.key, value: b.pageviews }))}
               />
             </div>
-            <div className="rounded-3xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
-              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-destiny-grey/50 dark:text-white/50">
+            <div className="rounded-2xl border border-black/5 bg-white dark:border-white/8 dark:bg-destiny-grey-800 p-5 shadow-sm">
+              <h3 className="mb-3 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
                 Referrers
               </h3>
               <BarRows

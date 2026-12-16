@@ -138,15 +138,16 @@ function Profile() {
       others > 0 ? "You'll switch to your other account on this phone." : "You can sign back in with your email at any time.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Sign out", style: "destructive", onPress: () => void doSignOut() },
+        { text: "Sign out on all devices", style: "destructive", onPress: () => void doSignOut(true) },
+        { text: "Sign out", style: "destructive", onPress: () => void doSignOut(false) },
       ],
     );
   }
 
-  async function doSignOut() {
+  async function doSignOut(everywhere: boolean) {
     setSigningOut(true);
     try {
-      await signOut();
+      await signOut({ everywhere });
     } finally {
       setSigningOut(false);
     }
@@ -218,6 +219,10 @@ function Profile() {
             <SettingsRow icon="people" label="Switch account" value={String(accounts.length)} onPress={() => router.push("/accounts")} />
           </>
         ) : null}
+      </Section>
+
+      <Section title="Notes">
+        <SettingsRow icon="docLines" label="Sermon notes" onPress={() => router.push("/notes")} />
       </Section>
 
       <Section title="Preferences">

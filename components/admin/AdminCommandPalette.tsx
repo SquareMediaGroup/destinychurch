@@ -452,7 +452,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         aria-label="Search the admin"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
-        className="glass admin-glass mt-[8vh] w-full max-w-xl overflow-hidden rounded-3xl"
+        className="glass admin-glass mt-[8vh] w-full max-w-xl overflow-hidden rounded-2xl"
       >
         {/* Query */}
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
@@ -615,7 +615,7 @@ const SHORTCUT_GROUPS: { title: string; rows: { keys: string[]; label: string }[
   {
     title: "Go to",
     rows: [
-      { keys: ["G", "D"], label: "Dashboard" },
+      { keys: ["G", "D"], label: "Today" },
       { keys: ["G", "P"], label: "Posts" },
       { keys: ["G", "T"], label: "Training" },
       { keys: ["G", "S"], label: "Store products" },
@@ -662,7 +662,7 @@ function ShortcutSheet({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Keyboard shortcuts"
         onClick={(e) => e.stopPropagation()}
-        className="glass admin-glass w-full max-w-md overflow-hidden rounded-3xl"
+        className="glass admin-glass w-full max-w-md overflow-hidden rounded-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
           <h2 className="text-lg font-black text-white">Keyboard shortcuts</h2>
@@ -725,7 +725,7 @@ export function CommandTrigger({ className = "" }: { className?: string }) {
       type="button"
       onClick={open}
       data-tour="command-trigger"
-      className={`group flex items-center gap-2 rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-destiny-grey-800 px-3 py-2 text-sm text-destiny-grey/45 dark:text-white/45 transition hover:border-black/20 hover:text-destiny-grey dark:hover:text-white ${className}`}
+      className={`group flex items-center gap-2 rounded-lg border border-transparent bg-black/[0.06] dark:bg-white/10 px-3 py-1.5 text-sm text-destiny-grey/45 dark:text-white/45 transition hover:border-black/20 hover:text-destiny-grey dark:hover:text-white ${className}`}
     >
       <span className="material-symbols-rounded text-lg text-destiny-grey/35 dark:text-white/35 transition group-hover:text-destiny-orange" aria-hidden="true">
         search

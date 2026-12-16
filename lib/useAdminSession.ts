@@ -62,6 +62,7 @@ interface Fetched {
 }
 
 let cached: Promise<Fetched> | null = null;
+const refreshListeners = new Set<() => void>();
 
 function readStoredPreview(): PreviewRole | null {
   if (typeof window === "undefined") return null;
@@ -134,11 +135,15 @@ export function useAdminSession(): AdminSession {
 
   useEffect(() => {
     let active = true;
-    void fetchSession().then((s) => {
-      if (active) setFetched(s);
-    });
+    const load = () =>
+      void fetchSession().then((s) => {
+        if (active) setFetched(s);
+      });
+    load();
+    refreshListeners.add(load);
     return () => {
       active = false;
+      refreshListeners.delete(load);
     };
   }, []);
 
@@ -162,6 +167,12 @@ export function useAdminSession(): AdminSession {
 /** Call after anything that could change the signed-in user's roles. */
 export function clearAdminSessionCache() {
   cached = null;
+}
+
+/** Fetch the session again and update everything already on screen (the header included). */
+export function refreshAdminSession() {
+  cached = null;
+  for (const listener of refreshListeners) listener();
 }
 
 /** Exit preview from anywhere (the preview bar, leaving /admin/onboarding). */

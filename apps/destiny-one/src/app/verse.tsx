@@ -10,6 +10,7 @@ import { findReference } from "@destiny/shared";
 import { VerseCard } from "@/components/VerseCard";
 import { Field, FieldLabel, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { appendToNote } from "@/state/notes";
+import { useSettled } from "@/lib/useSettled";
 import { verseDraft } from "@/state/verseDraft";
 import { useTheme } from "@/theme/tokens";
 
@@ -17,7 +18,9 @@ export default function VersePicker() {
   const t = useTheme();
   const { groupId, note } = useLocalSearchParams<{ groupId?: string; note?: string }>();
   const [query, setQuery] = useState("");
-  const ref = findReference(query.trim()) ?? findReference(capitalise(query.trim()));
+  const ref = parse(query);
+  // The preview waits for typing to stop; the button follows every key.
+  const preview = parse(useSettled(query));
 
   function add() {
     if (!ref) return;
@@ -34,16 +37,20 @@ export default function VersePicker() {
           <FieldLabel>Reference</FieldLabel>
           <Field value={query} onChangeText={setQuery} placeholder="John 3:16, Romans 8:28-30, Psalm 23" background={t.card} autoFocus autoCorrect={false} returnKeyType="done" onSubmitEditing={add} />
         </View>
-        {ref ? (
+        {ref && preview ? (
           // The bibleId is the church's default: the server answers in its version when none is given.
-          <VerseCard verse={{ passageId: ref.passageId, bibleId: 0, label: ref.label }} />
-        ) : query.trim() ? (
+          <VerseCard key={preview.passageId} verse={{ passageId: preview.passageId, bibleId: 0, label: preview.label }} />
+        ) : query.trim() && !ref ? (
           <Text style={{ fontSize: 14, color: t.muted, paddingHorizontal: 4 }}>Type a book, chapter and verse, like John 3:16.</Text>
         ) : null}
       </ScrollView>
       <PrimaryButton label={groupId ? `Send ${ref?.label ?? "verse"}` : `Add ${ref?.label ?? "verse"}`} disabled={!ref} onPress={add} style={{ marginTop: 14 }} />
     </ModalForm>
   );
+}
+
+function parse(query: string) {
+  return findReference(query.trim()) ?? findReference(capitalise(query.trim()));
 }
 
 /** "john 3:16" works as typed; "romans 8" needs a capital, which the finder asks for in messages but not here. */

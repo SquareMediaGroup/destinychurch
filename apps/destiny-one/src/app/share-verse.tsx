@@ -37,6 +37,14 @@ export default function ShareVerse() {
     }
   }
 
+  /** One tap on a list that includes Announcements is too easy to get wrong, so it asks first. */
+  function confirm(groupId: string, name: string, community: string) {
+    Alert.alert(`Send to ${name}?`, `${note ? "Your note" : label ?? "The passage"} will be sent to ${name} in ${community} as a message from you.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Send", onPress: () => void send(groupId, name) },
+    ]);
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 16 }}>
@@ -48,7 +56,7 @@ export default function ShareVerse() {
           {groups.map(({ g, c }, i) => (
             <View key={g.id}>
               {i > 0 ? <Separator inset={70} /> : null}
-              <PressableScale onPress={() => void send(g.id, g.name)} disabled={busy !== null} accessibilityRole="button" accessibilityLabel={`Send to ${g.name}`} scaleTo={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, opacity: busy && busy !== g.id ? 0.5 : 1 }}>
+              <PressableScale onPress={() => confirm(g.id, g.name, c.name)} disabled={busy !== null} accessibilityRole="button" accessibilityLabel={`Send to ${g.name}`} scaleTo={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, opacity: busy && busy !== g.id ? 0.5 : 1 }}>
                 <Avatar name={g.name} size={44} announcements={g.kind === "announcements"} uri={g.iconUrl} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{g.name}</Text>

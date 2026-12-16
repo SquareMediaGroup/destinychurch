@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { findReferences } from "@destiny/shared";
 import { VerseCard } from "@/components/VerseCard";
 import { FloatingBack, SectionLabel, TextButton } from "@/components/ui";
+import { useSettled } from "@/lib/useSettled";
 import { deleteNote, getNote, saveNote, useNotes } from "@/state/notes";
 import { useTheme } from "@/theme/tokens";
 
@@ -60,10 +61,12 @@ export default function Note() {
     }, []),
   );
 
+  // Looked up once typing stops, not at every key.
+  const settledBody = useSettled(shownBody);
   const refs = useMemo(() => {
     const seen = new Set<string>();
-    return findReferences(shownBody).filter((r) => (seen.has(r.passageId) ? false : (seen.add(r.passageId), true))).slice(0, MAX_CARDS);
-  }, [shownBody]);
+    return findReferences(settledBody).filter((r) => (seen.has(r.passageId) ? false : (seen.add(r.passageId), true))).slice(0, MAX_CARDS);
+  }, [settledBody]);
 
   if (!note) {
     return (

@@ -162,8 +162,7 @@ export async function searchVerses(theme: string): Promise<string[] | null> {
 
 // ── Verse cards on messages ─────────────────────────────────────────────────
 
-/** Puts a verse card on a message (or takes it off) without telling the group. False if it couldn't be saved. */
-async function storeVerseRef(messageId: number, groupId: string, verse: D1VerseRef | null): Promise<boolean> {
+async function setVerseRef(messageId: number, groupId: string, verse: D1VerseRef | null): Promise<void> {
   const { error } = await createServiceClient()
     .from("d1_messages")
     .update({ verse_ref: verse ? sealBody(JSON.stringify({ passageId: verse.passageId, bibleId: verse.bibleId }), groupId) : null })
@@ -171,18 +170,14 @@ async function storeVerseRef(messageId: number, groupId: string, verse: D1VerseR
     .is("deleted_at", null);
   if (error) {
     console.error("⚠️ Destiny One verse card save failed:", error.message);
-    return false;
+    return;
   }
-  return true;
+  await broadcastToGroup(groupId, "verse_card", { id: messageId, groupId, verse });
 }
 
-async function setVerseRef(messageId: number, groupId: string, verse: D1VerseRef | null): Promise<void> {
-  if (await storeVerseRef(messageId, groupId, verse)) await broadcastToGroup(groupId, "verse_card", { id: messageId, groupId, verse });
-}
-
-/** The card for a passage DestinyAI looked up. Called before its message is broadcast, so the two arrive together. */
+/** The card for a passage DestinyAI looked up. Call it after the message is broadcast: the app ignores a card for a message it doesn't have. */
 export async function setAnswerVerse(messageId: number, groupId: string, verse: { passageId: string; label: string }): Promise<void> {
-  await storeVerseRef(messageId, groupId, { ...verse, bibleId: await defaultBibleId() });
+  await setVerseRef(messageId, groupId, { ...verse, bibleId: await defaultBibleId() });
 }
 
 /**

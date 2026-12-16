@@ -69,7 +69,7 @@ export const youversion: Connector = {
   ],
   guidance: `- Looking up a Bible passage, finding one on a theme, and the verse of the day are in scope.
 - Never quote or mention a Bible verse from memory. Call show_verse (or verse_of_the_day) first, and only name a passage one of them found.
-- The card shows the words. Reply with the reference and at most a sentence or two. Never write out the verse.
+- The card shows the words. Reply with the reference and at most a sentence or two. Never write out the verse or retell it ("John 3:16 says that..."), even if they ask what it says: say "Here's John 3:16."
 - Don't explain what a passage means beyond a plain sentence: suggest their Connect Group or a leader for that.
 - For "a verse about…", call search_bible, then show_verse with one result.`,
   async run(tool, args) {

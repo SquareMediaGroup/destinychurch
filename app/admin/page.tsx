@@ -28,7 +28,8 @@ import {
 import { useAdminSession, clearAdminSessionCache } from "@/lib/useAdminSession";
 import { useAdminRecents } from "@/lib/adminRecents";
 import { CommandTrigger } from "@/components/admin/AdminCommandPalette";
-import { MetricCard } from "@/components/admin/AdminUI";
+import { FailNote, MetricCard, primaryBtn } from "@/components/admin/AdminUI";
+import { sidebarFor, type SidebarRow } from "@/lib/adminSidebar";
 
 const gbp = new Intl.NumberFormat("en-GB", {
   style: "currency",
@@ -51,6 +52,8 @@ interface Snapshot {
     pendingOrders: number;
     paidUnfulfilled: number;
   } | null;
+  /** Something the viewer may see couldn't be read (app/api/admin/dashboard). */
+  failed?: boolean;
 }
 
 const EMPTY: Snapshot = {
@@ -136,6 +139,9 @@ export default function AdminDashboard() {
   const { recents } = useAdminRecents();
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
+  /** The summary numbers couldn't be fetched; say so instead of showing nothing. */
+  const [snapshotFailed, setSnapshotFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   /** Pennies sold since the last time this browser loaded the dashboard. */
   const [soldDeltaPennies, setSoldDeltaPennies] = useState<number | null>(null);
   // Middleware bounces here with ?forbidden=1 when someone opens a section
@@ -151,6 +157,7 @@ export default function AdminDashboard() {
       const data = await getJson<Snapshot>("/api/admin/dashboard");
       if (cancelled) return;
 
+      setSnapshotFailed(data === null || Boolean(data.failed));
       const next: Snapshot = data ?? EMPTY;
       if (next.shop) {
         const lastSold = readLastSoldPennies();
@@ -166,7 +173,7 @@ export default function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [loaded, roles]);
+  }, [loaded, roles, attempt]);
 
   /* ── Needs attention ─────────────────────────────────────────────────── */
 
@@ -245,7 +252,7 @@ export default function AdminDashboard() {
       .slice(0, 5);
   }, [recents, roles]);
 
-  const groups = visibleGroups(roles);
+  const sections = sidebarFor(roles);
   const quickActions = visibleQuickActions(roles);
   const busy = loading || !loaded;
 
@@ -254,23 +261,22 @@ export default function AdminDashboard() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 md:px-8 md:py-10">
       {forbidden && (
-        <div className="mb-6 flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm font-bold text-danger">
-          <span className="material-symbols-rounded text-lg" aria-hidden="true">lock</span>
-          You don&apos;t have access to that section.
-        </div>
+        <FailNote className="mb-6" title="You don't have access to that section.">
+          Ask a Super Admin if you need it. Everything you can open is in the sidebar.
+        </FailNote>
       )}
 
       {/* Header */}
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+          <p className="mb-1 text-[13px] font-medium text-[#6e6e73] dark:text-white/50">
             {today}
           </p>
-          <h1 className="font-[family-name:var(--font-admin-heading)] text-3xl font-black tracking-tight text-destiny-grey dark:text-white">
-            Dashboard
+          <h1 className="text-[28px] font-bold tracking-tight text-[#1d1d1f] dark:text-white">
+            Today
           </h1>
-          <p className="mt-1 text-sm text-destiny-grey/50 dark:text-white/50">
-            Everything you can manage, and anything that needs you.
+          <p className="mt-1 text-sm text-[#6e6e73] dark:text-white/55">
+            What needs you, then everything you look after.
           </p>
         </div>
         <CommandTrigger className="md:hidden" />
@@ -281,15 +287,15 @@ export default function AdminDashboard() {
       {/* Needs attention */}
       {!busy && alerts.length > 0 && (
         <section className="mb-10">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+          <h2 className="mb-2.5 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Needs attention
           </h2>
-          <ul className="flex flex-col gap-2">
+          <ul className="overflow-hidden rounded-2xl bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] dark:bg-destiny-grey-800">
             {alerts.map((alert) => (
-              <li key={alert.text}>
+              <li key={alert.text} className="border-black/[0.08] dark:border-white/8 [&+&]:border-t">
                 <Link
                   href={alert.href}
-                  className="group flex items-center gap-3 rounded-2xl border border-black/5 bg-white px-4 py-3 shadow-sm transition hover:shadow-md dark:border-white/8 dark:bg-destiny-grey-800"
+                  className="group flex min-h-[52px] items-center gap-3 px-4 py-2.5 transition hover:bg-black/[0.03] dark:hover:bg-white/5"
                 >
                   <span
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
@@ -302,10 +308,10 @@ export default function AdminDashboard() {
                   >
                     <span className="material-symbols-rounded text-xl" aria-hidden="true">{alert.icon}</span>
                   </span>
-                  <p className="min-w-0 flex-1 text-sm font-bold text-destiny-grey dark:text-white">
+                  <p className="min-w-0 flex-1 text-sm font-medium text-[#1d1d1f] dark:text-white">
                     {alert.text}
                   </p>
-                  <span className="shrink-0 text-xs font-bold text-destiny-orange opacity-0 transition group-hover:opacity-100">
+                  <span className="shrink-0 text-[13px] font-semibold text-[#c2560a] dark:text-[#ff9f5a]">
                     {alert.cta}
                   </span>
                   <span className="material-symbols-rounded shrink-0 text-base text-destiny-grey/25 transition group-hover:text-destiny-orange dark:text-white/25" aria-hidden="true">
@@ -318,9 +324,35 @@ export default function AdminDashboard() {
         </section>
       )}
 
+      {snapshotFailed && !busy && (
+        <FailNote
+          className="mb-10"
+          title="Couldn't load today's numbers."
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
+              className="rounded-lg bg-black/[0.07] px-3 py-1.5 text-[13px] font-semibold transition hover:bg-black/[0.12] dark:bg-white/10"
+            >
+              Try again
+            </button>
+          }
+        >
+          Every section below still opens as normal.
+        </FailNote>
+      )}
+
       {/* Metrics — only the sections this admin can actually open */}
+      {(busy ||
+        snapshot.posts !== null ||
+        snapshot.redirects !== null ||
+        snapshot.courses !== null ||
+        snapshot.popup !== null) && (
       <section className="mb-10">
-        <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+        <h2 className="mb-2.5 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
           At a glance
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -390,11 +422,12 @@ export default function AdminDashboard() {
           ) : null}
         </div>
       </section>
+      )}
 
       {/* Shop */}
       {(snapshot.shop !== null || busy) && (
         <section className="mb-10">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+          <h2 className="mb-2.5 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Shop
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -464,7 +497,7 @@ export default function AdminDashboard() {
       {/* Jump back in */}
       {recentItems.length > 0 && (
         <section className="mb-10">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+          <h2 className="mb-2.5 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Jump back in
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -472,9 +505,9 @@ export default function AdminDashboard() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex items-center gap-2 rounded-xl border border-black/8 bg-white px-3.5 py-2 text-sm font-bold text-destiny-grey shadow-sm transition hover:shadow-md dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white"
+                className="flex h-9 items-center gap-2 rounded-lg bg-white px-3 text-[13px] font-medium text-[#1d1d1f] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.05)] transition hover:bg-black/[0.03] dark:bg-destiny-grey-800 dark:text-white"
               >
-                <span className="material-symbols-rounded text-lg text-destiny-orange" aria-hidden="true">
+                <span className="material-symbols-rounded text-[18px] text-[#c2560a] dark:text-[#ff9f5a]" aria-hidden="true">
                   {item.icon}
                 </span>
                 {item.label}
@@ -487,7 +520,7 @@ export default function AdminDashboard() {
       {/* Quick actions */}
       {quickActions.length > 0 && (
         <section className="mb-10">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+          <h2 className="mb-2.5 text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
             Quick actions
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -497,9 +530,9 @@ export default function AdminDashboard() {
                 href={action.href}
                 target={action.external ? "_blank" : undefined}
                 rel={action.external ? "noreferrer" : undefined}
-                className="flex items-center gap-2 rounded-xl border border-black/8 bg-white px-3.5 py-2 text-sm font-bold text-destiny-grey shadow-sm transition hover:shadow-md dark:border-white/10 dark:bg-destiny-grey-800 dark:text-white"
+                className="flex h-9 items-center gap-2 rounded-lg bg-white px-3 text-[13px] font-medium text-[#1d1d1f] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.05)] transition hover:bg-black/[0.03] dark:bg-destiny-grey-800 dark:text-white"
               >
-                <span className="material-symbols-rounded text-lg text-destiny-orange" aria-hidden="true">
+                <span className="material-symbols-rounded text-[18px] text-[#c2560a] dark:text-[#ff9f5a]" aria-hidden="true">
                   {action.icon}
                 </span>
                 {action.label}
@@ -511,50 +544,48 @@ export default function AdminDashboard() {
 
       {/* Everything, straight from the registry */}
       <section className="space-y-6">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-destiny-grey/40 dark:text-white/40">
+        <h2 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-white">
           Manage
         </h2>
-        {groups.map((group) => (
-          <div key={group.label ?? "top"}>
-            {group.label && (
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-destiny-grey/30 dark:text-white/30">
-                {group.label}
-              </p>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {group.items
-                .filter((item) => !item.exact) // skip the Dashboard card on the dashboard
-                .map((item) => (
-                  <SectionCard key={item.href} item={item} />
+        {sections.map((section) => {
+          const rows = section.rows.filter((row) => row.href !== "/admin");
+          if (rows.length === 0) return null;
+          return (
+            <div key={section.label ?? "top"}>
+              {section.label && (
+                <p className="mb-2 text-[13px] font-semibold text-[#6e6e73] dark:text-white/50">
+                  {section.label}
+                </p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {rows.map((row) => (
+                  <SectionCard key={row.key} row={row} />
                 ))}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
     </div>
   );
 }
 
-function SectionCard({ item }: { item: AdminNavItem }) {
+function SectionCard({ row }: { row: SidebarRow }) {
+  // A cluster row (Announcements, Courses, HR) describes itself by its pages.
+  const description =
+    row.items.length > 1 ? row.items.map((i) => i.label).join(", ") : row.items[0]?.description;
   return (
     <Link
-      href={item.href}
-      className="group flex items-start gap-4 rounded-2xl border border-black/5 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-white/8 dark:bg-destiny-grey-800"
+      href={row.href}
+      className="group flex items-start gap-3 rounded-2xl bg-white p-4 shadow-[0_0_0_0.5px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] transition hover:bg-black/[0.02] dark:bg-destiny-grey-800"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-destiny-orange/10 text-destiny-orange">
-        <span className="material-symbols-rounded text-xl" aria-hidden="true">{item.icon}</span>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#c2560a]/10 text-[#c2560a] dark:text-[#ff9f5a]">
+        <span className="material-symbols-rounded text-[20px]" aria-hidden="true">{row.icon}</span>
       </span>
       <div className="min-w-0">
-        <p className="mb-0.5 text-sm font-black text-destiny-grey transition-colors group-hover:text-destiny-orange dark:text-white">
-          {item.label}
-        </p>
-        <p className="text-xs leading-relaxed text-destiny-grey/50 dark:text-white/50">
-          {item.description}
-        </p>
+        <p className="mb-0.5 text-sm font-semibold text-[#1d1d1f] dark:text-white">{row.label}</p>
+        <p className="text-[13px] leading-snug text-[#6e6e73] dark:text-white/50">{description}</p>
       </div>
-      <span className="material-symbols-rounded ml-auto mt-0.5 shrink-0 text-base text-destiny-grey/20 transition group-hover:text-destiny-orange/50 dark:text-white/20" aria-hidden="true">
-        arrow_forward
-      </span>
     </Link>
   );
 }
@@ -613,7 +644,7 @@ function AvatarNudge() {
   if (!session.loaded || session.avatarUrl || dismissed) return null;
 
   return (
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-destiny-orange/20 bg-destiny-orange/5 p-5">
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-4 shadow-[0_0_0_0.5px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] dark:bg-destiny-grey-800">
       <div>
         <p className="font-bold text-destiny-grey dark:text-white">Add a profile picture</p>
         <p className="mt-0.5 text-sm text-destiny-grey/60 dark:text-white/60">
@@ -625,14 +656,14 @@ function AvatarNudge() {
           type="button"
           disabled={busy}
           onClick={() => fileInput.current?.click()}
-          className="rounded-full bg-destiny-orange px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+          className={primaryBtn}
         >
           {busy ? "Uploading…" : "Add picture"}
         </button>
         <button
           type="button"
           onClick={dismiss}
-          className="rounded-full px-4 py-2.5 text-sm font-bold text-destiny-grey/50 transition hover:text-destiny-grey dark:text-white/50 dark:hover:text-white"
+          className="rounded-lg px-3 py-2 text-sm font-medium text-[#6e6e73] transition hover:text-[#1d1d1f] dark:text-white/50 dark:hover:text-white"
         >
           Skip for now
         </button>

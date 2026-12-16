@@ -57,8 +57,8 @@ export default function OnboardingDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[400] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-      <BorderBeam size="pulse-inner" borderRadius={24} strength={1} className="relative my-auto w-full max-w-2xl rounded-3xl">
-        <div className="glass admin-glass absolute inset-0 rounded-3xl" />
+      <BorderBeam size="pulse-inner" borderRadius={24} strength={1} className="relative my-auto w-full max-w-2xl rounded-2xl">
+        <div className="glass admin-glass absolute inset-0 rounded-2xl" />
         <div
           ref={panelRef}
           role="dialog"

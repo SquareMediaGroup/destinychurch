@@ -9,6 +9,7 @@
 import "server-only";
 import { getFullSermonArchive } from "@/lib/speakerOverrides.server";
 import type { YTVideo } from "@/lib/youtube";
+import { ownDescription } from "@/lib/connectors/sermonDescription";
 import { unavailable, type Connector } from "@/lib/connectors/types";
 
 const MAX_LATEST = 5;
@@ -67,6 +68,6 @@ export const youtube: Connector = {
 
     const video = archive.find((v) => v.id === args.video_id);
     if (!video) return { data: { available: true, found: false, reason: "That sermon isn't on the channel. Use an id from find_sermons or latest_sermons." } };
-    return { data: { available: true, found: true, ...summary(video), description: video.description.trim().slice(0, DESCRIPTION_CHARS) || "No description was written. Don't guess what it covers." } };
+    return { data: { available: true, found: true, ...summary(video), description: ownDescription(video, archive).slice(0, DESCRIPTION_CHARS) || "Nothing was written about this one. Give the title, speaker and date, say you don't know what it covered, and offer it to watch." } };
   },
 };

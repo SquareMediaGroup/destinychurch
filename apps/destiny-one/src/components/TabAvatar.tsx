@@ -8,7 +8,7 @@
 // URI, which the tab bar loads like any other image.
 
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage } from "react-native-svg";
 
 const PT = 28; // Icon size in points.
@@ -65,20 +65,36 @@ export function useTabAvatar(uri: string | null | undefined, ringColor: string) 
 function Snapshot({ uri, ringColor, onReady }: { uri: string; ringColor?: string; onReady: (base64: string) => void }) {
   const svg = useRef<Svg>(null);
 
-  const captured = useRef(false);
+  const loaded = useRef(false);
 
-  function capture() {
-    if (captured.current) return;
-    captured.current = true;
-    // onLoad fires just before the bitmap is attached to the native view, so give it a beat.
-    setTimeout(() => svg.current?.toDataURL(onReady), 100);
+  // onLoad fires just before the bitmap is attached to the native view, so give it a beat.
+  function capture(delay: number) {
+    return setTimeout(() => svg.current?.toDataURL(onReady), delay);
+  }
+
+  function onLoad() {
+    loaded.current = true;
+    capture(100);
   }
 
   // A cached photo may not fire onLoad again when this remounts (e.g. after a light/dark switch), so snapshot anyway.
+  // Only once the photo has downloaded, though: before that the snapshot is blank, and the tab would show nothing.
+  // If it can't be downloaded there is no snapshot, and the tab keeps the person symbol.
   useEffect(() => {
-    const id = setTimeout(capture, 1500);
-    return () => clearTimeout(id);
-  }, []);
+    let id: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+    Image.getSize(
+      uri,
+      () => {
+        if (!gone && !loaded.current) id = setTimeout(() => !loaded.current && capture(0), 1500);
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+      clearTimeout(id);
+    };
+  }, [uri]);
 
   return (
     <Svg ref={svg} width={PX} height={PX} viewBox={`0 0 ${PX} ${PX}`}>
@@ -87,7 +103,7 @@ function Snapshot({ uri, ringColor, onReady }: { uri: string; ringColor?: string
           <Circle cx={PX / 2} cy={PX / 2} r={PX / 2} />
         </ClipPath>
       </Defs>
-      <SvgImage href={{ uri }} width={PX} height={PX} preserveAspectRatio="xMidYMid slice" clipPath="url(#round)" onLoad={capture} />
+      <SvgImage href={{ uri }} width={PX} height={PX} preserveAspectRatio="xMidYMid slice" clipPath="url(#round)" onLoad={onLoad} />
       {ringColor && <Circle cx={PX / 2} cy={PX / 2} r={PX / 2 - RING / 2} stroke={ringColor} strokeWidth={RING} fill="none" />}
     </Svg>
   );

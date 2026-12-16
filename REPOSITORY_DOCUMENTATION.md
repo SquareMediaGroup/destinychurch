@@ -8577,15 +8577,17 @@ same database as the data rather than in a separate Synapse module.
 - **State:** `src/state/session.tsx` (auth session, `me`, the communities list, the Realtime hub,
   catch-up, `routeFor`, `errorMessage`); `src/state/picker.ts` (Add people selection for New group).
 - **Bible (app).** `components/VerseCard.tsx` under a message (and in sermon notes and the Verse
-  screen): the reference, about six verses (longer cut with Read more, opening `app/passage.tsx`), the
+  screen): the reference, about six verses (cut at eight lines with Read more, opening `app/passage.tsx`; whether it was cut is
+  measured, not guessed from the length), the
   version and copyright line, and **Read in Bible App** (`lib/bible.ts` `openInBibleApp`: the bible.com
   link, a universal link the YouVersion app claims, so it opens the app when installed and the browser
   otherwise). Words come from `api.passage` via `usePassage` (cached an hour on the phone). "Couldn't load
-  this verse" when unavailable. The + menu has **Verse** (`app/verse.tsx`: type a reference, see it, send it
+  this verse" when unavailable; a verse the version doesn't have says so instead. References being typed are looked
+  up once typing stops (`lib/useSettled.ts`), to spare YouVersion's hourly limit. The + menu has **Verse** (`app/verse.tsx`: type a reference, see it, send it
   as a message, which gets a card); the message menu has **Remove verse card** on your own. Chats shows
   **Verse of the day** (`components/VerseOfTheDay.tsx`) under the Welcome checklist, hidden from
   Appearance (`state/verseOfDay.ts`) and silently when it can't load; tapping it opens the passage, with
-  **Share to a chat** (`app/share-verse.tsx`). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
+  **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
   `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
   "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
   group** (sent as one message; its first reference gets the card); searchable list, newest first. A sermon

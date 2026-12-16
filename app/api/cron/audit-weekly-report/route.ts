@@ -26,7 +26,7 @@
 import { NextResponse } from "next/server";
 import { reportCronOpsFailure } from "@/lib/cronOpsAlert.server";
 import { createServiceClient } from "@/utils/supabase/service";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { sendAuditReportEmail, type AuditReportStat } from "@/lib/auditEmail";
 import {
   actionLabel,
@@ -98,7 +98,7 @@ async function writeReport(
 
   try {
     const completion = await openai.chat.completions.create({
-      model: SMART_SEARCH_MODEL,
+      ...aiModel(),
       temperature: 0.3,
       max_tokens: 700,
       messages: [

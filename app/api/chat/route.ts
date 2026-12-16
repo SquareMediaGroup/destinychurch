@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type OpenAI from "openai";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { buildSmartSearchPrompt } from "@/lib/siteKnowledge";
 import { FALLBACK_ANSWERS } from "@/lib/smartSearch";
 import { TOOL_DEFINITIONS, executeTool, createToolContext, modelPayload } from "@/lib/smartSearch/tools";
@@ -66,7 +66,7 @@ async function streamTurn(
   encoder: TextEncoder,
 ): Promise<{ content: string; toolCalls: { id: string; name: string; args: string }[] }> {
   const stream = await openai.chat.completions.create({
-    model: SMART_SEARCH_MODEL,
+    ...aiModel(),
     messages,
     tools: TOOL_DEFINITIONS,
     tool_choice: "auto",

@@ -106,7 +106,7 @@ Responses: JSON, Server-Side HTML, Redirects, Cached Assets
 | **Storage** | Supabase Storage | File uploads (HR documents, media, images) |
 | **Video** | YouTube API v3 | Sermon hosting and metadata |
 | **Podcasts** | Buzzsprout | Podcast RSS and metadata |
-| **AI** | OpenAI (`gpt-4.1-mini`) | Smart Search tool-calling chat (products, weather, directions, web search, page extraction) |
+| **AI** | OpenAI (`gpt-4.1-mini`) through Vercel AI Gateway | Smart Search tool-calling chat (products, weather, directions, web search, page extraction) |
 | **Web Search** | Tavily (`search` + `extract` APIs) | Smart Search's `search_web`/`extract_page` tools — live facts, page content |
 | **Payments** | Stripe (Payment Element + Express Checkout) | `/shop` checkout — cards, Apple Pay, Google Pay, Link |
 | **Analytics** | Vercel Analytics + SpeedInsights | Performance and visitor tracking |
@@ -295,7 +295,7 @@ destinychurch/
 │   ├── courses.ts                 # Alpha/Recovery/Bible Course/CAP course definitions
 │   ├── courseEvents.ts            # alpha_events type registry — banner surfaces + admin pages
 │   ├── cn.ts                      # className joiner (no Tailwind conflict resolution)
-│   ├── openaiClient.ts            # OpenAI client + SMART_SEARCH_MODEL constant
+│   ├── openaiClient.ts            # Shared AI client (Vercel AI Gateway, or OpenAI direct) + aiModel()
 │   ├── siteKnowledge.ts           # AI search knowledge base
 │   ├── team.ts                    # pastors and team: single source for /about, the AI prompt and person cards
 │   ├── ministries.ts              # ministry / serve / next-step / mission data for info cards
@@ -318,8 +318,8 @@ destinychurch/
 │   ├── ai/                        # Only media-types.ts remains — the AI page-generation
 │   │   └── media-types.ts         # feature (llm-client, code-generator, code-validator,
 │   │                               # git-automation, page-audit-email) was removed in 7aa899d
-│   │                               # alongside the old "Destiny AI" page. OpenAI is now used
-│   │                               # only for Smart Search (lib/openaiClient.ts, lib/smartSearch/)
+│   │                               # alongside the old "Destiny AI" page. Every AI
+│   │                               # feature now goes through lib/openaiClient.ts
 │   ├── reserved-slugs.ts          # Protected URL paths
 │   └── ...
 │
@@ -3429,7 +3429,7 @@ through the site's normal nav and the "New Here?" page/link, which were never pa
 - **Feature:** the widget runs if the `smart_search` service is enabled
 - **Behavior:**
   - Click button → pill expands, chat thread opens
-  - User types query → full history sent to `/api/chat` (OpenAI, `gpt-4.1-mini`). The endpoint is protected by a per-IP rate limit (20 requests/minute) and strict message-shape validation rather than a bot-challenge gate.
+  - User types query → full history sent to `/api/chat` (`gpt-4.1-mini`). The endpoint is protected by a per-IP rate limit (20 requests/minute) and strict message-shape validation rather than a bot-challenge gate.
   - The route uses **tool-calling** and streams **NDJSON** events (`text`, `tool_call`, `tool_result`, `done`). Prose is still parsed for the trailing `OPTION:`/`PAGE:`/`CTA:` lines (clarifying chips + a navigation CTA). Each `tool_call` event shows a short status line ("Searching the web…", "Reading the page…", etc.) while that tool runs.
   - **Tools** (`lib/smartSearch/tools.ts`): `find_products` (searches published shop products via `getPublishedProducts()` + fuse.js, returns cards), `get_weather` (Open-Meteo, no key), `get_directions` (Google Maps embed), `search_web` (Tavily search, `search_depth: "advanced"`), `extract_page` (Tavily extract — reads the full content of one URL a prior `search_web` call actually returned; rejects any URL not in that request's `seenUrls` set, so the model can't be steered into fetching arbitrary pages).
   - **Result cards** (`components/smartSearch/ResultCards.tsx`) render below the prose in Smart Search's glass style. The product card offers inline size/colour selection and **add-to-cart** (via `useCart()`), so a visitor can buy without leaving the conversation.
@@ -4401,7 +4401,7 @@ POST /api/admin/audit/ask      // { question } → { answer, entries, degraded? 
 // slices, so the model never sees the whole log and every claim is grounded in
 // rows the reader can then open. Not streamed, unlike /api/chat: the answer and
 // the entries behind it arrive together so the claim and its evidence can't be
-// read apart. With no OPENAI_API_KEY (or on an API failure) it falls back to a
+// read apart. With no AI configured (or on an API failure) it falls back to a
 // plain keyword search, labelled as one, rather than refusing to answer.
 
 GET  /api/admin/audit/reports  // the stored weekly reports, newest first
@@ -4734,7 +4734,7 @@ alone. An end before the start is a 400.
 #### `POST /api/admin/posts/suggest`
 ```typescript
 // Writing help (audit-exempt, nothing stored). { kind: "description", title, body }
-// or { kind: "alt", src } → { suggestion }. 503 without an OpenAI key.
+// or { kind: "alt", src } → { suggestion }. 503 when AI isn't configured.
 ```
 
 #### `POST /api/admin/posts/check-links`
@@ -5258,7 +5258,7 @@ Smart Search is reported `unknown` when the database is down, because `getSmartS
 #### `GET /api/health/smart-search` — self-healing health check (cron)
 
 ```typescript
-// Keeps Smart Search from showing a broken chat when OpenAI is unreachable.
+// Keeps Smart Search from showing a broken chat when the AI model is unreachable.
 // Run hourly by .github/workflows/smart-search-health.yml (Vercel Hobby only
 // allows daily crons; needs the CRON_SECRET repository secret). Auth is the same
 // refuseCron() guard as /api/cron/* (lib/cronAuth.ts): Authorization: Bearer
@@ -5268,7 +5268,7 @@ Smart Search is reported `unknown` when the database is down, because `getSmartS
 //   1. Reads service_status via getSmartSearchStatus(). While healthy it only
 //      actually pings once next_check_at is due (daily), so an hourly cron can
 //      retry fast while DOWN but stays cheap while UP ({ skipped: true } otherwise).
-//   2. Live-pings OpenAI (SMART_SEARCH_MODEL, max_tokens 1, 15s timeout, no retry).
+//   2. Live-pings the model by the same route as real requests (SMART_SEARCH_MODEL, max_tokens 1, 15s timeout, no retry).
 //   3. On success  → enabled = true, next check in 24h, failures reset to 0.
 //      On failure   → enabled = false, next check in 1h, failures++, reason stored.
 //   4. Emails an alert (lib/smartSearchAlertEmail.ts, via Resend) ONLY on a state
@@ -6312,6 +6312,25 @@ export async function getLiveStatus(): Promise<LiveStatus>
 "simulated" broadcast underneath the real one; that is gone.)
 
 ---
+
+### `lib/openaiClient.ts` — the shared AI connection
+
+Every AI feature gets its client from `getOpenAI()` and spreads `...aiModel()` into
+`chat.completions.create` instead of passing `model`.
+
+- **Route** (`aiRoute()`): Vercel's AI Gateway whenever the site runs on Vercel or has
+  `AI_GATEWAY_API_KEY`; otherwise OpenAI directly with `OPENAI_API_KEY`; otherwise `null`, and each
+  feature degrades. On Vercel the gateway accepts the deployment's own short-lived OIDC token
+  (`@vercel/oidc`), fetched per request because it expires.
+- **Backup:** set `AI_PROVIDER=openai` in Vercel and redeploy to bypass the gateway. This needs
+  `OPENAI_API_KEY`, so keep it there. The switch is manual: if the gateway stops answering, the Smart
+  Search health check turns search off and emails.
+- **OpenAI only:** the gateway would also send requests to Microsoft Azure, which hosts the same
+  models. `aiModel()` limits them to OpenAI because the privacy notices name only OpenAI. Adding a
+  provider or a fallback model means updating those notices first (`/privacy`,
+  `docs/content/*`, the Destiny One DPIA).
+
+`tests/unit/ai-client.spec.ts` checks the routing and that no request skips `aiModel()`.
 
 ### `lib/smartSearch.ts`
 
@@ -8003,8 +8022,11 @@ DESIGN_IP_SALT=<random string>                                     # optional bu
 PLAYBOOK_TOKEN=<bearer token, write scope>
 PLAYBOOK_ORG_SLUG=dctv                                             # optional; defaults to dctv (the Pro workspace). The account also has an unrelated free-plan "destinytees" workspace, which is why this isn't guessed at request time
 
-# OpenAI (for Smart Search chat — gpt-4.1-mini, tool-calling)
-OPENAI_API_KEY=sk-...
+# AI (Smart Search, Alpha Ask, DestinyAI, speaker review, post suggestions, audit assistant)
+# On Vercel nothing is needed: the site signs in to the AI Gateway as itself.
+AI_GATEWAY_API_KEY=                              # local development, to use the gateway
+OPENAI_API_KEY=sk-...                            # the backup; also used locally when there's no gateway key
+AI_PROVIDER=                                     # set to openai to bypass the gateway
 
 # Regulator APIs for /governance (optional — page falls back to a stored snapshot without them)
 COMPANIES_HOUSE_API_KEY=                         # HTTP Basic, key as username + blank password

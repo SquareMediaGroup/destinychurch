@@ -12,7 +12,7 @@
 | Planned launch | January 2027, alongside the new website |
 
 **Added to the app since this draft (checked 19 October 2026), not yet assessed below.** The data protection lead should add these to steps 2, 5 and 6 before signing:
-- **DestinyAI (v0.10).** An automated assistant members can message, or tag in a group. The question, the message it replies to and the senders' names go to **OpenAI (USA)**, and search words to **Tavily (USA)**. This sends children's messages to a US AI provider, so it needs its own risk entry, transfer cover and a decision on whether under-18s can use it.
+- **DestinyAI (v0.10).** An automated assistant members can message, or tag in a group. The question, the message it replies to and the senders' names go through **Vercel's AI Gateway** to **OpenAI (USA)**, and search words to **Tavily (USA)**. This sends children's messages to a US AI provider, so it needs its own risk entry, transfer cover and a decision on whether under-18s can use it.
 - **Sermon videos in chat** load YouTube's player (Google, USA) when someone presses play.
 - **Voice messages, polls and shared events**, kept like other messages.
 - **Members can change their own name** (twice in 30 days, with the dates logged) and email, and can **set a password** instead of using emailed codes.
@@ -46,7 +46,7 @@ Destiny One processes **children's personal data** (members aged 13 to 17), **pr
 - Destiny One Admins run the app (approvals, groups, settings) and **cannot read messages**.
 - **Safeguarding Admins only** can read a group's messages (decided 28 September 2026: super admins can't, unless given the role). Each review needs a written reason and is recorded.
 
-**Processors:** Supabase (database, sign-in, files; EU, Ireland), Vercel (runs the API; `[region]`), Resend (sign-in and invite emails; `[region]`), Sentry (crash reports, no names, emails or message text; EU, Germany), Expo, Apple and Google (deliver notifications; USA). ChurchSuite only if staff sign-in is switched on later (UK).
+**Processors:** Supabase (database, sign-in, files; EU, Ireland), Vercel (runs the API, and passes DestinyAI requests to OpenAI through its AI Gateway; `[region]`), Resend (sign-in and invite emails; `[region]`), Sentry (crash reports, no names, emails or message text; EU, Germany), Expo, Apple and Google (deliver notifications; USA). ChurchSuite only if staff sign-in is switched on later (UK).
 
 **Retention.** Messages and files: **1 year** (decided 28 September 2026), deleted automatically each night; a message under an open report is kept until the report is closed. Closed reports and resolved safeguarding records: 1 year. Review audit log: `[365 days]`. Deleted accounts: anonymised to "Former member" at once; their messages follow the 1-year rule.
 

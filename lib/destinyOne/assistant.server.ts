@@ -37,7 +37,7 @@ import {
   type D1Message,
 } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { CHURCH_FACTS } from "@/lib/siteKnowledge";
 import { TOOL_DEFINITIONS, createToolContext, executeTool, modelPayload, type ToolContext } from "@/lib/smartSearch/tools";
 import { absolutizeCards, cardsFromToolResult } from "@/lib/churchCards";
@@ -304,7 +304,7 @@ async function streamTurn(
   onText: (raw: string) => void,
 ): Promise<{ content: string; calls: { id: string; name: string; args: string }[] }> {
   const stream = await openai.chat.completions.create({
-    model: SMART_SEARCH_MODEL,
+    ...aiModel(),
     messages: convo,
     // On the last round, no more tools: it has to answer with what it has.
     ...(withTools ? { tools: [...EVENT_TOOLS, ...TOOL_DEFINITIONS], tool_choice: "auto" as const } : {}),

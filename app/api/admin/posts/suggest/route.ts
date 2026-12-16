@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { DESCRIPTION_LIMIT } from "@/lib/posts";
 
 // audit-exempt: returns a suggestion for the admin to read and edit; nothing
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Write some of the page first." }, { status: 400 });
       }
       const res = await openai.chat.completions.create({
-        model: SMART_SEARCH_MODEL,
+        ...aiModel(),
         temperature: 0.4,
         max_tokens: 120,
         messages: [
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       const src = typeof body.src === "string" ? body.src : "";
       if (!/^https:\/\//.test(src)) return NextResponse.json({ error: "That image can't be read." }, { status: 400 });
       const res = await openai.chat.completions.create({
-        model: SMART_SEARCH_MODEL,
+        ...aiModel(),
         temperature: 0.2,
         max_tokens: 80,
         messages: [

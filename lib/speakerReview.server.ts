@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/utils/supabase/service";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { getFullSermonArchive } from "@/lib/youtube";
 import { normalizeSpeakerName } from "@/lib/sermonTitle";
 
@@ -64,10 +64,10 @@ async function reviewBatch(
   items: ReviewItem[]
 ): Promise<Map<string, string | null>> {
   const openai = getOpenAI();
-  if (!openai) throw new Error("OPENAI_API_KEY is not configured");
+  if (!openai) throw new Error("AI is not configured");
 
   const res = await openai.chat.completions.create({
-    model: SMART_SEARCH_MODEL,
+    ...aiModel(),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: SYSTEM_PROMPT },

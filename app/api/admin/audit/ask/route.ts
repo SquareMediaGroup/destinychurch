@@ -14,13 +14,13 @@
 // are not recorded anywhere else in the admin either (nobody logs opening an
 // HR record), so this is the consistent behaviour, not an exception.
 //
-// Degrades rather than breaks: with no OPENAI_API_KEY configured this still
+// Degrades rather than breaks: with no AI configured this still
 // answers, by running the search itself and handing back the matching entries
 // with a note. A Super Admin asking who deleted something should not be told
 // "AI unavailable" when a plain search would have found it.
 
 import { NextResponse } from "next/server";
-import { getOpenAI, SMART_SEARCH_MODEL } from "@/lib/openaiClient";
+import { aiModel, getOpenAI } from "@/lib/openaiClient";
 import { createServiceClient } from "@/utils/supabase/service";
 import { AUDIT_TOOLS, auditSystemPrompt, runAuditTool } from "@/lib/auditAI";
 import type { AuditEntry } from "@/lib/audit";
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   if (!openai) {
     return plainSearch(
       question,
-      "The AI assistant isn't configured (no OPENAI_API_KEY), so this is a plain keyword search.",
+      "The AI assistant isn't configured, so this is a plain keyword search.",
     );
   }
 
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const completion = await openai.chat.completions.create({
-        model: SMART_SEARCH_MODEL,
+        ...aiModel(),
         messages,
         tools: AUDIT_TOOLS,
         tool_choice: round === 0 ? "required" : "auto",

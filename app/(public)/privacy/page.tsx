@@ -28,6 +28,10 @@ const sections = [
     content: `Destiny Church will treat all your personal information as private and confidential and not disclose any data about you to anyone other than the leadership and ministry overseers of the church to facilitate the administration and day-to-day ministry of the church. We do not sell, rent, or trade your personal information to third parties. Exceptions apply only where we are legally compelled to do so, where there is a duty to the public to disclose, where disclosure is required to protect your interest, or where disclosure is made at your request or with your consent.`,
   },
   {
+    title: "Smart Search and AI Answers",
+    content: `Some features on our website, such as Smart Search and the questions box on our Alpha page, use AI to write an answer. When you use them, what you type is sent through Vercel, which hosts our website, to OpenAI, which writes the answer. If Smart Search needs to look something up on the web, the search words are sent to Tavily. These companies are based in the USA.\n\nPlease don't include sensitive personal information in your questions. Answers can be wrong, so please check anything important with us.`,
+  },
+  {
     title: "Data Security",
     content: `We have implemented appropriate technical and organisational measures to secure your personal information including SSL/TLS encryption for data transmitted over our website, access controls restricting access to authorised personnel only, regular security audits, data minimisation practices, and secure server storage. While we strive to protect your personal information, no method of transmission over the internet is 100% secure.`,
   },

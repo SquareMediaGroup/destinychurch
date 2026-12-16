@@ -24,6 +24,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.7",
+    // Small fixes: no splash.
+    features: [
+      { icon: "doc", title: "Better verses", body: "Long verses always have Read more, a verse that doesn't exist says so, and sharing one asks you first." },
+      { icon: "person", title: "Your picture stays put", body: "Your profile picture no longer goes missing from the tab bar on a slow connection." },
+    ],
+  },
+  {
     version: "0.14.6",
     // A new thing to see on every message, so it gets the splash.
     splash: true,

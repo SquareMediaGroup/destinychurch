@@ -107,3 +107,10 @@ export async function listenTo<T>(event: string, handler: (payload: T) => void):
   const { listen } = await import("@tauri-apps/api/event");
   return listen<T>(event, (e) => handler(e.payload));
 }
+
+/** Match the window's native glass to the app's Light / Dark / System choice. */
+export async function setWindowTheme(theme: "light" | "dark" | "system"): Promise<void> {
+  if (!inTauri) return;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  await getCurrentWindow().setTheme(theme === "system" ? null : theme).catch(() => undefined);
+}

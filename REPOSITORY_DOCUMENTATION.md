@@ -7086,6 +7086,18 @@ in-memory stream and the chat draws it as a bubble (dots and a label, then the w
 The finished `message` event from `DESTINY_AI_ID` clears it. Nothing is stored. The chat is text-only (no
 files, polls or mentions) and has no group info pane.
 
+**Look (liquid glass).** The main window is transparent with a native window effect
+(`tauri.conf.json` → `windowEffects`: `liquidGlassRegular`, falling back to the `sidebar`
+vibrancy material before macOS 26). The sidebar (`.side`) sits straight on that glass and
+the page floats beside it as one rounded `.panel` (the group inspector sits inside it).
+Menus, sheets, the message hover bar, the mention list and the composer use the CSS
+`.glass` / `.glass-pop` classes in `src/styles.css` (backdrop blur, bright top rim, soft
+shadow; solid again under Reduce Transparency). `main.tsx` adds `html.native` inside Tauri
+so the page background turns clear; in a browser (`npm run dev`) a soft gradient stands in.
+The Light / Dark choice in Settings is also passed to the window (`setWindowTheme` in
+`lib/native.ts`), so the native glass matches the page. The menu bar popover's window is
+content-sized, so it keeps a solid fill with the glass rim (`.menubar-pop`).
+
 **Building.** `npm run tauri:dev` / `npm run tauri:build` on a Mac (Rust + Xcode command line tools).
 The build is unsigned for now; `tauri.conf.json` has the signing fields ready for when the Apple
 Developer account exists. See `apps/d1-admin/README.md`.

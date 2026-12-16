@@ -90,7 +90,8 @@ export function Sheet({ width = 380, label, onClose, children }: { width?: numbe
   }, [onClose]);
   return (
     <div
-      style={{ position: "fixed", inset: 0, background: "var(--scrim)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "52px 16px 16px", zIndex: 20 }}
+      className="scrim"
+      style={{ position: "fixed", inset: 0, display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "52px 16px 16px", zIndex: 20 }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -100,8 +101,8 @@ export function Sheet({ width = 380, label, onClose, children }: { width?: numbe
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="scroll"
-        style={{ width: "100%", maxWidth: width, maxHeight: "calc(100% - 80px)", borderRadius: 14, background: "var(--sheet)", boxShadow: "0 24px 64px rgba(0,0,0,0.28), 0 0 0 0.5px var(--glass-line)" }}
+        className="scroll glass-pop"
+        style={{ width: "100%", maxWidth: width, maxHeight: "calc(100% - 80px)", borderRadius: 20 }}
       >
         {children}
       </div>

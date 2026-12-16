@@ -10,7 +10,7 @@ type Step = "welcome" | "email" | "code" | "password";
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="drag" data-tauri-drag-region style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "64px 24px", background: "var(--grouped)" }}>
+    <div className="drag auth-bg" data-tauri-drag-region style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "64px 24px" }}>
       <div style={{ width: "100%", maxWidth: 400, display: "flex", flexDirection: "column", alignItems: "center", gap: 24, textAlign: "center" }}>
         <div style={{ width: 72, height: 72, borderRadius: 18, background: "var(--orange)", color: "var(--on-orange)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--shadow)" }}>
           <Icon name="chat" size={36} />

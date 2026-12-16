@@ -43,7 +43,7 @@ export function MenuBar() {
   const paused = state.pausedUntil > Date.now();
 
   return (
-    <div style={{ margin: 6, borderRadius: 14, background: "var(--sheet)", boxShadow: "0 18px 50px rgba(0,0,0,0.3), 0 0 0 0.5px var(--sep)", overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: "calc(100vh - 12px)" }}>
+    <div className="menubar-pop" style={{ overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: "calc(100vh - 12px)" }}>
       <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>D1 Admin</span>
         {paused && <span className="subtle" style={{ fontSize: 11, fontWeight: 600 }}>Notifications paused</span>}

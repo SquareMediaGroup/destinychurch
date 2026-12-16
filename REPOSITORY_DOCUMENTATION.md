@@ -8579,12 +8579,14 @@ same database as the data rather than in a separate Synapse module.
 - **Bible (app).** `components/VerseCard.tsx` under a message (and in sermon notes and the Verse
   screen): the reference, about six verses (cut at eight lines with Read more, opening `app/passage.tsx`; whether it was cut is
   measured, not guessed from the length), the
-  version and copyright line, and **Read in Bible App** (`lib/bible.ts` `openInBibleApp`: the bible.com
+  version and copyright on one line (YouVersion asks for it near the words; tapping it, or Profile → Bible
+  copyright, opens the whole notice in `app/bible-copyright.tsx`), and **Read in Bible App** (`lib/bible.ts` `openInBibleApp`: the bible.com
   link, a universal link the YouVersion app claims, so it opens the app when installed and the browser
   otherwise). Words come from `api.passage` via `usePassage` (cached an hour on the phone). "Couldn't load
   this verse" when unavailable; a verse the version doesn't have says so instead. References being typed are looked
-  up once typing stops (`lib/useSettled.ts`), to spare YouVersion's hourly limit. The + menu has **Verse** (`app/verse.tsx`: type a reference, see it, send it
-  as a message, which gets a card); the message menu has **Remove verse card** on your own. Chats shows
+  up once typing stops (`lib/useSettled.ts`), to spare YouVersion's hourly limit. The + menu has **Verse** (`app/verse.tsx`: tap a book, chapter and verse or range in
+  `components/VersePicker.tsx`, or type a reference; see it, and send it as a message, which gets a card. Verse
+  counts are built in, `packages/shared/src/destinyOne/bibleVerses.ts`); the message menu has **Remove verse card** on your own. Chats shows
   **Verse of the day** (`components/VerseOfTheDay.tsx`) under the Welcome checklist, hidden from
   Appearance (`state/verseOfDay.ts`) and silently when it can't load; tapping it opens the passage, with
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,

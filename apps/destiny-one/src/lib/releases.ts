@@ -24,6 +24,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.8",
+    // A new way to do something, so it gets the splash.
+    splash: true,
+    features: [
+      { icon: "doc", title: "Pick a verse", body: "Tap + and choose Verse, then tap the book, chapter and verse. Tap a second verse for a range, or just type it." },
+      { icon: "docLines", title: "Tidier verses", body: "The copyright under a verse is now one line. Tap it, or go to Bible copyright in Profile, to read it all." },
+    ],
+  },
+  {
     version: "0.14.7",
     // Small fixes: no splash.
     features: [

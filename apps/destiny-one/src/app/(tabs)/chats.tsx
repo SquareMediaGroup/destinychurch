@@ -16,11 +16,14 @@ import { SwipeActions, type SwipeAction } from "@/components/Swipe";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale, animateLayout } from "@/components/Motion";
 import { SeasonalGreeting } from "@/components/EasterEggs";
+import { WelcomeChecklist } from "@/components/WelcomeChecklist";
+import { VerseOfTheDay } from "@/components/VerseOfTheDay";
 import { Bone, Card, EmptyState, ErrorState, LargeTitle, Separator, SkeletonGroup } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { keys, prefetchGroup, toggleChatArchive, updateGroupSummary } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
+import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
 import { useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -101,6 +104,7 @@ function Chats() {
   const { communities, communitiesError, refreshCommunities, isLeader, assistant, outage } = useSession();
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
+  const settle = useSettleList<(typeof cards)[number]>(refreshing);
 
   // A community with nothing left after filtering shows no card.
   const cards = useMemo(
@@ -141,6 +145,8 @@ function Chats() {
       </View>
       <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>
       <SeasonalGreeting />
+      <WelcomeChecklist />
+      <VerseOfTheDay />
       {communitiesError && communities ? <OfflineBanner outage={outage} /> : null}
       {assistant && !assistant.archived && filter !== "announcements" && (filter !== "unread" || assistant.unreadCount > 0) ? (
         // DestinyAI: the only one-to-one chat, pinned above the communities.
@@ -206,6 +212,7 @@ function Chats() {
 
   return (
     <FlatList
+      {...settle}
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ paddingBottom: bottomPad, paddingLeft: insets.left, paddingRight: insets.right }}
       data={cards}

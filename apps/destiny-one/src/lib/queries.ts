@@ -17,11 +17,12 @@
 // the background, only if something on screen is using it.
 
 import { useQuery } from "@tanstack/react-query";
-import { DESTINY_AI_ID, contentPreview, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1RealtimeEvent } from "@destiny/shared";
+import { DESTINY_AI_ID, contentPreview, type D1EventRsvp, type D1EventSummary, type D1RsvpStatus, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1MessagePage, type D1ReadMark, type D1RealtimeEvent } from "@destiny/shared";
 import { activeSlot } from "@/lib/accounts";
 import { api } from "@/lib/api";
 import { forgetDownloads } from "@/lib/downloads";
 import { queryClient } from "@/lib/queryClient";
+import { laterMark } from "@/lib/sendStatus";
 import { clearAssistantStream, setAssistantStatus, setAssistantText } from "@/state/assistantStream";
 import { typing } from "@/state/typing";
 
@@ -29,6 +30,8 @@ export type LocalMessage = D1Message & { status?: "sending" | "failed"; localAtt
 export interface MessagesData {
   messages: LocalMessage[];
   nextBefore: number | null;
+  /** How far everyone has read my messages (orange ticks). */
+  readMark?: D1ReadMark | null;
 }
 
 export const keys = {
@@ -39,9 +42,13 @@ export const keys = {
   group: (id: string) => ["group", id] as const,
   messages: (groupId: string) => ["messages", groupId] as const,
   media: (groupId: string) => ["media", groupId] as const,
+  scheduled: (groupId: string) => ["scheduled", groupId] as const,
+  prayers: (groupId: string) => ["prayers", groupId] as const,
   appConfig: ["appConfig"] as const,
   deletionsSeen: ["deletionsSeen"] as const,
   events: ["events"] as const,
+  church: ["church"] as const,
+  rsvpPeople: (seriesKey: string, startsAt: string) => ["rsvpPeople", seriesKey, startsAt] as const,
 };
 
 export const PAGE = 40;
@@ -72,14 +79,15 @@ export function upsert(list: LocalMessage[], msg: LocalMessage): LocalMessage[] 
  * back to anything cached (lots happened while we were away), the old copy
  * is dropped rather than leaving a silent gap in the conversation.
  */
-function mergeLatest(prev: MessagesData | undefined, page: { messages: D1Message[]; nextBefore: number | null }): MessagesData {
+function mergeLatest(prev: MessagesData | undefined, page: D1MessagePage): MessagesData {
+  const readMark = page.readMark ? laterMark(prev?.readMark, page.readMark) : page.readMark;
   const local = (prev?.messages ?? []).filter((m) => m.id < 0);
   const cached = (prev?.messages ?? []).filter((m) => m.id > 0);
   const overlaps = page.nextBefore === null || page.messages.some((m) => cached.some((c) => c.id === m.id));
-  if (!prev || !overlaps) return { messages: [...page.messages, ...local], nextBefore: page.nextBefore };
+  if (!prev || !overlaps) return { messages: [...page.messages, ...local], nextBefore: page.nextBefore, readMark };
   let messages = prev.messages;
   for (const m of page.messages) messages = upsert(messages, m);
-  return { messages, nextBefore: prev.nextBefore };
+  return { messages, nextBefore: prev.nextBefore, readMark };
 }
 
 export async function fetchLatestMessages(groupId: string): Promise<MessagesData> {
@@ -270,6 +278,36 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
       );
       return;
     }
+    case "verse_card": {
+      const { id, groupId, verse } = e.payload;
+      updateMessages(groupId, (list) => list.map((m) => (m.id === id ? { ...m, verse } : m)));
+      return;
+    }
+    case "prayer_tap": {
+      const { messageId, groupId, count } = e.payload;
+      updateMessages(groupId, (list) =>
+        list.map((m) => (m.id === messageId && m.content?.kind === "prayer" ? { ...m, content: { kind: "prayer", prayer: { ...m.content.prayer, prayedCount: count } } } : m)),
+      );
+      return;
+    }
+    case "prayer_answered": {
+      const { messageId, groupId, answeredAt, update } = e.payload;
+      updateMessages(groupId, (list) =>
+        list.map((m) => (m.id === messageId && m.content?.kind === "prayer" ? { ...m, content: { kind: "prayer", prayer: { ...m.content.prayer, answeredAt, answerUpdate: update } } } : m)),
+      );
+      void queryClient.invalidateQueries({ queryKey: keys.prayers(groupId) });
+      return;
+    }
+    case "poll_closed": {
+      const { messageId, groupId, closedAt } = e.payload;
+      updateMessages(groupId, (list) =>
+        list.map((m) => {
+          if (m.id !== messageId || m.content?.kind !== "poll") return m;
+          return { ...m, content: { kind: "poll", poll: { ...m.content.poll, closedAt } } };
+        }),
+      );
+      return;
+    }
     case "reaction": {
       const { messageId, groupId, memberId, emoji, added } = e.payload;
       if (memberId === meId) return; // already applied locally
@@ -295,6 +333,11 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
     case "link_preview": {
       const { id, groupId, preview } = e.payload;
       updateMessages(groupId, (list) => list.map((m) => (m.id === id ? { ...m, linkPreview: preview } : m)));
+      return;
+    }
+    case "read_mark": {
+      const { groupId, from, to } = e.payload;
+      queryClient.setQueryData<MessagesData>(keys.messages(groupId), (old) => (old ? { ...old, readMark: laterMark(old.readMark, { from, to }) } : old));
       return;
     }
     case "assistant_status":
@@ -377,7 +420,40 @@ export function useGroupMedia(groupId: string, opts: { fetch?: boolean } = {}) {
 
 /** Upcoming church events, refreshed after half an hour (the calendar isn't on Realtime). */
 export function useEvents() {
-  return useQuery({ queryKey: keys.events, queryFn: () => api.events(), staleTime: 30 * 60_000 });
+  // Carries RSVP counts too, so it goes stale sooner than the calendar itself would.
+  return useQuery({ queryKey: keys.events, queryFn: () => api.events(), staleTime: 5 * 60_000 });
+}
+
+/** The Church tab: live, next service, sermons, giving (events come from useEvents). */
+export function useChurch() {
+  return useQuery({ queryKey: keys.church, queryFn: () => api.church(), staleTime: 5 * 60_000 });
+}
+
+/** Who's going to an event: adult leaders only (the server refuses anyone else). */
+export function useRsvpPeople(seriesKey: string, startsAt: string, enabled: boolean) {
+  return useQuery({ queryKey: keys.rsvpPeople(seriesKey, startsAt), queryFn: () => api.rsvpPeople(seriesKey, startsAt), enabled });
+}
+
+/**
+ * Answer an event, showing it straight away. The counts are put back if the
+ * server refuses, and replaced by the server's own when it answers.
+ */
+export async function answerEvent(event: D1EventSummary, status: D1RsvpStatus | null): Promise<void> {
+  const before = queryClient.getQueryData<D1EventSummary[]>(keys.events);
+  const patch = (rsvp: D1EventRsvp) =>
+    queryClient.setQueryData<D1EventSummary[]>(keys.events, (list) => list?.map((e) => (e.seriesKey === event.seriesKey ? { ...e, rsvp } : e)));
+  const old = event.rsvp ?? { going: 0, maybe: 0, mine: null };
+  const guess = { ...old, mine: status };
+  if (old.mine) guess[old.mine] = Math.max(0, guess[old.mine] - 1);
+  if (status) guess[status] += 1;
+  patch(guess);
+  try {
+    patch(await api.rsvp({ seriesKey: event.seriesKey, slug: event.slug, startsAt: event.startsAt, status }));
+    void queryClient.invalidateQueries({ queryKey: ["rsvpPeople", event.seriesKey] });
+  } catch (err) {
+    queryClient.setQueryData(keys.events, before);
+    throw err;
+  }
 }
 
 /** A community page: straight from the chat list when it's there (it's the same data), otherwise fetched. */

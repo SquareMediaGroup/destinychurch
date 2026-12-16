@@ -112,9 +112,9 @@ Responses: JSON, Server-Side HTML, Redirects, Cached Assets
 | **Analytics** | Vercel Analytics + SpeedInsights | Performance and visitor tracking |
 | **Deployment** | Vercel | Edge functions, serverless, CDN |
 | **Testing** | Playwright | E2E browser testing |
-| **Media Processing** | Sharp | Uploaded images (posts, shop products, shop hero) resized/converted to WebP server-side; `ffmpeg-static` bundled but unused |
-| **Search** | fuse.js + rbush | Client-side fuzzy search and spatial indexing |
-| **Icons** | Phosphor + Material Symbols | Icon sets |
+| **Media Processing** | Sharp | Uploaded images (posts, shop products, shop hero) resized/converted to WebP server-side |
+| **Search** | fuse.js | Client-side fuzzy search (e.g. admin command palette) |
+| **Icons** | Material Symbols | Icon sets (synced via `scripts/sync-icon-names.mjs`) |
 | **Rich Text** | TipTap (Prosemirror) | Sermon markdown, content editing |
 | **State** | Zustand | Global client state (minimal usage) |
 | **Motion** | Motion | Animation library |
@@ -217,7 +217,7 @@ destinychurch/
 │   │   ├── cron/                  # Vercel Cron — hr-review-reminders/, design-deliverables-purge/, … (Bearer CRON_SECRET)
 │   │   ├── chat/                  # POST /api/chat — Smart Search tool-calling chat
 │   │   ├── youtube/                # videos/, thumbnail/[id]/, status/, live/
-│   │   ├── alpha-ask/, alpha-events/ # Public Alpha info endpoints
+│   │   ├── alpha-events/             # Public Alpha listing (nav / Alpha page)
 │   │   ├── store/                 # checkout/, checkout/bypass/ (public storefront)
 │   │   ├── training/               # unlock/, posts/[id]/timer/
 │   │   ├── health/                 # route.ts (public: database + Smart Search state for the status page), smart-search/ health check
@@ -476,7 +476,7 @@ destinychurch/
 │   └── ...
 │
 ├── .github/                       # GitHub workflows
-│   └── workflows/                 # ci.yml (every PR), playwright.yml (manual e2e), AI content jobs, talent-buzzer-release.yml
+│   └── workflows/                 # ci.yml (every PR), playwright.yml (manual e2e), talent-buzzer-release.yml, and two schedules that call the site with CRON_SECRET: status-outage-alerts.yml (every 10 min) and smart-search-health.yml (hourly)
 │
 ├── .claude/                       # Claude Code settings
 │   └── skills/                    # Project skills: vibe-security, real-motion (symlink to plugins/real-motion), remotion-* (Remotion video skills from remotion-dev/skills)
@@ -1052,9 +1052,9 @@ CREATE TABLE admin_roles (
 A trigger, `enforce_last_super_admin()`, refuses any change that would leave no Super Admin (including a
 single UPDATE that demotes everyone); `20261017_01_bug_fixes.sql` fixed it so it actually fires.
 
-**Leftover tables:** `admin_agent_plans` / `admin_agent_actions` (`20261105_01_admin_destinyai.sql`) belonged
-to the admin DestinyAI assistant, which was removed (#189). No code reads them; the applied migration is kept
-as history. Destiny One's member DestinyAI (§29, part 18) is separate and still live.
+**Removed tables:** `admin_agent_plans` / `admin_agent_actions` (`20261105_01_admin_destinyai.sql`) belonged
+to the admin DestinyAI assistant, which was removed (#189). `20261216_03_drop_admin_agent_tables.sql` drops
+them (both were empty); the banner/popup `starts_at` / `ends_at` columns from the same migration stay. Destiny One's member DestinyAI (§29, part 18) is separate and still live.
 
 Distinct from the legacy, unused `admin_users` table in `supabase/schema.sql`
 (username/password_hash — predates the Supabase Auth migration; not read by
@@ -1592,8 +1592,14 @@ CREATE TABLE order_items (
 > `shop_free_item_claims` (email primary key, `order_id`, service-only RLS) holds
 > the claims. `buildPendingOrder` turns away a basket with more than one free
 > unit or an email that already has a claim. A basket of only the free item has
-> nothing to pay: `POST /api/store/checkout` takes the claim (the unique key
-> stops two racing checkouts) and completes the order without Stripe. A paid
+> nothing to pay, and nothing would otherwise stop the same person using a new
+> made-up address each time. So `POST /api/store/checkout` leaves that order
+> pending, emails a 6-digit code to the address (`startFreeItemCheck`) and
+> returns `{ verifyEmail, orderNumber, ticket }`; the checkout page asks for the
+> code and `POST /api/store/checkout/confirm` takes the claim (the unique key
+> stops two racing checkouts) and completes the order (`completeFreeOrder`). The
+> ticket is the sealed, stateless kind from `lib/destinyOne/emailChange.ts`:
+> one order, one address, 15 minutes. A paid
 > order carrying a free item takes the claim in `finalizeOrderPaid`. The basket
 > (`lib/cart-store.ts`) caps free units at one for display. To let someone have
 > another free item, delete their row from `shop_free_item_claims`.
@@ -2203,6 +2209,11 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_message_edits` | Part 11: the text an edit replaced (sealed), one row per edit, for the safeguarding transcript. Deny-all RLS; removed with its message by the purge |
 | `d1_pins` | Part 13: pinned messages per group (who pinned, when). At most 3; deny-all RLS |
 | `d1_poll_votes` | One row per (poll message, member, option). Written only by `d1_vote()`, which enforces single choice and current membership and broadcasts `poll_vote` (with `groupId`) |
+| Bible: `d1_bible_passages`, `d1_bible_versions`, `d1_bible_votd`, `d1_messages.verse_ref`, `d1_settings.bible_id` | The Bible connection (1.1, migration `20261113_01_destiny_one_bible.sql`). `bible_id` is the church's default version (YouVersion Platform id, **113 = NIV UK**, changed at Admin → Destiny One → Settings). `verse_ref` is a message's verse card: sealed `{"passageId","bibleId"}` of its first reference (constraint `d1_messages_verse_ref_sealed`); only the reference is stored with the message, never the words. The three `d1_bible_*` tables are caches (deny-all RLS, service role only): passage words for everyone (kept `D1_BIBLE_CACHE_HOURS`, 24 by default, **to be set from the publisher's licence**), each version's name and copyright line (a week), and which passage is the verse of the day per UK date. Bible text is reference material, not member data, so it isn't sealed. **Apply before deploying**: message reads select `verse_ref` |
+| `d1_join_requests`, Discover columns on `d1_groups` | Discover groups (1.3, migration `20261112_02_destiny_one_discover_groups.sql`). `d1_groups` gains `discoverable`, `discover_blurb` (140), `meeting_day` (1 = Monday), `meeting_area`, and **`u18_suitable`** (+ `u18_marked_by/at`), which only a safeguarding admin sets (`d1_set_u18_suitable`, service role; no leader-facing function can). `d1_join_requests` (deny-all RLS): one pending per member per group, sealed note, status pending/approved/declined/withdrawn. **`d1_can_discover(member, group)` is the one test**: active member, in the group's community, an ordinary active discoverable group, and an adult unless `u18_suitable`. It gates the list (`d1_discover_groups`), asking (`d1_request_join`: 3 pending at a time, 30 days after a decline, "isn't open to join" for anything they shouldn't know about) and **approval again** (`d1_decide_join_request`, which adds them through `d1__join_group` so the 2-adult rule and auto-pause still apply). Taking the u18 mark away withdraws under-18s' waiting requests |
+| `d1_prayer_requests`, `d1_prayer_taps` | Prayer requests (1.2, migration `20261112_01_destiny_one_prayer_requests.sql`). A request is a **message** with content `{"kind":"prayer","prayer":{"text": <sealed>}}` (constraint `d1_messages_prayer_sealed`), so it is sealed, reported, deleted and purged like any message. An insert trigger gives it a `d1_prayer_requests` row (`answered_at`, sealed `answer_update`); `d1_prayer_taps` is who tapped "I prayed". Both deny-all RLS, both cascade with the message. `d1_pray` (not your own request, current members, broadcasts `prayer_tap` with the **count only**), `d1_answer_prayer` (author only, once), `d1_prayer_summary_due` (opted-in authors and how many people prayed in 24 hours). `d1_members.prayer_summary` is the opt-in, off by default |
+| `d1_messages` poll and schedule columns | `poll_closes_at` (deadline), `poll_closed_at` (when voting actually stopped), `scheduled_job_id` (the job that sent it; unique, so a repeated run never sends twice). Migration `20261110_03_destiny_one_poll_deadlines.sql`, which also replaces `d1_vote` (refuses a vote once a poll is closed or past its deadline: enforced in the database, not just hidden in the app), adds `d1_start_poll_deadline` (stamps the deadline and queues the `close_poll` job, one open job per poll), `d1_close_poll` (idempotent; returns who won; cancels a waiting deadline job; broadcasts `poll_closed`), `d1_post_scheduled_message` (`d1_post_message` tagged with its job; a repeat returns the same message with `created: false`) and `d1_cancel_job` (cancelled with a reason, never retried). **Apply before deploying**: message reads select the new columns |
+| `d1_scheduled_jobs` | The scheduled jobs queue (1.2 foundation): things that happen at a set time, one row each (`kind`, `run_at`, `payload`, `status` pending/running/done/failed/cancelled, `attempts`). Deny-all RLS. `d1_claim_due_jobs()` hands out what is due once each (`FOR UPDATE SKIP LOCKED`; a job left running over 5 minutes is handed out again, up to 3 attempts), `d1_finish_job()` records done, a retry a minute or two later, or failed. Payloads that hold message text are sealed by the handler, never stored plain |
 | `d1_reactions`, `d1_attachments` | Reactions; files in the private `d1-chat-media` bucket (images/PDF, 20 MB) |
 | `d1_reports`, `d1_safeguarding_events` | The safeguarding queue |
 | `d1_push_tokens` | Expo push tokens |
@@ -2256,12 +2267,18 @@ minimal reliance on ChurchSuite, so identity now comes from Destiny's own staff:
   `status` (`pending`/`accepted`/`revoked`/`expired`), `expires_at`. One open invite per email.
   `d1_accept_invite(auth_user, email)` activates the member on sign-in with that email (the email
   one-time code proves ownership — no invite token) and joins the listed communities.
+- **`d1_event_rsvps`** (`20261130_02`) — Going / Maybe on church events, keyed by ChurchSuite
+  `series_key` + the occurrence's `starts_at` + `member_id`; `event_name` is a copy for the leader view and
+  export. "Not going" is no row. Service role only. Removed when the member is erased (trigger on
+  `d1_members.status` → `deleted`) and 30 days after the event (`d1_purge_past_rsvps`, run by the API).
 - **`d1_settings`** (one row) — `allow_access_requests` (off = invite-only), `invite_expiry_days`,
   `min_build_ios` / `min_build_android` (builds below see the app's "update" screen),
   `force_update_message`, `maintenance_message` (set = the whole app shows it instead of working),
   `latest_version` ("0.13"; apps on an older X.X get a dismissible "update available" prompt once)
-  and `latest_version_notes` (one feature per line, shown on that prompt).
-  All but the first two are served publicly by `GET /api/app/v1/one/config`.
+  `latest_version_notes` (one feature per line, shown on that prompt) and `assistant_enabled`
+  (DestinyAI on or off for everyone, default off for V1; `20261130_01`). While off, `GET /one/assistant`
+  returns null, its chat refuses messages and `@DestinyAI` in a group gets no answer.
+  All but the first two are served publicly by `GET /api/app/v1/one/config` (`assistant_enabled` as `destinyAI`).
 - **Admin-path functions** with no acting member (website staff may have no app account):
   `d1_admin_create_community`, `_add_community_members`, `_set_community_role`,
   `_remove_community_member`, `_create_group`, `_add_group_members`, `_remove_group_member`,
@@ -2366,6 +2383,14 @@ the pinned messages the caller can see (since they joined, not deleted, not from
 newest pin first. In the app a glass bar under the chat header shows the newest pin; tapping it scrolls to
 that message (`jumpTo`) and moves on to the next, with a small indicator when there are several. Pin /
 Unpin is in the message menu for managers.
+
+**Ticks — `20261215_02_destiny_one_read_ticks.sql`.** Same marker and same reciprocal rule as part 14 below,
+summed up per sender. `d1_read_mark(actor, group)` returns a range (`read_from`–`read_to`): each of my messages in
+it has been read by everyone. `d1_mark_read` moves a reader's marker and returns the senders whose range that moved;
+`d1_read_news` does the same after a post (posting moves the marker too). The API tells each of those senders on
+their own `d1-member:<id>` topic (`read_mark`, REST broadcast, so nothing is stored), never the group, and never
+says who read it. Safe to apply before or after deploying: until then the API moves the marker as before and ticks
+stay grey. Tested by the `destiny-one-read-ticks` SQL suite.
 
 **Part 14 — `20261006_04_destiny_one_read_receipts.sql`: "Seen by".** Read state used to be private; now
 `d1_read_receipts(actor, message)` lists who (of the members who were there when it was sent) has read a
@@ -3017,7 +3042,7 @@ Each section requires a specific access-level role (see
 | `/admin/destiny-one/communities` (+ `/[id]`) | `app/admin/destiny-one/communities/**` | Communities, their Announcements and department groups with live people/adult counts and pause reasons; add/remove people, roles, create/archive groups with a live rule check. No message content (Destiny One Admin) |
 | `/admin/destiny-one/safeguarding` | `app/admin/destiny-one/safeguarding/page.tsx` | Queue, reports, all groups, manual pause, and the reason-gated, audited transcript viewer (Safeguarding Admin) |
 | `/admin/destiny-one/feedback` | `app/admin/destiny-one/feedback/page.tsx` | "Report a problem" and "Send feedback" from the app: New / Done / All, the text, who sent it, phone and app version, crash-report id; mark done or reopen (Destiny One Admin) |
-| `/admin/destiny-one/settings` | `app/admin/destiny-one/settings/page.tsx` | Invite-only vs open to requests, invite expiry, minimum app builds per platform + update message, maintenance switch; retention and ChurchSuite status read-only (Destiny One Admin) |
+| `/admin/destiny-one/settings` | `app/admin/destiny-one/settings/page.tsx` | Invite-only vs open to requests, invite expiry, minimum app builds per platform + update message, maintenance switch, DestinyAI on/off; retention and ChurchSuite status read-only (Destiny One Admin) |
 | `/admin/sermons` | `app/admin/sermons/page.tsx` | Publish sermon audio to Buzzsprout (video keeps going to YouTube separately); add/remove YouTube playlists as sermon series; run the AI speaker review or manually search-and-correct any sermon's speaker; a read-only recent-episodes list showing pairing status (Sermon Admin) |
 | `/admin/design` | `app/admin/design/page.tsx` | Design ticket queue — search, status/priority/mine filters, inline Claim. Defaults to "Needs someone" rather than everything (Design Admin) |
 | `/admin/design/[id]` | `app/admin/design/[id]/page.tsx` | Ticket detail — brief, requester, the thread, the deliverable uploader, and only the transition buttons `canTransition` allows from here (Design Admin) |
@@ -4062,52 +4087,6 @@ stay: they're consent and legal, not chrome.
 - `ProductBuyPanel.tsx` — colour swatches + size pills + quantity + add-to-basket (client)
 - `CartButton.tsx` — header basket icon with live item-count badge (client)
 - `CheckoutForm.tsx` — Stripe Express Checkout Element (Apple Pay / Google Pay / Link, shown only when a wallet is available) above the Payment Element card form; both confirm the same PaymentIntent (client)
-- `ShopDiagnostics.tsx` — **TEMPORARY.** Mounted for every `/shop` route by
-  `app/shop/layout.tsx` to chase an intermittent blank/white page in Chrome.
-  Renders nothing. See "Shop blank-page diagnostic" below; delete this component,
-  the layout and `/api/shop-diagnostics` once the cause is confirmed.
-
-##### Shop blank-page diagnostic (temporary)
-
-The bug: `/shop` and its sub-routes intermittently paint blank/white in Chrome.
-Ruled out by investigation — server errors (12/12 identical 200s), JS heap growth
-(flat ~15MB), image weight (largest source image 110KB), console errors (none) and
-a renderer crash (Chrome's Crashpad directory empty). Not reproducible on demand,
-hence instrumentation rather than a speculative fix.
-
-Two candidate failure modes need different evidence, which is what the payload is
-shaped around:
-
-| Mode | What the report looks like |
-|---|---|
-| React/JS died | `dom.mainChildren === 0`, plus a `js-error` / `dom-blank` reason |
-| Compositing failed | DOM completely intact, **no** error — the GPU simply never painted |
-
-The second mode is invisible to any automatic check, which is why a **manual
-hotkey (Ctrl/Cmd + Shift + 9)** exists: a `manual` report showing a healthy DOM and
-zero errors is itself the finding, because it eliminates the first mode.
-
-Automatic tripwires: `window.onerror`, `unhandledrejection`, a 1x1 WebGL context
-listening for `webglcontextlost` (the only JS-visible signal of a GPU process
-reset), a `PerformanceObserver` for long tasks, and a 3s poll for an emptied
-`<main>`. Observation is deliberately passive — `PerformanceObserver` rather than a
-`requestAnimationFrame` loop — so the instrument does not perturb the compositing
-behaviour it is measuring.
-
-`render.refractActive` is the key field: it records whether the SVG refraction
-`backdrop-filter: url(#glass-refract)` is live at that moment. It differs by route
-— the `/shop` index disables it via `html:has(.shop-page)` in `globals.css`, the
-sub-routes do not — so it discriminates the prime suspect automatically.
-
-Per-route state: the report budget, event buffer and timers all reset on `pathname`
-change. The component lives in the shop layout and survives client-side navigation,
-so without that reset the budget would be spent once per browsing session and the
-instrument would fall silent exactly when the bug next appeared.
-
-> **Apple Pay:** enabled automatically by `automatic_payment_methods` — no extra API params. The only prerequisite is a **registered payment-method domain**; Stripe hosts the Apple domain-association file, so there is no `/.well-known` file to deploy. Register the live domain(s) once via Stripe Dashboard → Settings → Payment methods → Apple Pay, or run `scripts/register-apple-pay-domain.mjs` with the live `STRIPE_SECRET_KEY` (e.g. `destinytees.uk` and `www.destinytees.uk`). Apple Pay renders on supported devices/browsers only (Safari on Apple hardware).
-
----
-
 ## API Routes & Server Actions
 
 ### Server Actions vs. API Routes
@@ -4926,6 +4905,17 @@ and filters/reveals it entirely client-side, no further network calls.
 // not stop the other three refreshing. maxDuration = 300.
 ```
 
+#### Cron ops alerting (`lib/cronOpsLog.ts`, `lib/cronOpsAlert.server.ts`)
+```typescript
+// Non–Destiny One scheduled jobs call reportCronOpsFailure(job, problem, details?)
+// on a hard failure or a partial one worth waking someone for. That writes one
+// JSON log line (kind: "cron_failure") and emails CRON_OPS_ALERT_RECIPIENT,
+// falling back to D1_OPS_ALERT_RECIPIENT then SMART_SEARCH_ALERT_RECIPIENT.
+// Destiny One crons keep sendOpsAlert (lib/destinyOne/opsAlertEmail.server.ts),
+// which logs the same JSON shape with scope: "destiny-one" and uses Destiny One
+// wording in the email.
+```
+
 #### `GET /api/cron/design-deliverables-purge`
 ```typescript
 // Daily at 04:00 (vercel.json). Bearer CRON_SECRET — fails closed with 503 if
@@ -4968,6 +4958,90 @@ and filters/reveals it entirely client-side, no further network calls.
 // delete, emails D1_OPS_ALERT_RECIPIENT (sendOpsAlert).
 ```
 
+#### `GET /api/cron/destiny-one-scheduled-jobs`
+```typescript
+// Every minute. Bearer CRON_SECRET. Called by Supabase's pg_cron through pg_net
+// (supabase/migrations/20261110_02_destiny_one_scheduled_jobs_cron.sql), not by Vercel, because the
+// Hobby plan only allows daily crons. The cron reads CRON_SECRET from Supabase Vault ('d1_cron_secret',
+// stored by hand once) so it is never in the migration. Claims what is due in d1_scheduled_jobs and
+// runs each job's handler (lib/destinyOne/scheduledJobs.server.ts HANDLERS: kind -> function; empty
+// until Scheduled announcements and Poll deadlines add theirs). A handler must be safe to repeat: use
+// job.id as the idempotency key. Pure runner: lib/destinyOne/scheduledJobs.ts (runJobs, tested in
+// tests/unit/destiny-one-scheduled-jobs.spec.ts; the SQL in tests/sql/destiny-one-scheduled-jobs.sql).
+// A job that fails 3 times is given up on and emails D1_OPS_ALERT_RECIPIENT; an infrastructure error
+// is logged only, since an email a minute during an outage would be worse than the outage.
+```
+
+#### Discover groups (1.3)
+Shared constants and `meetingDayLabel` in `packages/shared` policy. `getGroup` adds `discover` (setup, incl.
+`u18Suitable`) and `pendingJoinRequests` for managers, read on its own so an API ahead of the migration still
+serves the group. **Safeguarding admin**: `POST /api/admin/destiny-one/safeguarding/groups/[id]/u18
+{ suitable }` (Safeguarding Admin role only, audit-logged) and the All groups tab of `/admin/destiny-one/
+safeguarding` shows the mark with a "Mark suitable for under-18s" button. Tests:
+`tests/sql/destiny-one-discover.sql` (under-18 can't see, ask or be approved without the mark; removing the
+mark withdraws their requests; limits; closed groups).
+
+#### The Bible connection (1.1)
+`lib/destinyOne/bible.server.ts` is the only code that talks to YouVersion (`https://api.youversion.com/v1`,
+env **`YOUVERSION_APP_KEY`** in the `X-YVP-App-Key` header; `YOUVERSION_API_URL` overrides the base). The app
+never does, so the key stays secret and YouVersion only ever learns which passage of which Bible.
+`getPassage` (cache, then `GET /bibles/{id}/passages/{passageId}?format=text`; 404 means it doesn't exist),
+`getVersion` (`GET /bibles/{id}`, for the abbreviation and copyright), `verseOfTheDay` (`GET
+/verse-of-the-days/{dayOfYear}` in UK time, then the passage). Without the key everything answers
+`unavailable`. **Verse cards**: `attachVerseCard` runs from `after()` like link previews, on send, on edit
+(follows the new text) and on a scheduled send: the first reference in the body (the shared finder,
+below) gets a card unless YouVersion says the passage doesn't exist; a reference it couldn't check keeps
+its card. Broadcast `verse_card`. `lib/destinyOne/verseRef.ts` opens a stored card for `shape()`.
+**References** (`packages/shared/src/destinyOne/bible.ts`, tested in `tests/unit/destiny-one-bible.spec.ts`):
+`findReference(s)`, `passageLabel`, `isPassageId`, `bibleWebUrl`, `BIBLE_BOOKS` (66 books, USFM ids, chapter
+counts). Careful about false alarms: abbreviations need a capital and chapter:verse, books that are also
+names or words (Mark, Job, James, Numbers, Judges, Ruth) need chapter:verse, a bare chapter needs a capital,
+no abbreviation is a common word, and chapters must exist. Cross-chapter ranges are cut to where they start
+(the API can't return one). **Not yet**: the scope doc's verse on a prayer request, and Scripture cards in
+DestinyAI (V2). **Setup**: register on the YouVersion Platform, accept the NIV UK licence, set
+`YOUVERSION_APP_KEY` on Vercel, read the licence for caching (then set `D1_BIBLE_CACHE_HOURS`), and ask
+YouVersion to mark the app live before release so the hourly limit goes up.
+
+#### `GET /api/cron/destiny-one-prayer-summary`
+```typescript
+// Daily at 18:30 (vercel.json). Bearer CRON_SECRET. For each member who opted in
+// (PATCH /me/settings { prayerSummary }, off by default) and had taps in the last 24 hours:
+// one push, "5 people prayed for you today." No names, nothing from the request.
+```
+
+#### Prayer requests (1.2)
+`D1PrayerContent` in `packages/shared` (`text`, `prayedCount`, `iPrayed`, `answeredAt`, `answerUpdate`); the
+stored content holds only the sealed text, and `shape()` in `chat.server.ts` overlays the live state from
+`d1_prayer_requests` / `d1_prayer_taps` (as it does poll tallies). `crypto.server.ts` seals and opens the
+text with poll wording. `contentPreview` gives "Prayer request: ...", so chat lists, replies, reports and
+push previews work unchanged. Prayer requests can't be forwarded (they were shared with one group) and
+aren't offered in the DestinyAI chat. The safeguarding transcript and the D1 Admin app show them as text.
+The scope doc's "optional verse" waits for the Bible connection. DPIA: the text can reveal health or
+other special category data; it has the same sealing, reporting and retention as messages.
+
+#### Scheduled messages and poll deadlines (1.2)
+Two job kinds run by the every-minute cron above, handlers in `lib/destinyOne/scheduledSends.server.ts`
+(`SCHEDULED_HANDLERS`):
+- **`send_message`**: a leader's scheduled message. At send time it is checked as if typed then: still an
+  active member, still in the group, group not paused (`canSchedule` in `packages/shared`), no posting
+  restriction (the insert triggers). If it can't be sent the job is **cancelled, not retried**
+  (`JobCancelled` -> `d1_cancel_job`) and the leader gets a push (`pushNotice`, with the reason and no
+  message text). Sent through `d1_post_scheduled_message`, so at most once per job. Text, poll wording
+  and the poll's question are sealed in the payload (`sealBody`), opened only for the leaders' list. An
+  event card is snapshotted when it goes out, not when it was scheduled. `@DestinyAI` in a scheduled
+  message does not trigger an answer.
+- **`close_poll`**: a poll's deadline (`closePollAndAnnounce`). Closes it (`d1_close_poll`), then DestinyAI
+  posts the result as a **reply to the poll** (the only way DestinyAI may post in a group), worded by the
+  pure `lib/destinyOne/polls.ts` `pollResultText` ("Poll closed: Saturday 10am won with 8 votes (11 people
+  voted)."; a tie names every winner; no votes says so). Optionally pinned (needs a poll author who can
+  pin). The result is only posted if DestinyAI hasn't already replied, so a re-run doesn't repeat it; a
+  paused group still closes the poll but can't take the result message.
+Shared rules (`packages/shared/src/destinyOne/policy.ts`): `canSchedule` (leaders and group admins who can
+post), `validateScheduleTime` (1 minute to 30 days), `validatePollDeadline` (after the poll goes out,
+within 60 days), `MAX_SCHEDULED_PER_GROUP` 25. `lib/destinyOne/pollContent.ts` builds poll content for both
+sending now and a scheduled send. Tests: `tests/sql/destiny-one-scheduled-sends.sql`,
+`tests/unit/destiny-one-polls.spec.ts`, the scheduling block in `destiny-one-policy.spec.ts`.
+
 #### Destiny One API (`/api/app/v1/one/*`)
 The backend for the Expo app. Every route: `Authorization: Bearer <Supabase access token>` (no
 cookies, so `middleware.ts` doesn't see these), resolved by `lib/destinyOne/auth.server.ts`, which
@@ -4992,18 +5066,19 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 
 | Route | Methods | Notes |
 |---|---|---|
-| `config` | GET | No sign-in, no token, and the only `/one` route the CDN may cache (`s-maxage=60`): `D1AppConfig` — `minBuild { ios, android }`, `forceUpdateMessage`, `maintenanceMessage` (env `D1_MAINTENANCE_MESSAGE` overrides it, for when Supabase is down), `storeUrl` (env `D1_IOS_STORE_URL`, default `itms-beta://` = TestFlight; `D1_ANDROID_STORE_URL`), `latestVersion` + `latestVersionNotes` (string[], the notes split by line, max 10). The app's forced-update gate (`appGate()` in `@destiny/shared`, `src/lib/appGate.ts`) and optional update prompt (`optionalUpdate()`, `src/lib/updatePrompt.ts`) |
-| `auth/link` | POST | After every sign-in: accept an open invite for the email (`onboardMember`), return `D1Me` with `onboarding` |
-| `auth/code` | POST | No sign-in: `{ email }`. Sends the email sign-in code only if `d1_sign_in_status` says this email can get in (member, open invite, or requests open), from `after()`, and always answers `{ sent: true }`, so neither the reply nor its timing reveals who is a member. The code comes from the Supabase admin API (`generateLink`, which doesn't email) and is sent through Resend, so sign-in doesn't hit Supabase's per-IP limit for the server's address or its capped built-in sender. Rate-limited per IP and per (hashed) email. Replaced `auth/check` (2026-09-28), which said "no account" outright |
+| `config` | GET | No sign-in, no token, and the only `/one` route the CDN may cache (`s-maxage=60`): `D1AppConfig` — `minBuild { ios, android }`, `forceUpdateMessage`, `maintenanceMessage` (env `D1_MAINTENANCE_MESSAGE` overrides it, for when Supabase is down), `storeUrl` (env `D1_IOS_STORE_URL`, default `itms-beta://` = TestFlight; `D1_ANDROID_STORE_URL`), `latestVersion` + `latestVersionNotes` (string[], the notes split by line, max 10), `signIn` (`churchSuite`, `emailFor` admins/everyone, `join` flow/link, `joinUrl`, `myChurchSuiteUrl`; the welcome screen is built from it). The app's forced-update gate (`appGate()` in `@destiny/shared`, `src/lib/appGate.ts`) and optional update prompt (`optionalUpdate()`, `src/lib/updatePrompt.ts`) |
+| `auth/link` | POST | After every sign-in: accept an open invite for the email (`onboardMember`), return `D1Me` with `onboarding`. When email sign-in is admins-only, a password session (`amr` = password) for an account with no admin role is refused (`forbidden`) and the app drops it |
+| `auth/code` | POST | No sign-in: `{ email }`. Sends the email sign-in code only if `d1_sign_in_status` says this email can get in (member, open invite, or requests open), from `after()`, and always answers `{ sent: true }`, so neither the reply nor its timing reveals who is a member. The code comes from the Supabase admin API (`generateLink`, which doesn't email) and is sent through Resend, so sign-in doesn't hit Supabase's per-IP limit for the server's address or its capped built-in sender. When email sign-in is admins-only (`D1_EMAIL_SIGN_IN`, default `admins` once Sign in with ChurchSuite is configured), codes go only to emails of auth users with an `admin_roles` role (`destinyAdminByEmail`). Rate-limited per IP and per (hashed) email. Replaced `auth/check` (2026-09-28), which said "no account" outright |
 | `me/access-request` | POST | `{ name, dateOfBirth?, note? }` — ask to join; a Destiny One Admin approves |
 | `auth/churchsuite/start` → `callback` → `exchange` | GET, GET, POST | Sign in with ChurchSuite (below) |
-| `me` | GET, PATCH, DELETE | PATCH `{ firstName, lastName }` changes my own name (5/min; at most 2 changes in any 30 days, else `rule_violation` with the date it reopens; Profile tab → Change name, `edit-name.tsx`, which shows a live preview of a message from you). `D1Me.nameChangesLeft` / `nextNameChangeAt` carry the allowance. DELETE = GDPR erasure (`{ "confirm": "DELETE" }`). `D1Me` includes `firstName`, `lastName`, `blocked` (people I've blocked), `avatarUrl` (a signed link) and `isStaff` (has Destiny One / Safeguarding / Super Admin access; used only to check an "Add admin account") |
+| `auth/join` | POST | No sign-in: `{ firstName, lastName, email, dateOfBirth }`, "New to Destiny Church?" for someone with no My ChurchSuite login. With `CHURCHSUITE_WELCOME_FLOW_ID` + `_STAGE_ID` set, finds the exact-email Address Book contact or creates one (name, email, DOB only), then adds it to that flow (`POST /addressbook/flow_trackings`, skipped if already in it); the stage's action in ChurchSuite sends the My ChurchSuite invite, which the API can't. Shared email or a Children-module match: nothing changes automatically. Work runs in `after()` and the answer is always the same. Without the flow: `{ mode: "link", url }` (the I'm New form, `D1_JOIN_URL`) |
+| `me` | GET, PATCH, DELETE | PATCH `{ firstName, lastName }` changes my own name (5/min; at most 2 changes in any 30 days, else `rule_violation` with the date it reopens; Profile tab → Change name, `edit-name.tsx`, which shows a live preview of a message from you). `D1Me.nameChangesLeft` / `nextNameChangeAt` carry the allowance. DELETE = GDPR erasure (`{ "confirm": "DELETE" }`): erases the member and deletes the sign-in, except when the same auth user has an `admin_roles` row or is linked to `hr_staff`, where the Destiny One data is erased and detached but the website sign-in is kept (deleting it would cascade their admin roles away). `D1Me` includes `firstName`, `lastName`, `blocked` (people I've blocked), `avatarUrl` (a signed link) and `isStaff` (has Destiny One / Safeguarding / Super Admin access; used only to check an "Add admin account") |
 | `me/avatar` | POST, DELETE | Profile picture (multipart `file`, 5 MB). Active members only; stored privately in `d1-avatars`. In the app, tapping your picture on Profile offers Choose photo / Remove picture |
-| `me/email` → `me/email/confirm` | POST, POST | Change my own sign-in email (Profile → Email, `src/app/change-email.tsx`). `{ email }` emails a 6-digit code to the new address through Resend and returns a sealed `ticket` (`lib/destinyOne/emailChange.ts`: account + address + code hash, 15 minutes); `{ ticket, code }` then sets the auth email with the admin API (`email_confirm: true`) and emails a notice to the old address. "Already has an account" is only said after the code checks out, so it never reveals who has one. Doesn't use `auth.updateUser({ email })`: Supabase's project-wide "Change email" template is link-based (the portal uses it) and secure email change would also need a code from the old inbox. Active members only; rate-limited per account. The app refreshes its Supabase session afterwards |
-| `me/password` | GET, POST | Set or change my password (Profile → Password, `src/app/set-password.tsx`). `GET` returns `{ hasPassword }` (`d1_has_password`, service role only, migration `20260929_04`). `POST { password, current? }`: if the account already has a password, `current` is required and checked server-side against Supabase with a throwaway client; then the password is set with the admin API. Accounts with no password yet are gated on the phone instead (Face ID / passcode via `confirmDeviceOwner`, refusing devices with no lock). Supabase weak/leaked refusals come back as `invalid` with message `password_rejected:<reasons>`. Rate-limited per account |
+| `me/email` → `me/email/confirm` | POST, POST | Change my own sign-in email (Profile → Email, `src/app/change-email.tsx`). `{ email }` emails a 6-digit code to the new address through Resend and returns a sealed `ticket` (`lib/destinyOne/emailChange.ts`: account + address + code hash, 15 minutes); `{ ticket, code }` then sets the auth email with the admin API (`email_confirm: true`) and emails a notice to the old address. "Already has an account" is only said after the code checks out, so it never reveals who has one. Doesn't use `auth.updateUser({ email })`: Supabase's project-wide "Change email" template is link-based (the portal uses it) and secure email change would also need a code from the old inbox. Active members only; rate-limited per account. The app refreshes its Supabase session afterwards Confirm is also capped at 10 tries an hour per account across all servers (`sharedRateLimit`), since the ticket holds no count of wrong codes. |
+| `me/password` | GET, POST | Set or change my password (Profile → Password, `src/app/set-password.tsx`). `GET` returns `{ hasPassword }` (`d1_has_password`, service role only, migration `20260929_04`). `POST { password, current? }`: if the account already has a password, `current` is required and checked server-side against Supabase with a throwaway client; then the password is set with the admin API. Accounts with no password yet are gated on the phone instead (Face ID / passcode via `confirmDeviceOwner`, refusing devices with no lock). Supabase weak/leaked refusals come back as `invalid` with message `password_rejected:<reasons>`. Rate-limited per account Setting a FIRST password (no `current` to check) needs a sign-in within the last 15 minutes, read from the access token's `amr` claim (`signedInAt`), else `rule_violation`; every set or change emails the account a notice. |
 | `members/[id]/block` | POST, DELETE | Block / unblock someone; returns `D1Me`. Hides their messages and notifications for me only; logged for safeguarding |
 | `me/consents` | POST | Current versions only (`REQUIRED_CONSENTS`) |
-| `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent |
+| `me/export` | GET | GDPR access: profile (incl. access-request note, declared and staff-set 18th birthday, how and when verified, a link to the profile picture), consents, memberships, own messages (incl. deleted), files sent (24-hour links), reactions, blocks, own reports, feedback sent, event RSVPs |
 | `me/push-tokens` | POST, DELETE | Expo tokens. DELETE `{ token?, everywhere? }`: signing out removes this phone's `token`; "Sign out on all devices" sends `everywhere: true` and all of that member's tokens go. Works for suspended members too |
 | `me/push-tokens/release` | POST | No sign-in: `{ token, memberId }`. For a phone that signed out offline or was signed out from elsewhere and has no session left. Knowing the push token is the proof, and all it can do is stop that device's notifications for that member. Same answer whether or not it matched; 20 a minute per IP |
 | `deletions` | GET | `?since=<ISO>`: `{ deleted: [{ id, groupId }], until, more }`, messages deleted in my groups since then (at most 31 days back, 500 a page). Ids only. How a phone that was offline finds out; `syncDeletions()` in the app. 30 a minute |
@@ -5014,18 +5089,35 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `groups/[id]` | GET, PATCH | PATCH: rename/describe/archive (managers). A rename or new description sends `group_updated` on `d1-group:<id>` (`announceGroupUpdated`), so every member's chat list updates straight away |
 | `groups/[id]/members` | POST, DELETE | Leaving never blocked |
 | `groups/[id]/icon` | POST, DELETE | Group icon (multipart `file`, 5 MB). Any current member can change it, not just admins; not for Announcements or paused groups. Stored in `d1-avatars` as `d1_groups.icon_path`; `iconUrl` on group summaries is a signed link. Sends `group_updated` like a rename. The app asks people to avoid the church logo |
-| `groups/[id]/messages` | GET, POST | Only messages since you joined; POST takes an optional `clientId` (a UUID the app makes per message and repeats on a retry: the first message comes back with a 200 and nothing is announced again; until migration `20261215_01` is applied it just posts), `body`, an attachment, a `poll` draft, or an `event` ref (the event is re-fetched and snapshotted server-side) and pushes a notification via `after()` (group name, "Sender: first line", or "Poll: …" / "Event: …"). A message in the DestinyAI chat, or with "@DestinyAI" in it, is then answered by DestinyAI (part 18) |
+| `groups/[id]/messages` | GET, POST | Only messages since you joined; the newest page also carries `readMark` (how far everyone has read my messages, or null); POST takes an optional `clientId` (a UUID the app makes per message and repeats on a retry: the first message comes back with a 200 and nothing is announced again; until migration `20261215_01` is applied it just posts), `body`, an attachment, `prayer: { text }` (a prayer request, up to 500 characters, sent on its own), a `poll` draft (optionally with `closesAt`, when voting stops, and `pinResult`), or an `event` ref (the event is re-fetched and snapshotted server-side) and pushes a notification via `after()` (group name, "Sender: first line", or "Poll: …" / "Event: …"). A message in the DestinyAI chat, or with "@DestinyAI" in it, is then answered by DestinyAI (part 18) |
 | `messages/[id]/vote` | POST | `{ optionIds }` — your full vote set on a poll (empty clears it). 60 a minute |
 | `messages/[id]` | PATCH | `{ body }` — edit my own message's text (15 minutes, 10 times; `d1_edit_message`). Sealed with new search terms; `message_edited` goes to the group over the REST broadcast (it carries text). 20 a minute, no push |
+| `bible/passage` | GET | `?id=JHN.3.16[&bible=113]`: a passage's words, reference, version name, abbreviation, copyright line and bible.com link, from the cache or YouVersion. `unavailable` when YouVersion is down or not set up; the app then says "Couldn't load this verse". 120 a minute |
+| `bible/votd` | GET | YouVersion's verse of the day (their pick) in the church's Bible, with `date`. One YouVersion call a day for everyone |
+| `messages/[id]/verse` | DELETE | The sender takes the verse card off their own message |
+| `discover` | GET | Discover groups for the caller (see `d1_can_discover`). Each carries their own waiting request id, or when a decline lets them ask again |
+| `groups/[id]/join-request` | POST, DELETE | Ask to join `{ note? }` (sealed; the group's admins get a push naming the person, never the note) or take the request back |
+| `groups/[id]/join-requests` | GET | Leaders: the waiting requests with names and opened notes |
+| `join-requests/[id]` | POST | Leaders: `{ approve }`. Approving adds the person (and pushes "You're in"); a decline is not announced |
+| `groups/[id]/discover` | PATCH | Leaders: `{ on, blurb?, meetingDay?, meetingArea? }`. Cannot make a group visible to under-18s |
+| `groups/[id]/scheduled` | GET, POST | Scheduled messages (leaders, and admins of the group or Announcements; others get an empty list). POST `{ runAt, body?, attachmentId?, poll?, event?, mentions? }`: a minute to 30 days ahead, text, a photo, a poll or an event card (no voice notes or videos), 25 waiting per group. Nothing is sent now; `d1_scheduled_jobs` holds it with its text sealed. GET returns them opened, soonest first |
+| `groups/[id]/scheduled/[jobId]` | PATCH, DELETE | Change the time, text or poll of one that hasn't gone out, or cancel it. "Already sent or removed" once it has |
+| `groups/[id]/scheduled/[jobId]/send` | POST | Send now: makes it due and runs the due jobs at once. Checked as if typed now |
+| `messages/[id]/pray` | POST, DELETE, GET | "I prayed" on a prayer request, take it back, or (GET) who prayed, for current members of its group. Taps notify nobody |
+| `messages/[id]/answer` | POST | `{ update? }`: the author marks their request answered (once), with an optional sealed update. Broadcasts `prayer_answered` over the REST path (it carries the opened update) and pushes "Name: Prayer answered" to the group |
+| `groups/[id]/prayers` | GET | The group's prayer requests as messages, newest first (since you joined, not deleted, not from people you blocked) |
+| `messages/[id]/close-poll` | POST | Close a poll now: its author, or a leader or admin of the group (not while the group is paused). Voting stops, DestinyAI replies under it with the result, closing twice is fine |
 | `messages/[id]/pin` | POST, DELETE | Pin or unpin (group managers; at most 3, a fourth unpins the oldest). 30 a minute |
 | `messages/[id]/receipts` | GET | "Seen by": `{ read, notYet, hidden }` for the sender or a group manager, while their own read receipts are on (`d1_read_receipts`). 60 a minute |
 | `messages/[id]/forward` | POST | `{ groupIds }` (1–5): a copy into other chats I can post in, marked Forwarded, file copied per group, re-sealed per group. Not polls. 20 a minute |
 | `me/settings` | PATCH | `{ readReceipts? }` — account settings that change what others see. `D1Me.readReceipts` |
-| `events` | GET | Upcoming ChurchSuite events for the Event picker in the attach sheet |
+| `events` | GET | Upcoming ChurchSuite events for the Event picker, Church tab and Upcoming events. Each carries `endsAt`, `summary`, `imageUrl` and `rsvp { going, maybe, mine }` for its next occurrence (`lib/destinyOne/rsvp.server.ts`) |
+| `events/rsvp` | PUT, GET | PUT `{ seriesKey, slug, startsAt, status: "going" \| "maybe" \| null }` answers the next occurrence (re-checked against ChurchSuite; a moved date is refused). GET `?seriesKey&startsAt` lists names, adult leaders only (`canSeeRsvpNames`); everyone else sees counts. 30 a minute |
+| `church` | GET | The Church tab: `live`, `nextService`, the latest 12 sermons, `giveUrl` (the website's `/give`, opened in the phone's browser for App Store Guideline 3.2.2), `channelUrl`, `degraded`. Reuses the website's live status and YouTube feed |
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
-| `groups/[id]/read`, `/mute`, `/archive`, `/attachments` | POST | Read marker, mute, archive/unarchive for the caller only (`{ archived }`), signed upload URL |
+| `groups/[id]/read`, `/mute`, `/archive`, `/attachments` | POST | Read marker (also tells senders whose messages everyone has now read: `d1_mark_read`), mute, archive/unarchive for the caller only (`{ archived }`), signed upload URL |
 | `groups/[id]/attachments?ids=` | GET | Fresh signed links (1 hour) for cached attachments whose links expired: only files in this group, sent since you joined, not deleted, not from someone you've blocked. Up to 60 ids |
 | `groups/[id]/media?before=&limit=` | GET | Group info → Photos and files: messages that carry a photo or file, paged like `messages` (60 a page, up to 100). Same visibility as the chat (since you joined, not deleted, not blocked senders), with fresh signed links |
 | `groups/[id]/typing` | POST | "I'm typing": broadcasts `typing { groupId, memberId, name }` on the group topic over the REST broadcast (nothing stored). Only if you can post there. The app calls it at most every 4 s while the box has text; each one shows you as typing for 6 s. 30 a minute |
@@ -5034,21 +5126,33 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `directory` | GET | Leaders only; names + adult flag, never contact details |
 | `feedback` | POST | `{ kind: "problem" \| "idea", body, appVersion?, platform?, osVersion?, device?, errorId? }` — Profile → Report a problem / Send feedback. Saved to `d1_feedback` for Destiny One Admins (bell, no text in it). Skips the consent gate, like reporting. 5 a minute |
 
-**Sign in with ChurchSuite.** ChurchSuite's OAuth (authorisation code, scope `user`,
-`GET /account/users/current`) identifies ChurchSuite **users** — staff and leaders with a login — not
-every member, so members sign in with a Supabase email one-time code instead. `start` takes the app's
-redirect (`destinyone://…` only; `exp://` in development) and the **app's** PKCE challenge, and keeps
-our own PKCE verifier + state in a sealed HttpOnly cookie (`DESTINY_ONE_SECRET`, AES-256-GCM).
-`callback` exchanges the code, ensures a confirmed Supabase user for the ChurchSuite email, links it,
-mints a magic-link token hash — and redirects with a sealed 2-minute code, **not** the token. The app
-redeems that at `exchange` with its verifier, then `verifyOtp({ token_hash })`. An app that hijacks the
-`destinyone://` scheme on Android gets a code it can't use.
+**Sign in with ChurchSuite** (OpenID Connect, since Aug 2026 for every My ChurchSuite member,
+children included). One ChurchSuite OAuth App (Account > OAuth Apps) serves both this and the server's
+API access; setup in `docs/churchsuite-setup.md`. `start` asks for `openid profile email`
+(`CHURCHSUITE_SIGNIN_SCOPES`), takes the app's redirect (`destinyone://…` only; `exp://` in development)
+and the **app's** PKCE challenge, and keeps our own PKCE verifier + state in a sealed HttpOnly cookie
+(`DESTINY_ONE_SECRET`, AES-256-GCM). `callback` exchanges the code (HTTP Basic client auth, the only
+secret method ChurchSuite's token endpoint supports), reads `contact_id` / `child_id` / `user_id` from
+`/oauth2/userinfo`, picks the Supabase account (`lib/destinyOne/churchsuiteSignIn.server.ts`), links
+it, mints a magic-link token hash — and redirects with a sealed 2-minute code, **not** the token. The
+app redeems that at `exchange` with its verifier, then `verifyOtp({ token_hash })`. An app that
+hijacks the `destinyone://` scheme on Android gets a code it can't use.
 
-`callback` refuses (`error=use_email_sign_in`) when the email belongs to an account that holds more
-than a membership — an `admin_roles` row or an `hr_staff` link — unless that account's member record
-is already linked to the **same** ChurchSuite user id, and always when the member is linked to a
-*different* ChurchSuite user. The email on a ChurchSuite user is editable by ChurchSuite admins, so a
-matching email alone would let one sign in as a website admin (security audit 2026-10-09).
+Which account (`accountEmailFor`), by ChurchSuite record id, never by email alone, because families
+share an email across a parent's contact and children's records: (1) the member already linked to
+that contact/child; (2) else, if the email on the record exactly matches this one active person and
+nobody else in ChurchSuite, the account for that email (so people who signed in by email keep their
+chats); (3) else an account of its own under a placeholder address
+`cs-contact-123@members.destinytees.uk` (`CHURCHSUITE_LOGIN_EMAIL_DOMAIN`) that only ever signs in
+through ChurchSuite. `onboardMember` then records the link (even while pending) and, per
+`CHURCHSUITE_AUTO_APPROVE` (`all` default, `adults`, `none`), makes the member active from an active
+ChurchSuite record.
+
+`callback` refuses (`error=use_email_sign_in`) when the account holds more than a membership — an
+`admin_roles` row or an `hr_staff` link — unless its member record is already linked to the **same**
+ChurchSuite record, and always when the member is linked to a *different* one. ChurchSuite admins can
+edit emails, so a matching email alone would let one sign in as a website admin (security audit
+2026-10-09).
 
 #### Destiny One admin API (`/api/admin/destiny-one/*`)
 Two roles, split by path in `lib/adminRoles.ts` ROUTE_RULES (the safeguarding rule is listed first
@@ -5056,16 +5160,16 @@ so the broader one can't swallow it) and re-checked in every route by `requireDe
 `requireSafeguardingAdmin` (`lib/destinyOne/admin.server.ts`). Every mutation calls `recordAudit`
 (section `destiny_one` or `safeguarding`).
 
-**Bearer tokens (D1 Admin desktop app).** This is the one `/api/admin` area that also accepts a
-Supabase access token as `Authorization: Bearer …` when there's no cookie session: `middleware.ts`
-resolves the user from it and then runs the same role check and audit actor headers as for a cookie,
-and `requireRole` in `admin.server.ts` falls back to it the same way. Every other `/api/admin` path is
-cookie-only. Response shapes are typed in `@destiny/shared` (`destinyOne/adminTypes.ts`, re-exported by
+**Bearer tokens (D1 Admin desktop app).** This area, and the few others in
+[`lib/desktopApi.ts`](#libdesktopapits--libadmincallerserverts), also accept a Supabase access token as
+`Authorization: Bearer …` when there's no cookie session: `middleware.ts` resolves the user from it and
+then runs the same two-factor check, role check and audit actor headers as for a cookie, and
+`requireRole` in `admin.server.ts` finds the caller the same way through `adminCaller()`. Response shapes are typed in `@destiny/shared` (`destinyOne/adminTypes.ts`, re-exported by
 `lib/destinyOne/adminTypes.ts`) and the desktop app calls them through `createDestinyOneAdminClient`
 (`destinyOne/adminClient.ts`).
 
 - `GET whoami` — open to any signed-in user (OPEN_PATHS): `{ destinyOneAdmin, safeguardingAdmin,
-  transcriptReader, superAdmin }` for the caller, so the desktop app knows which sections to show.
+  transcriptReader, superAdmin, roles }` for the caller (`roles` is every access level they hold), so the desktop app knows which sections to show.
 
 **Destiny One Admin (`destiny_one_admin`) — runs the app, never sees message content:**
 - `GET overview` — counts for the landing page.
@@ -5084,6 +5188,7 @@ cookie-only. Response shapes are typed in `@destiny/shared` (`destinyOne/adminTy
 - `GET feedback`, `PATCH feedback/[id]` (`{ status: "new" | "done" }`) — app feedback. This is the
   one place these routes read something members wrote, and it's what they chose to send to staff.
 - `GET churchsuite?q=` — OPTIONAL lookup on the approval screen; 404 when ChurchSuite isn't configured.
+- `GET churchsuite/status` — "Check connection" on App settings: gets a token, reads one contact, checks the welcome flow exists, and returns the granted scopes, sign-in policy and the redirect URL to paste into the ChurchSuite OAuth App. Never returns a secret.
 
 **Safeguarding Admin (`safeguarding_admin`) — `/api/admin/destiny-one/safeguarding/*`, the only
 place message content can be read:**
@@ -5153,10 +5258,12 @@ Smart Search is reported `unknown` when the database is down, because `getSmartS
 #### `GET /api/health/smart-search` — self-healing health check (cron)
 
 ```typescript
-// Vercel Cron endpoint that keeps Smart Search from showing a broken chat when
-// the AI model is unreachable. Auth: Authorization: Bearer <CRON_SECRET> (Vercel Cron)
-// or a manual ?secret=<CRON_SECRET> run; if CRON_SECRET is unset (local/dev) it
-// runs open. maxDuration = 30.
+// Keeps Smart Search from showing a broken chat when the AI model is unreachable.
+// Run hourly by .github/workflows/smart-search-health.yml (Vercel Hobby only
+// allows daily crons; needs the CRON_SECRET repository secret). Auth is the same
+// refuseCron() guard as /api/cron/* (lib/cronAuth.ts): Authorization: Bearer
+// <CRON_SECRET> only, 503 when the secret is unset. It no longer accepts
+// ?secret= or runs open without a secret. maxDuration = 30.
 //
 //   1. Reads service_status via getSmartSearchStatus(). While healthy it only
 //      actually pings once next_check_at is due (daily), so an hourly cron can
@@ -5179,6 +5286,8 @@ POST /api/training/unlock
 //   Body: { subgroupId, password }. Verifies a sub-group password against the
 //   hashed password_hash (server-side only; the hash is never sent to clients).
 //   On success sets a scoped cookie so the gated sub-group's posts render.
+//   Guesses are capped per IP by lib/rateLimit.ts (30 a minute, then its
+//   escalating cooldown), keyed `training-unlock:<ip>`.
 
 POST /api/training/posts/[id]/timer
 //   Enforces a training post's min_read_seconds "minimum read time" before the
@@ -5224,15 +5333,11 @@ POST /api/store/checkout/bypass
 // Shared order logic (pricing recompute, order creation, paid-finalisation) lives
 // in lib/checkout.server.ts and is used by checkout, the webhook, and the bypass.
 
-POST /api/shop-diagnostics
-//   TEMPORARY — remove with components/shop/ShopDiagnostics.tsx once the /shop
-//   blank-page bug is identified. Receives a client snapshot captured when /shop
-//   renders blank and writes it to the Vercel runtime logs (console.error;
-//   search for "shop-diagnostics"). It used to also file GitHub issues; that was
-//   removed in the 2026-10-09 security audit because the Origin check is
-//   forgeable and the dedupe key is caller-chosen, so anyone could open
-//   unlimited issues with our token. Fenced: same-origin only (403), 32KB body
-//   cap (413), 5 reports per IP per 10 min (throttled).
+POST /api/store/checkout/confirm
+//   Body: { ticket, code }. Completes a free-only order once the customer types
+//   the 6-digit code emailed to them (see "free item" under Database Schema).
+//   30 a minute per connection and 5 an hour per ticket, both shared across
+//   server instances.
 
 // ADMIN (gated by middleware, site_editor role)
 GET|POST            /api/admin/store/products
@@ -5566,6 +5671,21 @@ if a listed registry page isn't placed exactly once.
 Shared fail-state component: `FailNote` in `components/admin/AdminUI.tsx`
 (title = what happened, body = what still works and whether work is safe,
 `action` = the one next step; tones error, warning, success, info).
+
+### `lib/desktopApi.ts` / `lib/adminCaller.server.ts`
+
+How the D1 Admin Mac app reaches the website's admin API. The app has no cookie, so on the sections
+in `DESKTOP_API_SECTIONS` (Destiny One, dashboard, health, notifications, schedule) `middleware.ts`
+also accepts a Supabase access token as a bearer. Everything else under `/api/admin` is cookie-only.
+The list only says how a caller may identify themselves; two-factor, `ROUTE_RULES` and the route's
+own checks decide what they can open, the same as on the website.
+
+`adminCaller()` is the matching half for handlers that need the user's id: the cookie session, else
+the bearer token. Handlers that only need roles read middleware's `x-dc-actor-roles` header.
+
+To open another section, add it to the list in the PR where the app starts using it, and make sure
+its handlers don't look the caller up from the cookie alone (`tests/unit/desktop-api.spec.ts` fails if
+one does).
 
 ### `lib/adminNav.ts`
 
@@ -6515,11 +6635,36 @@ export async function executeTool(name: string, rawArgs: string, ctx: ToolContex
 
 See [Two-factor sign-in](#two-factor-sign-in-admins) for the rules.
 
+### `lib/cronAuth.ts`
+
+`refuseCron(request, job)` is the one guard every scheduled endpoint shares
+(`app/api/cron/*` and `GET /api/health/smart-search`). It returns the response
+to send when the call may not run the job, or `null` when it may: 503 and a
+logged warning naming the job when `CRON_SECRET` isn't set (fail closed), 401
+unless the header is exactly `Authorization: Bearer <CRON_SECRET>` (compared in
+constant time). A new scheduled route starts with
+`const refused = refuseCron(request, "do the thing"); if (refused) return refused;`.
+
+### `lib/jsonLd.ts`
+
+`jsonLdHtml(data)` is the text for a `<script type="application/ld+json">`
+block: `JSON.stringify` with `<` written as `\u003c`, so a value containing
+`</script>` (a product name, a ChurchSuite event title, a YouTube title) can't
+end the block. Every JSON-LD block on the site goes through it.
+
 ### `lib/rateLimit.ts`
 
-Per-IP sliding-window rate limiter with escalating cooldowns, **in-memory** (a
-`Map`, not a database table) — adequate for this site's traffic, per-instance on
-serverless. Callers namespace keys (e.g. `contact:${ip}`) so endpoints don't trip
+Two limiters. `sharedRateLimit(key, max, windowSeconds)` counts in the database
+(`rate_limit_hit` / `rate_limits`, `20261216_01_shared_rate_limit.sql`), which
+every serverless instance shares; the public forms that send email, spend money
+or guard a password use it (contact, hire, jobs, design request, bug report,
+links forms, checkout, Smart Search chat, password reset, and sign-in at 10 per
+email and 30 per connection per 15 minutes). Keys go through `limitKey(scope,
+subject)`, which hashes the IP or email. It fails open: if the database can't be
+reached the request goes through and the problem is logged. `checkRateLimit` is
+the original per-IP sliding-window limiter with escalating cooldowns, **in-memory**
+(a `Map`), per-instance on serverless; `sharedRateLimit` runs it first for
+one-minute windows, and lower-stakes endpoints use it alone. Callers namespace keys (e.g. `contact:${ip}`) so endpoints don't trip
 each other's limits:
 
 ```typescript
@@ -6983,6 +7128,18 @@ in-memory stream and the chat draws it as a bubble (dots and a label, then the w
 The finished `message` event from `DESTINY_AI_ID` clears it. Nothing is stored. The chat is text-only (no
 files, polls or mentions) and has no group info pane.
 
+**Look (liquid glass).** The main window is transparent with a native window effect
+(`tauri.conf.json` → `windowEffects`: `liquidGlassRegular`, falling back to the `sidebar`
+vibrancy material before macOS 26). The sidebar (`.side`) sits straight on that glass and
+the page floats beside it as one rounded `.panel` (the group inspector sits inside it).
+Menus, sheets, the message hover bar, the mention list and the composer use the CSS
+`.glass` / `.glass-pop` classes in `src/styles.css` (backdrop blur, bright top rim, soft
+shadow; solid again under Reduce Transparency). `main.tsx` adds `html.native` inside Tauri
+so the page background turns clear; in a browser (`npm run dev`) a soft gradient stands in.
+The Light / Dark choice in Settings is also passed to the window (`setWindowTheme` in
+`lib/native.ts`), so the native glass matches the page. The menu bar popover's window is
+content-sized, so it keeps a solid fill with the glass rim (`.menubar-pop`).
+
 **Building.** `npm run tauri:dev` / `npm run tauri:build` on a Mac (Rust + Xcode command line tools).
 The build is unsigned for now; `tauri.conf.json` has the signing fields ready for when the Apple
 Developer account exists. See `apps/d1-admin/README.md`.
@@ -7069,6 +7226,14 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
 - **Three looks: Light, Dark, True dark** (Settings > Appearance > Theme; `ThemeMode` is `system | light | dark | black`). **Dark** is a warm tint of the brand orange (`#1A110A` page, `#26190F` cards). **True dark** (`black`) is near-black and neutral (`#0B0B0C` page, `#151517` cards, `#1C1C1F`/`#28282C` fills), deliberately not pure `#000` (harsh against white text); surfaces step up in small even lightness steps. True dark is a dark scheme to the phone (`applyMode`), so System still maps a dark phone to warm Dark. Page colours live in `PAGE_BG`; each wallpaper has `light`/`dark`/`black` tones and send colours reuse their `dark` tone for `black`, all covered by the contrast tests. The splash screen stays warm (it can't know the mode).
 - **Bubbles** (`MessageBubble.tsx`) join in runs (the corner facing the sender flattens between
   neighbours) and the last one in a run gets a small curved tail. The time shows once per run.
+- **Ticks** (`SentLine` in `MessageBubble.tsx`, rules in `src/lib/sendStatus.ts`): beside the time under my own
+  messages. Nothing for the first second of sending (so quick sends don't flicker), then a clock; two grey ticks
+  once our server has it; two orange ticks once **everyone** who was there and shares read receipts has read it;
+  an alert icon with "Not sent. Tap to retry." if it failed. Grey means "Sent" and is never called "Delivered":
+  nothing tells us a message reached a phone. With my own receipts off, ticks stay grey.
+  In my own DestinyAI chat everything up to its latest answer counts as read (`answeredMark`), whatever my receipts setting.
+- **Pull to refresh** lists (Chats, Upcoming events) use `useSettleList` (`src/lib/useSettleList.ts`): iOS leaves the
+  spinner's gap open if you go to another screen mid-refresh, so the list goes back to the top when you return.
 - **Gestures** (`src/components/Swipe.tsx`): swipe a message left to reply (`SwipeToReply`, left as in Telegram so it can never clash with swipe-back);
   swipe a chat row left for Read and Mute (`SwipeActions`). Both track the finger 1:1, rubber-band
   at the edge, and spring on from the release velocity; `SwipeActions` snaps using where the flick
@@ -7247,7 +7412,7 @@ session learns nothing about what it could open:
   `"two_factor_setup_required"` (hasn't set one up). The D1 Admin desktop app
   reads these: it asks for the code itself, or tells the person to set up on the
   website first (setting up and backup codes only happen on the website).
-- The bearer path (D1 Admin desktop, `/api/admin/destiny-one/**`) is checked
+- The bearer path (D1 Admin desktop, the sections in `lib/desktopApi.ts`) is checked
   the same way, against the token `getUser()` just accepted.
 - Accounts with no admin role (Destiny One leaders asking `whoami`) are not asked.
 - `/api/admin/logout`, `/admin/forgot-password` and `/admin/reset-password` stay
@@ -7501,11 +7666,13 @@ server-side limits instead:
 Separate from admin auth: app members are Supabase Auth users with **no admin_roles row** and
 **no cookies** — the Expo app keeps its session in the iOS Keychain / Android Keystore
 (`expo-secure-store`) and sends a Bearer token. Two sign-in methods, neither with a phone number:
-email one-time code (Supabase OTP) and Sign in with ChurchSuite (optional, for staff/leaders).
+Sign in with ChurchSuite (OIDC, the main way in once configured) and email one-time code / password
+(Supabase), which is for Destiny Admin users only once ChurchSuite is configured (Kai, 2026-12-04).
 
 **Staff verify people, not ChurchSuite.** After sign-in, `onboardMember` (`identity.server.ts`):
 existing member → as is; an open invite for the email → active with the invite's name, age, roles
-and communities; Sign in with ChurchSuite (if configured) → verified from the linked contact;
+and communities; Sign in with ChurchSuite → linked to the contact/child and, per
+`CHURCHSUITE_AUTO_APPROVE`, active from it;
 anyone else → `pending`. `D1Me.onboarding` tells the app which screen to show
 (`request_needed` → the access request form, `POST /me/access-request`; `request_submitted`;
 `invite_only` when `d1_settings.allow_access_requests` is off; `suspended`; `active`), with
@@ -7545,11 +7712,6 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4.5mb" },
   },
 
-  // Include ffmpeg binary for serverless functions (if needed)
-  outputFileTracingIncludes: {
-    "*": ["node_modules/ffmpeg-static/ffmpeg"],
-  },
-  
   // Permanent redirects (handled at edge)
   async redirects() {
     return [
@@ -7584,6 +7746,7 @@ const nextConfig: NextConfig = {
   
   // Image optimization
   images: {
+    formats: ["image/avif", "image/webp"], // AVIF where the browser accepts it, else WebP
     minimumCacheTTL: 2592000, // 30 days
     // Allow images from these domains
     remotePatterns: [
@@ -7902,8 +8065,10 @@ GITHUB_TOKEN=ghp_...
 #                                                    Relay range lists behind ip_category
 #   /api/cron/design-deliverables-purge (daily 04:00) — deletes design deliverables the
 #                                                    requester confirmed >=48h ago
-# and the self-healing Smart Search health check (GET /api/health/smart-search).
-CRON_SECRET=            # every /api/cron job FAILS CLOSED (503) if unset; the health check runs unauthenticated (local/dev)
+# and the self-healing Smart Search health check (GET /api/health/smart-search),
+# which .github/workflows/smart-search-health.yml calls hourly.
+# All of them share one guard, refuseCron() in lib/cronAuth.ts.
+CRON_SECRET=            # every /api/cron job and the health check FAIL CLOSED (503) if unset
 
 # Audit log (both optional)
 #   AUDIT_REPORT_EMAIL   — comma-separated override for who gets the weekly report.
@@ -7936,17 +8101,30 @@ VERCEL_ANALYTICS_PROJECT_ID=
 VERCEL_ANALYTICS_TEAM_ID=
 
 # Destiny One (the Expo messaging app's backend, /api/app/v1/one)
-#   ChurchSuite is OPTIONAL for Destiny One (staff verify people via invites/approvals). Leave these
-#   unset to run without it; set them to enable Sign in with ChurchSuite and the approval lookup.
-#   CHURCHSUITE_CLIENT_ID / _SECRET        — OAuth app, client credentials; scopes addressbook.read
-#                                            children.read (override with CHURCHSUITE_SCOPES)
-#   CHURCHSUITE_OAUTH_CLIENT_ID / _SECRET  — "Sign in with ChurchSuite" app (auth code + PKCE, scope
-#                                            user). Falls back to the pair above.
+#   ChurchSuite: setting the ONE pair below (a ChurchSuite OAuth App's Client Identifier + Secret,
+#   docs/churchsuite-setup.md) turns on Sign in with ChurchSuite, makes email sign-in admins-only and
+#   gives the server API access. Unset, Destiny One runs on email sign-in and staff approvals.
+#   CHURCHSUITE_CLIENT_ID / _SECRET        — the OAuth App. Client credentials for the API (scopes:
+#                                            CHURCHSUITE_SCOPES, default addressbook/calendar/
+#                                            smallgroups read+write, children.read) AND OIDC sign-in
+#   CHURCHSUITE_OAUTH_CLIENT_ID / _SECRET  — optional separate app just for sign-in
+#   CHURCHSUITE_SIGNIN_SCOPES              — default "openid profile email"
+#   CHURCHSUITE_ACCOUNT                    — default destinytees (destinytees.churchsuite.com)
+#   CHURCHSUITE_WELCOME_FLOW_ID / _STAGE_ID — optional; newcomer flow whose stage sends the My
+#                                            ChurchSuite invite (POST /auth/join)
+#   CHURCHSUITE_NEW_CONTACT_SITE_IDS       — optional comma list; default all sites
+#   CHURCHSUITE_AUTO_APPROVE               — all (default) | adults | none
+#   CHURCHSUITE_LOGIN_EMAIL_DOMAIN         — default members.destinytees.uk (placeholder account emails)
+#   D1_EMAIL_SIGN_IN                       — admins | everyone (default admins once ChurchSuite is on)
+#   D1_JOIN_URL                            — "I'm New" link when no welcome flow is set
 #   DESTINY_ONE_SECRET                     — 32+ random chars; seals the OAuth state cookie and the
 #                                            one-time sign-in hand-off code
 #   D1_MESSAGE_RETENTION_DAYS              — default 365 (placeholder pending safeguarding sign-off)
 #   EXPO_ACCESS_TOKEN                      — optional; only if Expo push security is enabled
 #   D1_APP_STORE_URL / D1_PLAY_STORE_URL   — optional; store links in the invite email once published
+#   CRON_OPS_ALERT_RECIPIENT               — optional; who is emailed when a non–Destiny One cron fails
+#                                            (lib/cronOpsAlert.server.ts). Falls back to D1_OPS_ALERT_RECIPIENT
+#                                            then SMART_SEARCH_ALERT_RECIPIENT
 #   D1_OPS_ALERT_RECIPIENT                 — optional; who is emailed when the nightly purge or sync fails
 #                                            (lib/destinyOne/opsAlertEmail.server.ts). Falls back to
 #                                            SMART_SEARCH_ALERT_RECIPIENT
@@ -7965,6 +8143,7 @@ D1_SEARCH_KEY=
 EXPO_ACCESS_TOKEN=
 D1_APP_STORE_URL=
 D1_PLAY_STORE_URL=
+CRON_OPS_ALERT_RECIPIENT=
 D1_OPS_ALERT_RECIPIENT=
 
 # Feature flags (also toggleable via the `service_status` DB table, e.g. 'smart_search')
@@ -8004,7 +8183,9 @@ are not rolled back with the code).
 
 1. **Image optimization:**
    - `next/image` component auto-resizes
-   - WebP format for modern browsers
+   - Served as AVIF where the browser accepts it, WebP otherwise (`images.formats` in `next.config.ts`)
+   - Source photos in `public/img` stay WebP, at most 2560px wide; the optimiser re-encodes them per request, so AVIF source files would gain nothing
+   - Photo backgrounds use `next/image` `fill` + `object-cover`, never CSS `background-image: url('/img/...')`, which skips the optimiser and ships the full original
    - Lazy loading by default
 
 2. **Code splitting:**
@@ -8270,6 +8451,8 @@ feed normalisation of its own, because the BFF already does all of it.
   - `src/churchsuite/sanitize.ts` — `sanitizeEventHtml`. An allowlist rewriter that drops every
     attribute except a validated `href`, because the live feed carries `class="branded"` and
     `style="color:#f9c100"` (invisible on white) written against ChurchSuite's own stylesheet.
+    Any `<` or `>` left in a text run is written as an entity, so a tag the feed never closed
+    can't be completed by the closing tags the rewriter adds (`tests/unit/event-html.spec.ts`).
     Dependency-free on purpose: `isomorphic-dompurify` drags jsdom into the server bundle, which is
     the trap commit `2185023` had to unwind at the 250MB function limit.
   - `src/churchsuite/ics.ts` — `buildIcs`. Emits local wall-clock times with `TZID=Europe/London`
@@ -8301,7 +8484,7 @@ same database as the data rather than in a separate Synapse module.
   `code` (A3), `request` (A5), `waiting` (A6–A8, copy from `me.onboardingMessage`), `notices` (A9),
   `(tabs)/{chats,find,profile}` with a floating glass tab bar (Chats / Search / Profile; there's no
   Groups tab, since Chats already shows every community and "See all" opens `community/[id]`), `group/[id]` (B3 conversation),
-  `group/[id]/info` (B6; leaders: rules panel, make admin / remove), `group/[id]/media` (Photos and files: a photo grid that opens the viewer and a file list, newest first, older pages on scroll; cached as `["media", groupId]`, kept current by the same Realtime events as the chat), `group/[id]/edit` (C4),
+  `group/[id]/info` (B6; leaders: rules panel, make admin / remove), `group/[id]/media` (Photos and files: a photo grid that opens the viewer and a file list, where voice messages play in place and videos open in the app's player, newest first, older pages on scroll; cached as `["media", groupId]`, kept current by the same Realtime events as the chat), `group/[id]/edit` (C4),
   `community/[id]` (B2), `new-group` (C1, modal), `add-people` (C2; `?groupId` adds to a group,
   `?communityId` picks for New group), `notifications` (D2 + per-group mute), `search` (full-screen search opened from a chat; the
   Search tab `(tabs)/find` uses the same `SearchView` component), `report` + `report-sent` (B5), `feedback` (D5, Profile → Report a problem /
@@ -8327,13 +8510,21 @@ same database as the data rather than in a separate Synapse module.
   then every chat you can post in (active, and Announcements only where you're an admin). Pick one and
   it's sent, then that chat opens. Photos go through `cleanImage` like any other; anything else is
   refused with a reason. Signed out: "Sign in first".
-- **Upcoming events** (`events.tsx`, `send-event.tsx`, `src/lib/events.ts`): the Search tab's empty state
-  shows "Coming up" (the next 3 church events) with See all → `events` (the whole calendar, searchable,
-  pull to refresh). Tapping an event offers Share to a chat (`send-event`: pick a chat, the server
-  snapshots the event as for the composer's Event button, then that chat opens) or View details (its
-  What's On page; `D1EventSummary.webUrl`). Cached as `["events"]`, the one query that goes stale on a
-  timer (30 minutes), because the calendar isn't on Realtime. `EventRow` is shared with the composer's
-  event picker.
+- **Church tab** (`(tabs)/church.tsx`, V1, decided 2026-11-30): Live now (or the next service), Coming up
+  (the next 4 events with your answer or the counts; See all → `events`), Sermons (the latest plays
+  inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
+  phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)
+  and `useEvents()`. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
+- **Event page and RSVPs** (`event/[slug].tsx`, `components/Rsvp.tsx`): picture, when and where,
+  Going / Maybe (tap again to take it back; `answerEvent()` in `queries.ts` updates the list straight
+  away and rolls back on failure), summary, Share to a chat, Full details on the website. Adult leaders
+  also see who's going and who might (`useRsvpPeople`). Opened from the Church tab, Upcoming events and
+  an event card in a chat (which passes `webUrl`, so a finished event can still open on the website).
+- **Upcoming events** (`events.tsx`, `send-event.tsx`, `src/lib/events.ts`): the whole calendar,
+  searchable, pull to refresh, from the Church tab's See all. Tap for the event page; press and hold for
+  Share to a chat (`send-event`) or View details. Cached as `["events"]`, stale after 5 minutes (it
+  carries RSVP counts and the calendar isn't on Realtime). `EventRow` is shared with the composer's
+  event picker and shows your answer.
 - **Typing** (`src/state/typing.ts`): a memory-only store fed by the `typing` event (never me, never
   someone I've blocked). Each event shows that person for 6 seconds; their message arriving clears them.
   The chat header's subtitle swaps the member count for "Leah is typing…" / "Leah and Sam are typing…" /
@@ -8345,6 +8536,10 @@ same database as the data rather than in a separate Synapse module.
   carries on from there.
 - **Photo zoom on Android** is our own pinch and drag (`PinchPhoto` in `viewer.tsx`, sums in
   `src/lib/zoom.ts`, unit-tested): Android's scroll view can't zoom. iPhone uses the native one.
+- **Camera and microphone permission text** (`app.json`) is set by several plugins (`expo-image-picker`,
+  `expo-camera`, `expo-audio`) and must be the same in each: `false` in one deletes what another wrote.
+  That crashed the in-app camera on iPhone and removed the camera permission on Android. Checked by
+  `destiny-one-permissions.spec.ts`. A change here needs a new native build.
 - **Photo viewer** (`viewer.tsx`, a transparent full-screen modal): tapping a photo in a chat opens it
   on black. Pinch or double-tap to zoom (the native scroll view's zoom), swipe sideways through every
   photo the chat has cached, swipe down to close, tap to hide the bars. Save to Photos asks for add-only
@@ -8364,6 +8559,56 @@ same database as the data rather than in a separate Synapse module.
   the website's `/admin/reset-password`.
 - **State:** `src/state/session.tsx` (auth session, `me`, the communities list, the Realtime hub,
   catch-up, `routeFor`, `errorMessage`); `src/state/picker.ts` (Add people selection for New group).
+- **Bible (app).** `components/VerseCard.tsx` under a message (and in sermon notes and the Verse
+  screen): the reference, about six verses (longer cut with Read more, opening `app/passage.tsx`), the
+  version and copyright line, and **Read in Bible App** (`lib/bible.ts` `openInBibleApp`: the bible.com
+  link, a universal link the YouVersion app claims, so it opens the app when installed and the browser
+  otherwise). Words come from `api.passage` via `usePassage` (cached an hour on the phone). "Couldn't load
+  this verse" when unavailable. The + menu has **Verse** (`app/verse.tsx`: type a reference, see it, send it
+  as a message, which gets a card); the message menu has **Remove verse card** on your own. Chats shows
+  **Verse of the day** (`components/VerseOfTheDay.tsx`) under the Welcome checklist, hidden from
+  Appearance (`state/verseOfDay.ts`) and silently when it can't load; tapping it opens the passage, with
+  **Share to a chat** (`app/share-verse.tsx`). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
+  `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
+  "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
+  group** (sent as one message; its first reference gets the card); searchable list, newest first. A sermon
+  card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
+  "Take notes" waits for the Church tab (V1).
+- **Discover groups (app).** The Search tab has a **Discover groups** row above the results
+  (`app/discover.tsx`: cards with the blurb, day, area and size; filter chips by day and, with several
+  communities, by community; **Ask to join** opens `app/join-request.tsx` with an optional note; a waiting
+  request shows Requested with Cancel, a declined one when they can ask again). Leaders get, on Group info,
+  **Discover groups** (`group/[id]/discover-settings.tsx`: on/off, one-line description, meeting day, area;
+  it says whether a safeguarding admin has marked the group suitable for under-18s) and **Requests to
+  join** with a count (`group/[id]/join-requests.tsx`: name, note, Add to group or Decline). The Welcome
+  checklist's group step now mentions Discover.
+- **Prayer requests (app).** The composer's + menu has **Prayer request** (`app/group/[id]/prayer.tsx`,
+  500 characters, with a short note on what the group will see; sent from the chat through
+  `state/prayerDraft.ts` and `useConversation.sendPrayer`, so a failure shows "Not sent. Tap to retry.").
+  `PrayerCard` in `MessageBubble.tsx` shows the text, an **I prayed** button for everyone but the author
+  (optimistic, `useConversation.pray`), the count ("12 people prayed"; tap it for names,
+  `app/group/[id]/prayed.tsx`) and, for the author, **Mark as answered**
+  (`app/group/[id]/prayer-answer.tsx`, optional update). Realtime `prayer_tap` and `prayer_answered`
+  keep every phone in step (`lib/queries.ts`). Group info has a **Prayer** row
+  (`app/group/[id]/prayers.tsx`: open, then answered, newest first, "Show in chat"). Notifications has
+  the **Daily prayer summary** switch, off by default.
+- **Scheduled messages and poll deadlines (app).** Holding Send in the composer offers **Schedule**
+  (leaders and group admins; with other accounts signed in it sits above "Send as"). That opens
+  `app/group/[id]/schedule.tsx`, fed by `state/scheduleDraft.ts` (what the composer or the Poll screen
+  had), with a day-and-time `components/WhenPicker.tsx` built on `@react-native-community/datetimepicker`
+  (two compact pickers on iPhone, the platform dialogs on Android, which has no combined one; a native
+  module, so a dev build is needed). The time is shown in UK time (`formatUkTime`) whatever the phone's zone
+  is. When it succeeds the chat's message box empties (`scheduleDraft.done` clears the draft and ticks
+  `useScheduleDone`, which remounts the Composer). A **Scheduled** row at the top of the chat shows how
+  many are waiting and opens `app/group/[id]/scheduled.tsx` (tap to change the time, Send now, Delete).
+  The **Poll** screen gained **Closes** (no deadline, in 1 hour, end of today, tomorrow, or a chosen time),
+  **Pin the result** (leaders and admins) and **Schedule for later**. A poll shows "Closes Sat 14 Nov,
+  18:00" and then "Closed" (it flips by itself at the deadline, and on the `poll_closed` realtime event),
+  and its options stop taking taps; the message menu has **Close poll** for its author, leaders and admins.
+  The Schedule screen also composes: the message text is editable there, **Add photo** (picked, cleaned
+  by `cleanImage` and uploaded when it is scheduled) or **Add event** (the event picker with `?for=schedule`
+  hands its choice to `scheduleEventTarget(id)`, not the chat underneath), and the Scheduled list has
+  **Schedule a message** to start one from scratch. A waiting message's time and text can be changed.
   Small external stores hand things between screens: `pollDraft.ts` and `eventPick.ts` (a poll or
   event composed on its own screen, sent by the chat that opened it), `jump.ts` (a search result
   asking its chat to show one message) and `notificationTap.ts` (a tapped notification waiting for
@@ -8375,6 +8620,17 @@ same database as the data rather than in a separate Synapse module.
   on every keystroke silently; the list hears about it once, when the chat closes.
   `src/lib/useConversation.ts` owns a chat: paging, optimistic sends with "Not sent. Tap to retry.",
   uploads, reactions, deletes, read receipts.
+- **Welcome checklist** (`src/state/welcomeChecklist.ts`, `src/components/WelcomeChecklist.tsx`): a
+  card under the Chats title with four first steps that tick themselves: add a profile picture,
+  turn on notifications, open a first group chat, read "How your chats are kept safe". The picture
+  (`me.avatarUrl`) and notifications (`Notifications.getPermissionsAsync`, re-checked on focus and
+  when the app returns) are read live; only "opened a group" and "read the safety screen" are stored,
+  with the time the card was first shown and whether it was swiped away. That record is on the phone
+  only (AsyncStorage `d1.welcome.v1.<member id>`), so there is no server or database work, and it is
+  forgotten on sign-out. The card shows for 14 days from the first time a member opens the version
+  that has it (members have no sign-up date, so existing members see it once too), goes when all four
+  are done, and a swipe hides it for good. Under-18s see the same steps. Unreadable storage hides the
+  card. A peek from the chat list does not count as opening a group.
 - **Data cache — instant screens, database-driven updates.** All app data lives in one TanStack
   Query cache (`src/lib/queryClient.ts`), saved to AsyncStorage (one file per account,
   `d1.cache.v2:<member id>`; see Accounts below) and restored at
@@ -8544,8 +8800,11 @@ same database as the data rather than in a separate Synapse module.
   erasure). Emoji reactions are allowed as member content (confirmed 2026-09-27).
 - **Sign-in:** the email screen calls `api.requestCode` (`POST /auth/code`); the server sends a code
   only to someone who can get in and answers the same either way, and the code screen says what to
-  do if none arrives. "Sign in with ChurchSuite" is hidden (the flow in `lib/auth.ts` is built but not
-  switched on; App Review tends to reject "coming soon" placeholders).
+  do if none arrives. Once `GET /config` says `signIn.churchSuite`, the welcome screen leads with
+  "Sign in with ChurchSuite" (`src/lib/signInOptions.ts`), then "New to Destiny Church?"
+  (`src/app/join.tsx`, `POST /auth/join`) and "Church staff: sign in with email". Before that it's
+  email only, so the button never appears as a "coming soon" placeholder (App Review). "Add account →
+  Add child" uses ChurchSuite too.
 - **Minimum age 13** (decided 2026-09-28): `MIN_AGE` / `isUnderMinimumAge` in `@destiny/shared`. Staff
   approvals, age edits and invites refuse a date of birth under 13 (`adultOnForDecision`), so do
   access requests (`submitAccessRequest`) and the app's request form. No parent or carer step.

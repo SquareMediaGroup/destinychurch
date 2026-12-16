@@ -1,36 +1,25 @@
-import { randomUUID } from "node:crypto";
 import { after } from "next/server";
-import { canPost, contentPreview, type D1MessageContent, type D1PollDraft } from "@destiny/shared";
+import { canPost, contentPreview, isLeaderRole, validatePollDeadline, type D1MessageContent } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { requireMember } from "@/lib/destinyOne/auth.server";
-import { broadcastNewMessage, getMessage, listMessages, requireGroupMembership } from "@/lib/destinyOne/chat.server";
+import { announceReadsAfterPost, broadcastNewMessage, getMessage, listMessages, requireGroupMembership } from "@/lib/destinyOne/chat.server";
 import { messageTerms, sealBody, sealContent } from "@/lib/destinyOne/crypto.server";
 import { buildEventSnapshot } from "@/lib/destinyOne/events.server";
 import { pushNewMessage } from "@/lib/destinyOne/push.server";
 import { attachLinkPreview } from "@/lib/destinyOne/linkPreview.server";
+import { attachVerseCard } from "@/lib/destinyOne/bible.server";
 import { answer } from "@/lib/destinyOne/assistant.server";
+import { assistantEnabled } from "@/lib/destinyOne/settings.server";
 import { OneError, fromDbError, limit, oneJson, oneRoute, readBody, requireUuid, type IdParams } from "@/lib/destinyOne/http";
 import { sendMessageSchema } from "@/lib/destinyOne/schemas";
-
-function buildPollContent(draft: D1PollDraft): D1MessageContent {
-  return {
-    kind: "poll",
-    poll: {
-      id: randomUUID(),
-      question: draft.question.trim(),
-      options: draft.options.map((label, i) => ({ id: `o${i + 1}`, label: label.trim() })),
-      allowMultiple: draft.allowMultiple,
-      totalVoters: 0,
-      votes: [],
-      myOptionIds: [],
-    },
-  };
-}
+import { buildPollContent } from "@/lib/destinyOne/pollContent";
 
 // GET  /api/app/v1/one/groups/[id]/messages?before=<id>&limit=<n>
 //        Newest page first, returned oldest→newest. Only messages from after
 //        you joined. Deleted messages come back without their content.
 // POST /api/app/v1/one/groups/[id]/messages  { clientId?, body?, replyTo?, attachmentId?, poll?, event?, mentions? }
+//        `prayer: { text }` posts a prayer request (on its own, no body or attachment).
+//        A poll can carry `closesAt` (voting stops then; DestinyAI posts the result) and `pinResult`.
 //        Send. The database refuses frozen groups, non-members, and
 //        non-admins in Announcements. The text is stored sealed (encrypted at
 //        rest). Everyone in the group receives it on the d1-group:<id>
@@ -87,12 +76,23 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
     );
   }
 
+  if (membership.kind === "assistant" && !(await assistantEnabled())) {
+    throw new OneError("rule_violation", "DestinyAI is switched off for now.");
+  }
+
   const input = await readBody(request, sendMessageSchema);
+  // A poll's deadline is checked before anything is sent, so a bad one never leaves a poll with no end.
+  if (input.poll?.closesAt) {
+    const deadline = validatePollDeadline(new Date(input.poll.closesAt), new Date());
+    if (!deadline.ok) throw new OneError("rule_violation", deadline.reason);
+  }
   const content: D1MessageContent | null = input.poll
     ? buildPollContent(input.poll)
     : input.event
       ? await buildEventSnapshot(input.event)
-      : null;
+      : input.prayer
+        ? { kind: "prayer", prayer: { text: input.prayer.text, prayedCount: 0, iPrayed: false, answeredAt: null, answerUpdate: null } }
+        : null;
 
   // Text is sealed here, before it reaches the database (crypto.server.ts),
   // with the search terms for it stored alongside in the same transaction.
@@ -109,12 +109,25 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
     p_mentions: body ? input.mentions ?? null : null,
   };
   const { id: messageId, created } = await postMessage(post, input.clientId);
+
+  if (created && input.poll?.closesAt) {
+    // Stamps the deadline and queues the job that closes the poll (migration 20261110_03).
+    const { error: deadlineError } = await createServiceClient().rpc("d1_start_poll_deadline", {
+      p_message: messageId,
+      p_closes_at: input.poll.closesAt,
+      // Only admins and leaders can pin; a request from anyone else just doesn't pin.
+      p_pin_result: input.poll.pinResult === true && (membership.role === "admin" || isLeaderRole(caller.policy.roles)),
+    });
+    if (deadlineError) throw fromDbError(deadlineError);
+  }
+
   const message = await getMessage(caller, messageId);
   // Already announced, the first time.
   if (!created) return oneJson(message);
   after(() =>
     Promise.all([
       broadcastNewMessage(message),
+      announceReadsAfterPost(caller.member.id, id),
       pushNewMessage(
         id,
         caller.member.id,
@@ -128,6 +141,8 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
       ),
       // A link's preview follows a moment later, so sending never waits on another website.
       attachLinkPreview(message.id, id, body),
+      // The first Bible reference gets a verse card the same way (lib/destinyOne/bible.server.ts).
+      attachVerseCard(message.id, id, body),
       answer(caller, membership.kind, membership.joinedAt, message),
     ]),
   );

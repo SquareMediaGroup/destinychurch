@@ -18,6 +18,7 @@ import { Icon } from "@/components/Icon";
 import { Avatar, Card, CardButton, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
+import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useSession } from "@/state/session";
 import { haptic } from "@/lib/haptics";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
@@ -52,6 +53,8 @@ function Profile() {
     setMe({ ...me, readReceipts: on }); // the switch moves at once
     try {
       setMe(await api.updateSettings({ readReceipts: on }));
+      // Back on: chats catch up on how far everyone has read (the orange ticks).
+      if (on) void queryClient.invalidateQueries({ queryKey: ["messages"] });
     } catch (err) {
       setMe({ ...me, readReceipts: !on });
       Alert.alert("Couldn't change read receipts", errorMessage(err));
@@ -219,6 +222,10 @@ function Profile() {
             <SettingsRow icon="people" label="Switch account" value={String(accounts.length)} onPress={() => router.push("/accounts")} />
           </>
         ) : null}
+      </Section>
+
+      <Section title="Notes">
+        <SettingsRow icon="docLines" label="Sermon notes" onPress={() => router.push("/notes")} />
       </Section>
 
       <Section title="Preferences">

@@ -10,6 +10,7 @@ import type { AccountKind } from "@destiny/shared";
 import { Card, Separator, SettingsRow } from "@/components/ui";
 import { MAX_ACCOUNTS, beginAdd } from "@/lib/accounts";
 import { useSession } from "@/state/session";
+import { useChurchSuiteSignIn, useSignInOptions } from "@/lib/signInOptions";
 import { liquidGlass } from "@/components/GlassSurface";
 import { useTheme } from "@/theme/tokens";
 
@@ -17,6 +18,8 @@ import { useTheme } from "@/theme/tokens";
 export function AddAccountChoices() {
   const t = useTheme();
   const { accounts, session } = useSession();
+  const options = useSignInOptions();
+  const churchSuite = useChurchSuiteSignIn();
 
   async function add(kind: AccountKind) {
     if (accounts.length >= MAX_ACCOUNTS) {
@@ -25,6 +28,11 @@ export function AddAccountChoices() {
     }
     // Signed out right now: this is just a normal sign-in.
     if (session) await beginAdd(kind);
+    // Children have their own ChurchSuite login; admins use email.
+    if (kind === "child" && options.churchSuite) {
+      await churchSuite.start();
+      return;
+    }
     router.dismissAll();
     router.push("/email");
   }

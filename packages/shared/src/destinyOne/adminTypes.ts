@@ -112,8 +112,12 @@ export interface AdminSettings {
   maintenanceMessage: string | null;
   latestVersion: string | null;
   latestVersionNotes: string | null;
+  /** DestinyAI on or off for everyone. */
+  assistantEnabled: boolean;
   retentionDays: number;
   churchSuiteConfigured: boolean;
+  /** The church's default Bible version (YouVersion Platform id; 113 = NIV UK). */
+  bibleId: number;
 }
 
 export const LEADER_ROLE_LABELS: Record<LeaderRole, string> = {
@@ -144,13 +148,28 @@ export interface AdminFeedback {
 
 // ── Used by the D1 Admin desktop app ────────────────────────────────────────
 
-/** GET /whoami — which admin areas the caller can open. All false for a leader. */
+/** The website's access levels, as `lib/adminRoles.ts` names them (the whoami route won't compile if they differ). */
+export type AdminAccessLevel =
+  | "training_admin"
+  | "event_admin"
+  | "store_admin"
+  | "site_admin"
+  | "hr_admin"
+  | "design_admin"
+  | "sermon_admin"
+  | "safeguarding_admin"
+  | "destiny_one_admin"
+  | "super_admin";
+
+/** GET /whoami — which admin areas the caller can open. All false, and no roles, for a leader. */
 export interface AdminWhoami {
   destinyOneAdmin: boolean;
   safeguardingAdmin: boolean;
   /** Can open a conversation (transcript). Needs the Safeguarding Admin role itself. */
   transcriptReader: boolean;
   superAdmin: boolean;
+  /** Every access level held, for the sections outside Destiny One. super_admin opens them all. */
+  roles: AdminAccessLevel[];
 }
 
 /** GET /members/[id] */

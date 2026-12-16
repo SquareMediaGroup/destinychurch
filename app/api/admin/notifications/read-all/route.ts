@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { adminCaller } from "@/lib/adminCaller.server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { ADMIN_ROLES, getRoles } from "@/lib/adminRoles";
 
@@ -11,11 +10,7 @@ import { ADMIN_ROLES, getRoles } from "@/lib/adminRoles";
 // action — the same reason /api/admin/onboarding isn't audited either.
 
 export async function POST() {
-  const cookieStore = await cookies();
-  const {
-    data: { user },
-  } = await createClient(cookieStore).auth.getUser();
-
+  const user = await adminCaller();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const supabase = createServiceClient();

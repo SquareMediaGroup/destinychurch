@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { canPost, contentPreview, type D1Message, type D1MessageContent } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { requireMember } from "@/lib/destinyOne/auth.server";
-import { MEDIA_BUCKET, broadcastNewMessage, getMessage, requireGroupMembership } from "@/lib/destinyOne/chat.server";
+import { MEDIA_BUCKET, announceReadsAfterPost, broadcastNewMessage, getMessage, requireGroupMembership } from "@/lib/destinyOne/chat.server";
 import { messageTerms, openBody, openContent, sealBody, sealContent } from "@/lib/destinyOne/crypto.server";
 import { OneError, fromDbError, limit, oneJson, oneRoute, readBody, requireMessageId, type IdParams } from "@/lib/destinyOne/http";
 import { attachLinkPreview } from "@/lib/destinyOne/linkPreview.server";
@@ -29,6 +29,7 @@ interface SourceRow {
   body: string | null;
   content: D1MessageContent | null;
   deleted_at: string | null;
+  created_at: string;
   attachment: { id: string; storage_path: string; mime_type: string; size_bytes: number | null; duration_ms: number | null; expires_at: string | null; expired_at: string | null } | null;
 }
 
@@ -41,15 +42,21 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("d1_messages")
-    .select("id, group_id, body, content, deleted_at, attachment:d1_attachments!d1_messages_attachment_id_fkey(id, storage_path, mime_type, size_bytes, duration_ms, expires_at, expired_at)")
+    .select("id, group_id, body, content, deleted_at, created_at, attachment:d1_attachments!d1_messages_attachment_id_fkey(id, storage_path, mime_type, size_bytes, duration_ms, expires_at, expired_at)")
     .eq("id", id)
     .maybeSingle();
   if (error) throw fromDbError(error);
   const src = data as unknown as SourceRow | null;
   if (!src || src.deleted_at) throw new OneError("not_found", "That message doesn't exist.");
-  // Seeing it is checked again in SQL; this is for a friendlier error first.
-  await requireGroupMembership(caller, src.group_id);
+  // Seeing it is checked again in SQL (d1_post_message). It is also checked
+  // here, in full, because the file is copied before that SQL runs: a message
+  // from before I joined used to be refused only after its photo or PDF had
+  // already been copied into the target group's folder and left there.
+  const source = await requireGroupMembership(caller, src.group_id);
+  if (Date.parse(src.created_at) < Date.parse(source.joinedAt)) throw new OneError("not_found", "That message doesn't exist.");
   if (src.content?.kind === "poll") throw new OneError("rule_violation", "Polls can't be forwarded.");
+  // A prayer request was shared with one group, and can hold personal details: it stays there.
+  if (src.content?.kind === "prayer") throw new OneError("rule_violation", "Prayer requests can't be forwarded.");
 
   const body = openBody(src.body, src.group_id);
   const content = openContent(src.content, src.group_id);
@@ -99,6 +106,7 @@ export const POST = oneRoute<IdParams>(async (request, { params }) => {
     after(() =>
       Promise.all([
         broadcastNewMessage(message),
+        announceReadsAfterPost(caller.member.id, target),
         pushNewMessage(target, caller.member.id, { senderName: caller.member.display_name, body: body ?? contentPreview(content), attachmentMime: message.attachment?.mimeType ?? null }, [], message.id),
         attachLinkPreview(message.id, target, body),
       ]),

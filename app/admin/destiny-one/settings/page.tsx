@@ -6,6 +6,85 @@ import { fetchAdminJson, useAdminLoader } from "@/lib/useAdminLoader";
 import { adminSend } from "@/lib/destinyOne/adminClient";
 import { ADMIN_API, type AdminSettings } from "@/lib/destinyOne/adminTypes";
 
+interface ChurchSuiteStatus {
+  account: string;
+  apiConfigured: boolean;
+  signInEnabled: boolean;
+  emailSignIn: "admins" | "everyone";
+  autoApprove: "all" | "adults" | "none";
+  welcomeFlow: boolean;
+  apiWorking: boolean | null;
+  grantedScopes: string[];
+  problem: string | null;
+  redirectUrl: string;
+}
+
+const AUTO_APPROVE: Record<ChurchSuiteStatus["autoApprove"], string> = {
+  all: "everyone with an active ChurchSuite record is let straight in",
+  adults: "adults are let straight in; under-18s wait for approval",
+  none: "everyone waits for approval here",
+};
+
+/** ChurchSuite: what's set up and whether it works. Everything is set in Vercel (docs/churchsuite-setup.md), not here. */
+function ChurchSuiteSection({ connected }: { connected: boolean }) {
+  const [status, setStatus] = useState<ChurchSuiteStatus | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [failed, setFailed] = useState("");
+
+  async function check() {
+    setChecking(true);
+    setFailed("");
+    try {
+      setStatus(await fetchAdminJson<ChurchSuiteStatus>(`${ADMIN_API}/churchsuite/status`));
+    } catch (err) {
+      setFailed(err instanceof Error ? err.message : "Couldn't check ChurchSuite.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <section className={`${cardClass} p-6 text-sm`}>
+      <p className="font-bold">ChurchSuite: {connected ? "connected" : "not connected"}</p>
+      <p className="mt-1 text-destiny-grey/60 dark:text-white/60">
+        Once connected, members sign in to Destiny One with their ChurchSuite login, and email sign-in is for Destiny Admin users only. Set up
+        in Vercel; see docs/churchsuite-setup.md.
+      </p>
+      <button className={`${primaryBtn} mt-4`} onClick={() => void check()} disabled={checking}>
+        {checking ? "Checking..." : "Check connection"}
+      </button>
+      {failed && <p className="mt-3 text-red-600">{failed}</p>}
+      {status && (
+        <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
+          <dt className="font-semibold">Account</dt>
+          <dd>{status.account}.churchsuite.com</dd>
+          <dt className="font-semibold">API</dt>
+          <dd>
+            {!status.apiConfigured ? "Not set up" : status.apiWorking ? "Working" : "Not working"}
+            {status.problem ? ` (${status.problem})` : ""}
+          </dd>
+          {status.grantedScopes.length > 0 && (
+            <>
+              <dt className="font-semibold">Granted</dt>
+              <dd className="break-words">{status.grantedScopes.join(", ")}</dd>
+            </>
+          )}
+          <dt className="font-semibold">Sign in</dt>
+          <dd>{status.signInEnabled ? "Sign in with ChurchSuite is on" : "Off: everyone signs in with email"}</dd>
+          <dt className="font-semibold">Email sign-in</dt>
+          <dd>{status.emailSignIn === "admins" ? "Destiny Admin users only" : "Everyone"}</dd>
+          <dt className="font-semibold">Approval</dt>
+          <dd>{AUTO_APPROVE[status.autoApprove]}</dd>
+          <dt className="font-semibold">New people</dt>
+          <dd>{status.welcomeFlow ? "Added to the welcome flow, which emails their ChurchSuite invite" : "Sent to the I'm New form (no welcome flow set)"}</dd>
+          <dt className="font-semibold">Redirect URL</dt>
+          <dd className="break-all font-mono text-xs">{status.redirectUrl}</dd>
+        </dl>
+      )}
+    </section>
+  );
+}
+
 export default function DestinyOneSettingsPage() {
   const [settings, setSettings] = useState<AdminSettings | null>(null);
   const [expiry, setExpiry] = useState("30");
@@ -15,6 +94,7 @@ export default function DestinyOneSettingsPage() {
   const [maintenance, setMaintenance] = useState("");
   const [latest, setLatest] = useState("");
   const [latestNotes, setLatestNotes] = useState("");
+  const [bibleId, setBibleId] = useState("");
   const [saved, setSaved] = useState("");
 
   const load = useCallback(async () => {
@@ -27,10 +107,11 @@ export default function DestinyOneSettingsPage() {
     setMaintenance(s.maintenanceMessage ?? "");
     setLatest(s.latestVersion ?? "");
     setLatestNotes(s.latestVersionNotes ?? "");
+    setBibleId(String(s.bibleId ?? 113));
   }, []);
   const { error, setError } = useAdminLoader(load);
 
-  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes";
+  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes" | "assistantEnabled" | "bibleId";
 
   async function save(body: Partial<Pick<AdminSettings, Editable>>) {
     setSaved("");
@@ -75,6 +156,18 @@ export default function DestinyOneSettingsPage() {
             <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
               On: anyone who signs in without an invite can send a request for you to approve. Off: Destiny One is invite-only, and
               people without an invite are told to ask for one.
+            </p>
+          </section>
+
+          <section className={`${cardClass} p-6`}>
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-bold text-destiny-grey dark:text-white">DestinyAI</p>
+              <Toggle checked={settings.assistantEnabled} onChange={(next) => save({ assistantEnabled: next })} label="DestinyAI" />
+            </div>
+            <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
+              On: everyone has a chat with DestinyAI at the top of Chats and can ask it in any group with @DestinyAI. Off: its chat
+              disappears and @DestinyAI does nothing. Old answers stay in their chats. Keep it off until the DPIA and the decision on
+              under-18s are signed off.
             </p>
           </section>
 
@@ -149,6 +242,20 @@ export default function DestinyOneSettingsPage() {
           </section>
 
           <section className={`${cardClass} p-6`}>
+            <h2 className="font-bold">Bible version</h2>
+            <p className="mt-1 mb-4 text-sm text-destiny-grey/60 dark:text-white/60">
+              The version used for verse cards, the verse of the day and sermon notes, from YouVersion. Use the number in the
+              version&apos;s bible.com address (bible.com/bible/<strong>113</strong>/JHN.3.16.NIVUK is the NIV UK). The church needs that
+              publisher&apos;s licence on the YouVersion Platform. Messages already sent keep the version they were sent with.
+            </p>
+            <label className={labelClass} htmlFor="s-bible">YouVersion Bible id</label>
+            <input id="s-bible" className={inputClass} inputMode="numeric" maxLength={6} value={bibleId} onChange={(e) => setBibleId(e.target.value.replace(/\D/g, ""))} />
+            <button className={`${primaryBtn} mt-3`} onClick={() => save({ bibleId: Number(bibleId) || 113 })}>
+              Save
+            </button>
+          </section>
+
+          <section className={`${cardClass} p-6`}>
             <h2 className="font-bold">Maintenance</h2>
             <p className="mt-1 mb-4 text-sm text-destiny-grey/60 dark:text-white/60">
               {settings.maintenanceMessage
@@ -183,12 +290,9 @@ export default function DestinyOneSettingsPage() {
               Messages older than this are deleted automatically, including deleted ones held for safeguarding. This is set by the
               safeguarding policy (environment setting D1_MESSAGE_RETENTION_DAYS), not here.
             </p>
-            <p className="mt-4 font-bold">ChurchSuite: {settings.churchSuiteConfigured ? "connected (optional)" : "not connected"}</p>
-            <p className="mt-1 text-destiny-grey/60 dark:text-white/60">
-              Not needed to run Destiny One. When connected, staff can use Sign in with ChurchSuite and you can look people up while approving
-              them.
-            </p>
           </section>
+
+          <ChurchSuiteSection connected={settings.churchSuiteConfigured} />
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 // A2 Email — sends a 6-digit code (never SMS).
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { AuthScreen } from "@/components/AuthScreen";
@@ -10,14 +10,17 @@ import { D1ApiError } from "@/lib/api";
 import { OUTAGE_MESSAGE } from "@destiny/shared";
 import { requestEmailCode } from "@/lib/auth";
 import { useTheme } from "@/theme/tokens";
+import { useSignInOptions } from "@/lib/signInOptions";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Email() {
   const t = useTheme();
+  const staffOnly = useSignInOptions().emailFor === "admins";
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sending = useRef(false);
 
   function usePassword() {
     const value = email.trim();
@@ -29,11 +32,14 @@ export default function Email() {
   }
 
   async function send() {
+    // A ref as well as the label: two quick taps land before the screen redraws.
+    if (sending.current) return;
     const value = email.trim();
     if (!EMAIL.test(value)) {
       setError("That doesn't look like an email address.");
       return;
     }
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -46,6 +52,7 @@ export default function Email() {
       if (code === "outage") setError(OUTAGE_MESSAGE);
       else setError(code === "rate_limited" ? "Please wait a minute and try again." : "Couldn't send the code. Check your connection and try again.");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -56,13 +63,17 @@ export default function Email() {
       footer={
         <View style={{ gap: 6 }}>
           <PrimaryButton label="Use password" onPress={usePassword} disabled={!email.trim() || busy} />
-          <TextButton label="Email me a code instead" onPress={send} style={{ alignSelf: "center", paddingVertical: 8 }} />
+          <TextButton label={busy ? "Sending your code..." : "Email me a code instead"} onPress={send} style={{ alignSelf: "center", paddingVertical: 8 }} />
         </View>
       }
     >
       <View style={{ paddingTop: 14, paddingHorizontal: 4, gap: 8 }}>
         <LargeTitle>Your email</LargeTitle>
-        <Lead>Use the email the church office has for you. Sign in with your password, or we&apos;ll email you a 6-digit code.</Lead>
+        <Lead>
+          {staffOnly
+            ? "Email sign-in is for church staff who use Destiny Admin. Everyone else, go back and sign in with ChurchSuite."
+            : "Use the email the church office has for you. Sign in with your password, or we'll email you a 6-digit code."}
+        </Lead>
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <Field

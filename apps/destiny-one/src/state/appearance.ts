@@ -13,6 +13,8 @@ const MODES: readonly ThemeMode[] = ["system", "light", "dark", "black"];
 
 export interface Appearance {
   mode: ThemeMode;
+  /** Easter egg: True dark with a pure #000 page, for OLED screens. Unlocked by tapping True dark 10 times. */
+  oled: boolean;
   sendColour: string;
   /** A pattern id, `photo:<key>`, or "custom" (the person's own photo, see `customFile`). */
   wallpaper: string;
@@ -25,7 +27,7 @@ export interface Appearance {
 }
 
 const KEY = "d1.appearance.v1";
-const DEFAULTS: Appearance = { mode: "system", sendColour: DEFAULT_SEND_COLOUR, wallpaper: DEFAULT_WALLPAPER, dim: DEFAULT_DIM, blur: DEFAULT_BLUR, customFile: null };
+const DEFAULTS: Appearance = { mode: "system", oled: false, sendColour: DEFAULT_SEND_COLOUR, wallpaper: DEFAULT_WALLPAPER, dim: DEFAULT_DIM, blur: DEFAULT_BLUR, customFile: null };
 
 let current: Appearance = DEFAULTS;
 const listeners = new Set<() => void>();
@@ -50,6 +52,7 @@ function sanitise(raw: unknown): Appearance {
   const known = WALLPAPERS.some((w) => w.id === r.wallpaper) || PHOTO_WALLPAPERS.some((p) => p.id === r.wallpaper) || (r.wallpaper === CUSTOM_WALLPAPER && customFile !== null);
   return {
     mode: MODES.includes(r.mode as ThemeMode) ? (r.mode as ThemeMode) : DEFAULTS.mode,
+    oled: r.oled === true,
     sendColour: SEND_COLOURS.some((c) => c.id === r.sendColour) ? (r.sendColour as string) : DEFAULTS.sendColour,
     wallpaper: known ? (r.wallpaper as string) : DEFAULTS.wallpaper,
     dim: unit(r.dim, DEFAULTS.dim, MAX_DIM),

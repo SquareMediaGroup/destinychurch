@@ -24,6 +24,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.14.11",
+    // A simplification: no splash.
+    features: [
+      { icon: "check", title: "Simpler photo wallpapers", body: "Photo wallpapers now have one Blur switch instead of the dim and blur sliders." },
+    ],
+  },
+  {
+    version: "0.14.10",
+    // A hidden extra: no splash.
+    features: [
+      { icon: "check", title: "A secret black", body: "Tap True dark ten times in a row for a pure black page that switches off OLED pixels. Do it again to go back." },
+    ],
+  },
+  {
     version: "0.14.9",
     // Small fixes: no splash.
     features: [

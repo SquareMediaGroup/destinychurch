@@ -147,12 +147,23 @@ const trueDark: Theme = {
   shadow: { ...dark.shadow, shadowOpacity: 0.6 },
 };
 
+// OLED black: True dark with a pure #000 page, so OLED pixels switch off.
+const oledDark: Theme = {
+  ...trueDark,
+  bg: "#000000",
+  grouped: "#000000",
+  card: "#0E0E10",
+  field: "#0E0E10",
+  sheet: "#0E0E10",
+  fill: "#17171A",
+};
+
 /** The theme for the current light/dark setting, with this person's send colour and wallpaper applied. */
 export function useTheme(): Theme {
   const isDark = useColorScheme() === "dark";
-  const { mode, sendColour: sendId, wallpaper: wallId, dim, blur, customFile } = useAppearance();
+  const { mode, oled, sendColour: sendId, wallpaper: wallId, dim, blur, customFile } = useAppearance();
   const look: LookKey = !isDark ? "light" : mode === "black" ? "black" : "dark";
-  const base = look === "light" ? light : look === "black" ? trueDark : dark;
+  const base = look === "light" ? light : look === "black" ? (oled ? oledDark : trueDark) : dark;
   const tone = sendColour(sendId)[look];
   return useMemo(() => {
     const wall = wallpaper(wallId);

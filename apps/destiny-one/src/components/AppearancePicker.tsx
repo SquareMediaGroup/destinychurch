@@ -2,7 +2,7 @@
 // picker (four little phones drawn in code, so they're sharp on every screen),
 // the ring that springs around a selected choice, and its tick.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Text, View } from "react-native";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale, reduceMotion, springs } from "@/components/Motion";
@@ -112,7 +112,18 @@ function ModeArt({ mode }: { mode: ThemeMode }) {
 /** System, Light, Dark, True dark: four little phones. The theme changes live as you pick. */
 export function ThemeModePicker({ height = 124 }: { height?: number }) {
   const t = useTheme();
-  const { mode } = useAppearance();
+  const { mode, oled } = useAppearance();
+  // Easter egg: ten quick taps on True dark switch OLED black on (or off again).
+  const taps = useRef({ n: 0, at: 0 });
+  const countTap = () => {
+    const now = Date.now();
+    taps.current = { n: now - taps.current.at < 1500 ? taps.current.n + 1 : 1, at: now };
+    if (taps.current.n >= 10) {
+      taps.current.n = 0;
+      haptic.success();
+      appearance.set({ mode: "black", oled: !oled });
+    }
+  };
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 12, paddingHorizontal: RING_GAP, paddingTop: RING_GAP }}>
       {MODE_OPTIONS.map((o) => {
@@ -126,6 +137,8 @@ export function ThemeModePicker({ height = 124 }: { height?: number }) {
             scaleTo={0.94}
             wrapStyle={{ flex: 1 }}
             onPress={() => {
+              if (o.key === "black") countTap();
+              else taps.current.n = 0;
               if (on) return;
               haptic.selection();
               appearance.set({ mode: o.key });

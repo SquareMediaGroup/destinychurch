@@ -15,7 +15,6 @@ import { GlassSurface } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
 import { Tail, photoChip } from "@/components/MessageBubble";
 import { Appear, Pop, PressableScale, animateLayout, reduceMotion } from "@/components/Motion";
-import { PresetPicker } from "@/components/PresetPicker";
 import { Segmented } from "@/components/Segmented";
 import { Avatar, Card, FloatingBack, LargeTitle, Lead, TextButton } from "@/components/ui";
 import { PhotoWallpaper, Wallpaper } from "@/components/Wallpaper";
@@ -24,16 +23,13 @@ import { haptic } from "@/lib/haptics";
 import { appearance, useAppearance } from "@/state/appearance";
 import { useVerseOfDayHidden, verseOfDay } from "@/state/verseOfDay";
 import {
-  BLUR_PRESETS,
   CUSTOM_WALLPAPER,
   DEFAULT_SEND_COLOUR,
   DEFAULT_WALLPAPER,
-  DIM_PRESETS,
   PHOTO_WALLPAPERS,
   SEND_COLOURS,
   WALLPAPERS,
   isPhotoWallpaper,
-  nearestPreset,
   sendColour,
   type LookKey,
   type WallpaperPattern,
@@ -43,6 +39,9 @@ import { photoFiles } from "@/theme/photoWallpapers";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 const WALL_TABS = ["Photos", "Patterns"] as const;
+/** How blurred a photo wallpaper is when Blur is on. */
+const BLUR_ON = 0.5;
+
 /** Wallpaper tiles are drawn at roughly a phone's shape. */
 const TILE_ASPECT = 1.72;
 const TILE_GAP = 12;
@@ -228,12 +227,9 @@ export default function AppearanceScreen() {
                 ) : null}
 
                 {onPhoto ? (
-                  <Card style={{ padding: 16, gap: 16 }}>
-                    <PresetPicker label={scheme !== "light" ? "Dim" : "Fade"} index={nearestPreset(DIM_PRESETS, current.dim)} onChange={(i) => appearance.set({ dim: DIM_PRESETS[i] })} />
-                    <PresetPicker label="Blur" index={nearestPreset(BLUR_PRESETS, current.blur)} onChange={(i) => appearance.set({ blur: BLUR_PRESETS[i] })} />
-                    <Text style={{ fontSize: 13, lineHeight: 18, color: t.subtle }}>
-                      {scheme !== "light" ? "Dimming" : "Fading"} and blurring make messages easier to read over a busy photo.
-                    </Text>
+                  <Card style={{ padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <Text style={{ fontSize: 16, color: t.text }}>Blur</Text>
+                    <Switch value={current.blur > 0} onValueChange={(on) => appearance.set({ blur: on ? BLUR_ON : 0 })} accessibilityLabel="Blur the photo wallpaper" />
                   </Card>
                 ) : null}
 

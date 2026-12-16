@@ -308,6 +308,9 @@ function displayText(raw: string): string {
 }
 
 /** One model turn, streamed. Text goes to `onText` as it arrives; tool calls are collected, not run. */
+/** Smart Search's tools, less any a connector has taken over (find_sermons). */
+const sharedTools = () => TOOL_DEFINITIONS.filter((t) => t.type !== "function" || !connectorFor(t.function.name));
+
 async function streamTurn(
   openai: OpenAI,
   convo: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
@@ -318,7 +321,7 @@ async function streamTurn(
     ...aiModel(),
     messages: convo,
     // On the last round, no more tools: it has to answer with what it has.
-    ...(withTools ? { tools: [...EVENT_TOOLS, ...connectorTools(), ...TOOL_DEFINITIONS], tool_choice: "auto" as const } : {}),
+    ...(withTools ? { tools: [...EVENT_TOOLS, ...connectorTools(), ...sharedTools()], tool_choice: "auto" as const } : {}),
     max_tokens: 700,
     temperature: 0.3,
     stream: true,

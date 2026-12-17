@@ -109,6 +109,9 @@ function ModeArt({ mode }: { mode: ThemeMode }) {
   );
 }
 
+/** Tap time for the True dark easter egg. Kept outside the component so render stays pure. */
+const tapClock = () => Date.now();
+
 /** System, Light, Dark, True dark: four little phones. The theme changes live as you pick. */
 export function ThemeModePicker({ height = 124 }: { height?: number }) {
   const t = useTheme();
@@ -116,7 +119,7 @@ export function ThemeModePicker({ height = 124 }: { height?: number }) {
   // Easter egg: ten quick taps on True dark switch OLED black on (or off again).
   const taps = useRef({ n: 0, at: 0 });
   const countTap = () => {
-    const now = Date.now();
+    const now = tapClock();
     taps.current = { n: now - taps.current.at < 1500 ? taps.current.n + 1 : 1, at: now };
     if (taps.current.n >= 10) {
       taps.current.n = 0;

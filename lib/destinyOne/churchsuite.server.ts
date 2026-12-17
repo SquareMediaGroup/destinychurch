@@ -372,6 +372,82 @@ export async function addSmallGroupMember(
   return idOf(json);
 }
 
+// ── Rotas (read-only; serving-team checklists) ─────────────────────────────
+//
+// Read with a token of its own, scope `rotas.read` only (CHURCHSUITE_ROTA_SCOPES
+// to change it). Kept apart from the main token on purpose: if the account or
+// the OAuth App doesn't have the Rotas module, only this token is refused and
+// sign-in and the rest of the API carry on. Checklists then show the team list.
+
+let rotaCached: { token: string; expiresAt: number } | null = null;
+
+async function rotaToken(): Promise<string> {
+  if (rotaCached && rotaCached.expiresAt > Date.now() + 30_000) return rotaCached.token;
+  const id = env("CHURCHSUITE_CLIENT_ID");
+  const secret = env("CHURCHSUITE_CLIENT_SECRET");
+  if (!id || !secret) throw new ChurchSuiteUnavailable("ChurchSuite API credentials are not configured.");
+  let json: Record<string, unknown>;
+  try {
+    json = await tokenRequest({ id, secret }, { grant_type: "client_credentials", scope: env("CHURCHSUITE_ROTA_SCOPES") ?? "rotas.read" });
+  } catch (err) {
+    // A refused scope is "no rotas for us", which callers treat like an outage.
+    throw new ChurchSuiteUnavailable(err instanceof Error ? err.message : String(err));
+  }
+  const token = typeof json.access_token === "string" ? json.access_token : null;
+  if (!token) throw new ChurchSuiteUnavailable("ChurchSuite returned no access token for rotas.");
+  const ttl = typeof json.expires_in === "number" ? json.expires_in : 3600;
+  rotaCached = { token, expiresAt: Date.now() + ttl * 1000 };
+  return token;
+}
+
+/** Every page of a rotas list (250 a page, at most 8 pages). */
+async function rotaList(path: string, params: Record<string, string | string[]>): Promise<unknown[]> {
+  const bearer = await rotaToken();
+  const out: unknown[] = [];
+  for (let page = 1; page <= 8; page++) {
+    let json: unknown;
+    try {
+      json = await request("GET", path, { params: { ...params, per_page: "250", page: String(page) }, bearer });
+    } catch (err) {
+      if (err instanceof ChurchSuiteRejected) throw new ChurchSuiteUnavailable(err.message);
+      throw err;
+    }
+    const rows = dataArray(json);
+    out.push(...rows);
+    if (rows.length < 250) break;
+  }
+  return out;
+}
+
+/** The raw rota records for dates between `from` and `to` (YYYY-MM-DD, both included). Mapped in rota.ts. */
+export async function getRotaWeek(from: string, to: string): Promise<{
+  dates: unknown[];
+  servings: unknown[];
+  rotas: unknown[];
+  ministries: unknown[];
+  roles: unknown[];
+}> {
+  const day = (iso: string, by: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+  const dates = await rotaList("/rotas/dates", { serving_after: day(from, -1), serving_before: day(to, 1) });
+  const ids = (rows: unknown[], key: string) =>
+    [...new Set(rows.map((r) => Number((r as Record<string, unknown>)[key])).filter((n) => Number.isSafeInteger(n) && n > 0))].map(String);
+  const dateIds = ids(dates, "id");
+  if (!dateIds.length) return { dates, servings: [], rotas: [], ministries: [], roles: [] };
+  const rotaIds = ids(dates, "rota_id");
+  const [servings, rotas] = await Promise.all([
+    rotaList("/rotas/servings", { "date_ids[]": dateIds }),
+    rotaList("/rotas/rotas", { "rota_ids[]": rotaIds }),
+  ]);
+  const ministryIds = ids(rotas, "ministry_id");
+  const [ministries, roles] = ministryIds.length
+    ? await Promise.all([
+        rotaList("/rotas/ministries", { "ids[]": ministryIds }),
+        rotaList("/rotas/roles", { "ministry_ids[]": ministryIds }),
+      ])
+    : [[], []];
+  return { dates, servings, rotas, ministries, roles };
+}
+
 // ── Connection check (admin) ────────────────────────────────────────────────
 
 export interface ChurchSuiteHealth {

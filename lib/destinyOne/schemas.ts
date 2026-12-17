@@ -383,3 +383,41 @@ export const feedbackSchema = z.object({
 export const feedbackStatusSchema = z.object({
   status: z.enum(["new", "done"]),
 });
+
+// ── Serving-team checklists ─────────────────────────────────────────────────
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "That date isn't valid.").refine((s) => !Number.isNaN(Date.parse(`${s}T12:00:00Z`)), "That date isn't valid.");
+const answer = z.string().trim().max(2000, "Please keep each answer under 2000 characters.").optional();
+
+export const checklistSubmitSchema = z.object({
+  serviceDate: isoDay,
+  done: z.array(z.string().max(500)).max(300),
+  counts: z.record(z.string().max(80), z.number().int("Please use whole numbers.").min(0, "Numbers can't be below 0.").max(100_000)).default({}),
+  wentWell: answer,
+  notWell: answer,
+  improvements: answer,
+  servedWith: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
+});
+
+/** Admin: a team's email list. */
+export const servingTeamSchema = z.object({
+  name: z.string().trim().min(1, "A team needs a name.").max(80),
+  emailTo: z.array(z.string().trim().email("One of those email addresses isn't valid.").max(200)).max(20, "Up to 20 email addresses."),
+});
+
+const phase = z.object({
+  name: z.string().trim().min(1, "Each part needs a name.").max(60, "Part names can be up to 60 characters."),
+  items: z.array(z.string().trim().min(1).max(300, "Each task can be up to 300 characters.")).min(1, "Each part needs at least one task.").max(120),
+});
+
+/** Admin: create or edit a checklist. */
+export const checklistEditSchema = z.object({
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{1,40}$/, "Use lower-case letters, numbers and dashes for the short name."),
+  teamSlug: z.string().trim().regex(/^[a-z0-9-]{1,40}$/),
+  name: z.string().trim().min(1, "A checklist needs a name.").max(80),
+  sort: z.number().int().min(0).max(999).default(0),
+  active: z.boolean().default(true),
+  rotaMatch: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  phases: z.array(phase).min(1, "Add at least one part, such as Before the service.").max(8),
+  counts: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+});

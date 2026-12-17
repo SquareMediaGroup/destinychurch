@@ -136,6 +136,7 @@ export const ADMIN_SECTIONS: Section<AdminItem>[] = [
       { page: "people", label: "People", icon: "people", role: "d1" },
       { page: "invites", label: "Invites", icon: "mail", role: "d1" },
       { page: "communities", label: "Communities", icon: "layers", role: "d1" },
+      { path: "/admin/destiny-one/checklists", label: "Team checklists", icon: "check", role: "d1" },
       { page: "feedback", label: "Feedback", icon: "inbox", role: "d1" },
       { page: "settings", label: "App settings", icon: "sliders", role: "d1" },
     ],

@@ -1,6 +1,8 @@
 // Church tab (V1, decided 2026-11-30): what's happening at church, in one
 // place. From the top:
 //   - Live now (when the service is streaming), else the next service
+//   - Serving: "You're serving today" from the ChurchSuite rota, else the
+//     team checklists list (components/Serving.tsx)
 //   - Coming up: the next few events with Going / Maybe, "See all"
 //   - Sermons: the latest playable right here, then the ones before it
 //   - Give: the website's giving page, opened in Safari outside the app
@@ -14,16 +16,17 @@ import { Image, Linking, Pressable, RefreshControl, ScrollView, Text, View, useW
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { D1Church, D1EventSummary, D1Sermon } from "@destiny/shared";
+import type { D1Church, D1EventSummary, D1Sermon, D1Serving } from "@destiny/shared";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
+import { ServingCard, TeamList, londonToday } from "@/components/Serving";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
-import { Bone, Card, ErrorState, LargeTitle, TextButton } from "@/components/ui";
+import { Bone, Card, ErrorState, LargeTitle, SettingsRow, TextButton } from "@/components/ui";
 import { eventWhen } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { useChurch, useEvents } from "@/lib/queries";
+import { useChurch, useEvents, useServing } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
 
@@ -37,11 +40,13 @@ function Church() {
   const bottomPad = useTabBarClearance(110);
   const church = useChurch();
   const events = useEvents();
-  const refreshing = church.isRefetching || events.isRefetching;
+  const serving = useServing();
+  const refreshing = church.isRefetching || events.isRefetching || serving.isRefetching;
 
   function refresh() {
     void church.refetch();
     void events.refetch();
+    void serving.refetch();
   }
 
   return (
@@ -53,6 +58,8 @@ function Church() {
       <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>
 
       {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
+
+      <Serving data={serving.data} loading={serving.isLoading} />
 
       <ComingUp events={events.data} error={events.error} onRetry={() => void events.refetch()} />
 
@@ -97,6 +104,37 @@ function BigCard({ icon, iconBg, iconColor, title, body, onPress, accessibilityL
         <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
       </Card>
     </PressableScale>
+  );
+}
+
+/**
+ * Serving-team checklists. On the rota this week: "You're serving" cards and a
+ * way to any other checklist. Otherwise, or when ChurchSuite is down (upcoming
+ * is null), the team list. Hidden if it can't load at all: it isn't the tab's
+ * main job, and the rest of the tab still works.
+ */
+function Serving({ data, loading }: { data: D1Serving | undefined; loading: boolean }) {
+  if (loading) return <Bone height={120} radius={22} />;
+  if (!data || !data.teams.length) return null;
+  const counts = new Map(data.teams.flatMap((t) => t.checklists.map((c) => [c.slug, c.taskCount] as const)));
+  const slots = (data.upcoming ?? []).slice(0, 2);
+  if (slots.length) {
+    return (
+      <View style={{ gap: 10 }}>
+        {slots.map((s) => (
+          <ServingCard key={`${s.checklistSlug}:${s.serviceDate}`} slot={s} taskCount={counts.get(s.checklistSlug) ?? 0} />
+        ))}
+        <Card>
+          <SettingsRow label="Open a different checklist" onPress={() => router.push("/checklists")} />
+        </Card>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <Heading title="Serving" />
+      <TeamList teams={data.teams} date={londonToday()} />
+    </View>
   );
 }
 

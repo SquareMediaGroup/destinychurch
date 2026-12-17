@@ -48,6 +48,8 @@ export const keys = {
   deletionsSeen: ["deletionsSeen"] as const,
   events: ["events"] as const,
   church: ["church"] as const,
+  serving: ["serving"] as const,
+  checklist: (slug: string, date: string) => ["checklist", slug, date] as const,
   rsvpPeople: (seriesKey: string, startsAt: string) => ["rsvpPeople", seriesKey, startsAt] as const,
 };
 
@@ -427,6 +429,16 @@ export function useEvents() {
 /** The Church tab: live, next service, sermons, giving (events come from useEvents). */
 export function useChurch() {
   return useQuery({ queryKey: keys.church, queryFn: () => api.church(), staleTime: 5 * 60_000 });
+}
+
+/** Serving-team checklists: my rota slots this week (null when ChurchSuite is down) and the team list. */
+export function useServing() {
+  return useQuery({ queryKey: keys.serving, queryFn: () => api.serving(), staleTime: 5 * 60_000 });
+}
+
+/** One checklist, with who's on the rota with me that day. */
+export function useChecklist(slug: string, date: string) {
+  return useQuery({ queryKey: keys.checklist(slug, date), queryFn: () => api.checklist(slug, date), enabled: !!slug, staleTime: 10 * 60_000 });
 }
 
 /** Who's going to an event: adult leaders only (the server refuses anyone else). */

@@ -5,6 +5,10 @@
 // D1ApiError carrying the server's stable error code.
 
 import type {
+  D1Checklist,
+  D1ChecklistSubmitInput,
+  D1ChecklistSubmitResult,
+  D1Serving,
   D1Church,
   D1EventRsvp,
   D1EventRsvpPeople,
@@ -372,6 +376,14 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
       call<D1EventRsvpPeople>("GET", `/events/rsvp?seriesKey=${encodeURIComponent(seriesKey)}&startsAt=${encodeURIComponent(startsAt)}`),
     /** The Church tab: live, next service, sermons, giving. */
     church: () => call<D1Church>("GET", "/church"),
+
+    /** Serving-team checklists: my rota slots this week (null if ChurchSuite is down) and every team's checklists. */
+    serving: () => call<D1Serving>("GET", "/checklists"),
+    /** One checklist, with who's on the rota with me today. */
+    checklist: (slug: string, date?: string) => call<D1Checklist>("GET", `/checklists/${encodeURIComponent(slug)}${q({ date })}`),
+    /** Send a filled-in checklist. Saved, and emailed to the team's leaders. */
+    submitChecklist: (slug: string, input: D1ChecklistSubmitInput) =>
+      call<D1ChecklistSubmitResult>("POST", `/checklists/${encodeURIComponent(slug)}`, input),
 
     // ── Directory (leaders) ──
     directory: (query: string, communityId?: string) =>

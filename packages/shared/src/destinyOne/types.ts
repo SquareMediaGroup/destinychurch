@@ -492,6 +492,82 @@ export interface D1RsvpInput {
   status: D1RsvpStatus | null;
 }
 
+// ── Serving-team checklists (Church tab) ──
+
+/** One part of a checklist, such as "Before the service". */
+export interface D1ChecklistPhase {
+  name: string;
+  items: string[];
+}
+
+export interface D1ChecklistSummary {
+  slug: string;
+  name: string;
+  taskCount: number;
+}
+
+export interface D1ServingTeam {
+  slug: string;
+  name: string;
+  checklists: D1ChecklistSummary[];
+}
+
+/** Someone else on the same rota date. First name and role only. */
+export interface D1ServingWith {
+  firstName: string;
+  role: string | null;
+}
+
+/** A rota slot of mine in the next week that has a checklist. */
+export interface D1ServingSlot {
+  checklistSlug: string;
+  checklistName: string;
+  teamName: string;
+  /** When the rota date starts (ISO). */
+  startsAt: string;
+  /** The service day in Europe/London, YYYY-MM-DD. */
+  serviceDate: string;
+  role: string | null;
+  with: D1ServingWith[];
+}
+
+export interface D1Serving {
+  /** My rota slots with a checklist, soonest first. null when ChurchSuite couldn't be read: show the team list. */
+  upcoming: D1ServingSlot[] | null;
+  teams: D1ServingTeam[];
+}
+
+export interface D1Checklist {
+  slug: string;
+  name: string;
+  teamName: string;
+  phases: D1ChecklistPhase[];
+  /** Numbers asked for when sending, such as "Attendance". */
+  counts: string[];
+  /** Today's rota team for this checklist, from ChurchSuite (first names). Empty when unknown. */
+  servingWith: string[];
+}
+
+export interface D1ChecklistSubmitInput {
+  /** YYYY-MM-DD */
+  serviceDate: string;
+  /** The items ticked, by their text. */
+  done: string[];
+  counts: Record<string, number>;
+  wentWell?: string;
+  notWell?: string;
+  improvements?: string;
+  servedWith: string[];
+}
+
+export interface D1ChecklistSubmitResult {
+  done: number;
+  total: number;
+  notDone: string[];
+  /** How many team leaders it was emailed to (0 = saved for admins only). */
+  emailedTo: number;
+}
+
 /** Who has answered, for leaders and admins only. */
 export interface D1EventRsvpPeople {
   going: { id: string; displayName: string }[];

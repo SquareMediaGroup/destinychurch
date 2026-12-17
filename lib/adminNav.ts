@@ -141,6 +141,14 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
         keywords: ["reports", "review", "transcript", "freeze", "concern"],
       },
       {
+        href: "/admin/destiny-one/checklists",
+        label: "Team checklists",
+        icon: "checklist",
+        role: "destiny_one_admin",
+        description: "Serving-team checklists in the app's Church tab, team leader emails, and checklists sent.",
+        keywords: ["tech team", "kids church", "host team", "stewards", "sound", "rota", "serving"],
+      },
+      {
         href: "/admin/destiny-one/feedback",
         label: "App feedback",
         icon: "feedback",

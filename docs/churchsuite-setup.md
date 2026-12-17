@@ -40,6 +40,12 @@ Destiny Admin > Destiny One > App settings > **Check connection**. It should say
 - People who used to sign in by email keep their account when they first use ChurchSuite, if the email on their ChurchSuite record is theirs alone. Where a family shares an email, each ChurchSuite person gets their own account.
 - Members with an active ChurchSuite record are let in straight away (`CHURCHSUITE_AUTO_APPROVE=all`). Set it to `adults` or `none` to keep approving people by hand.
 
+## Team checklists: "You're serving today"
+
+The Church tab's team checklists read the **Rotas** module (read-only) to show each person their rota slot this week. That uses its own token with the scope `rotas.read`, so if the OAuth App or the account doesn't have Rotas, only this part stops and everyone gets the plain team list instead. Nothing to set unless you want different scopes (`CHURCHSUITE_ROTA_SCOPES`).
+
+A person's rota slot opens a checklist when one of the checklist's **ChurchSuite rota names** (Admin > Destiny One > Team checklists > Edit) matches their rota role, the rota's name, or the ministry's name, in that order, ignoring capitals. The app needs the person's account to be linked to ChurchSuite (they signed in with ChurchSuite, or an admin linked them).
+
 ## Optional: new people with no ChurchSuite login
 
 Default: "New to Destiny Church?" opens the church's I'm New form, and the welcome team sends a My ChurchSuite invite as usual.
@@ -59,6 +65,7 @@ Then the app asks for name, email and date of birth, creates the contact (or fin
 | `CHURCHSUITE_CLIENT_ID` / `_SECRET` | none | The OAuth App. Turns everything on |
 | `CHURCHSUITE_OAUTH_CLIENT_ID` / `_SECRET` | the pair above | A separate app just for sign-in, if you ever want one |
 | `CHURCHSUITE_SCOPES` | addressbook.read/write, children.read, calendar.read/write, smallgroups.read/write | API access the server asks for |
+| `CHURCHSUITE_ROTA_SCOPES` | `rotas.read` | Scopes for the separate rota token (team checklists) |
 | `CHURCHSUITE_SIGNIN_SCOPES` | `openid profile email` | Sign-in scopes |
 | `CHURCHSUITE_ACCOUNT` | `destinytees` | The ChurchSuite account name |
 | `CHURCHSUITE_AUTO_APPROVE` | `all` | `all`, `adults` or `none` |

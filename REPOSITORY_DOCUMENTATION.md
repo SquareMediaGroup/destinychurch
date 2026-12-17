@@ -2271,6 +2271,14 @@ minimal reliance on ChurchSuite, so identity now comes from Destiny's own staff:
   `series_key` + the occurrence's `starts_at` + `member_id`; `event_name` is a copy for the leader view and
   export. "Not going" is no row. Service role only. Removed when the member is erased (trigger on
   `d1_members.status` → `deleted`) and 30 days after the event (`d1_purge_past_rsvps`, run by the API).
+- **Team checklists** (`20261217_01`) — `d1_serving_teams` (Tech Team, Kids Church, Host Team; `email_to`
+  = who gets each sent checklist), `d1_checklists` (per role: `phases` jsonb `[{ name, items[] }]`,
+  `counts` jsonb of numbers to ask for, `rota_match` = ChurchSuite rota role / rota / ministry names,
+  `active`), and `d1_checklist_submissions` (what was ticked and not, numbers, answers, who served,
+  copies of the names so later edits never change them). Seeded from the old Render checklists site
+  (destinytees.uk/checklists, 2026-12-17), minus its "fill out and send" tasks and the unfinished
+  Hospitality page. Service role only. An erased member's submissions lose their name and
+  `served_with`; submissions over 2 years old go (`d1_purge_old_checklist_submissions`, run by the API).
 - **`d1_settings`** (one row) — `allow_access_requests` (off = invite-only), `invite_expiry_days`,
   `min_build_ios` / `min_build_android` (builds below see the app's "update" screen),
   `force_update_message`, `maintenance_message` (set = the whole app shows it instead of working),
@@ -3059,6 +3067,7 @@ Each section requires a specific access-level role (see
 | `/admin/destiny-one/communities` (+ `/[id]`) | `app/admin/destiny-one/communities/**` | Communities, their Announcements and department groups with live people/adult counts and pause reasons; add/remove people, roles, create/archive groups with a live rule check. No message content (Destiny One Admin) |
 | `/admin/destiny-one/safeguarding` | `app/admin/destiny-one/safeguarding/page.tsx` | Queue, reports, all groups, manual pause, and the reason-gated, audited transcript viewer (Safeguarding Admin) |
 | `/admin/destiny-one/feedback` | `app/admin/destiny-one/feedback/page.tsx` | "Report a problem" and "Send feedback" from the app: New / Done / All, the text, who sent it, phone and app version, crash-report id; mark done or reopen (Destiny One Admin) |
+| `/admin/destiny-one/checklists` | `app/admin/destiny-one/checklists/page.tsx` | Team checklists for the app's Church tab: per team, who gets sent checklists by email, and each checklist (edit parts and tasks, numbers to ask for, ChurchSuite rota names, show or hide); Sent tab with every checklist sent, what wasn't done, numbers and answers (Destiny One Admin). Also in D1 Admin (Mac) under Destiny One |
 | `/admin/destiny-one/settings` | `app/admin/destiny-one/settings/page.tsx` | Invite-only vs open to requests, invite expiry, minimum app builds per platform + update message, maintenance switch, DestinyAI on/off; retention and ChurchSuite status read-only (Destiny One Admin) |
 | `/admin/sermons` | `app/admin/sermons/page.tsx` | Publish sermon audio to Buzzsprout (video keeps going to YouTube separately); add/remove YouTube playlists as sermon series; run the AI speaker review or manually search-and-correct any sermon's speaker; a read-only recent-episodes list showing pairing status (Sermon Admin) |
 | `/admin/design` | `app/admin/design/page.tsx` | Design ticket queue — search, status/priority/mine filters, inline Claim. Defaults to "Needs someone" rather than everything (Design Admin) |
@@ -5131,6 +5140,8 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `events` | GET | Upcoming ChurchSuite events for the Event picker, Church tab and Upcoming events. Each carries `endsAt`, `summary`, `imageUrl` and `rsvp { going, maybe, mine }` for its next occurrence (`lib/destinyOne/rsvp.server.ts`) |
 | `events/rsvp` | PUT, GET | PUT `{ seriesKey, slug, startsAt, status: "going" \| "maybe" \| null }` answers the next occurrence (re-checked against ChurchSuite; a moved date is refused). GET `?seriesKey&startsAt` lists names, adult leaders only (`canSeeRsvpNames`); everyone else sees counts. 30 a minute |
 | `church` | GET | The Church tab: `live`, `nextService`, the latest 12 sermons, `giveUrl` (the website's `/give`, opened in the phone's browser for App Store Guideline 3.2.2), `channelUrl`, `degraded`. Reuses the website's live status and YouTube feed |
+| `checklists` | GET | Team checklists for the Church tab: `upcoming` (my ChurchSuite rota slots in the next 7 days that match a checklist, with first names and roles of who else is on; **null when the rota can't be read**, and the app shows the team list) and `teams` (every shown checklist with its task count). Rota read with its own `rotas.read` token, cached 10 minutes for everyone (`lib/destinyOne/checklists.server.ts`, matching in `lib/destinyOne/rota.ts`) |
+| `checklists/[slug]` | GET, POST | GET `?date=` one checklist (`phases`, `counts`, `servingWith` first names from the rota). POST `{ serviceDate, done[], counts, wentWell?, notWell?, improvements?, servedWith[] }` sends it: saved to `d1_checklist_submissions`, then emailed to the team's `email_to` in `after()`. Every number in `counts` is required; dates within a week either side. 10 a minute |
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
@@ -5204,6 +5215,9 @@ then runs the same two-factor check, role check and audit actor headers as for a
 - `GET/PATCH settings` — access requests on/off, invite expiry; retention shown read-only.
 - `GET feedback`, `PATCH feedback/[id]` (`{ status: "new" | "done" }`) — app feedback. This is the
   one place these routes read something members wrote, and it's what they chose to send to staff.
+- `GET/POST checklists`, `PATCH checklists/[slug]`, `PATCH checklists/teams/[slug]` (`{ name, emailTo[] }`),
+  `GET checklists/sent?checklist=` — team checklists: edit tasks, parts, numbers, rota names and
+  shown/hidden (never deleted), who each team's sent checklists are emailed to, and the last 300 sent.
 - `GET churchsuite?q=` — OPTIONAL lookup on the approval screen; 404 when ChurchSuite isn't configured.
 - `GET churchsuite/status` — "Check connection" on App settings: gets a token, reads one contact, checks the welcome flow exists, and returns the granted scopes, sign-in policy and the redirect URL to paste into the ChurchSuite OAuth App. Never returns a secret.
 
@@ -8571,6 +8585,15 @@ same database as the data rather than in a separate Synapse module.
   inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
   phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)
   and `useEvents()`. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
+- **Team checklists** (0.14.12, design B "Today's shift", picked by Kai 2026-12-17; `components/Serving.tsx`,
+  `checklists.tsx`, `checklist/[slug]/index.tsx` and `finish.tsx`): on the ChurchSuite rota this week, the
+  Church tab shows a dark "You're serving today: Sound" card (progress ring, who else is on, Start /
+  Carry on) and "Open a different checklist". Not on the rota, or ChurchSuite down: a Serving list of
+  teams that open to their checklists (design A1, Kai: "If churchsuite is down allow them to use A1").
+  The checklist shows one part at a time (Before / During / After) with big tick rows and Next; Finish
+  lists what's not ticked, who served with you (from the rota, editable), any numbers, three questions,
+  and sends to the team's leaders. Ticks and answers live on the phone per account, checklist and day
+  (`state/checklistProgress.ts`, AsyncStorage) until sent.
   The Church icon is our own (`assets/tabs/church*.png`, template images), because Apple has no
   church symbol. The Profile icon is your photo, drawn by `TabAvatar.tsx` once per photo and tint.
   iOS returns no image if that happens as the app leaves the screen, so an empty snapshot is never

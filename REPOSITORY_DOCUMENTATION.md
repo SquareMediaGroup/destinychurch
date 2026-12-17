@@ -8585,7 +8585,7 @@ same database as the data rather than in a separate Synapse module.
   inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
   phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)
   and `useEvents()`. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
-- **Team checklists** (0.14.12, design B "Today's shift", picked by Kai 2026-12-17; `components/Serving.tsx`,
+- **Team checklists** (0.15.0, design B "Today's shift", picked by Kai 2026-12-17; `components/Serving.tsx`,
   `checklists.tsx`, `checklist/[slug]/index.tsx` and `finish.tsx`): on the ChurchSuite rota this week, the
   Church tab shows a dark "You're serving today: Sound" card (progress ring, who else is on, Start /
   Carry on) and "Open a different checklist". Not on the rota, or ChurchSuite down: a Serving list of

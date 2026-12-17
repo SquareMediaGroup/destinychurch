@@ -24,9 +24,8 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    version: "0.14.12",
-    // A new feature, so it gets the splash.
-    splash: true,
+    version: "0.15",
+    // A big new feature, so an X.X release (always shows the splash).
     features: [
       { icon: "check", title: "Team checklists", body: "Serving on Sunday? The Church tab shows your rota slot and its checklist. Tick tasks as you go, then send it to your team leaders." },
       { icon: "people", title: "Who's on with you", body: "See who else is serving with you, filled in from the rota." },

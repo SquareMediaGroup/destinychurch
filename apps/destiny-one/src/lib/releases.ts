@@ -26,7 +26,7 @@ export const RELEASES: Release[] = [
   {
     version: "0.16.3",
     // A visual polish, so a patch with no splash.
-    features: [{ icon: "sparkle", title: "Smoother Church tab", body: "On iOS 26, the Church tab now blurs under its title the way Apple's own apps do." }],
+    features: [{ icon: "sparkle", title: "Smoother tabs", body: "On iOS 26, Church, Search and Profile now blur under their titles the way Apple's own apps do." }],
   },
   {
     version: "0.16.2",

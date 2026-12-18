@@ -116,6 +116,10 @@ export interface AdminSettings {
   latestVersionNotes: string | null;
   /** DestinyAI on or off for everyone. */
   assistantEnabled: boolean;
+  /** DestinyAI may compose layouts from approved parts (V2). Off by default. */
+  composedLayoutsEnabled: boolean;
+  /** Who must opt an under-18 in: "self", "guardian", "either", or null (under-18s never). */
+  composedLayoutsMinorConsent: "self" | "guardian" | "either" | null;
   retentionDays: number;
   churchSuiteConfigured: boolean;
   /** The church's default Bible version (YouVersion Platform id; 113 = NIV UK). */

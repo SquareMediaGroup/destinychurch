@@ -23,6 +23,9 @@ import type { AdminSettings } from "@/lib/destinyOne/adminTypes";
 // to the "update the app" screen. latestVersion only offers an update: apps on
 // an older X.X see a dismissible prompt once, with latestVersionNotes.
 // assistantEnabled switches DestinyAI on or off for everyone (off for V1).
+// composedLayoutsEnabled is the master switch for DestinyAI composing its own
+// layouts (V2, off by default); composedLayoutsMinorConsent says who consents
+// for an under-18 (self by default).
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +40,12 @@ function auditSummary(before: D1Settings, after: D1Settings): string {
   }
   if (before.assistantEnabled !== after.assistantEnabled) {
     return after.assistantEnabled ? "Switched DestinyAI on in Destiny One" : "Switched DestinyAI off in Destiny One";
+  }
+  if (before.composedLayoutsEnabled !== after.composedLayoutsEnabled) {
+    return after.composedLayoutsEnabled ? "Switched DestinyAI composed layouts on in Destiny One" : "Switched DestinyAI composed layouts off in Destiny One";
+  }
+  if (before.composedLayoutsMinorConsent !== after.composedLayoutsMinorConsent) {
+    return `Set who consents to composed layouts for under-18s to: ${after.composedLayoutsMinorConsent ?? "nobody (under-18s excluded)"}`;
   }
   if (before.maintenanceMessage !== after.maintenanceMessage) {
     return after.maintenanceMessage ? "Took the Destiny One app offline for maintenance" : "Brought the Destiny One app back online";
@@ -78,6 +87,8 @@ export async function PATCH(request: Request) {
       ...(body.data.latestVersion !== undefined ? { latest_version: body.data.latestVersion } : {}),
       ...(body.data.latestVersionNotes !== undefined ? { latest_version_notes: body.data.latestVersionNotes } : {}),
       ...(body.data.assistantEnabled !== undefined ? { assistant_enabled: body.data.assistantEnabled } : {}),
+      ...(body.data.composedLayoutsEnabled !== undefined ? { composed_layouts_enabled: body.data.composedLayoutsEnabled } : {}),
+      ...(body.data.composedLayoutsMinorConsent !== undefined ? { composed_layouts_minor_consent: body.data.composedLayoutsMinorConsent } : {}),
       ...(body.data.bibleId !== undefined ? { bible_id: body.data.bibleId } : {}),
       updated_at: new Date().toISOString(),
       updated_by: admin.userId,

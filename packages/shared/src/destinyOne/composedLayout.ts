@@ -17,6 +17,8 @@
 // numbers below refer to it. Nothing here renders anything: the renderer is a
 // later step, and the feature flag is off.
 
+import type { D1EventContent, D1SermonContent } from "./types";
+
 export const LAYOUT_SCHEMA_VERSION = 1;
 
 // ── Limits ──────────────────────────────────────────────────────────────────
@@ -397,11 +399,44 @@ function noExtraKeys(obj: Json, allowed: readonly string[], path: string, fail: 
   for (const k of Object.keys(obj)) if (!allowed.includes(k)) fail(path, `has an unexpected field "${k}"`);
 }
 
-/** The spec's parts that name something the server must resolve (for the fallback and for resolving facts). */
+/** Every event or sermon a spec names, in cards and in button actions, so the server can resolve each one. */
 export function layoutRefs(node: LayoutNode, out: { kind: CardKind; ref: string }[] = []): { kind: CardKind; ref: string }[] {
   if (node.type === "card") out.push({ kind: node.kind, ref: node.ref });
+  if (node.type === "button" && node.action.ref) {
+    const kind = (ACTIONS as Record<string, ActionDef>)[node.action.id]?.refKind;
+    if (kind) out.push({ kind, ref: node.action.ref });
+  }
   if ("children" in node) for (const c of node.children) layoutRefs(c, out);
   return out;
+}
+
+/** An event is named by its slug and series key, joined with a colon (both are plain id characters). */
+export function eventRef(slug: string, seriesKey: string): string | null {
+  const plain = /^[A-Za-z0-9_.-]{1,38}$/;
+  return plain.test(slug) && plain.test(seriesKey) ? `${slug}:${seriesKey}` : null;
+}
+
+export function parseEventRef(ref: string): { slug: string; seriesKey: string } | null {
+  const i = ref.indexOf(":");
+  return i > 0 ? { slug: ref.slice(0, i), seriesKey: ref.slice(i + 1) } : null;
+}
+
+/** What a message carries to the app: the validated spec, plus the event and sermon snapshots the server built for it (the model supplies no facts). */
+export interface D1ComposedLayout {
+  spec: LayoutSpec;
+  /** Keyed by ref. */
+  cards: Record<string, D1EventContent | D1SermonContent>;
+}
+
+/** GET/PUT /api/app/v1/one/composed-layouts: this member's own choice. */
+export interface D1ComposedLayoutPrefs {
+  /** Switched on by the church, and this member could be shown them if they opted in (or haven't opted out). */
+  available: boolean;
+  /** Whether they get composed layouts now. */
+  enabled: boolean;
+  isAdult: boolean;
+  /** Under 18 and the church needs a parent or guardian to opt in: the young person can't turn it on themselves. */
+  needsGuardian: boolean;
 }
 
 // ── Who may see composed layouts (flag, age rule, audience) ─────────────────

@@ -4,6 +4,7 @@
 // hand it a stub. Every method returns the envelope's `data` or throws a
 // D1ApiError carrying the server's stable error code.
 
+import type { D1ComposedLayoutPrefs } from "./composedLayout";
 import type {
   D1Checklist,
   D1ChecklistSubmitInput,
@@ -376,6 +377,9 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     /** Who's going: adult leaders only. */
     rsvpPeople: (seriesKey: string, startsAt: string) =>
       call<D1EventRsvpPeople>("GET", `/events/rsvp?seriesKey=${encodeURIComponent(seriesKey)}&startsAt=${encodeURIComponent(startsAt)}`),
+    /** Whether DestinyAI composes layouts for me, and my choice. */
+    composedLayoutPrefs: () => call<D1ComposedLayoutPrefs>("GET", "/composed-layouts"),
+    setComposedLayouts: (enabled: boolean) => call<D1ComposedLayoutPrefs>("PUT", "/composed-layouts", { enabled }),
     /** The Church tab: live, next service, sermons, giving. */
     church: () => call<D1Church>("GET", "/church"),
 

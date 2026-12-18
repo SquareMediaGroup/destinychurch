@@ -17,6 +17,7 @@ import {
   MIN_GROUP_ADULTS,
   MIN_GROUP_MEMBERS,
   canPost,
+  DESTINY_AI_ID,
   contentPreview,
   isAdult,
   isLeaderRole,
@@ -36,6 +37,7 @@ import {
 } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { openVerseRef } from "@/lib/destinyOne/verseRef";
+import { layoutsForApp } from "@/lib/destinyOne/composedLayout.server";
 import { OneError, fromDbError } from "@/lib/destinyOne/http";
 import { avatarUrl, type Caller } from "@/lib/destinyOne/auth.server";
 import { openBody, openContent, UNREADABLE } from "@/lib/destinyOne/crypto.server";
@@ -551,6 +553,8 @@ async function shape(rows: MessageRow[], callerId: string): Promise<D1Message[]>
   ]);
 
   const urlFor = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
+  // Layouts DestinyAI composed (V2): only its own answers, and none while the master switch is off.
+  const layouts = await layoutsForApp(rows.filter((r) => r.sender_id === DESTINY_AI_ID && !r.deleted_at).map((r) => ({ id: r.id, group_id: r.group_id })));
 
   return rows.map((r) => {
     const mine = (reactions ?? []).filter((x) => x.message_id === r.id);
@@ -590,6 +594,7 @@ async function shape(rows: MessageRow[], callerId: string): Promise<D1Message[]>
       mentions: deleted ? [] : r.mentions ?? [],
       linkPreview: deleted ? null : openLinkPreview(r.link_preview, r.group_id),
       verse: deleted ? null : openVerseRef(r.verse_ref, r.group_id),
+      layout: deleted ? null : layouts.get(r.id) ?? null,
       forwarded: r.forwarded_from !== null,
       deleted,
       mine: r.sender_id === callerId,

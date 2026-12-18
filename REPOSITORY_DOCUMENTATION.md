@@ -2492,15 +2492,22 @@ ChurchSuite calendar), plus `share_event` (attaches one event card to the answer
 the Safeguarding Lead), and says sorry in the chat rather than going quiet if anything fails. In its own
 chat it re-reads the last 16 messages for follow-ups, and only reads text (the composer is text-only there).
 
-**Composed layouts (V2 foundation, off, nothing calls it yet).** `packages/shared/src/destinyOne/composedLayout.ts`
+**Composed layouts (V2, built, master switch OFF).** `packages/shared/src/destinyOne/composedLayout.ts`
 is the contract for DestinyAI composing its own layouts (plan: `docs/destiny-ai-v2-plan.md`): the parts schema,
 `validateLayout()` (drops, never repairs; unknown parts or fields, hidden characters, link-like text, nudging and
 reserved-look wording all reject the whole layout), the action allow-list `ACTIONS` (id plus the labels it may carry,
 never a URL), the link allow-list (`destinytees.uk` paths; `checkOpenUrl()` re-checks at tap time; giving opens in
 Safari and only via `give.open` when asked) and `layoutAccess()` (master flag, DestinyAI on, 18+ opt-out, under-18 opt-in
-with a setting for whose consent counts, restricted subset for under-18s and groups). `lib/destinyOne/composedLayout.server.ts`
-reads the flag and member choice, stores each layout sealed in `d1_composed_layouts` and feeds the audited transcript
-route (`composedLayouts` on each message). Tests: `tests/unit/destiny-one-composed-layout.spec.ts`.
+with a setting for whose consent counts, default the young person, restricted subset with no buttons or tables for
+under-18s and group answers). `lib/destinyOne/composedLayout.server.ts` reads the flag and the member's choice
+(`d1_composed_layout_prefs`, `GET/PUT /api/app/v1/one/composed-layouts`), stores every attempt sealed in
+`d1_composed_layouts` and feeds the audited transcript (`composedLayouts` per message). In `assistant.server.ts` the model
+gets a `compose_layout` tool only when access allows; the spec is validated against the event and sermon ids the tools
+returned in that answer, the cards are built server-side and stored with it, and rejected attempts go back to the model
+with the reasons (up to 3). `chat.server.ts` attaches `layout` to DestinyAI's messages, and attaches nothing while the
+switch is off (instant kill switch). The app draws it in `components/ComposedLayout.tsx` (own components only; buttons
+act only on tap, RSVP through the normal API) and members choose in Profile > DestinyAI layouts. Admin: Settings >
+DestinyAI composed layouts. Tests: `tests/unit/destiny-one-composed-layout.spec.ts`.
 
 **Live answers (streaming).** While DestinyAI works, `liveUpdates()` in `assistant.server.ts` sends
 `assistant_status` (what it's doing: "Checking the calendar", "Searching the web", or "Thinking") and

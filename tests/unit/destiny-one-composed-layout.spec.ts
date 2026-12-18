@@ -239,3 +239,15 @@ test.describe("who may see composed layouts", () => {
     expect(layoutAccess(minor({ adultOptedOut: false, minorRule: "self" })).allowed).toBe(false);
   });
 });
+
+test.describe("refs", () => {
+  test("event refs round-trip, and unsafe ones are not made", async () => {
+    const { eventRef, parseEventRef, layoutRefs } = await import("../../packages/shared/src/destinyOne/composedLayout");
+    expect(eventRef("sunday-service", "abc123")).toBe("sunday-service:abc123");
+    expect(parseEventRef("sunday-service:abc123")).toEqual({ slug: "sunday-service", seriesKey: "abc123" });
+    expect(eventRef("a:b", "c")).toBeNull();
+    expect(eventRef("a b", "c")).toBeNull();
+    const r = ok(wrap({ type: "card", kind: "event", ref: "evt-1" }, { type: "button", label: "Watch sermon", action: { id: "open.sermon", ref: "vid-1" } }));
+    expect(r.ok && layoutRefs(r.spec.root)).toEqual([{ kind: "event", ref: "evt-1" }, { kind: "sermon", ref: "vid-1" }]);
+  });
+});

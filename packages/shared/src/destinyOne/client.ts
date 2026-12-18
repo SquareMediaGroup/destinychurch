@@ -5,6 +5,7 @@
 // D1ApiError carrying the server's stable error code.
 
 import type { D1VerseImage } from "./bibleImage";
+import type { D1BibleAudio, D1Highlight, D1Note, D1YouVersionRequest, D1YouVersionTokens } from "./youversion";
 import type {
   D1Checklist,
   D1ChecklistSubmitInput,
@@ -323,6 +324,17 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     passage: (passageId: string, bibleId?: number, layout?: boolean) => call<D1Passage>("GET", `/bible/passage${q({ id: passageId, bible: bibleId ? String(bibleId) : undefined, layout: layout ? "1" : undefined })}`),
     /** YouVersion's verse of the day, in the church's Bible. */
     verseOfTheDay: () => call<D1Passage & { date: string; image?: D1VerseImage | null }>("GET", "/bible/votd"),
+    bibleAudio: (chapterId: string, bibleId?: number) => call<D1BibleAudio>("GET", `/bible/audio${q({ id: chapterId, bible: bibleId || undefined })}`),
+    bibleSearch: (query: string) => call<D1Passage[]>("GET", `/bible/search${q({ q: query })}`, undefined, { timeoutMs: SLOW_MS }),
+    // The member's own YouVersion account (youversion.ts).
+    youVersionStart: (challenge: string, state: string, nonce: string) => call<{ url: string }>("POST", "/youversion", { action: "start", challenge, state, nonce } satisfies D1YouVersionRequest),
+    youVersionExchange: (code: string, verifier: string) => call<D1YouVersionTokens>("POST", "/youversion", { action: "exchange", code, verifier } satisfies D1YouVersionRequest),
+    youVersionRefresh: (refreshToken: string) => call<D1YouVersionTokens>("POST", "/youversion", { action: "refresh", refreshToken } satisfies D1YouVersionRequest),
+    highlights: (accessToken: string, bibleId: number, chapterId: string) => call<D1Highlight[]>("POST", "/youversion", { action: "highlights", accessToken, bibleId, chapterId } satisfies D1YouVersionRequest),
+    setHighlight: (accessToken: string, bibleId: number, passageId: string, color: string | null) => call<{ ok: true }>("POST", "/youversion", { action: "highlight", accessToken, bibleId, passageId, color } satisfies D1YouVersionRequest),
+    bibleNotes: (accessToken: string, bibleId: number, chapterId: string) => call<D1Note[]>("POST", "/youversion", { action: "notes", accessToken, bibleId, chapterId } satisfies D1YouVersionRequest),
+    addBibleNote: (accessToken: string, bibleId: number, passageId: string, content: string) => call<{ ok: true }>("POST", "/youversion", { action: "addNote", accessToken, bibleId, passageId, content } satisfies D1YouVersionRequest),
+    deleteBibleNote: (accessToken: string, noteId: string) => call<{ ok: true }>("POST", "/youversion", { action: "deleteNote", accessToken, noteId } satisfies D1YouVersionRequest),
     /** Take the verse card off my own message. */
     removeVerseCard: (messageId: number) => call<{ ok: true }>("DELETE", `/messages/${messageId}/verse`),
     /** Groups open to join in my communities (and that I'm not in): for under-18s, only ones marked suitable. */

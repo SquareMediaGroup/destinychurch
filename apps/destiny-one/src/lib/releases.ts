@@ -24,6 +24,11 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.16.3",
+    // A visual polish, so a patch with no splash.
+    features: [{ icon: "sparkle", title: "Smoother tabs", body: "On iOS 26, Church, Search and Profile now blur under their titles the way Apple's own apps do." }],
+  },
+  {
     version: "0.16.2",
     // Small fixes, so a patch with no splash.
     features: [

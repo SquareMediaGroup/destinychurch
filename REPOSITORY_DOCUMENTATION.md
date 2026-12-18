@@ -8595,7 +8595,7 @@ same database as the data rather than in a separate Synapse module.
   Search tab `(tabs)/find` uses the same `SearchView` component), `report` + `report-sent` (B5), `feedback` (D5, Profile → Report a problem /
   Send feedback, `?kind=problem|idea`; also reached by shaking the phone, see below), `chat-safety`,
   `help` (Profile → Help: short answers grouped by topic, one open at a time, with Report a problem underneath), `whats-new` (Profile → Support, or tap the version once: release notes by version, `RELEASES` in `src/lib/releases.ts`), `release` (the release splash, a full-screen modal shown once per release: every X.X release, and an X.X.X patch only if its `RELEASES` entry has `splash: true`; last-seen kept in AsyncStorage `d1.releaseSplash.seen.v1`, new members are marked seen when they accept the notices; logic in `src/lib/releaseSplash.ts`), `update-available` (optional update prompt, a fit-to-content form sheet pushed over Chats once per version when `latestVersion`'s X.X is newer than the app's; patch numbers ignored; never blocks; waits for setup and the release splash; seen-state in AsyncStorage `d1.updatePrompt.seen.v1`, marked as it opens; Update opens `storeUrl`, Not now closes), `beta` (hidden: tap the version at the bottom of Profile 10 times within 2s gaps; "Become a beta tester?" modal that sends a request to the feedback inbox so an admin adds the person's email to the nightly TestFlight group; asked-state kept on the phone in AsyncStorage `d1.betaRequested.v1`), `viewer`, `message-info`, `forward`, `share`, `events`, `send-event` (v0.8, see below), `delete-account` (D3, type DELETE), `accounts` (account switcher, a fit-to-content form sheet), `add-account` (Profile → Add account: Add child / Add admin account, a form sheet), `password` (password sign-in) and `set-password` (Profile → Password).
-- **Profile tab** (`(tabs)/profile.tsx`) is grouped like iOS Settings: the name card (tap the
+- **Profile tab** (`(tabs)/profile/index.tsx`) is grouped like iOS Settings: the name card (tap the
   picture to change it, the name to open `edit-name`), then headed sections Account (email,
   password, add/switch account), Preferences (notifications, appearance), Privacy and safety
   (blocked people, chat safety, privacy notice, terms), Support (help, report a problem, send
@@ -8615,7 +8615,7 @@ same database as the data rather than in a separate Synapse module.
   then every chat you can post in (active, and Announcements only where you're an admin). Pick one and
   it's sent, then that chat opens. Photos go through `cleanImage` like any other; anything else is
   refused with a reason. Signed out: "Sign in first".
-- **Church tab** (`(tabs)/church.tsx`, V1, decided 2026-11-30): Live now (or the next service), Coming up
+- **Church tab** (`(tabs)/church/index.tsx`, V1, decided 2026-11-30; on iOS 26 it sits in a one-screen stack, `components/NativeHeaderStack.tsx` (as Search and Profile do), for the system large title and scroll edge effect): Live now (or the next service), Coming up
   (the next 4 events with your answer or the counts; See all → `events`), Sermons (the latest plays
   inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
   phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)

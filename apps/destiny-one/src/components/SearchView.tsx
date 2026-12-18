@@ -13,6 +13,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "@/components/ScreenInsets";
 import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1GroupSummary, type D1MessageHit } from "@destiny/shared";
+import { liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -121,9 +122,12 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
     ...(messages.length ? [{ title: "Messages", data: messages.map((hit): Item => ({ kind: "message", hit })) }] : []),
   ];
 
-  return (
-    <View style={[{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + (isTab ? 52 : 6) }, side]}>
-      {isTab ? <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10 }}>Search</LargeTitle> : null}
+  // On iOS 26 the tab's title and blur are the system's: the list is then the
+  // whole screen, and the search box scrolls with it.
+  const native = isTab && liquidGlass;
+
+  const controls = (
+    <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 }}>
         <Field
           ref={inputRef}
@@ -182,14 +186,20 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           <Icon name="chevronRight" size={13} color={t.subtle} strokeWidth={2.4} />
         </Pressable>
       ) : null}
+    </>
+  );
 
+  const list = (
       <SectionList
         sections={sections}
+        style={native ? { flex: 1, backgroundColor: t.bg } : undefined}
+        contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
+        ListHeaderComponent={native ? <View style={{ paddingTop: 8, paddingBottom: 18 }}>{controls}</View> : undefined}
         keyExtractor={(item) => (item.kind === "group" ? `g${item.hit.g.id}` : `m${item.hit.id}`)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingTop: 18, paddingBottom: isTab ? tabBottom : 40 }}
+        contentContainerStyle={native ? [side, { paddingBottom: 24 }] : { paddingTop: 18, paddingBottom: isTab ? tabBottom : 40 }}
         renderSectionHeader={({ section }) => (
           <Text style={{ paddingHorizontal: 20, paddingBottom: 6, paddingTop: section.title === "Messages" && groups.length ? 14 : 0, fontSize: 13, fontWeight: "600", color: t.muted }}>{section.title}</Text>
         )}
@@ -243,6 +253,16 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           );
         }}
       />
+  );
+
+  // The list has to be the screen's first view for the system bar to follow it.
+  if (native) return list;
+
+  return (
+    <View style={[{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + (isTab ? 52 : 6) }, side]}>
+      {isTab ? <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10 }}>Search</LargeTitle> : null}
+      {controls}
+      {list}
     </View>
   );
 }

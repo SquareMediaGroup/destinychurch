@@ -1,7 +1,8 @@
 // Profile tab (D1–D5), grouped the way iOS Settings is: your name and picture
 // at the top (tap the name to change it, the picture to change that), then
 // Account, Preferences, Privacy and safety, Support and Your data, each under a
-// heading. Sign out and the version at the bottom.
+// heading. Sign out and the version at the bottom. On iOS 26 the title and the
+// blur under it are the system's (_layout.tsx).
 
 import { useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Switch, Text, View } from "react-native";
@@ -15,6 +16,7 @@ import { D1_ROLE_LABELS, topRole } from "@destiny/shared";
 import Constants from "expo-constants";
 import { openDocument } from "@/components/SafetyNotice";
 import { useFearfullyMade } from "@/components/EasterEggs";
+import { liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
 import { Avatar, Card, CardButton, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -181,8 +183,14 @@ function Profile() {
 
   return (
     <>
-    <Animated.ScrollView onScroll={edge.onScroll} scrollEventThrottle={16} style={{ flex: 1, backgroundColor: t.grouped }} contentContainerStyle={{ paddingTop: insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPad, gap: 22 }}>
-      <LargeTitle style={{ paddingHorizontal: 4 }}>Profile</LargeTitle>
+    <Animated.ScrollView
+      onScroll={liquidGlass ? undefined : edge.onScroll}
+      scrollEventThrottle={16}
+      style={{ flex: 1, backgroundColor: t.grouped }}
+      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
+      contentContainerStyle={{ paddingTop: liquidGlass ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: liquidGlass ? 24 : bottomPad, gap: 22 }}
+    >
+      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Profile</LargeTitle>}
 
       <Card style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingLeft: 16 }}>
         <Pressable onPress={changeAvatar} onLongPress={fearfullyMade.onLongPress} disabled={avatarBusy} accessibilityRole="button" accessibilityLabel={me?.avatarUrl ? "Change or remove your picture" : "Add a picture"} style={{ opacity: avatarBusy ? 0.5 : 1 }}>
@@ -282,7 +290,7 @@ function Profile() {
         <Text style={{ textAlign: "center", fontSize: 13, color: t.subtle }}>Destiny One {Constants.expoConfig?.version ?? ""}</Text>
       </Pressable>
     </Animated.ScrollView>
-    <ScrollEdgeBlur background={t.grouped} title="Profile" scrollY={edge.scrollY} />
+    {liquidGlass ? null : <ScrollEdgeBlur background={t.grouped} title="Profile" scrollY={edge.scrollY} />}
     {fearfullyMade.node}
     </>
   );

@@ -9,6 +9,8 @@
 //     (App Store rules on donations, Guideline 3.2.2)
 //
 // Events come from /one/events (with RSVPs), everything else from /one/church.
+// On iOS 26 the title and the blur under it are the system's (_layout.tsx).
+//
 // Each part copes on its own: YouTube being down empties Sermons and offers
 // the channel instead, and the rest of the tab still works.
 
@@ -19,6 +21,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1Church, D1EventSummary, D1Sermon, D1Serving } from "@destiny/shared";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
+import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
@@ -51,33 +54,42 @@ function Church() {
     void serving.refetch();
   }
 
+  const content = (
+    <Animated.ScrollView
+      onScroll={liquidGlass ? undefined : edge.onScroll}
+      scrollEventThrottle={16}
+      style={{ flex: 1, backgroundColor: t.grouped }}
+      // The system bar and tab bar inset the content themselves; without them we pad for both.
+      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
+      contentContainerStyle={{ paddingTop: liquidGlass ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: liquidGlass ? 24 : bottomPad, gap: 26 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ORANGE} />}
+    >
+      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>}
+
+      {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
+
+      <Serving data={serving.data} loading={serving.isLoading} />
+
+      <ComingUp events={events.data} error={events.error} onRetry={() => void events.refetch()} />
+
+      {church.data ? (
+        <Sermons church={church.data} />
+      ) : church.error ? (
+        <ErrorState message={errorMessage(church.error)} onRetry={() => void church.refetch()} />
+      ) : (
+        <Bone height={200} radius={22} />
+      )}
+
+      {church.data ? <Give url={church.data.giveUrl} /> : null}
+    </Animated.ScrollView>
+  );
+
+  // The scroll view has to be the screen's first view for the system bar to follow it.
+  if (liquidGlass) return content;
+
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
-      <Animated.ScrollView
-        onScroll={edge.onScroll}
-        scrollEventThrottle={16}
-        style={{ flex: 1, backgroundColor: t.grouped }}
-        contentContainerStyle={{ paddingTop: insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPad, gap: 26 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ORANGE} />}
-      >
-        <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>
-
-        {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
-
-        <Serving data={serving.data} loading={serving.isLoading} />
-
-        <ComingUp events={events.data} error={events.error} onRetry={() => void events.refetch()} />
-
-        {church.data ? (
-          <Sermons church={church.data} />
-        ) : church.error ? (
-          <ErrorState message={errorMessage(church.error)} onRetry={() => void church.refetch()} />
-        ) : (
-          <Bone height={200} radius={22} />
-        )}
-
-        {church.data ? <Give url={church.data.giveUrl} /> : null}
-      </Animated.ScrollView>
+      {content}
       <ScrollEdgeBlur background={t.grouped} title="Church" scrollY={edge.scrollY} />
     </View>
   );

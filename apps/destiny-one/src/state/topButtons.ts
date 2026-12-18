@@ -19,7 +19,8 @@ export interface ChatButtons {
 }
 
 let list: ListButtons = {};
-let chat: ChatButtons = {};
+// Null until a chat has registered, which is a moment after it first shows.
+let chat: ChatButtons | null = null;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -56,7 +57,7 @@ export function useRegisterChatButtons(next: ChatButtons) {
   }, [search]);
   useEffect(
     () => () => {
-      chat = {};
+      chat = null;
       emit();
     },
     [],

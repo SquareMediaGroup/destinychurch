@@ -26,7 +26,11 @@ export const RELEASES: Release[] = [
   {
     version: "0.18",
     // The start of the YouVersion update, so an X.X release (always shows the splash).
-    features: [{ icon: "doc", title: "Verse of the day artwork", body: "The verse of the day now comes with YouVersion's own artwork." }],
+    features: [
+      { icon: "doc", title: "Verse of the day artwork", body: "The verse of the day now comes with YouVersion's own artwork." },
+      { icon: "docLines", title: "Connect YouVersion", body: "Connect your Bible App account to highlight verses and keep private notes." },
+      { icon: "play", title: "Listen and search", body: "Play a chapter aloud, and find verses by what they're about in Search." },
+    ],
   },
   {
     version: "0.17.3",

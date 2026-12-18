@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "@/components/ScreenInsets";
-import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1GroupSummary, type D1MessageHit } from "@destiny/shared";
+import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1GroupSummary, type D1MessageHit, type D1Passage } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
@@ -24,7 +25,7 @@ import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type GroupHit = { g: D1GroupSummary; c: D1CommunitySummary };
-type Item = { kind: "group"; hit: GroupHit } | { kind: "message"; hit: D1MessageHit };
+type Item = { kind: "group"; hit: GroupHit } | { kind: "message"; hit: D1MessageHit } | { kind: "verse"; hit: D1Passage };
 
 /** A window of the body around the first matching word, split for highlighting. */
 function snippet(body: string, query: string): { pre: string; hit: string; post: string } {
@@ -117,9 +118,20 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
     };
   }, [q, scope]);
 
+  // Verses about what was typed (YouVersion's search), on the Search tab only,
+  // and only once typing has stopped.
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(q), 500);
+    return () => clearTimeout(id);
+  }, [q]);
+  const verses = useQuery({ queryKey: ["bibleSearch", settled], queryFn: () => api.bibleSearch(settled), enabled: isTab && settled.length >= 3, staleTime: 3_600_000, retry: false });
+  const found = isTab && settled === q ? (verses.data ?? []) : [];
+
   const sections = [
     ...(groups.length ? [{ title: "Groups", data: groups.map((hit): Item => ({ kind: "group", hit })) }] : []),
     ...(messages.length ? [{ title: "Messages", data: messages.map((hit): Item => ({ kind: "message", hit })) }] : []),
+    ...(found.length ? [{ title: "Bible", data: found.map((hit): Item => ({ kind: "verse", hit })) }] : []),
   ];
 
   // On iOS 26 the tab's title and blur are the system's: the list is then the
@@ -195,7 +207,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
         style={native ? { flex: 1, backgroundColor: t.bg } : undefined}
         contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
         ListHeaderComponent={native ? <View style={{ paddingTop: 8, paddingBottom: 18 }}>{controls}</View> : undefined}
-        keyExtractor={(item) => (item.kind === "group" ? `g${item.hit.g.id}` : `m${item.hit.id}`)}
+        keyExtractor={(item) => (item.kind === "group" ? `g${item.hit.g.id}` : item.kind === "verse" ? `v${item.hit.passageId}` : `m${item.hit.id}`)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         stickySectionHeadersEnabled={false}
@@ -224,6 +236,19 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
                   <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{g.name}</Text>
                   <Text style={{ fontSize: 14, color: t.muted }}>{[g.department, c.name].filter(Boolean).join(" · ")}</Text>
                 </View>
+              </Pressable>
+            );
+          }
+          if (item.kind === "verse") {
+            const v = item.hit;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: "/passage", params: { id: v.passageId.split(".").slice(0, 2).join("."), bible: String(v.bibleId), whole: "1" } })}
+                style={({ pressed }) => ({ gap: 2, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}
+              >
+                <Text style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{v.reference}</Text>
+                <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 20, color: t.muted }}>{v.text}</Text>
               </Pressable>
             );
           }
@@ -275,7 +300,7 @@ function SearchHint() {
   const t = useTheme();
   return (
     <View style={{ paddingHorizontal: 16 }}>
-      <Text style={{ paddingHorizontal: 4, fontSize: 15, color: t.muted }}>Find a group by name, or a message by what it said.</Text>
+      <Text style={{ paddingHorizontal: 4, fontSize: 15, color: t.muted }}>Find a group by name, a message by what it said, or a Bible verse by what it&apos;s about.</Text>
     </View>
   );
 }

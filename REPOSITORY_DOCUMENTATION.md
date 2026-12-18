@@ -5120,6 +5120,9 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `messages/[id]` | PATCH | `{ body }` — edit my own message's text (15 minutes, 10 times; `d1_edit_message`). Sealed with new search terms; `message_edited` goes to the group over the REST broadcast (it carries text). 20 a minute, no push |
 | `bible/passage` | GET | `?id=JHN.3.16[&bible=113]`: a passage's words, reference, version name, abbreviation, copyright line and bible.com link, from the cache or YouVersion. `unavailable` when YouVersion is down or not set up; the app then says "Couldn't load this verse". 120 a minute |
 | `bible/votd` | GET | YouVersion's verse of the day (their pick) in the church's Bible, with `date`. One YouVersion call a day for everyone |
+| `bible/audio` | GET | `?id=PSA.23[&bible=]`: a chapter read aloud (the NIV when the church's version has no recording) |
+| `bible/search` | GET | `?q=`: up to 6 verses about what was typed, with their words |
+| `youversion` | POST | `{action}`: sign-in (`start`, `exchange`, `refresh`), highlights and private notes in the member's own YouVersion account. Tokens stay on the phone; nothing is stored here |
 | `messages/[id]/verse` | DELETE | The sender takes the verse card off their own message |
 | `discover` | GET | Discover groups for the caller (see `d1_can_discover`). Each carries their own waiting request id, or when a decline lets them ask again |
 | `groups/[id]/join-request` | POST, DELETE | Ask to join `{ note? }` (sealed; the group's admins get a push naming the person, never the note) or take the request back |
@@ -9108,3 +9111,13 @@ This repository serves as a **reusable platform** for churches nationwide, licen
 **Last Updated:** November 7, 2026  
 **For:** Destiny Church Tees Valley  
 **By:** Square Media Group (Malachi <malachi@squaremediagroup.org>)
+
+## Destiny One: Connect YouVersion (0.18)
+
+A member can connect their own YouVersion account (`app/youversion.tsx`, from Profile). It is OAuth with PKCE:
+`lib/destinyOne/youversion.server.ts` builds the sign-in address (the app key is the client id), the web route
+`/api/youversion/callback` hands YouVersion's answer to the app (`destinyone://youversion`), and the app keeps the
+tokens in the Keychain / Keystore per account (`lib/youversion.ts`, forgotten on sign-out). On a whole chapter
+(`app/passage.tsx`, `components/ChapterTools.tsx`) a tap on a verse offers highlight colours and a private note.
+The callback address must be registered for the app key; `YOUVERSION_REDIRECT_URI` overrides the default
+(`https://destinychurch.vercel.app/api/youversion/callback`).

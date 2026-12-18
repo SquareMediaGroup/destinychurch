@@ -66,7 +66,9 @@ function Buttons({ mode }: { mode: Mode }) {
 
   const inChat = mode === "chat";
   const leftAction = inChat ? () => (router.canGoBack() ? router.back() : router.replace("/")) : list.menu;
-  const rightAction = inChat ? chat.search : list.add;
+  // A chat that hasn't registered yet keeps the button, so the + can morph into
+  // Search. Taking it away for that moment would draw a new one, with no morph.
+  const rightAction = inChat ? (chat ? chat.search : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
   const fade = (from: number, to: number) => p.interpolate({ inputRange: [0, 1], outputRange: [from, to] });

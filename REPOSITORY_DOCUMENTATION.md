@@ -7305,15 +7305,31 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
 - **Pull to refresh** lists (Chats, Upcoming events) use `useSettleList` (`src/lib/useSettleList.ts`): iOS leaves the
   spinner's gap open if you go to another screen mid-refresh, so the list goes back to the top when you return.
 - **Gestures** (`src/components/Swipe.tsx`): swipe a message left to reply (`SwipeToReply`, left as in Telegram so it can never clash with swipe-back);
-  swipe a chat row left for Read and Mute (`SwipeActions`). Both track the finger 1:1, rubber-band
+  swipe a chat row left for More and Archive, or right for Read/Unread and Pin (`SwipeActions`, `leading` for the right-swipe side). Both track the finger 1:1, rubber-band
   at the edge, and spring on from the release velocity; `SwipeActions` snaps using where the flick
   was heading (`project()`), and only one row is open at a time. Plain `PanResponder` + `Animated`,
   no extra native module. Long-press still opens the actions sheet, which springs up from the message's side.
 - **Chat peek** (`(tabs)/chats.tsx` `ChatRow`): press and hold a chat in the list to preview it,
   as in WhatsApp. It uses expo-router's native `Link.Preview` / `Link.Menu` (a UIKit context menu)
-  with Mark as read / Mute / Group info underneath; tapping the preview opens the chat. The
+  with Mark as read (or unread) / Pin / Mute / Group info underneath; tapping the preview opens the chat. The
   conversation screen checks `useIsPreview()` and renders read-only in the peek: no read receipt,
   no `setOpenGroup`, no composer or header buttons, no receive haptic, no notification prompt.
+- **Chat list actions** (0.16, `src/lib/chatActions.ts`): Read, Unread, Mute, Pin and Read all, shared by the
+  swipe actions, the peek menu, the More sheet and Select mode. **More** opens `app/chat-options.tsx`, a
+  form sheet like WhatsApp's (Mute, Group info, Pin, Mark as read/unread, then Leave group). The **...**
+  button top left of Chats offers **Select chats** (tick several, then Read/Unread or Archive them from a
+  bar above the tab bar) and **Read all**; the **+** (New group, leaders) is orange.
+  **Pin** and **Mark as unread** are kept on the phone only (`src/state/chatPrefs.ts`, AsyncStorage, per
+  member, wiped on sign-out), so they don't follow you to another phone. Pinned chats sit under
+  Announcements in their community card (`orderedGroups(c, pinned)`), at most 3 per community (a fourth
+  unpins the oldest). A chat marked unread shows an orange dot, counts on the Chats tab badge and in
+  the Unread filter, and clears when opened or marked read.
+- **Progressive blur** (`src/components/ScrollEdgeBlur.tsx`, `expo-blur`): Chats, Church and Profile blur
+  content scrolling under the status bar and header buttons, strongest at the top and easing out
+  below the bar, with a small centred title once the large one has scrolled away. expo-blur has no
+  masked blur, so it stacks four `BlurView` bands of falling height over a background gradient; it
+  fades in over the first 16pt of scroll so the resting screen is unchanged. Android gets the gradient
+  only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
 - **Haptics** (`src/lib/haptics.ts`, `expo-haptics`), always tied to an action: tab and filter
   changes, primary buttons, each code digit, sending, a message arriving while the chat is open,
   reacting, poll votes, a gesture reaching its threshold, opening the message menu, pull to

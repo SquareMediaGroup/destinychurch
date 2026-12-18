@@ -15,6 +15,7 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useTabAvatar } from "@/components/TabAvatar";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
+import { useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -23,8 +24,9 @@ const CHURCH_ICON = { default: require("../../../assets/tabs/church.png"), selec
 export default function TabsLayout() {
   const t = useTheme();
   const { switchTo, accounts, me, communities } = useSession();
-  // How many chats have something unread (muted and archived ones don't count), on the Chats tab.
-  const unreadChats = (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => g.unreadCount > 0 && !g.muted && !g.archived).length, 0);
+  const { markedUnread } = useChatPrefs();
+  // How many chats have something unread, or are marked unread (muted and archived ones don't count), on the Chats tab.
+  const unreadChats = (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => (g.unreadCount > 0 || markedUnread.includes(g.id)) && !g.muted && !g.archived).length, 0);
   const lastProfilePress = useRef<number | null>(null);
 
   /** Double press on Profile: hop to the most recently used other account (Face ID only if it's been a while). */

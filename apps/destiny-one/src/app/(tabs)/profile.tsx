@@ -4,7 +4,8 @@
 // heading. Sign out and the version at the bottom.
 
 import { useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Switch, Text, View } from "react-native";
+import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { File, Paths } from "expo-file-system";
@@ -33,6 +34,7 @@ function Profile() {
   // Includes the tab bar, wherever the system put it (the side, on iPhone Duo).
   const insets = useSafeAreaInsets();
   const bottomPad = useTabBarClearance(110);
+  const edge = useScrollEdge();
   const { me, setMe, email, signOut, accounts } = useSession();
   const others = accounts.length - 1;
   const [signingOut, setSigningOut] = useState(false);
@@ -179,7 +181,7 @@ function Profile() {
 
   return (
     <>
-    <ScrollView style={{ flex: 1, backgroundColor: t.grouped }} contentContainerStyle={{ paddingTop: insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPad, gap: 22 }}>
+    <Animated.ScrollView onScroll={edge.onScroll} scrollEventThrottle={16} style={{ flex: 1, backgroundColor: t.grouped }} contentContainerStyle={{ paddingTop: insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPad, gap: 22 }}>
       <LargeTitle style={{ paddingHorizontal: 4 }}>Profile</LargeTitle>
 
       <Card style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingLeft: 16 }}>
@@ -279,7 +281,8 @@ function Profile() {
       <Pressable onPress={tapVersion} accessibilityRole="button" accessibilityLabel={`Destiny One ${Constants.expoConfig?.version ?? ""}. What's new`} hitSlop={8}>
         <Text style={{ textAlign: "center", fontSize: 13, color: t.subtle }}>Destiny One {Constants.expoConfig?.version ?? ""}</Text>
       </Pressable>
-    </ScrollView>
+    </Animated.ScrollView>
+    <ScrollEdgeBlur background={t.grouped} title="Profile" scrollY={edge.scrollY} />
     {fearfullyMade.node}
     </>
   );

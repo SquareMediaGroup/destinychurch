@@ -62,6 +62,12 @@ const ICONS = {
   boltOff: { d: ["M13.5 3l-3 3.9M8.4 9.6l-2.9 3.9h6L10.5 21l3.6-4.7M16.3 13.3l2.2-2.8h-4.3", "M4 4l16 16"] },
   flip: { d: ["M4.5 11a7.5 7.5 0 0113-4.6L19.5 8.5M19.5 4v4.5H15", "M19.5 13a7.5 7.5 0 01-13 4.6L4.5 15.5M4.5 20v-4.5H9"] },
   more: { circles: [[5.5, 12, 1.1], [12, 12, 1.1], [18.5, 12, 1.1]] },
+  // A door with an arrow out of it: Leave group.
+  leave: { d: ["M14 4H6a2 2 0 00-2 2v12a2 2 0 002 2h8", "M10 12h10M16.5 8.5L20 12l-3.5 3.5"] },
+  // A circle with a tick: Select chats.
+  checkCircle: { d: ["M8 12.3l2.8 2.8L16 9.8"], circles: [[12, 12, 9]] },
+  // A speech bubble with a dot: Mark as unread.
+  unread: { d: ["M20 12.5a7.5 7.5 0 01-11 6.6L4 20l1-4.2A7.5 7.5 0 0113.5 5.1"], circles: [[18.5, 5.5, 2.2]] },
 } satisfies Record<string, Shape>;
 
 export type IconName = keyof typeof ICONS;

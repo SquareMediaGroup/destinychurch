@@ -7,9 +7,10 @@
 //   SwipeToReply  drag a message LEFT (as in Telegram); at the threshold a tick
 //                 plays and letting go replies. It never moves the message far.
 //                 Left, not right, so it can never clash with swipe-back.
-//   SwipeActions  drag a chat row left to reveal buttons (Read, Mute). It
-//                 snaps open or shut using where the flick was heading, not
-//                 just where the finger let go.
+//   SwipeActions  drag a chat row left to reveal buttons (More, Archive), or
+//                 right for the `leading` ones (Read/Unread, Pin). It snaps
+//                 open or shut using where the flick was heading, not just
+//                 where the finger let go.
 //
 // Plain PanResponder + Animated (no extra native module). Not run on the
 // native driver, because the drag itself sets the value every frame.
@@ -126,8 +127,9 @@ const ACTION_WIDTH = 78;
 // Only one row is open at a time.
 let openRow: { close: () => void } | null = null;
 
-export function SwipeActions({ children, actions, background }: { children: ReactNode; actions: SwipeAction[]; background: string }) {
+export function SwipeActions({ children, actions, leading = [], background }: { children: ReactNode; actions: SwipeAction[]; leading?: SwipeAction[]; background: string }) {
   const total = ACTION_WIDTH * actions.length;
+  const lead = ACTION_WIDTH * leading.length;
   const [x] = useState(() => new Animated.Value(0));
   const me = useRef({ close: () => {} });
   const pos = useRef(0);
@@ -181,39 +183,42 @@ export function SwipeActions({ children, actions, background }: { children: Reac
         onPanResponderMove: (_e, g) => {
           const raw = start.current + g.dx;
           // 1:1 inside the range; resist softly past either end.
-          const v = raw < -total ? -total - rubberband(-total - raw, 90) : raw > 0 ? rubberband(raw, 90) : raw;
+          const v = raw < -total ? -total - rubberband(-total - raw, 90) : raw > lead ? lead + rubberband(raw - lead, 90) : raw;
           x.setValue(v);
         },
         onPanResponderRelease: (_e, g) => {
           const projected = pos.current + project(g.vx * 1000);
-          settle(projected < -total / 2 ? -total : 0, g.vx);
+          settle(projected < -total / 2 ? -total : lead > 0 && projected > lead / 2 ? lead : 0, g.vx);
         },
-        onPanResponderTerminate: () => settle(pos.current < -total / 2 ? -total : 0),
+        onPanResponderTerminate: () => settle(pos.current < -total / 2 ? -total : lead > 0 && pos.current > lead / 2 ? lead : 0),
       }),
-    [settle, total, x],
+    [lead, settle, total, x],
+  );
+
+  const button = (a: SwipeAction) => (
+    <Pressable
+      key={a.key}
+      accessibilityRole="button"
+      accessibilityLabel={a.label}
+      onPress={() => {
+        haptic.selection();
+        close();
+        a.onPress();
+      }}
+      style={({ pressed }) => ({ width: ACTION_WIDTH, backgroundColor: a.bg, alignItems: "center", justifyContent: "center", gap: 4, opacity: pressed ? 0.85 : 1 })}
+    >
+      <Icon name={a.icon} size={22} color="#FFFFFF" strokeWidth={2} />
+      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, fontWeight: "600", color: "#FFFFFF" }}>
+        {a.label}
+      </Text>
+    </Pressable>
   );
 
   return (
     <View style={{ overflow: "hidden" }}>
+      {lead > 0 ? <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: lead, flexDirection: "row" }}>{leading.map(button)}</View> : null}
       <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: total, flexDirection: "row" }}>
-        {actions.map((a) => (
-          <Pressable
-            key={a.key}
-            accessibilityRole="button"
-            accessibilityLabel={a.label}
-            onPress={() => {
-              haptic.selection();
-              close();
-              a.onPress();
-            }}
-            style={({ pressed }) => ({ width: ACTION_WIDTH, backgroundColor: a.bg, alignItems: "center", justifyContent: "center", gap: 4, opacity: pressed ? 0.85 : 1 })}
-          >
-            <Icon name={a.icon} size={22} color="#FFFFFF" strokeWidth={2} />
-            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, fontWeight: "600", color: "#FFFFFF" }}>
-              {a.label}
-            </Text>
-          </Pressable>
-        ))}
+        {actions.map(button)}
       </View>
       <View {...responder.panHandlers}>
         <Animated.View style={{ backgroundColor: background, transform: [{ translateX: x }] }}>

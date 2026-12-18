@@ -12,7 +12,8 @@
 // Each part copes on its own: YouTube being down empties Sermons and offers
 // the channel instead, and the rest of the tab still works.
 
-import { Image, Linking, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,6 +39,7 @@ function Church() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const bottomPad = useTabBarClearance(110);
+  const edge = useScrollEdge();
   const church = useChurch();
   const events = useEvents();
   const serving = useServing();
@@ -50,29 +52,34 @@ function Church() {
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: t.grouped }}
-      contentContainerStyle={{ paddingTop: insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPad, gap: 26 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ORANGE} />}
-    >
-      <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>
+    <View style={{ flex: 1, backgroundColor: t.grouped }}>
+      <Animated.ScrollView
+        onScroll={edge.onScroll}
+        scrollEventThrottle={16}
+        style={{ flex: 1, backgroundColor: t.grouped }}
+        contentContainerStyle={{ paddingTop: insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPad, gap: 26 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ORANGE} />}
+      >
+        <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>
 
-      {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
+        {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
 
-      <Serving data={serving.data} loading={serving.isLoading} />
+        <Serving data={serving.data} loading={serving.isLoading} />
 
-      <ComingUp events={events.data} error={events.error} onRetry={() => void events.refetch()} />
+        <ComingUp events={events.data} error={events.error} onRetry={() => void events.refetch()} />
 
-      {church.data ? (
-        <Sermons church={church.data} />
-      ) : church.error ? (
-        <ErrorState message={errorMessage(church.error)} onRetry={() => void church.refetch()} />
-      ) : (
-        <Bone height={200} radius={22} />
-      )}
+        {church.data ? (
+          <Sermons church={church.data} />
+        ) : church.error ? (
+          <ErrorState message={errorMessage(church.error)} onRetry={() => void church.refetch()} />
+        ) : (
+          <Bone height={200} radius={22} />
+        )}
 
-      {church.data ? <Give url={church.data.giveUrl} /> : null}
-    </ScrollView>
+        {church.data ? <Give url={church.data.giveUrl} /> : null}
+      </Animated.ScrollView>
+      <ScrollEdgeBlur background={t.grouped} title="Church" scrollY={edge.scrollY} />
+    </View>
   );
 }
 

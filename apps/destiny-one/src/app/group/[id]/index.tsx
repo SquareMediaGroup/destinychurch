@@ -34,6 +34,7 @@ import { uploadAttachment } from "@/lib/upload";
 import { useConversation, type LocalMessage } from "@/lib/useConversation";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { chatDrafts } from "@/state/drafts";
+import { chatPrefs } from "@/state/chatPrefs";
 import { useAssistantStream } from "@/state/assistantStream";
 import { useDestinyAIEnabled } from "@/lib/appGate";
 import { eventPick, useEventPick } from "@/state/eventPick";
@@ -143,8 +144,10 @@ function GroupChatScreen() {
   // Read receipts while the chat is on screen.
   useFocusEffect(
     useCallback(() => {
-      if (!preview) markRead();
-    }, [markRead, preview]),
+      if (preview) return;
+      markRead();
+      chatPrefs.clearUnread(id); // opening it answers "Mark as unread"
+    }, [id, markRead, preview]),
   );
 
   // Leaving the chat: the chat list picks up its draft (or that it's gone).

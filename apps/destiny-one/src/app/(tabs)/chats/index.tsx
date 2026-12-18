@@ -338,15 +338,6 @@ function Chats() {
           </Card>
         </View>
       ) : null}
-      {archivedCount > 0 && filter === "all" && !selecting ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
-          <Icon name="archive" size={20} color={t.muted} />
-          <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
-          {archivedUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.tint }} /> : null}
-          <Text style={{ fontSize: 15, color: t.muted }}>{archivedCount}</Text>
-          <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
-        </Pressable>
-      ) : null}
       {communities && communities.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6, gap: 8 }}>
           {FILTERS.map((f) => {
@@ -370,6 +361,15 @@ function Chats() {
             );
           })}
         </ScrollView>
+      ) : null}
+      {archivedCount > 0 && filter === "all" && !selecting ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+          <Icon name="archive" size={20} color={t.muted} />
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
+          {archivedUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.tint }} /> : null}
+          <Text style={{ fontSize: 15, color: t.muted }}>{archivedCount}</Text>
+          <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
+        </Pressable>
       ) : null}
     </View>
   );

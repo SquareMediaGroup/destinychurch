@@ -29,6 +29,11 @@ export const RELEASES: Release[] = [
     features: [{ icon: "doc", title: "Verse of the day artwork", body: "The verse of the day now comes with YouVersion's own artwork." }],
   },
   {
+    version: "0.17.3",
+    // A small change, so a patch with no splash.
+    features: [{ icon: "doc", title: "A slimmer verse of the day", body: "The verse of the day now takes less room. Tap it to open the full card." }],
+  },
+  {
     version: "0.17.1",
     // A redesign of one card and a small fix, so a patch with no splash.
     features: [

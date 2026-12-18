@@ -36,6 +36,15 @@ The model outputs a small **layout spec** (JSON) built only from approved primit
 9. **Kill switches.** The existing `assistant_enabled` switch, plus per-primitive and per-action switches, all changeable without an app release.
 10. **Untrusted text stays text.** Event descriptions, sermon titles and chat messages are passed to the model as data and can never become a button, link or action.
 
+## Consent (decided 18 Dec 2026)
+
+- **Under-18s consent for themselves.** The young person decides, not a parent or guardian. No parent or carer step. (This matches the existing rule: D1 is 13 and over, with the app and server refusing anyone under 13.)
+- **Under-18s are opt-in.** Composed layouts are off until the young person turns them on, with a plain-language explanation of what it is (an AI composing the screen, that chats can be reviewed by the safeguarding team, that nothing is sent without a tap).
+- **18 and over are opt-out.** On by default for adults, with a clear switch to turn it off in settings.
+- Consent is recorded per member with a date and wording version, and can be withdrawn at any time. Withdrawing falls back to plain text answers and fixed cards.
+- The foundation is in PR #235, with the setting `composed_layouts_minor_consent`, defaulting to `self`.
+- Guardrails still apply to everyone. Consent does not relax the validator, allow-lists or safeguarding review. The DPIA must record the child's own consent and why it is appropriate, and the privacy notice must be readable by a 13 year old.
+
 ## Risks
 
 | Risk | Why it is bigger with composed layouts | What we do |
@@ -44,7 +53,7 @@ The model outputs a small **layout spec** (JSON) built only from approved primit
 | Inconsistency | Same question can look different each time | Tokens, a few approved layout patterns in the prompt, the eval set |
 | Data leaks through buttons and forms | More forms and prefill | Guardrails 3 and 5, tested in code |
 | Prompt injection | Untrusted text sits next to a model that shapes the screen | Guardrail 10, validator, a dedicated injection test set |
-| Safeguarding and under-18s | Infinite layouts, nobody reviewed each one | Guardrail 8; under-18s and group chats get a restricted subset until the safeguarding lead signs off |
+| Safeguarding and under-18s | Infinite layouts, nobody reviewed each one | Guardrail 8; under-18s are opt-in (self-consent) and get a restricted subset until the safeguarding lead signs off; group chats likewise |
 | Accessibility | Layouts are new each time | Automatic checks on every spec (labels, order, focus), plus a sample reviewed by hand |
 | Cost and speed | Longer prompt and output than cards | Hard per-member cap, streaming so it fills in as it is made, fall back to a card on timeout |
 | Maintenance | The schema is a permanent contract | Versioned; old stored messages must always still render |
@@ -55,7 +64,7 @@ Today is 18 Dec 2026. V1 launches January 2027 and will take attention. B is abo
 
 | When | What | Notes |
 |---|---|---|
-| **Jan 2027** | **Start the sign-off track:** DPIA update (AI composing screens, specs stored in transcripts), decision on under-18s, privacy notice wording, brief the safeguarding lead. Write the layout schema and guardrails as a spec. | Slow, mostly not code, and runs alongside everything else. If it does not start in January, July is at risk. |
+| **Jan 2027** | **Start the sign-off track:** DPIA update (AI composing screens, specs stored in transcripts, under-18s consenting for themselves), under-18 wording and opt-in screen, privacy notice wording, brief the safeguarding lead. Write the layout schema and guardrails as a spec. | Slow, mostly not code, and runs alongside everything else. If it does not start in January, July is at risk. |
 | **Feb 2027** | **Safety foundation first:** schema and strict validator (drop, never repair), action allow-list and label list, link allow-list, spec storage in the transcript, the eval and prompt-injection test set. | Nothing the model can reach is built before these exist. |
 | **Mar 2027** | **Renderer with read-only primitives:** structure, text, list, table, existing cards, streaming, fallback to card. Accessibility checks. | First time a composed screen appears (internal only). |
 | **Apr 2027** | **Actions:** button router through the normal APIs (RSVP, open event, open sermon, give via Safari). Permission tests per action. | |
@@ -75,7 +84,7 @@ V1 (merged) gives the screens layouts reuse: Church tab (sermons, live, give, ev
 
 ## Open questions for Kai
 
-1. **Under-18s:** do 13 to 17 year olds get composed layouts in V2, or only the fixed cards, or nothing? (Recommended: nothing or fixed cards until the safeguarding lead has seen transcripts.)
+1. ~~**Under-18s:**~~ **Answered (Kai, 18 Dec 2026): under-18s consent for themselves.** See "Consent" below. Still open inside this: which primitives and actions under-18s get at first (recommended: the restricted subset in the table above until the safeguarding lead has seen real transcripts).
 2. **Group chats:** composed layouts when someone tags `@DestinyAI`, where many people see one answer? (Recommended: read-only layouts and info cards only.)
 3. **Prayer:** may the AI suggest a prayer request, or only open an empty form when asked? (Recommended: only when asked.)
 4. **Who owns it?** Someone must own the safeguarding review, the fixed label wording and the no-nudging rule through the build.

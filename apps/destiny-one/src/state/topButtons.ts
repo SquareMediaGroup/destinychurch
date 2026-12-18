@@ -1,0 +1,67 @@
+// What the two round buttons along the top do on the screen underneath them.
+// The buttons themselves live above the navigator (components/TopButtons.tsx)
+// so they can morph between screens instead of sliding away with them; each
+// screen registers its own actions here. Same tiny-external-store pattern as
+// state/jump.ts.
+
+import { useEffect, useSyncExternalStore } from "react";
+
+export interface ListButtons {
+  /** The "..." on Chats. Undefined hides it (nothing to act on yet, or selecting). */
+  menu?: () => void;
+  /** The + on Chats. Undefined hides it (only leaders can start a group). */
+  add?: () => void;
+}
+
+export interface ChatButtons {
+  /** The search button inside a chat. Undefined hides it (DestinyAI has no search). */
+  search?: () => void;
+}
+
+let list: ListButtons = {};
+let chat: ChatButtons = {};
+const listeners = new Set<() => void>();
+
+function emit() {
+  for (const l of listeners) l();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** Chats registers its actions while it is mounted. */
+export function useRegisterListButtons(next: ListButtons) {
+  const { menu, add } = next;
+  useEffect(() => {
+    list = { menu, add };
+    emit();
+  }, [menu, add]);
+  useEffect(
+    () => () => {
+      list = {};
+      emit();
+    },
+    [],
+  );
+}
+
+/** A chat registers its actions while it is mounted. */
+export function useRegisterChatButtons(next: ChatButtons) {
+  const { search } = next;
+  useEffect(() => {
+    chat = { search };
+    emit();
+  }, [search]);
+  useEffect(
+    () => () => {
+      chat = {};
+      emit();
+    },
+    [],
+  );
+}
+
+export const useListButtons = () => useSyncExternalStore(subscribe, () => list);
+export const useChatButtons = () => useSyncExternalStore(subscribe, () => chat);

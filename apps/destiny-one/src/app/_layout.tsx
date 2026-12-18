@@ -25,6 +25,7 @@ import { hasSeenSetup } from "@/state/setupSeen";
 import { markUpdatePromptSeen, pendingUpdatePrompt } from "@/lib/updatePrompt";
 import { persistOptions, queryClient } from "@/lib/queryClient";
 import { SwitchBanner } from "@/components/SwitchBanner";
+import { TopButtons } from "@/components/TopButtons";
 import { appearance } from "@/state/appearance";
 import { dataSettings } from "@/state/dataSettings";
 import { networkUsage } from "@/state/networkUsage";
@@ -258,6 +259,7 @@ function App() {
           options={sheetOptions(content(t.grouped))}
         />
       </Stack>
+      <TopButtons />
       <SwitchBanner />
     </SessionProvider>
   );

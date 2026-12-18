@@ -24,6 +24,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.16.1",
+    // A small polish, so a patch with no splash.
+    features: [
+      { icon: "search", title: "Buttons that morph", body: "The buttons at the top now flow between Chats and a chat: ... becomes Back, and the orange + becomes Search." },
+    ],
+  },
+  {
     version: "0.16",
     // New ways to tidy your chats, so an X.X release (always shows the splash).
     features: [

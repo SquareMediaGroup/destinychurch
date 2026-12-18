@@ -1,0 +1,115 @@
+// The two round buttons along the top of Chats and of a chat, drawn once above
+// the navigator so they morph as you move between the two (as in WhatsApp)
+// instead of sliding away with their screen:
+//
+//   left:  "..." on Chats  <->  back in a chat
+//   right: orange + on Chats  <->  search in a chat
+//
+// Each screen says what its buttons do through state/topButtons.ts. Sheets
+// opened from either screen (More, accounts) keep the buttons as they were;
+// any other screen (group info, search, the other tabs) has its own header,
+// so they go.
+
+import { useEffect, useState } from "react";
+import { Animated, View } from "react-native";
+import { router, usePathname } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassSurface } from "@/components/GlassSurface";
+import { Icon } from "@/components/Icon";
+import { PressableScale, reduceMotion, springs } from "@/components/Motion";
+import { useChatButtons, useListButtons } from "@/state/topButtons";
+import { ORANGE, useTheme } from "@/theme/tokens";
+
+type Mode = "list" | "chat";
+
+/** Sheets that open over Chats or a chat and leave its buttons where they are. */
+const SHEETS = new Set(["/chat-options", "/accounts", "/add-account", "/update-available"]);
+
+function modeFor(path: string): Mode | null {
+  if (path === "/chats") return "list";
+  if (/^\/group\/[^/]+$/.test(path)) return "chat";
+  return null;
+}
+
+const SIZE = 44;
+
+export function TopButtons() {
+  const path = usePathname();
+  // The last Chats or chat screen shown, for a sheet opened over it.
+  const [last, setLast] = useState<Mode | null>(null);
+  const here = modeFor(path);
+  if (here && here !== last) setLast(here);
+  const mode = here ?? (SHEETS.has(path) ? last : null);
+  return mode ? <Buttons mode={mode} /> : null;
+}
+
+function Buttons({ mode }: { mode: Mode }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const list = useListButtons();
+  const chat = useChatButtons();
+  // 0 = Chats, 1 = inside a chat.
+  const [p] = useState(() => new Animated.Value(mode === "chat" ? 1 : 0));
+
+  useEffect(() => {
+    const to = mode === "chat" ? 1 : 0;
+    if (reduceMotion()) {
+      p.setValue(to);
+      return;
+    }
+    Animated.spring(p, { toValue: to, ...springs.enter, useNativeDriver: true }).start();
+  }, [mode, p]);
+
+  const inChat = mode === "chat";
+  const leftAction = inChat ? () => (router.canGoBack() ? router.back() : router.replace("/")) : list.menu;
+  const rightAction = inChat ? chat.search : list.add;
+
+  // Each icon fades and scales as the other takes over.
+  const fade = (from: number, to: number) => p.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
+  const icon = (visible: 0 | 1) => ({
+    opacity: fade(visible === 0 ? 1 : 0, visible === 0 ? 0 : 1),
+    transform: [{ scale: fade(visible === 0 ? 1 : 0.5, visible === 0 ? 0.5 : 1) }, { rotate: p.interpolate({ inputRange: [0, 1], outputRange: visible === 0 ? ["0deg", "90deg"] : ["-90deg", "0deg"] }) }],
+  });
+  const layer = { position: "absolute" as const, alignItems: "center" as const, justifyContent: "center" as const, width: SIZE, height: SIZE };
+
+  return (
+    <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
+      {leftAction ? (
+        <PressableScale accessibilityRole="button" accessibilityLabel={inChat ? "Back" : "More"} onPress={leftAction} hitSlop={4} scaleTo={0.9}>
+          <GlassSurface interactive style={[{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: "center", justifyContent: "center" }, t.shadow]}>
+            <Animated.View pointerEvents="none" style={[layer, icon(0)]}>
+              <Icon name="more" size={24} color={t.text} strokeWidth={2.6} />
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[layer, icon(1)]}>
+              <Icon name="back" size={22} color={t.text} strokeWidth={2.2} />
+            </Animated.View>
+          </GlassSurface>
+        </PressableScale>
+      ) : (
+        <View style={{ width: SIZE }} />
+      )}
+      {rightAction ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={inChat ? "Search in this chat" : "New group"}
+          onPress={rightAction}
+          hitSlop={4}
+          scaleTo={0.9}
+        >
+          <GlassSurface interactive style={[{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: "center", justifyContent: "center" }, t.shadow]}>
+            {/* The orange disc fills the button on Chats and shrinks away in a chat, leaving the glass. */}
+            <Animated.View pointerEvents="none" style={[layer, { borderRadius: SIZE / 2, backgroundColor: ORANGE, opacity: fade(1, 0), transform: [{ scale: fade(1, 0.6) }] }]} />
+            <Animated.View pointerEvents="none" style={[layer, icon(0)]}>
+              <Icon name="plus" size={22} color="#FFFFFF" strokeWidth={2.6} />
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[layer, icon(1)]}>
+              <Icon name="search" size={22} color={t.text} strokeWidth={2.2} />
+            </Animated.View>
+          </GlassSurface>
+        </PressableScale>
+      ) : (
+        <View style={{ width: SIZE }} />
+      )}
+    </View>
+  );
+}

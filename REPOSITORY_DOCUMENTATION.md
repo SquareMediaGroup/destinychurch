@@ -7341,6 +7341,14 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   masked blur, so it stacks four `BlurView` bands of falling height over a background gradient; it
   fades in over the first 16pt of scroll so the resting screen is unchanged. Android gets the gradient
   only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
+- **Morphing top buttons** (`src/components/TopButtons.tsx`, `src/state/topButtons.ts`, 0.16.1): the two
+  round buttons on Chats and inside a chat are drawn once, above the navigator in `_layout.tsx`, and morph
+  between the screens (as in WhatsApp): the "..." becomes Back, and the orange + (a filled orange disc,
+  leaders only) becomes Search. Each screen registers what its buttons do (`useRegisterListButtons` in
+  Chats, `useRegisterChatButtons` in the chat; DestinyAI has no search) and leaves a blank slot where its
+  button was. Mode comes from `usePathname` (`/chats`, `/group/<id>`); sheets (More, accounts) keep the
+  buttons as they were; every other screen hides them. The back swipe moves the chat but the buttons only
+  morph once it completes. "Done" in select mode is still Chats' own.
 - **Haptics** (`src/lib/haptics.ts`, `expo-haptics`), always tied to an action: tab and filter
   changes, primary buttons, each code digit, sending, a message arriving while the chat is open,
   reacting, poll votes, a gesture reaching its threshold, opening the message menu, pull to
@@ -8724,7 +8732,7 @@ same database as the data rather than in a separate Synapse module.
   hands its choice to `scheduleEventTarget(id)`, not the chat underneath), and the Scheduled list has
   **Schedule a message** to start one from scratch. A waiting message's time and text can be changed.
   Small external stores hand things between screens: `pollDraft.ts` and `eventPick.ts` (a poll or
-  event composed on its own screen, sent by the chat that opened it), `jump.ts` (a search result
+  event composed on its own screen, sent by the chat that opened it), `topButtons.ts` (what the shared top buttons do on the current screen), `jump.ts` (a search result
   asking its chat to show one message) and `notificationTap.ts` (a tapped notification waiting for
   the app to be ready). Each is addressed to one group id, because more than one chat can be mounted
   at once (chat A → info → search → chat B) and each would otherwise act on it.

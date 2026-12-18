@@ -15,12 +15,13 @@ import { AssistantStreaming } from "@/components/AssistantStreaming";
 import { Composer } from "@/components/Composer";
 import { Backdrop } from "@/components/Wallpaper";
 import { GlassSurface } from "@/components/GlassSurface";
+import { useRegisterChatButtons } from "@/state/topButtons";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale } from "@/components/Motion";
 import type { MessageMenuActions } from "@/components/MessageMenu";
 import { Divider, MessageBubble, buildRows, type Row } from "@/components/MessageBubble";
 import { NotificationPrompt } from "@/components/NotificationPrompt";
-import { Avatar, BackButton, ConfirmDialog, EmptyState, ErrorState, GlassIconButton, PrimaryButton, withAlpha } from "@/components/ui";
+import { Avatar, ConfirmDialog, EmptyState, ErrorState, PrimaryButton, withAlpha } from "@/components/ui";
 import { DESTINY_AI, canEditMessage, canSendAs, findMentions } from "@destiny/shared";
 import type { D1GroupDetail } from "@destiny/shared";
 import type { Account } from "@/lib/accounts";
@@ -129,6 +130,9 @@ function GroupChatScreen() {
   // Everyone in the group, for drawing "@Name"; everyone but me, for the composer's suggestions.
   // DestinyAI is always among them: in a group, "@DestinyAI" asks it something.
   const isAssistant = (group?.kind ?? summary?.group.kind) === "assistant";
+  // Back and search are the shared round buttons above the navigator (components/TopButtons.tsx); this chat only says what search does.
+  const openSearch = useCallback(() => router.push({ pathname: "/search", params: { groupId: id } }), [id]);
+  useRegisterChatButtons({ search: isAssistant ? undefined : openSearch });
   const answered = useMemo(() => (isAssistant ? answeredMark(messages ?? []) : null), [isAssistant, messages]);
   const people = useMemo(
     () => [DESTINY_AI, ...(group?.members ?? []).filter((m) => m.id !== DESTINY_AI.id).map((m) => ({ id: m.id, displayName: m.displayName }))],
@@ -539,11 +543,11 @@ function GroupChatScreen() {
         />
       )}
 
-      {/* Header: back · group pill (opens info) · search */}
+      {/* Header: back · group pill (opens info) · search. Back and search are drawn by TopButtons. */}
       {t.wall || t.photo || preview ? null : <LinearGradient pointerEvents="none" colors={[t.bg, withAlpha(t.bg, 0)]} locations={[0.45, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 76 }} />}
       {preview ? null : (
       <View style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
-        <BackButton />
+        <View style={{ width: 44 }} />
         <Pressable accessibilityRole={isAssistant ? "header" : "button"} accessibilityLabel={isAssistant ? name : `${name}, group info`} disabled={isAssistant} onPress={() => router.push(`/group/${id}/info`)} style={{ flexShrink: 1, marginHorizontal: 8 }}>
           {({ pressed }) => (
             <GlassSurface interactive style={[{ height: 48, maxWidth: 240, borderRadius: 24, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 6, paddingRight: 16, opacity: pressed ? 0.8 : 1 }, t.shadow]}>
@@ -559,7 +563,7 @@ function GroupChatScreen() {
             </GlassSurface>
           )}
         </Pressable>
-        {isAssistant ? <View style={{ width: 44 }} /> : <GlassIconButton icon="search" label={name ? `Search in ${name}` : "Search in this chat"} onPress={() => router.push({ pathname: "/search", params: { groupId: id } })} />}
+        <View style={{ width: 44 }} />
       </View>
       )}
 

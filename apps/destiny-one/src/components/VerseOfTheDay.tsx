@@ -1,9 +1,11 @@
 // The card near the top of Chats with YouVersion's verse of the day (their pick;
 // we can't choose it), in the church's Bible: the words in a serif face over one
-// of the bundled landscape photos, a different one each day. Tap it to read the
-// whole chapter; underneath, send it to a chat, share it, or hide the card (also
+// of the bundled landscape photos, a different one each day. It rests as a slim
+// strip (the reference and one line) and a tap morphs it open; tap the open card
+// to read the whole chapter; underneath, send it to a chat, share it, or hide the card (also
 // in Appearance). Hidden too when it can't be loaded (it's a nicety: no error).
 
+import { useState } from "react";
 import { ActionSheetIOS, Alert, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -53,6 +55,7 @@ function hideMenu() {
 export function VerseOfTheDay() {
   const t = useTheme();
   const hidden = useVerseOfDayHidden();
+  const [open, setOpen] = useState(false);
   const date = ukDate();
   const votd = useQuery({ queryKey: ["votd", date], queryFn: () => api.verseOfTheDay(), enabled: !hidden, staleTime: 3_600_000, retry: 1 });
   if (hidden || !votd.data) return null;
@@ -64,6 +67,12 @@ export function VerseOfTheDay() {
   const readChapter = () => router.push({ pathname: "/passage", params: { id: v.passageId.split(".").slice(0, 2).join("."), bible: String(v.bibleId), whole: "1" } });
   const share = () => void Share.share({ message: `${v.text}\n\n${reference}\n${passageUrl(v.passageId, v.bibleId)}` }).catch(() => undefined);
 
+  const toggle = () => {
+    haptic.selection();
+    animateLayout();
+    setOpen((o) => !o);
+  };
+
   return (
     <View style={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 4 }}>
       {/* White on a dimmed photo, so it reads the same in light and dark. */}
@@ -72,26 +81,54 @@ export function VerseOfTheDay() {
           {photo ? <Image source={photo.full} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} /> : null}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.34)" }]} />
           <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
-          <Pressable
-            onPress={readChapter}
-            accessibilityRole="button"
-            accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
-            style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
-          >
-            <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)" }}>Verse of the day</Text>
-            <Text style={{ fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginTop: 2 }}>{reference}</Text>
-            <View style={{ minHeight: 196, justifyContent: "center", paddingVertical: 24 }}>
-              <Text numberOfLines={8} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: size, lineHeight: Math.round(size * 1.38), color: "#FFFFFF" }}>
-                {v.text}
-              </Text>
-            </View>
-          </Pressable>
-          <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
-            <Action icon="doc" label="Read" onPress={readChapter} />
-            <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
-            <Action icon="share" label="Share" onPress={share} />
-            <Action icon="more" label="More" onPress={hideMenu} />
-          </View>
+          {open ? (
+            <>
+              <Pressable
+                onPress={readChapter}
+                accessibilityRole="button"
+                accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
+                style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)", paddingRight: 44 }}>Verse of the day</Text>
+                <Text style={{ fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginTop: 2 }}>{reference}</Text>
+                <View style={{ minHeight: 196, justifyContent: "center", paddingVertical: 24 }}>
+                  <Text numberOfLines={8} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: size, lineHeight: Math.round(size * 1.38), color: "#FFFFFF" }}>
+                    {v.text}
+                  </Text>
+                </View>
+              </Pressable>
+              <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
+                <Action icon="doc" label="Read" onPress={readChapter} />
+                <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
+                <Action icon="share" label="Share" onPress={share} />
+                <Action icon="more" label="More" onPress={hideMenu} />
+              </View>
+              <Pressable
+                onPress={toggle}
+                accessibilityRole="button"
+                accessibilityLabel="Make the verse of the day smaller"
+                accessibilityState={{ expanded: true }}
+                hitSlop={8}
+                style={({ pressed }) => ({ position: "absolute", top: 14, right: 14, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", transform: [{ rotate: "180deg" }], opacity: pressed ? 0.6 : 1 })}
+              >
+                <Icon name="chevronDown" size={16} color="#FFFFFF" strokeWidth={2.4} />
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              onPress={toggle}
+              accessibilityRole="button"
+              accessibilityLabel={`Verse of the day, ${reference}. ${v.text}`}
+              accessibilityState={{ expanded: false }}
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 20, opacity: pressed ? 0.7 : 1 })}
+            >
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 16, fontWeight: "700", color: "#FFFFFF" }}>{reference}</Text>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: 16, color: "rgba(255,255,255,0.9)" }}>{v.text}</Text>
+              </View>
+              <Icon name="chevronDown" size={16} color="#FFFFFF" strokeWidth={2.4} />
+            </Pressable>
+          )}
         </View>
       </View>
     </View>

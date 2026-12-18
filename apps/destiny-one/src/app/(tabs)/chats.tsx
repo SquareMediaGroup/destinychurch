@@ -34,6 +34,7 @@ import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
 import { isDeletedChat, useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
+import { useRegisterListButtons } from "@/state/topButtons";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type Filter = "all" | "unread" | "favourites" | "announcements";
@@ -198,6 +199,10 @@ function Chats() {
   const chosenUnread = chosen.some((g) => g.unreadCount > 0 || prefs.markedUnread.includes(g.id));
   const chosenArchivable = chosen.filter((g) => g.kind !== "announcements");
 
+  function openNewGroup() {
+    router.push("/new-group");
+  }
+
   function openMenu() {
     haptic.selection();
     const startSelecting = () => {
@@ -238,6 +243,13 @@ function Chats() {
     setRefreshing(false);
   };
 
+  // The "..." and + are shared with the chat screen so they can morph into
+  // its back and search buttons (components/TopButtons.tsx).
+  useRegisterListButtons({
+    menu: communities && communities.length > 0 && !selecting ? openMenu : undefined,
+    add: isLeader && !selecting ? openNewGroup : undefined,
+  });
+
   // Stays put over the list (with the blur under it) rather than scrolling away.
   const topBar = (
     <>
@@ -249,23 +261,14 @@ function Chats() {
               <Text style={{ fontSize: 17, fontWeight: "600", color: ORANGE }}>Done</Text>
             </Pressable>
           </GlassSurface>
-        ) : communities && communities.length > 0 ? (
-          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", paddingHorizontal: 2 }, t.shadow]}>
-            <HeaderIcon icon="more" label="More" color={t.text} onPress={openMenu} />
-          </GlassSurface>
         ) : (
-          <View />
+          // The "..." button is drawn by TopButtons, above the navigator.
+          <View style={{ width: 44 }} />
         )}
         {selecting ? (
           <Text style={{ fontSize: 15, fontWeight: "600", color: t.muted }}>{selected.size === 0 ? "Select chats" : `${selected.size} selected`}</Text>
         ) : null}
-        {isLeader && !selecting ? (
-          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", paddingHorizontal: 2 }, t.shadow]}>
-            <HeaderIcon icon="plus" label="New group" color={ORANGE} onPress={() => router.push("/new-group")} />
-          </GlassSurface>
-        ) : (
-          <View style={{ width: selecting ? 80 : 0 }} />
-        )}
+        <View style={{ width: selecting ? 80 : 44 }} />
       </View>
     </>
   );
@@ -406,14 +409,6 @@ function Chats() {
       {topBar}
       {selectBar}
     </View>
-  );
-}
-
-function HeaderIcon({ icon, label, color, onPress }: { icon: "plus" | "more"; label: string; color: string; onPress: () => void }) {
-  return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scaleTo={0.85} style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-      <Icon name={icon} size={icon === "more" ? 24 : 21} color={color} strokeWidth={icon === "more" ? 2.6 : 2.2} />
-    </PressableScale>
   );
 }
 

@@ -10,6 +10,9 @@
 // @mentions: someone mentioned gets "Sender mentioned you: …" instead, and
 // gets it even if they've muted the group (as in WhatsApp). Blocking still wins.
 //
+// Locked chats (a member's own Lock chat): their notifications still come, but
+// say only "New message" under the group name, with no sender or text.
+//
 // Best-effort: called from `after()`, so a slow or failing push never delays
 // or fails the message send.
 
@@ -25,6 +28,9 @@ interface ExpoTicket {
   details?: { error?: string };
 }
 
+/** What a locked chat's notification says instead of the message. */
+export const LOCKED_BODY = "New message";
+
 export async function pushNewMessage(groupId: string, senderId: string, preview: PushPreview, mentions: readonly string[] = [], messageId: number | null = null): Promise<void> {
   try {
     const supabase = createServiceClient();
@@ -36,7 +42,7 @@ export async function pushNewMessage(groupId: string, senderId: string, preview:
 
     const { data: members } = await supabase
       .from("d1_group_members")
-      .select("member_id, muted_until, archived_at, d1_members!d1_group_members_member_id_fkey!inner(status)")
+      .select("member_id, muted_until, archived_at, locked_at, d1_members!d1_group_members_member_id_fkey!inner(status)")
       .eq("group_id", groupId)
       .is("left_at", null)
       .neq("member_id", senderId)
@@ -47,20 +53,25 @@ export async function pushNewMessage(groupId: string, senderId: string, preview:
     const blockedBy = new Set((blockers ?? []).map((b) => b.blocker_id as string));
 
     const mentioned = new Set(mentions);
-    const live = (members ?? []).map((m) => ({ id: m.member_id as string, muted: (!!m.muted_until && m.muted_until >= now) || !!m.archived_at })).filter((m) => !blockedBy.has(m.id));
-    const everyone = live.filter((m) => !m.muted && !mentioned.has(m.id)).map((m) => m.id);
-    const named = live.filter((m) => mentioned.has(m.id)).map((m) => m.id);
-    if (everyone.length === 0 && named.length === 0) return;
+    const live = (members ?? [])
+      .map((m) => ({ id: m.member_id as string, muted: (!!m.muted_until && m.muted_until >= now) || !!m.archived_at, locked: !!m.locked_at }))
+      .filter((m) => !blockedBy.has(m.id));
+    // Someone who locked the chat still hears about it, but not who said what.
+    const everyone = live.filter((m) => !m.muted && !m.locked && !mentioned.has(m.id)).map((m) => m.id);
+    const named = live.filter((m) => !m.locked && mentioned.has(m.id)).map((m) => m.id);
+    const hidden = live.filter((m) => m.locked && (!m.muted || mentioned.has(m.id))).map((m) => m.id);
+    if (everyone.length === 0 && named.length === 0 && hidden.length === 0) return;
 
     const { data: tokens } = await supabase
       .from("d1_push_tokens")
       .select("token, member_id")
-      .in("member_id", [...everyone, ...named]);
+      .in("member_id", [...everyone, ...named, ...hidden]);
     const tokensFor = (ids: string[]) => (tokens ?? []).filter((t) => ids.includes(t.member_id as string)).map((t) => ({ token: t.token as string, memberId: t.member_id as string }));
 
     const batches: [{ token: string; memberId: string }[], string][] = [
       [tokensFor(everyone), body],
       [tokensFor(named), pushPreviewText({ ...preview, senderName: `${preview.senderName} mentioned you` })],
+      [tokensFor(hidden), LOCKED_BODY],
     ];
     for (const [list, text] of batches) {
       for (let i = 0; i < list.length; i += CHUNK) await send(list.slice(i, i + CHUNK), groupId, messageId, title, text);

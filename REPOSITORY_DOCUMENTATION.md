@@ -2203,7 +2203,7 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_consents` | Which version of `privacy` / `terms` / `chat_review_notice` a member accepted, when |
 | `d1_communities`, `d1_community_members` | Communities and who is in them (`admin`/`member`) |
 | `d1_groups` | `kind` (`announcements`/`group`/`assistant`, see part 18), `owner_id` (assistant chats only), `department`, `state` (`active`/`frozen`/`archived`), `freeze_kind` (`auto`/`manual`), `frozen_reason` |
-| `d1_group_members` | Membership incl. history (`left_at` kept, so a review can see who was present when), `last_read_message_id`, `muted_until`, `archived_at` (per-person chat archive: hides + silences the chat for that member only) |
+| `d1_group_members` | Membership incl. history (`left_at` kept, so a review can see who was present when), `last_read_message_id`, `muted_until`, `archived_at` (per-person chat archive: hides + silences the chat for that member only), `locked_at` (per-person Lock chat: Face ID to open in the app, and that member's pushes for it say "New message" with no sender or text) |
 | `d1_messages` | `body` (sealed ciphertext, see part 10; 4000 characters before sealing), `reply_to`, `attachment_id`, `content` (jsonb: a poll, whose question and option labels are sealed, or an event snapshot taken at send time), soft-delete `deleted_at`/`deleted_by`. Immutable except the delete stamp |
 | `d1_message_terms` | The blind search index (part 10): keyed hashes of every prefix of every word in a body, per group. No plaintext |
 | `d1_message_edits` | Part 11: the text an edit replaced (sealed), one row per edit, for the safeguarding transcript. Deny-all RLS; removed with its message by the purge |
@@ -5145,7 +5145,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
-| `groups/[id]/read`, `/mute`, `/archive`, `/attachments` | POST | Read marker (also tells senders whose messages everyone has now read: `d1_mark_read`), mute, archive/unarchive for the caller only (`{ archived }`), signed upload URL |
+| `groups/[id]/read`, `/mute`, `/archive`, `/lock`, `/attachments` | POST | Read marker (also tells senders whose messages everyone has now read: `d1_mark_read`), mute, archive/unarchive for the caller only (`{ archived }`), lock/unlock for the caller only (`{ locked }`; `D1GroupSummary.locked`), signed upload URL |
 | `groups/[id]/attachments?ids=` | GET | Fresh signed links (1 hour) for cached attachments whose links expired: only files in this group, sent since you joined, not deleted, not from someone you've blocked. Up to 60 ids |
 | `groups/[id]/media?before=&limit=` | GET | Group info → Photos and files: messages that carry a photo or file, paged like `messages` (60 a page, up to 100). Same visibility as the chat (since you joined, not deleted, not blocked senders), with fresh signed links |
 | `groups/[id]/typing` | POST | "I'm typing": broadcasts `typing { groupId, memberId, name }` on the group topic over the REST broadcast (nothing stored). Only if you can post there. The app calls it at most every 4 s while the box has text; each one shows you as typing for 6 s. 30 a minute |
@@ -7305,15 +7305,42 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
 - **Pull to refresh** lists (Chats, Upcoming events) use `useSettleList` (`src/lib/useSettleList.ts`): iOS leaves the
   spinner's gap open if you go to another screen mid-refresh, so the list goes back to the top when you return.
 - **Gestures** (`src/components/Swipe.tsx`): swipe a message left to reply (`SwipeToReply`, left as in Telegram so it can never clash with swipe-back);
-  swipe a chat row left for Read and Mute (`SwipeActions`). Both track the finger 1:1, rubber-band
+  swipe a chat row left for More and Archive, or right for Read/Unread and Pin (`SwipeActions`, `leading` for the right-swipe side). Both track the finger 1:1, rubber-band
   at the edge, and spring on from the release velocity; `SwipeActions` snaps using where the flick
   was heading (`project()`), and only one row is open at a time. Plain `PanResponder` + `Animated`,
   no extra native module. Long-press still opens the actions sheet, which springs up from the message's side.
 - **Chat peek** (`(tabs)/chats.tsx` `ChatRow`): press and hold a chat in the list to preview it,
   as in WhatsApp. It uses expo-router's native `Link.Preview` / `Link.Menu` (a UIKit context menu)
-  with Mark as read / Mute / Group info underneath; tapping the preview opens the chat. The
+  with Mark as read (or unread) / Pin / Mute / Group info underneath; tapping the preview opens the chat. The
   conversation screen checks `useIsPreview()` and renders read-only in the peek: no read receipt,
   no `setOpenGroup`, no composer or header buttons, no receive haptic, no notification prompt.
+- **Chat list actions** (0.16, `src/lib/chatActions.ts`): Read, Unread, Mute, Pin and Read all, shared by the
+  swipe actions, the peek menu, the More sheet and Select mode. **More** opens `app/chat-options.tsx`, a
+  form sheet like WhatsApp's (Mute, Group info, Lock chat, Add to Favourites, Pin, Mark as read/unread,
+  then Leave group and Delete chat). The **...**
+  button top left of Chats offers **Select chats** (tick several, then Read/Unread or Archive them from a
+  bar above the tab bar) and **Read all**; the **+** (New group, leaders) is orange.
+  **Pin** and **Mark as unread** are kept on the phone only (`src/state/chatPrefs.ts`, AsyncStorage, per
+  member, wiped on sign-out), so they don't follow you to another phone. Pinned chats sit under
+  Announcements in their community card (`orderedGroups(c, pinned)`), at most 3 per community (a fourth
+  unpins the oldest). A chat marked unread shows an orange dot, counts on the Chats tab badge and in
+  the Unread filter, and clears when opened or marked read.
+  **Favourites** get their own filter chip on Chats. **Lock chat** (`src/state/chatLock.ts`,
+  `components/ChatLockGate.tsx`): opening a locked chat, from anywhere, asks for Face ID / Touch ID or the
+  passcode, and it stays open until the app goes to the background; its row shows "Locked chat" with no
+  preview or draft, and it has no peek. Locking and unlocking also ask first. The lock is stored on the
+  server (`d1_group_members.locked_at`, `POST groups/[id]/lock`), so it follows the member to another phone,
+  and `push.server.ts` still notifies them but with "New message" under the group name instead of the
+  sender and text (a mention too; muting still wins). **Delete chat** (ordinary groups only): hides the chat and forgets its saved messages,
+  media and downloads on this phone (`forgetChatLocally`) without leaving the group; it reappears when a
+  newer message arrives (`isDeletedChat`). There's no server-side delete, so reopening it loads its history again.
+  Favourites and deleted chats are phone-only, in `chatPrefs` with the pins.
+- **Progressive blur** (`src/components/ScrollEdgeBlur.tsx`, `expo-blur`): Chats, Church and Profile blur
+  content scrolling under the status bar and header buttons, strongest at the top and easing out
+  below the bar, with a small centred title once the large one has scrolled away. expo-blur has no
+  masked blur, so it stacks four `BlurView` bands of falling height over a background gradient; it
+  fades in over the first 16pt of scroll so the resting screen is unchanged. Android gets the gradient
+  only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
 - **Haptics** (`src/lib/haptics.ts`, `expo-haptics`), always tied to an action: tab and filter
   changes, primary buttons, each code digit, sending, a message arriving while the chat is open,
   reacting, poll votes, a gesture reaching its threshold, opening the message menu, pull to

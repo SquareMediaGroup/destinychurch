@@ -158,8 +158,13 @@ export function dropLeftChats() {
 
 /** Drop a group from the chat list at once (leaving it), without waiting for the server. */
 export function removeGroupLocally(groupId: string) {
-  forgetDownloads(attachmentIdsIn(groupId));
+  forgetChatLocally(groupId);
   queryClient.setQueryData<D1CommunitySummary[]>(keys.communities, (old) => old?.map((c) => ({ ...c, groups: c.groups.filter((g) => g.id !== groupId) })));
+}
+
+/** Forget a chat's saved messages, media and downloaded files on this phone (Delete chat). It stays in the list. */
+export function forgetChatLocally(groupId: string) {
+  forgetDownloads(attachmentIdsIn(groupId));
   queryClient.removeQueries({ queryKey: keys.group(groupId) });
   queryClient.removeQueries({ queryKey: keys.messages(groupId) });
   queryClient.removeQueries({ queryKey: keys.media(groupId) });

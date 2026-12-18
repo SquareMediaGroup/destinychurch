@@ -190,6 +190,11 @@ export interface D1GroupSummary {
   muted: boolean;
   /** Hidden from the Chats list by this person (and silenced). Per person, not per group. */
   archived: boolean;
+  /**
+   * Locked by this person: the app asks for Face ID to open it, and its push
+   * notifications say "New message" without the message. Per person.
+   */
+  locked: boolean;
   lastMessage: D1LastMessage | null;
 }
 

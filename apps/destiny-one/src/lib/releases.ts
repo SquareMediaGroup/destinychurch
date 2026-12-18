@@ -24,6 +24,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.16",
+    // New ways to tidy your chats, so an X.X release (always shows the splash).
+    features: [
+      { icon: "pin", title: "Pin and mark unread", body: "Swipe a chat right to pin it to the top of its community, or mark it read or unread." },
+      { icon: "more", title: "More for each chat", body: "Swipe a chat left for More: mute, group info, pin, add to Favourites, leave or delete it." },
+      { icon: "lock", title: "Lock a chat", body: "Lock a chat from More and it needs Face ID or your passcode to open. You still get notifications, without the message." },
+      { icon: "checkCircle", title: "Select and read all", body: "Tap the ... button on Chats to select several chats at once, or read them all." },
+    ],
+  },
+  {
     version: "0.15",
     // A big new feature, so an X.X release (always shows the splash).
     features: [

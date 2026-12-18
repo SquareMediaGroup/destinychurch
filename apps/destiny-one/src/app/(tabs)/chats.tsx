@@ -3,77 +3,124 @@
 //
 // Press and hold a chat to peek at it (as in WhatsApp): the system context
 // menu shows the conversation, read-only and without marking it read, with
-// Mark as read / Mute / Group info underneath. Tapping the preview opens it.
+// Mark as read / Pin / Mute / Group info underneath. Tapping the preview opens it.
+//
+// Swipe a chat left for More (the chat-options sheet) and Archive; right for
+// Read/Unread and Pin. The "..." button top left offers Select chats (pick
+// several, then Read or Archive them together) and Read all.
+//
+// The buttons along the top stay put while the list scrolls under them, over
+// a progressive blur (components/ScrollEdgeBlur.tsx).
 
 import { useMemo, useState } from "react";
-import { FlatList, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Link, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
 import { GlassSurface } from "@/components/GlassSurface";
 import { CardGroupRow, orderedGroups } from "@/components/GroupRows";
 import { SwipeActions, type SwipeAction } from "@/components/Swipe";
+import { HEADER_BAR, ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale, animateLayout } from "@/components/Motion";
 import { SeasonalGreeting } from "@/components/EasterEggs";
 import { WelcomeChecklist } from "@/components/WelcomeChecklist";
 import { VerseOfTheDay } from "@/components/VerseOfTheDay";
 import { Bone, Card, EmptyState, ErrorState, LargeTitle, Separator, SkeletonGroup } from "@/components/ui";
-import { api } from "@/lib/api";
+import { anyUnread, canPin, isUnread, markChatRead, markChatUnread, readAllChats, toggleChatMute, toggleChatPin, toggleChatRead } from "@/lib/chatActions";
 import { haptic } from "@/lib/haptics";
-import { keys, prefetchGroup, toggleChatArchive, updateGroupSummary } from "@/lib/queries";
-import { queryClient } from "@/lib/queryClient";
+import { prefetchGroup, toggleChatArchive } from "@/lib/queries";
 import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
+import { isDeletedChat, useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
-type Filter = "all" | "unread" | "announcements";
+type Filter = "all" | "unread" | "favourites" | "announcements";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
+  { key: "favourites", label: "Favourites" },
   { key: "announcements", label: "Announcements" },
 ];
 
-// Read and Mute apply at once and roll back if the server says no.
-function markChatRead(g: D1GroupSummary) {
-  const last = g.lastMessage;
-  if (!last || g.unreadCount === 0) return;
-  const was = g.unreadCount;
-  updateGroupSummary(g.id, (x) => ({ ...x, unreadCount: 0 }));
-  api.markRead(g.id, last.id).catch(() => updateGroupSummary(g.id, (x) => ({ ...x, unreadCount: was })));
-}
+const EMPTY: Record<Filter, { title: string; body: string }> = {
+  all: { title: "No chats here", body: "Chats you've deleted come back when someone sends a new message." },
+  unread: { title: "All caught up", body: "You've read everything." },
+  favourites: { title: "No favourites yet", body: "Swipe a chat left, tap More, then Add to Favourites." },
+  announcements: { title: "No announcements", body: "None of your communities have announcements." },
+};
 
-function toggleChatMute(g: D1GroupSummary) {
-  const until = g.muted ? null : "2999-12-31T00:00:00Z"; // "Always"; the fixed choices live in Notifications
-  updateGroupSummary(g.id, (x) => ({ ...x, muted: until !== null }));
-  api
-    .mute(g.id, until)
-    .then(() => queryClient.invalidateQueries({ queryKey: keys.group(g.id) }))
-    .catch(() => updateGroupSummary(g.id, (x) => ({ ...x, muted: g.muted })));
-}
+// White labels on these all pass 4.5:1.
+const BLUE = "#0B62D6";
+const SLATE = "#363F48";
+const GREY = "#5B6570";
+const PIN = "#9A4A0E"; // a deep brand orange
 
-/** Read and Mute for one chat row, as swipe actions. */
-function rowActions(g: D1GroupSummary): SwipeAction[] {
-  const actions: SwipeAction[] = [];
-  if (g.unreadCount > 0 && g.lastMessage) actions.push({ key: "read", label: "Read", icon: "check", bg: "#0B62D6", onPress: () => markChatRead(g) });
-  actions.push({ key: "mute", label: g.muted ? "Unmute" : "Mute", icon: g.muted ? "bell" : "bellOff", bg: "#363F48", onPress: () => toggleChatMute(g) });
-  if (g.kind !== "announcements") actions.push({ key: "archive", label: g.archived ? "Unarchive" : "Archive", icon: "archive", bg: "#5B6570", onPress: () => toggleChatArchive(g) });
+/** Swipe left: More (the chat-options sheet) and Archive. */
+function trailingActions(g: D1GroupSummary): SwipeAction[] {
+  const actions: SwipeAction[] = [{ key: "more", label: "More", icon: "more", bg: SLATE, onPress: () => router.push({ pathname: "/chat-options", params: { id: g.id } }) }];
+  if (g.kind !== "announcements") actions.push({ key: "archive", label: g.archived ? "Unarchive" : "Archive", icon: "archive", bg: GREY, onPress: () => toggleChatArchive(g) });
   return actions;
+}
+
+/** Swipe right: Read or Unread, and Pin. */
+function leadingActions(g: D1GroupSummary, pinned: boolean): SwipeAction[] {
+  const unread = isUnread(g);
+  const actions: SwipeAction[] = [{ key: "read", label: unread ? "Read" : "Unread", icon: unread ? "checks" : "unread", bg: BLUE, onPress: () => toggleChatRead(g) }];
+  if (canPin(g)) actions.push({ key: "pin", label: pinned ? "Unpin" : "Pin", icon: "pin", bg: PIN, onPress: () => toggleChatPin(g) });
+  return actions;
+}
+
+/** One chat in the list: swipe actions, or a tick circle while selecting. */
+function Row({ group: g, selecting, selected, onToggle }: { group: D1GroupSummary; selecting: boolean; selected: boolean; onToggle: (id: string) => void }) {
+  const t = useTheme();
+  const prefs = useChatPrefs();
+  if (selecting) {
+    return (
+      <CardGroupRow
+        group={g}
+        selected={selected}
+        onPress={() => {
+          haptic.selection();
+          onToggle(g.id);
+        }}
+      />
+    );
+  }
+  return (
+    <SwipeActions actions={trailingActions(g)} leading={leadingActions(g, prefs.pinned.includes(g.id))} background={t.card}>
+      <ChatRow group={g} />
+    </SwipeActions>
+  );
 }
 
 /** A chat row that opens on tap and peeks on press and hold. */
 function ChatRow({ group: g }: { group: D1GroupSummary }) {
+  const prefs = useChatPrefs();
+  const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
+  const pinned = prefs.pinned.includes(g.id);
+  // A locked chat shows no peek: its messages stay behind Face ID.
+  const locked = g.locked;
   return (
     <Link href={`/group/${g.id}`} asChild>
       <Link.Trigger>
-        <CardGroupRow group={g} onPressIn={() => prefetchGroup(g.id)} />
+        <CardGroupRow group={g} onPressIn={locked ? undefined : () => prefetchGroup(g.id)} />
       </Link.Trigger>
-      <Link.Preview />
+      {locked ? null : <Link.Preview />}
       <Link.Menu>
-        {g.unreadCount > 0 && g.lastMessage ? (
+        {unread ? (
           <Link.MenuAction icon="checkmark.message" onPress={() => markChatRead(g)}>
             Mark as read
+          </Link.MenuAction>
+        ) : (
+          <Link.MenuAction icon="message.badge" onPress={() => toggleChatRead(g)}>
+            Mark as unread
+          </Link.MenuAction>
+        )}
+        {canPin(g) ? (
+          <Link.MenuAction icon={pinned ? "pin.slash" : "pin"} onPress={() => toggleChatPin(g)}>
+            {pinned ? "Unpin" : "Pin"}
           </Link.MenuAction>
         ) : null}
         <Link.MenuAction icon={g.muted ? "bell" : "bell.slash"} onPress={() => toggleChatMute(g)}>
@@ -104,7 +151,23 @@ function Chats() {
   const { communities, communitiesError, refreshCommunities, isLeader, assistant, outage } = useSession();
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
-  const settle = useSettleList<(typeof cards)[number]>(refreshing);
+  const { scrollY } = useScrollEdge();
+  const settle = useSettleList<(typeof cards)[number]>(refreshing, scrollY);
+  const prefs = useChatPrefs();
+  // Select mode: the chats ticked so far.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const toggleSelected = (id: string) =>
+    setSelected((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const endSelecting = () => {
+    animateLayout();
+    setSelecting(false);
+    setSelected(new Set());
+  };
 
   // A community with nothing left after filtering shows no card.
   const cards = useMemo(
@@ -112,11 +175,52 @@ function Chats() {
       (communities ?? [])
         .map((c) => ({
           community: c,
-          groups: orderedGroups(c).filter((g) => !g.archived).filter((g) => (filter === "unread" ? g.unreadCount > 0 : filter === "announcements" ? g.kind === "announcements" : true)),
+          groups: orderedGroups(c, prefs.pinned)
+            .filter((g) => !g.archived && !isDeletedChat(prefs, g))
+            .filter((g) =>
+              filter === "unread"
+                ? g.unreadCount > 0 || prefs.markedUnread.includes(g.id)
+                : filter === "favourites"
+                  ? prefs.favourites.includes(g.id)
+                  : filter === "announcements"
+                    ? g.kind === "announcements"
+                    : true,
+            ),
         }))
         .filter((x) => x.groups.length > 0),
-    [communities, filter],
+    [communities, filter, prefs],
   );
+
+  const chosen = useMemo(() => {
+    const all = [...(communities ?? []).flatMap((c) => c.groups), ...(assistant ? [assistant] : [])];
+    return all.filter((g) => selected.has(g.id));
+  }, [communities, assistant, selected]);
+  const chosenUnread = chosen.some((g) => g.unreadCount > 0 || prefs.markedUnread.includes(g.id));
+  const chosenArchivable = chosen.filter((g) => g.kind !== "announcements");
+
+  function openMenu() {
+    haptic.selection();
+    const startSelecting = () => {
+      animateLayout();
+      setSelecting(true);
+    };
+    const canReadAll = anyUnread();
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ["Select chats", "Read all", "Cancel"], cancelButtonIndex: 2, disabledButtonIndices: canReadAll ? [] : [1] },
+        (i) => {
+          if (i === 0) startSelecting();
+          else if (i === 1) readAllChats();
+        },
+      );
+    } else {
+      Alert.alert("Chats", undefined, [
+        { text: "Select chats", onPress: startSelecting },
+        ...(canReadAll ? [{ text: "Read all", onPress: readAllChats }] : []),
+        { text: "Cancel", style: "cancel" as const },
+      ]);
+    }
+  }
 
   const archivedCount = useMemo(
     () => (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => g.archived).length, 0) + (assistant?.archived ? 1 : 0),
@@ -134,31 +238,87 @@ function Chats() {
     setRefreshing(false);
   };
 
-  const header = (
-    <View style={{ paddingTop: insets.top }}>
-      <View style={{ height: 52, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", paddingHorizontal: 16 }}>
-        {isLeader ? (
-          <GlassSurface style={[{ height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", paddingHorizontal: 4 }, t.shadow]}>
-            <HeaderIcon icon="plus" label="New group" onPress={() => router.push("/new-group")} />
+  // Stays put over the list (with the blur under it) rather than scrolling away.
+  const topBar = (
+    <>
+      <ScrollEdgeBlur background={t.bg} title={selecting ? undefined : "Chats"} scrollY={scrollY} />
+      <View style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: HEADER_BAR, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
+        {selecting ? (
+          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, justifyContent: "center" }, t.shadow]}>
+            <Pressable accessibilityRole="button" onPress={endSelecting} hitSlop={6} style={({ pressed }) => ({ height: 44, paddingHorizontal: 16, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontSize: 17, fontWeight: "600", color: ORANGE }}>Done</Text>
+            </Pressable>
           </GlassSurface>
+        ) : communities && communities.length > 0 ? (
+          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", paddingHorizontal: 2 }, t.shadow]}>
+            <HeaderIcon icon="more" label="More" color={t.text} onPress={openMenu} />
+          </GlassSurface>
+        ) : (
+          <View />
+        )}
+        {selecting ? (
+          <Text style={{ fontSize: 15, fontWeight: "600", color: t.muted }}>{selected.size === 0 ? "Select chats" : `${selected.size} selected`}</Text>
         ) : null}
+        {isLeader && !selecting ? (
+          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", paddingHorizontal: 2 }, t.shadow]}>
+            <HeaderIcon icon="plus" label="New group" color={ORANGE} onPress={() => router.push("/new-group")} />
+          </GlassSurface>
+        ) : (
+          <View style={{ width: selecting ? 80 : 0 }} />
+        )}
       </View>
+    </>
+  );
+
+  // Select mode's actions, floating above the tab bar.
+  const selectBar = selecting ? (
+    <View pointerEvents="box-none" style={{ position: "absolute", left: insets.left + 16, right: insets.right + 16, bottom: insets.bottom + 10, alignItems: "center" }}>
+      <GlassSurface style={[{ height: 52, borderRadius: 26, flexDirection: "row", alignItems: "center", paddingHorizontal: 6, gap: 4 }, t.shadow]}>
+        <SelectAction
+          label={chosenUnread ? "Read" : "Unread"}
+          disabled={chosen.length === 0}
+          onPress={() => {
+            for (const g of chosen) {
+              if (chosenUnread) markChatRead(g);
+              else markChatUnread(g);
+            }
+            haptic.success();
+            endSelecting();
+          }}
+        />
+        <SelectAction
+          label="Archive"
+          disabled={chosenArchivable.length === 0}
+          onPress={() => {
+            for (const g of chosenArchivable) if (!g.archived) toggleChatArchive(g);
+            haptic.success();
+            endSelecting();
+          }}
+        />
+      </GlassSurface>
+    </View>
+  ) : null;
+
+  const header = (
+    <View style={{ paddingTop: insets.top + HEADER_BAR }}>
       <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>
       <SeasonalGreeting />
       <WelcomeChecklist />
       <VerseOfTheDay />
       {communitiesError && communities ? <OfflineBanner outage={outage} /> : null}
-      {assistant && !assistant.archived && filter !== "announcements" && (filter !== "unread" || assistant.unreadCount > 0) ? (
+      {assistant &&
+      !assistant.archived &&
+      filter !== "announcements" &&
+      (filter !== "unread" || assistant.unreadCount > 0 || prefs.markedUnread.includes(assistant.id)) &&
+      (filter !== "favourites" || prefs.favourites.includes(assistant.id)) ? (
         // DestinyAI: the only one-to-one chat, pinned above the communities.
         <View style={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 4 }}>
           <Card shadow>
-            <SwipeActions actions={rowActions(assistant)} background={t.card}>
-              <ChatRow group={assistant} />
-            </SwipeActions>
+            <Row group={assistant} selecting={selecting} selected={selected.has(assistant.id)} onToggle={toggleSelected} />
           </Card>
         </View>
       ) : null}
-      {archivedCount > 0 && filter === "all" ? (
+      {archivedCount > 0 && filter === "all" && !selecting ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
           <Icon name="archive" size={20} color={t.muted} />
           <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
@@ -199,6 +359,7 @@ function Chats() {
       <View style={{ flex: 1, backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
         {header}
         {communitiesError ? <ErrorState message={communitiesError} onRetry={() => void refreshCommunities()} /> : <ListSkeleton />}
+        {topBar}
       </View>
     );
   }
@@ -207,50 +368,67 @@ function Chats() {
     communities.length === 0 ? (
       <EmptyState title="No chats yet" body="You're not in any groups yet. Your team leader will add you." />
     ) : (
-      <EmptyState title={filter === "unread" ? "All caught up" : "No announcements"} body={filter === "unread" ? "You've read everything." : "None of your communities have announcements."} />
+      <EmptyState {...EMPTY[filter]} />
     );
 
   return (
-    <FlatList
-      {...settle}
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ paddingBottom: bottomPad, paddingLeft: insets.left, paddingRight: insets.right }}
-      data={cards}
-      keyExtractor={(x) => x.community.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={empty}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
-      renderItem={({ item: { community: c, groups }, index }) => (
-        // Cards cascade in the first time the list shows, then stay put.
-        <Appear once={`chats:${c.id}`} delay={Math.min(index, 5) * 55} from={{ y: 22, scale: 0.98 }} style={{ paddingTop: 18, paddingHorizontal: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4, paddingBottom: 8 }}>
-            <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: "600", color: t.muted }}>{c.name}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`See all in ${c.name}`} onPress={() => router.push(`/community/${c.id}`)} hitSlop={8}>
-              <Text style={{ fontSize: 15, color: t.tint }}>See all</Text>
-            </Pressable>
-          </View>
-          <Card shadow>
-            {groups.map((g, i) => (
-              <View key={g.id}>
-                {i > 0 ? <Separator inset={70} /> : null}
-                <SwipeActions actions={rowActions(g)} background={t.card}>
-                  <ChatRow group={g} />
-                </SwipeActions>
-              </View>
-            ))}
-          </Card>
-        </Appear>
-      )}
-    />
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <Animated.FlatList
+        {...settle}
+        style={{ flex: 1, backgroundColor: t.bg }}
+        extraData={[selecting, selected, prefs]}
+        contentContainerStyle={{ paddingBottom: bottomPad + (selecting ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
+        data={cards}
+        keyExtractor={(x) => x.community.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
+        renderItem={({ item: { community: c, groups }, index }) => (
+          // Cards cascade in the first time the list shows, then stay put.
+          <Appear once={`chats:${c.id}`} delay={Math.min(index, 5) * 55} from={{ y: 22, scale: 0.98 }} style={{ paddingTop: 18, paddingHorizontal: 16 }}>
+            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4, paddingBottom: 8 }}>
+              <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: "600", color: t.muted }}>{c.name}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`See all in ${c.name}`} onPress={() => router.push(`/community/${c.id}`)} hitSlop={8}>
+                <Text style={{ fontSize: 15, color: t.tint }}>See all</Text>
+              </Pressable>
+            </View>
+            <Card shadow>
+              {groups.map((g, i) => (
+                <View key={g.id}>
+                  {i > 0 ? <Separator inset={70} /> : null}
+                  <Row group={g} selecting={selecting} selected={selected.has(g.id)} onToggle={toggleSelected} />
+                </View>
+              ))}
+            </Card>
+          </Appear>
+        )}
+      />
+      {topBar}
+      {selectBar}
+    </View>
   );
 }
 
-function HeaderIcon({ icon, label, onPress }: { icon: "plus"; label: string; onPress: () => void }) {
-  const t = useTheme();
+function HeaderIcon({ icon, label, color, onPress }: { icon: "plus" | "more"; label: string; color: string; onPress: () => void }) {
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scaleTo={0.85} style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-      <Icon name={icon} size={21} color={t.text} />
+      <Icon name={icon} size={icon === "more" ? 24 : 21} color={color} strokeWidth={icon === "more" ? 2.6 : 2.2} />
     </PressableScale>
+  );
+}
+
+function SelectAction({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({ height: 44, minWidth: 96, paddingHorizontal: 18, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? t.fill : "transparent" })}
+    >
+      <Text style={{ fontSize: 17, fontWeight: "600", color: disabled ? t.subtle : ORANGE }}>{label}</Text>
+    </Pressable>
   );
 }
 

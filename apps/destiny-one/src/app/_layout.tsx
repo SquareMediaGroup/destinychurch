@@ -253,6 +253,10 @@ function App() {
           name="update-available"
           options={sheetOptions(content(t.grouped))}
         />
+        <Stack.Screen
+          name="chat-options"
+          options={sheetOptions(content(t.grouped))}
+        />
       </Stack>
       <SwitchBanner />
     </SessionProvider>

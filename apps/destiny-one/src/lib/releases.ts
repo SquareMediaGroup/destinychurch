@@ -23,6 +23,8 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
+  // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
     version: "0.16",
     // New ways to tidy your chats, so an X.X release (always shows the splash).

@@ -7309,7 +7309,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   at the edge, and spring on from the release velocity; `SwipeActions` snaps using where the flick
   was heading (`project()`), and only one row is open at a time. Plain `PanResponder` + `Animated`,
   no extra native module. Long-press still opens the actions sheet, which springs up from the message's side.
-- **Chat peek** (`(tabs)/chats.tsx` `ChatRow`): press and hold a chat in the list to preview it,
+- **Chat peek** (`(tabs)/chats/index.tsx` `ChatRow`): press and hold a chat in the list to preview it,
   as in WhatsApp. It uses expo-router's native `Link.Preview` / `Link.Menu` (a UIKit context menu)
   with Mark as read (or unread) / Pin / Mute / Group info underneath; tapping the preview opens the chat. The
   conversation screen checks `useIsPreview()` and renders read-only in the peek: no read receipt,

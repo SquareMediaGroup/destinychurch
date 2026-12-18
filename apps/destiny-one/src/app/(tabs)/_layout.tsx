@@ -14,6 +14,7 @@ import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useTabAvatar } from "@/components/TabAvatar";
+import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
 import { useChatPrefs } from "@/state/chatPrefs";
@@ -52,7 +53,20 @@ export default function TabsLayout() {
 
   return (
     <>
-      <NativeTabs tintColor={t.tint}>
+      <NativeTabs
+        tintColor={t.tint}
+        // Android's Material bar, left alone, lifts the selected icon to make room for a label
+        // we don't show, and takes its colours from the system. iOS needs none of this.
+        {...(Platform.OS === "android"
+          ? {
+              labelVisibilityMode: "unlabeled" as const,
+              backgroundColor: t.bg,
+              iconColor: { default: t.muted, selected: t.tint },
+              indicatorColor: withAlpha(t.tint, 0.16),
+              rippleColor: withAlpha(t.tint, 0.12),
+            }
+          : null)}
+      >
         <NativeTabs.Trigger name="chats" accessibilityLabel="Chats" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label hidden>Chats</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} src={CHATS_ICON} renderingMode="template" />

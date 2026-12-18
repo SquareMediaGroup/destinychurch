@@ -55,11 +55,12 @@ export default function TabsLayout() {
     <>
       <NativeTabs
         tintColor={t.tint}
-        // Android's Material bar, left alone, lifts the selected icon to make room for a label
-        // we don't show, and takes its colours from the system. iOS needs none of this.
+        // Android's Material bar, left alone, labels only the selected tab and takes its
+        // colours from the system. iOS needs none of this.
         {...(Platform.OS === "android"
           ? {
-              labelVisibilityMode: "unlabeled" as const,
+              labelVisibilityMode: "labeled" as const,
+              labelStyle: { default: { color: t.muted }, selected: { color: t.tint } },
               backgroundColor: t.bg,
               iconColor: { default: t.muted, selected: t.tint },
               indicatorColor: withAlpha(t.tint, 0.16),
@@ -68,17 +69,17 @@ export default function TabsLayout() {
           : null)}
       >
         <NativeTabs.Trigger name="chats" accessibilityLabel="Chats" disableAutomaticContentInsets listeners={tabTick}>
-          <NativeTabs.Trigger.Label hidden>Chats</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} src={CHATS_ICON} renderingMode="template" />
           {unreadChats > 0 && <NativeTabs.Trigger.Badge>{unreadChats > 99 ? "99+" : String(unreadChats)}</NativeTabs.Trigger.Badge>}
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="church" accessibilityLabel="Church" disableAutomaticContentInsets listeners={tabTick}>
-          <NativeTabs.Trigger.Label hidden>Church</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>Church</NativeTabs.Trigger.Label>
           {/* Our own drawing: Apple has no church symbol, and building.columns reads as a bank. */}
           <NativeTabs.Trigger.Icon src={CHURCH_ICON} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="find" accessibilityLabel="Search" disableAutomaticContentInsets listeners={tabTick}>
-          <NativeTabs.Trigger.Label hidden>Search</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf="magnifyingglass" src={SEARCH_ICON} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger
@@ -98,7 +99,7 @@ export default function TabsLayout() {
             },
           }}
         >
-          <NativeTabs.Trigger.Label hidden>Profile</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
           {/* Android tints every tab image one colour, which turns a photo into a grey disc: the symbol there. */}
           {avatarIcons && Platform.OS === "ios" ? (
             <NativeTabs.Trigger.Icon src={avatarIcons} renderingMode="original" />

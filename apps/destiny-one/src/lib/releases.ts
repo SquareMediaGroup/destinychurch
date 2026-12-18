@@ -24,6 +24,11 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.16.6",
+    // A visual polish, so a patch with no splash.
+    features: [{ icon: "sparkle", title: "Smoother Chats", body: "On iOS 26, Chats now blurs under its title the way Apple's own apps do." }],
+  },
+  {
     version: "0.16.5",
     // A small change, so a patch with no splash.
     features: [{ icon: "info", title: "Names on the tabs", body: "Chats, Church, Search and Profile are now named under their icons." }],

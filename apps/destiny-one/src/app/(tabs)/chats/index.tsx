@@ -10,14 +10,15 @@
 // several, then Read or Archive them together) and Read all.
 //
 // The buttons along the top stay put while the list scrolls under them, over
-// a progressive blur (components/ScrollEdgeBlur.tsx).
+// a progressive blur (components/ScrollEdgeBlur.tsx). On iOS 26 the title and
+// blur are the system's (_layout.tsx), and select mode's Done sits in its bar.
 
 import { useMemo, useState } from "react";
 import { ActionSheetIOS, Alert, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Link, router } from "expo-router";
+import { Link, Stack, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
-import { GlassSurface } from "@/components/GlassSurface";
+import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { CardGroupRow, orderedGroups } from "@/components/GroupRows";
 import { SwipeActions, type SwipeAction } from "@/components/Swipe";
 import { HEADER_BAR, ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
@@ -250,8 +251,24 @@ function Chats() {
     add: isLeader && !selecting ? openNewGroup : undefined,
   });
 
+  // In the system bar: select mode's Done and count. Otherwise just "Chats".
+  const nativeBar = liquidGlass ? (
+    <Stack.Screen
+      options={{
+        title: !selecting ? "Chats" : selected.size === 0 ? "Select chats" : `${selected.size} selected`,
+        headerLeft: selecting
+          ? () => (
+              <Pressable accessibilityRole="button" onPress={endSelecting} hitSlop={8} style={{ paddingHorizontal: 8 }}>
+                <Text style={{ fontSize: 17, fontWeight: "600", color: ORANGE }}>Done</Text>
+              </Pressable>
+            )
+          : undefined,
+      }}
+    />
+  ) : null;
+
   // Stays put over the list (with the blur under it) rather than scrolling away.
-  const topBar = (
+  const topBar = liquidGlass ? null : (
     <>
       <ScrollEdgeBlur background={t.bg} title={selecting ? undefined : "Chats"} scrollY={scrollY} />
       <View style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: HEADER_BAR, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
@@ -303,8 +320,8 @@ function Chats() {
   ) : null;
 
   const header = (
-    <View style={{ paddingTop: insets.top + HEADER_BAR }}>
-      <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>
+    <View style={{ paddingTop: liquidGlass ? 0 : insets.top + HEADER_BAR }}>
+      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>}
       <SeasonalGreeting />
       <WelcomeChecklist />
       <VerseOfTheDay />
@@ -358,10 +375,19 @@ function Chats() {
   );
 
   if (!communities) {
+    const waiting = communitiesError ? <ErrorState message={communitiesError} onRetry={() => void refreshCommunities()} /> : <ListSkeleton />;
+    if (liquidGlass) {
+      return (
+        <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+          {header}
+          {waiting}
+        </ScrollView>
+      );
+    }
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
         {header}
-        {communitiesError ? <ErrorState message={communitiesError} onRetry={() => void refreshCommunities()} /> : <ListSkeleton />}
+        {waiting}
         {topBar}
       </View>
     );
@@ -374,38 +400,55 @@ function Chats() {
       <EmptyState {...EMPTY[filter]} />
     );
 
+  const list = (
+    <Animated.FlatList
+      // The system bar settles the list itself, and rests it below zero.
+      {...(liquidGlass ? null : settle)}
+      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
+      style={{ flex: 1, backgroundColor: t.bg }}
+      extraData={[selecting, selected, prefs]}
+      contentContainerStyle={{ paddingBottom: (liquidGlass ? 24 : bottomPad) + (selecting ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
+      data={cards}
+      keyExtractor={(x) => x.community.id}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
+      renderItem={({ item: { community: c, groups }, index }) => (
+        // Cards cascade in the first time the list shows, then stay put.
+        <Appear once={`chats:${c.id}`} delay={Math.min(index, 5) * 55} from={{ y: 22, scale: 0.98 }} style={{ paddingTop: 18, paddingHorizontal: 16 }}>
+          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4, paddingBottom: 8 }}>
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: "600", color: t.muted }}>{c.name}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`See all in ${c.name}`} onPress={() => router.push(`/community/${c.id}`)} hitSlop={8}>
+              <Text style={{ fontSize: 15, color: t.tint }}>See all</Text>
+            </Pressable>
+          </View>
+          <Card shadow>
+            {groups.map((g, i) => (
+              <View key={g.id}>
+                {i > 0 ? <Separator inset={70} /> : null}
+                <Row group={g} selecting={selecting} selected={selected.has(g.id)} onToggle={toggleSelected} />
+              </View>
+            ))}
+          </Card>
+        </Appear>
+      )}
+    />
+  );
+
+  // The list has to be the screen's first view for the system bar to follow it.
+  if (liquidGlass) {
+    return (
+      <>
+        {list}
+        {nativeBar}
+        {selectBar}
+      </>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <Animated.FlatList
-        {...settle}
-        style={{ flex: 1, backgroundColor: t.bg }}
-        extraData={[selecting, selected, prefs]}
-        contentContainerStyle={{ paddingBottom: bottomPad + (selecting ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
-        data={cards}
-        keyExtractor={(x) => x.community.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
-        renderItem={({ item: { community: c, groups }, index }) => (
-          // Cards cascade in the first time the list shows, then stay put.
-          <Appear once={`chats:${c.id}`} delay={Math.min(index, 5) * 55} from={{ y: 22, scale: 0.98 }} style={{ paddingTop: 18, paddingHorizontal: 16 }}>
-            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4, paddingBottom: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: "600", color: t.muted }}>{c.name}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={`See all in ${c.name}`} onPress={() => router.push(`/community/${c.id}`)} hitSlop={8}>
-                <Text style={{ fontSize: 15, color: t.tint }}>See all</Text>
-              </Pressable>
-            </View>
-            <Card shadow>
-              {groups.map((g, i) => (
-                <View key={g.id}>
-                  {i > 0 ? <Separator inset={70} /> : null}
-                  <Row group={g} selecting={selecting} selected={selected.has(g.id)} onToggle={toggleSelected} />
-                </View>
-              ))}
-            </Card>
-          </Appear>
-        )}
-      />
+      {list}
       {topBar}
       {selectBar}
     </View>

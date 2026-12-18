@@ -7341,7 +7341,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   masked blur, so it stacks four `BlurView` bands of falling height over a background gradient; it
   fades in over the first 16pt of scroll so the resting screen is unchanged. Android gets the gradient
   only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
-- **Morphing top buttons** (`src/components/TopButtons.tsx`, `src/state/topButtons.ts`, 0.16.1): the two
+- **Morphing top buttons** (on iOS 26 each is a SwiftUI button from the local Expo module `modules/native-top-button`, using Apple's glass and symbol replace transition, 0.16.4; `src/components/TopButtons.tsx`, `src/state/topButtons.ts`, 0.16.1): the two
   round buttons on Chats and inside a chat are drawn once, above the navigator in `_layout.tsx`, and morph
   between the screens (as in WhatsApp): the "..." becomes Back, and the orange + (a filled orange disc,
   leaders only) becomes Search. Each screen registers what its buttons do (`useRegisterListButtons` in

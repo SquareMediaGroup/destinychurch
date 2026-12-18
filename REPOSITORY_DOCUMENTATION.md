@@ -8689,7 +8689,11 @@ same database as the data rather than in a separate Synapse module.
   `components/VersePicker.tsx`, or type a reference; see it, and send it as a message, which gets a card. Verse
   counts are built in, `packages/shared/src/destinyOne/bibleVerses.ts`); the message menu has **Remove verse card** on your own. Chats shows
   **Verse of the day** (`components/VerseOfTheDay.tsx`) under the Welcome checklist, hidden from
-  Appearance (`state/verseOfDay.ts`) and silently when it can't load; tapping it opens the passage, with
+  Appearance (`state/verseOfDay.ts`) or the card's **More** button, and silently when it can't load. The words are
+  set in a serif over one of the bundled wallpaper photos, a different one each day, with **Read**, **Send**
+  (to a chat), **Share** (system share sheet: words, reference, version and bible.com link) and **More**
+  underneath; **Read** opens the whole chapter (`/passage?whole=1`), whose Bible App button carries on from the
+  next chapter; tapping the card opens just the verse, with
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
   `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
   "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
@@ -8747,7 +8751,7 @@ same database as the data rather than in a separate Synapse module.
   turn on notifications, open a first group chat, read "How your chats are kept safe". The picture
   (`me.avatarUrl`) and notifications (`Notifications.getPermissionsAsync`, re-checked on focus and
   when the app returns) are read live; only "opened a group" and "read the safety screen" are stored,
-  with the time the card was first shown and whether it was swiped away. That record is on the phone
+  with the time the card was first shown and whether it was dismissed (its close button, or a swipe). That record is on the phone
   only (AsyncStorage `d1.welcome.v1.<member id>`), so there is no server or database work, and it is
   forgotten on sign-out. The card shows for 14 days from the first time a member opens the version
   that has it (members have no sign-up date, so existing members see it once too), goes when all four

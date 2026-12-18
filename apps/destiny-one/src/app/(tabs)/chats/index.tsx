@@ -332,23 +332,14 @@ function Chats() {
       (filter !== "unread" || assistant.unreadCount > 0 || prefs.markedUnread.includes(assistant.id)) &&
       (filter !== "favourites" || prefs.favourites.includes(assistant.id)) ? (
         // DestinyAI: the only one-to-one chat, pinned above the communities.
-        <View style={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 4 }}>
+        <View style={{ paddingTop: 16, paddingHorizontal: 16, paddingBottom: 6 }}>
           <Card shadow>
             <Row group={assistant} selecting={selecting} selected={selected.has(assistant.id)} onToggle={toggleSelected} />
           </Card>
         </View>
       ) : null}
-      {archivedCount > 0 && filter === "all" && !selecting ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
-          <Icon name="archive" size={20} color={t.muted} />
-          <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
-          {archivedUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.tint }} /> : null}
-          <Text style={{ fontSize: 15, color: t.muted }}>{archivedCount}</Text>
-          <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
-        </Pressable>
-      ) : null}
       {communities && communities.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingTop: 6, paddingHorizontal: 16, paddingBottom: 4, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6, gap: 8 }}>
           {FILTERS.map((f) => {
             const on = f.key === filter;
             return (
@@ -370,6 +361,15 @@ function Chats() {
             );
           })}
         </ScrollView>
+      ) : null}
+      {archivedCount > 0 && filter === "all" && !selecting ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+          <Icon name="archive" size={20} color={t.muted} />
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
+          {archivedUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.tint }} /> : null}
+          <Text style={{ fontSize: 15, color: t.muted }}>{archivedCount}</Text>
+          <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
+        </Pressable>
       ) : null}
     </View>
   );

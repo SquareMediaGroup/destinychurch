@@ -8688,7 +8688,8 @@ same database as the data rather than in a separate Synapse module.
   up once typing stops (`lib/useSettled.ts`), to spare YouVersion's hourly limit. The + menu has **Verse** (`app/verse.tsx`: tap a book, chapter and verse or range in
   `components/VersePicker.tsx`, or type a reference; see it, and send it as a message, which gets a card. Verse
   counts are built in, `packages/shared/src/destinyOne/bibleVerses.ts`); the message menu has **Remove verse card** on your own. Chats shows
-  **Verse of the day** (`components/VerseOfTheDay.tsx`) under the Welcome checklist, hidden from
+  **Verse of the day** (`components/VerseOfTheDay.tsx`) under the Welcome checklist: a slim strip (reference and
+  one line) that a tap morphs into the full card. Hidden from
   Appearance (`state/verseOfDay.ts`) or the card's **More** button, and silently when it can't load. The words are
   set in a serif over one of the bundled wallpaper photos, a different one each day, with **Read**, **Send**
   (to a chat), **Share** (system share sheet: words, reference, version and bible.com link) and **More**

@@ -24,6 +24,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.16.2",
+    // Small fixes, so a patch with no splash.
+    features: [
+      { icon: "check", title: "Tidier on Android", body: "Tab icons show, and the status bar and titles stay readable as you scroll." },
+      { icon: "clock", title: "Loading and sermons", body: "Chats show message placeholders while they load, and older sermons show their full date and length." },
+    ],
+  },
+  {
     version: "0.16.1",
     // A small polish, so a patch with no splash.
     features: [

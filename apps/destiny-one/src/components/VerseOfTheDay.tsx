@@ -6,12 +6,12 @@
 // in Appearance). Hidden too when it can't be loaded (it's a nicety: no error).
 
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Easing, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Icon, type IconName } from "@/components/Icon";
-import { animateLayout } from "@/components/Motion";
+import { animateLayout, reduceMotion } from "@/components/Motion";
 import { api } from "@/lib/api";
 import { passageUrl } from "@/lib/bible";
 import { haptic } from "@/lib/haptics";
@@ -21,6 +21,7 @@ import { useTheme } from "@/theme/tokens";
 
 /** Photos with a calm middle for words to sit on (assets/wallpapers). */
 const PHOTOS = ["clouds", "dusk", "sunrise", "stars", "woodland", "alpine", "valley", "shoreline", "meadow"];
+const LAYER = { position: "absolute", top: 0, left: 0, right: 0 } as const;
 const SERIF = Platform.OS === "ios" ? "ui-serif" : "serif";
 
 /** Today in the UK, so the card refetches once the day turns over. */
@@ -56,6 +57,11 @@ export function VerseOfTheDay() {
   const t = useTheme();
   const hidden = useVerseOfDayHidden();
   const [open, setOpen] = useState(false);
+  // 0 is the slim strip, 1 the full card. Both are laid out all along (and
+  // measured), so opening is one even change of height with a crossfade.
+  const [progress] = useState(() => new Animated.Value(0));
+  const [slimHeight, setSlimHeight] = useState(0);
+  const [fullHeight, setFullHeight] = useState(0);
   const date = ukDate();
   const votd = useQuery({ queryKey: ["votd", date], queryFn: () => api.verseOfTheDay(), enabled: !hidden, staleTime: 3_600_000, retry: 1 });
   if (hidden || !votd.data) return null;
@@ -69,52 +75,66 @@ export function VerseOfTheDay() {
 
   const toggle = () => {
     haptic.selection();
-    animateLayout();
-    setOpen((o) => !o);
+    setOpen(!open);
+    // No spring: it starts and lands softly, with nothing overshooting.
+    Animated.timing(progress, { toValue: open ? 0 : 1, duration: reduceMotion() ? 0 : 520, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: false }).start();
   };
+  const height = slimHeight && fullHeight ? progress.interpolate({ inputRange: [0, 1], outputRange: [slimHeight, fullHeight] }) : slimHeight || undefined;
 
   return (
     <View style={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 4 }}>
       {/* White on a dimmed photo, so it reads the same in light and dark. */}
       <View style={[{ borderRadius: 24, backgroundColor: "#22262B" }, t.shadow]}>
-        <View style={{ borderRadius: 24, overflow: "hidden" }}>
-          {photo ? <Image source={photo.full} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} /> : null}
+        <Animated.View style={{ height, borderRadius: 24, overflow: "hidden" }}>
+          {/* Sized to the open card throughout, so the photo is uncovered rather than rescaled. */}
+          {photo ? <Image source={photo.full} resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: fullHeight || "100%" }} /> : null}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.34)" }]} />
           <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
-          {open ? (
-            <>
-              <Pressable
-                onPress={readChapter}
-                accessibilityRole="button"
-                accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
-                style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)", paddingRight: 44 }}>Verse of the day</Text>
-                <Text style={{ fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginTop: 2 }}>{reference}</Text>
-                <View style={{ minHeight: 196, justifyContent: "center", paddingVertical: 24 }}>
-                  <Text numberOfLines={8} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: size, lineHeight: Math.round(size * 1.38), color: "#FFFFFF" }}>
-                    {v.text}
-                  </Text>
-                </View>
-              </Pressable>
-              <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
-                <Action icon="doc" label="Read" onPress={readChapter} />
-                <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
-                <Action icon="share" label="Share" onPress={share} />
-                <Action icon="more" label="More" onPress={hideMenu} />
+          <Animated.View
+            onLayout={(e) => setFullHeight(e.nativeEvent.layout.height)}
+            pointerEvents={open ? "auto" : "none"}
+            accessibilityElementsHidden={!open}
+            importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+            style={[LAYER, { opacity: progress.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0, 1] }) }]}
+          >
+            <Pressable
+              onPress={readChapter}
+              accessibilityRole="button"
+              accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
+              style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)", paddingRight: 44 }}>Verse of the day</Text>
+              <Text style={{ fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginTop: 2 }}>{reference}</Text>
+              <View style={{ minHeight: 196, justifyContent: "center", paddingVertical: 24 }}>
+                <Text numberOfLines={8} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: size, lineHeight: Math.round(size * 1.38), color: "#FFFFFF" }}>
+                  {v.text}
+                </Text>
               </View>
-              <Pressable
-                onPress={toggle}
-                accessibilityRole="button"
-                accessibilityLabel="Make the verse of the day smaller"
-                accessibilityState={{ expanded: true }}
-                hitSlop={8}
-                style={({ pressed }) => ({ position: "absolute", top: 14, right: 14, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", transform: [{ rotate: "180deg" }], opacity: pressed ? 0.6 : 1 })}
-              >
-                <Icon name="chevronDown" size={16} color="#FFFFFF" strokeWidth={2.4} />
-              </Pressable>
-            </>
-          ) : (
+            </Pressable>
+            <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
+              <Action icon="doc" label="Read" onPress={readChapter} />
+              <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
+              <Action icon="share" label="Share" onPress={share} />
+              <Action icon="more" label="More" onPress={hideMenu} />
+            </View>
+            <Pressable
+              onPress={toggle}
+              accessibilityRole="button"
+              accessibilityLabel="Make the verse of the day smaller"
+              accessibilityState={{ expanded: true }}
+              hitSlop={8}
+              style={({ pressed }) => ({ position: "absolute", top: 14, right: 14, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)", transform: [{ rotate: "180deg" }], opacity: pressed ? 0.6 : 1 })}
+            >
+              <Icon name="chevronDown" size={16} color="#FFFFFF" strokeWidth={2.4} />
+            </Pressable>
+          </Animated.View>
+          <Animated.View
+            onLayout={(e) => setSlimHeight(e.nativeEvent.layout.height)}
+            pointerEvents={open ? "none" : "auto"}
+            accessibilityElementsHidden={open}
+            importantForAccessibility={open ? "no-hide-descendants" : "auto"}
+            style={[LAYER, { opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 0, 0] }) }]}
+          >
             <Pressable
               onPress={toggle}
               accessibilityRole="button"
@@ -128,8 +148,8 @@ export function VerseOfTheDay() {
               </View>
               <Icon name="chevronDown" size={16} color="#FFFFFF" strokeWidth={2.4} />
             </Pressable>
-          )}
-        </View>
+          </Animated.View>
+        </Animated.View>
       </View>
     </View>
   );

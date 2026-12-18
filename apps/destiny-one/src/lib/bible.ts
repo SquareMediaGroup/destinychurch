@@ -15,11 +15,11 @@ export function isNoSuchPassage(err: unknown): boolean {
 }
 
 /** A passage's words (with its version and copyright line). Cached for an hour on the phone. */
-export function usePassage(passageId: string | null | undefined, bibleId?: number) {
+export function usePassage(passageId: string | null | undefined, bibleId?: number, layout = false) {
   return useQuery<D1Passage>({
-    queryKey: ["passage", bibleId || "default", passageId],
+    queryKey: ["passage", bibleId || "default", passageId, layout],
     // 0 (or none) asks for the church's default version.
-    queryFn: () => api.passage(passageId!, bibleId || undefined),
+    queryFn: () => api.passage(passageId!, bibleId || undefined, layout),
     enabled: !!passageId,
     staleTime: 3_600_000,
     gcTime: 6 * 3_600_000,

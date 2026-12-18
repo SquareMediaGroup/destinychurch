@@ -24,6 +24,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.17.1",
+    // A redesign of one card and a small fix, so a patch with no splash.
+    features: [
+      { icon: "doc", title: "A new verse of the day", body: "The verse now sits on a new photo each day, and tapping it opens the whole chapter, with headings and verse numbers." },
+      { icon: "check", title: "Close Getting started", body: "Tap the cross on the Getting started card to put it away." },
+    ],
+  },
+  {
     version: "0.17",
     // A new look, so an X.X release (always shows the splash).
     features: [

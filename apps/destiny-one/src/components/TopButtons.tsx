@@ -9,12 +9,16 @@
 // opened from either screen (More, accounts) keep the buttons as they were;
 // any other screen (group info, search, the other tabs) has its own header,
 // so they go.
+//
+// On iOS 26 each button is Apple's own (NativeTopButton), which morphs its
+// symbol. Elsewhere we cross-fade our icons.
 
 import { useEffect, useState } from "react";
 import { Animated, View } from "react-native";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassSurface } from "@/components/GlassSurface";
+import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
+import { NativeTopButton } from "@/components/NativeTopButton";
 import { Icon } from "@/components/Icon";
 import { PressableScale, reduceMotion, springs } from "@/components/Motion";
 import { useChatButtons, useListButtons } from "@/state/topButtons";
@@ -62,7 +66,9 @@ function Buttons({ mode }: { mode: Mode }) {
 
   const inChat = mode === "chat";
   const leftAction = inChat ? () => (router.canGoBack() ? router.back() : router.replace("/")) : list.menu;
-  const rightAction = inChat ? chat.search : list.add;
+  // A chat that hasn't registered yet keeps the button, so the + can morph into
+  // Search. Taking it away for that moment would draw a new one, with no morph.
+  const rightAction = inChat ? (chat ? chat.search : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
   const fade = (from: number, to: number) => p.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
@@ -72,8 +78,28 @@ function Buttons({ mode }: { mode: Mode }) {
   });
   const layer = { position: "absolute" as const, alignItems: "center" as const, justifyContent: "center" as const, width: SIZE, height: SIZE };
 
+  const bar = { position: "absolute" as const, top: insets.top, left: insets.left, right: insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, paddingHorizontal: 16 };
+  const size = { width: SIZE, height: SIZE };
+
+  if (liquidGlass && NativeTopButton) {
+    return (
+      <View pointerEvents="box-none" style={bar}>
+        {leftAction ? (
+          <NativeTopButton size={SIZE} symbol={inChat ? "chevron.left" : "ellipsis"} tint={null} dark={t.dark} label={inChat ? "Back" : "More"} onButtonPress={leftAction} />
+        ) : (
+          <View style={size} />
+        )}
+        {rightAction ? (
+          <NativeTopButton size={SIZE} symbol={inChat ? "magnifyingglass" : "plus"} tint={inChat ? null : ORANGE} dark={t.dark} label={inChat ? "Search in this chat" : "New group"} onButtonPress={rightAction} />
+        ) : (
+          <View style={size} />
+        )}
+      </View>
+    );
+  }
+
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
+    <View pointerEvents="box-none" style={bar}>
       {leftAction ? (
         <PressableScale accessibilityRole="button" accessibilityLabel={inChat ? "Back" : "More"} onPress={leftAction} hitSlop={4} scaleTo={0.9}>
           <GlassSurface interactive style={[{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: "center", justifyContent: "center" }, t.shadow]}>

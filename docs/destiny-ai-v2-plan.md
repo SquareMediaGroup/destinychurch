@@ -1,92 +1,121 @@
-# Destiny AI V2: replies with cards (plan)
+# Destiny AI V2: replies with cards or composed layouts (plan)
 
-**Status:** Draft for Kai's review. **Date:** 18 December 2026. **Target:** V2, July to August 2027 (see the roadmap: V1 Jan 2027 ships with DestinyAI switched off, V3 is voice calls, about Jan 2028).
-**Scope of this doc:** plan only. No app code changes.
+**Status:** Draft v2 for Kai's review (revised 18 Dec 2026 after Kai's correction). **Target:** V2, July to August 2027 (V1 Jan 2027 ships with DestinyAI switched off; V3 is voice calls, about Jan 2028).
+**Scope:** plan only. No app code changes.
 
-## The idea in one paragraph
+## What D1 does today, and what ChatGPT does (they are not close)
 
-When a member asks DestinyAI something, it answers with a short piece of text **plus cards** taken from a fixed Destiny One catalogue (event card with RSVP, sermon card, prayer request form, give link). The AI only chooses *which* card and fills in *data*. It never writes screens, layouts or buttons. Everything on the screen was built by us, in advance, and reviewed.
+Correction to the first draft of this doc, which wrongly said D1 "already works this way".
 
-## Where this comes from
+- **Destiny One today: fixed blocks.** We hand the model a small set of ready-made blocks it can pick from: `event`, `sermon`, `card` (person, visit, giving, live, course, job, weather, directions, shop), `prayer`, `poll` (`D1MessageContent` in `packages/shared/src/destinyOne/types.ts`, `churchCards.ts`, `share_event` and `share_sermon` in `lib/destinyOne/assistant.server.ts`). The model chooses *which* block and *which* item. The server builds the block, and the app draws it the one way we designed. The model has no say over layout.
+- **ChatGPT intelligent UI (launched 7 Oct 2026 with GPT-6): the model designs the UI.** Per the research brief (not independently verified by us), the model composes its own interface inside the chat, within the guidelines and constraints the host allows, using a library of native streamable components. It decides what goes on screen and how it is arranged for *this* answer. It is separate from the Apps SDK (MCP Apps), where third-party widgets run in an iframe.
+- **The real gap:** D1 has a catalogue of whole blocks. ChatGPT has a library of *parts* that the model assembles into layouts nobody pre-designed. D1 cannot do that today.
 
-Research (18 Dec 2026, from public reporting, not independently verified by us):
+## The two options
 
-- ChatGPT's "intelligent UI" launched on 7 October 2026 with GPT-6. It answers with native, streamable components from a library, instead of only text.
-- It is separate from the Apps SDK (MCP Apps), where third-party widgets run inside an iframe. We are copying the first idea (a fixed native library), not the second (running someone else's code in our app).
-- Risks people raised: deceptive patterns (a model nudging someone to tap), inconsistency (the same question looks different each time), and data leaks through buttons and forms (a prefilled form or link that sends private details out).
+**Option A: fixed-card catalogue (lower risk).** Extend what we have. Each card is a finished design. The AI fills in data only. Four first cards: event with RSVP, sermon, prayer request form, give link.
 
-## Good news: most of the foundation already exists
+**Option B: composed layouts (higher reward, higher risk).** Replace "pick a card" with "write a layout". The model outputs a small layout spec (JSON) built only from approved primitives. The app renders it. Nobody has designed that exact screen before.
 
-DestinyAI is already built and live behind an admin switch (`d1_settings.assistant_enabled`, off for V1). The card idea is already how it works today:
+### What Option B would need
 
-| Piece | Where it is today |
-|---|---|
-| Fixed card shapes | `D1MessageContent` in `packages/shared/src/destinyOne/types.ts`: `event`, `sermon`, `card`, `prayer`, `poll` |
-| Church cards (person, visit, giving, live, course, job, weather, directions, shop) | `packages/shared/src/churchCards.ts`, built in `lib/churchCards.ts` |
-| Model only picks, server builds | The comment in `churchCards.ts`: "The model never writes a card". Bank details and times cannot be invented. |
-| Tools that attach cards | `share_event`, `share_sermon` in `lib/destinyOne/assistant.server.ts` |
-| Limits | 4 tool rounds, 6 questions per member per minute, answers capped at 3500 characters |
+**Primitives (the only vocabulary the model has):**
+- Structure: `stack`, `row`, `section`, `divider` (depth and count limits).
+- Content: `heading`, `text`, `badge`, `image` (only from our own image sources), `list`, `table`, `chart` (bar and line from numbers the server supplies).
+- Actions: `button` and `link`. A button carries an **action id from an allow-list** (`rsvp.going`, `open.event`, `open.sermon`, `give.open`), never a URL or code written by the model.
+- Input: `form` with fields from a fixed set (short text, long text, choice, toggle). Submit is an allow-listed action, not a free address.
+- Existing blocks (event, sermon, person, prayer) stay available as primitives, so B includes A.
 
-So V2 is **not** "build a generative UI". It is "extend a card catalogue we already have, make the cards interactive, and write down the rules".
+**Style limits:** the model picks from tokens only (spacing small/medium/large, emphasis normal/strong, one accent role). No colours, fonts, sizes, positions, animation or custom icons. Light and dark mode, Dynamic Type, and the Appearance themes come from the app, not the model.
+
+**Pieces to build:**
+1. A versioned layout schema and a strict validator (server and app both validate; unknown or oversized specs are dropped, not repaired).
+2. A renderer in the app, plus streaming so a layout fills in as it is generated.
+3. A data channel: the model references data ("event 123"), the server resolves it. The model never types in times, prices, bank details or names.
+4. An action router so every button runs through the same APIs and permission checks as the normal screens.
+5. Accessibility for generated screens (labels, reading order, focus), which is harder when nobody has looked at the layout.
+6. Storage of the spec with the message, so safeguarding can see exactly what a member saw.
+7. A test and eval harness: a set of prompts run on every model or prompt change, with automatic checks plus human review of a sample.
+
+## Guardrails (apply to both options; B needs all of them)
+
+1. **Data only from the server.** Facts (dates, places, amounts, bank details, names) are resolved server-side. A model cannot invent them.
+2. **Every action goes through normal permissions.** A button calls the same API as the standard screen with the member's own session. If they could not do it normally (blocked, under 13, suspended, group paused, not a leader), the button cannot do it either. Same API, same rate limits, same leaders-only names rule for RSVPs.
+3. **Nothing is sent without a tap.** Forms pre-fill at most. The member reads it and taps Send. No write happens on the AI's say-so.
+4. **Links only to `destinytees.uk`, or Safari for giving (Apple 3.2.2).** Allow-list checked when the spec is built and again when tapped. No `mailto:`, `tel:` or other schemes written by the model. Giving never takes a payment inside the app.
+5. **No private data in links or prefilled fields.** Names, emails, other members' RSVPs and chat content never go into a URL, a form default or a hidden field.
+6. **No nudging.** No urgency, countdowns, guilt text or pre-selected "going". Giving is only shown when the member asked about giving.
+7. **Reserved looks.** Safeguarding UI (report, block, leave, "this is an AI"), system notices and the Give button style are reserved. The model cannot make anything that looks like them.
+8. **Everything is a message.** Specs are reportable, kept for the normal retention, and visible in the safeguarding transcript.
+9. **Kill switches.** The existing `assistant_enabled` switch, plus a per-primitive and per-action switch.
+
+## Risks, and how B makes each one bigger
+
+| Risk | Option A | Option B |
+|---|---|---|
+| **Deceptive patterns** (a fake urgent banner, a lookalike Give or report button, a button that says one thing and does another) | Low: we designed every card and its button labels | **High:** the model writes labels and arrangement. Needs label rules, reserved looks and an action-matches-label check |
+| **Inconsistency** (same question looks different each time, members get confused) | None | **Real:** fixed by tokens and a few approved layout patterns, but never fully removed |
+| **Data leaks through buttons and forms** | Low: few forms, all designed | **Medium to high:** more forms and prefill. Needs guardrails 3 and 5 enforced in code and tested |
+| **Prompt injection** (an event description or sermon title telling the model to build a harmful layout) | Low: model only picks ids | **Higher:** untrusted text sits next to a model that can shape the screen. Needs validator plus eval tests |
+| **Safeguarding** (under-18s see AI-composed content nobody reviewed; group chats show one answer to many people) | Reviewable: finite set of cards | **Hard to review:** infinite layouts. Needs spec storage, minors and groups restricted to a safe subset |
+| **Accessibility** | Tested once per card | Needs automatic checks, since layouts are new each time |
+| **Cost and speed** | Cheap, fast (as today) | Longer prompts and outputs: slower and costlier per answer, with a hard cap per member |
+| **Maintenance** | Add a card when needed | Schema is a permanent contract: every change must stay backwards compatible with old stored messages |
+
+## Cost and effort (rough, before any design work)
+
+- **Option A:** about 3 to 5 weeks for the four cards, including the card contract, link allow-list, RSVP buttons on the chat event card, prayer form card, and a safety pass. Mostly reuses the V1 Church tab and RSVP APIs.
+- **Option B:** about 3 to 5 months for a safe first version (schema and validator, renderer with streaming, action router, spec storage and review, accessibility checks, eval harness), then ongoing cost for evals and model changes. Most of the effort is guardrails and testing, not drawing.
+- **Sign-off (both):** DPIA update, privacy notice wording and the under-18s decision, as for the original DestinyAI. This is the slow part and can start now.
+- These are my estimates, not measured. I'd confirm with a one-week spike before committing.
+
+## Is B worth it, and when?
+
+Honest view: **not for V2.**
+
+- A church assistant mostly answers a handful of questions (service times, events, sermons, prayer, giving). Four to ten well-designed cards cover those better than a model-drawn screen would, and members can learn them.
+- The value of B shows up when questions are open-ended ("compare these three courses and show me what fits my week"). We have little evidence members will ask for that.
+- B's main risks (deceptive layouts, minors, safeguarding review) land on exactly the group this app is most careful about.
+- ChatGPT has a large safety team and an eval operation behind its version. We would be building a small version of that alone.
+
+**Recommendation:**
+1. **V2 (Jul to Aug 2027): ship Option A.** Four cards, strict rules.
+2. **After V2 launch: run a read-only spike for B** (about one week). Primitives are text, list, table, chart and the existing blocks, with no forms and no new actions. See whether members' real questions need it.
+3. **V3 or later: decide on B from evidence.** Order if yes: read-only layouts, then allow-listed buttons, then forms last. Adults only and one-to-one chat only at first. No composed layouts in group chats or for under-18s until the safeguarding lead has seen it work.
 
 ## Fit with the V1 Church tab and RSVPs
 
-V1 (merged) gives us the screens the cards should reuse:
+V1 (merged) gives the screens that cards, and later layouts, should reuse: the Church tab (sermons, live, give, events, Serving checklists), event RSVPs (`/one/events/rsvp`, `d1_event_rsvps`, going or maybe, counts for everyone, names for adult leaders only), the event screen and prayer messages. Rule: a card or layout action calls the same API as the normal screen, never a separate AI-only path. One current gap: the event card in chat is a snapshot that opens the website and has no RSVP button. Option A adds it.
 
-- **Church tab** (`(tabs)/church.tsx`): sermons, live, give, events, Serving checklists.
-- **Event RSVPs** (`/one/events/rsvp`, `d1_event_rsvps`): going / maybe, counts for everyone, names for adult leaders only.
-- **Event screen** (`event/[slug].tsx`) and prayer messages already exist.
-
-Rule for V2: **a card is a small version of a V1 screen, calling the same API.** An RSVP tapped in a chat card goes to the same `PUT /one/events/rsvp` as the event screen, so permissions, rate limits and the leaders-only names rule come for free. We must not build a second, AI-only path to the same data.
-
-One gap to note: today's event card in chat is a snapshot that opens the website. It has no RSVP button. V2 adds it.
-
-## The V2 card catalogue (first set)
+## Option A: first card catalogue
 
 | Card | Filled in by the AI | Buttons | Goes through |
 |---|---|---|---|
-| Event card | which event (`seriesKey`, `slug`) | **Going**, **Maybe**, **Open event** | Existing RSVP API; event details are read live on the server, not written by the model |
-| Sermon card | which sermon (`videoId`) | **Play** (embedded player), **Open in Church tab** | Existing sermon archive |
-| Prayer request form | optional starting text only | **Send to prayer wall** (member edits first) | Existing prayer message path, so reporting, retention and safeguarding review all still apply |
-| Give link | nothing (fixed card) | **Give** | Opens the destinytees.uk give page in Safari (Apple 3.2.2). Never an in-app payment form. |
-| Info and person cards | as today | as today | Unchanged |
+| Event | which event (`seriesKey`, `slug`) | Going, Maybe, Open event | Existing RSVP API; details read live on the server |
+| Sermon | which sermon (`videoId`) | Play, Open in Church tab | Existing sermon archive |
+| Prayer request form | optional starting text | Send to prayer wall (member edits first) | Existing prayer message path (reports, retention and safeguarding review still apply) |
+| Give link | nothing | Give | Opens the destinytees.uk give page in Safari. Never an in-app payment |
 
-Later candidates, only after the first four prove themselves: serving checklist shortcut ("you're serving today"), group meet-up RSVP, Bible passage card.
+Later candidates, one at a time: serving checklist shortcut, group meet-up RSVP, Bible passage card.
 
-## Rules (these are the hard part, so they come first)
+## Rough build order (Option A, V2)
 
-1. **The AI fills in data only.** No generated screens, layouts, labels or button text. Card text that is not data (button names, headings) is fixed in the app.
-2. **Server builds, model picks.** The model returns a card type and ids. The server looks up the real data and builds the card, as it does today. A model that names an event that does not exist gets no card.
-3. **Every action goes through normal permissions.** A button calls the same API with the member's own session. If they could not do it from the normal screen (blocked, under 13, suspended, group paused, not a leader), the card cannot do it either.
-4. **Nothing is sent without a tap.** A card can pre-fill, never submit. The prayer form shows the text and the member taps Send. RSVP changes on a tap, never on the AI's say-so. No tap, no write.
-5. **Links go only to `destinytees.uk` or open Safari for giving.** Allow-list checked on the server when the card is built and again in the app when the link is opened. Anything else is dropped. No `mailto:` or `tel:` generated by the model.
-6. **No private data goes into a card or a link.** Names, email, other members' RSVPs and chat content are never put in a URL or a prefilled field. The AI still only sees what the asker can see (existing rule for groups).
-7. **No nudging.** No urgency wording, no countdown pressure, no guilt text, no default-selected "going". Giving is never suggested unless the member asked about giving.
-8. **Looks the same every time.** Same component, same layout, same button order. The AI cannot restyle a card.
-9. **Safeguarding still applies.** Cards and AI answers are messages like any other: reportable, in the safeguarding transcript, kept for the normal retention. Under-18s get the same cards but no extra ones (for example no prayer-wall posting without the existing rules).
-10. **Off switch stays.** `assistant_enabled` can turn the whole thing off without an app release. Add a per-card kill switch so one card can be pulled alone.
-
-## Rough build order
-
-1. **Sign-off first** (Jun 2027, can start now): DPIA update for AI answers and cards, under-18s decision, privacy notice wording. These are the slow part, as for the original DestinyAI plan.
-2. **Card contract:** one shared type for "AI card" with a version number, a server-side allow-list for links, and tests that prove rules 2 to 6 (a bad link is dropped, an unknown event gives no card).
-3. **Interactive event card:** RSVP buttons calling the existing API. This also proves the "same API, same permissions" rule.
-4. **Sermon and give cards:** polish what exists, add the Safari-only give behaviour and its link check.
-5. **Prayer request form card:** pre-fill, edit, tap to send.
-6. **Safety pass:** try to trick it (prompt injection through event descriptions or sermon titles, leaky links, odd inputs), then fix.
-7. **Internal beta** with leaders, then a staged switch-on by the admin setting. Expect an X.X release for the app, since it changes how DestinyAI looks.
+1. Sign-off: DPIA update, notice wording, under-18s decision (start now).
+2. Card contract: versioned card type, server-side link allow-list, tests for guardrails 1 to 5.
+3. Interactive event card (RSVP through the existing API).
+4. Sermon and give cards, with the Safari-only give link check.
+5. Prayer request form card.
+6. Safety pass: prompt injection through event and sermon text, leaky links, odd inputs.
+7. Leaders' beta, then staged switch-on by the admin setting. Expect an X.X release.
 
 ## Open questions for Kai
 
-1. **Under-18s:** do 13 to 17 year olds get DestinyAI at all in V2, and with which cards? (The roadmap lists this as sign-off work.)
-2. **Prayer card:** should the AI be allowed to suggest a prayer request at all, or only open the empty form when a member asks? Suggesting one is more sensitive than it looks.
-3. **Give card:** only when the member asks about giving, or also when they ask about missions and projects? Recommendation: only when asked.
-4. **Group chats:** can cards appear when someone tags `@DestinyAI` in a group, where several people see the answer? An RSVP card there is fine, a prayer form probably is not. Recommendation: info cards only in groups.
-5. **Which model provider?** AI Gateway is the current setup, with an OpenAI fallback. Does V2 stay on that, or does the data-protection review prefer one provider?
-6. **Who reviews wording?** Someone should own the fixed card text and the "no nudging" rule.
-7. **Do we want a "why am I seeing this?" line** on cards, so members know the AI chose it?
-8. **Android:** is the card set built for iPhone first, or both from day one?
-
-## What I'd change if you want a better idea
-
-Keep V2 to the four cards above and resist adding a fifth until the first four have been used for a month. The safety value of a fixed catalogue disappears the moment the catalogue grows faster than we can review it.
+1. **Do you agree with A for V2 and a spike for B afterwards?** Or do you want B in V2 and accept the extra months and risk?
+2. **Under-18s:** do 13 to 17 year olds get DestinyAI in V2, and with which cards?
+3. **Prayer card:** may the AI suggest a prayer request, or only open an empty form when a member asks?
+4. **Group chats:** info cards only when someone tags `@DestinyAI`? (Recommended.)
+5. **Give card:** only when the member asks about giving? (Recommended.)
+6. **Model provider:** stay on AI Gateway with the OpenAI fallback, or does the data-protection review prefer one?
+7. **Who owns the fixed card wording** and the no-nudging rule?
+8. **Does the AI need a visible "AI chose this" line** on cards or layouts?
+9. **Android:** cards for iPhone first, or both from day one?

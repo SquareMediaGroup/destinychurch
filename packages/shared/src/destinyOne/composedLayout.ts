@@ -407,13 +407,13 @@ export function layoutRefs(node: LayoutNode, out: { kind: CardKind; ref: string 
 // ── Who may see composed layouts (flag, age rule, audience) ─────────────────
 
 /**
- * Who has to consent for an under-18, set by the church. Kai has not decided
- * whether it comes from a parent or guardian or from the young person, so
- * both are supported and a setting picks which counts:
+ * Who has to consent for an under-18, set by the church. Kai decided
+ * (2026-12-18) that the young person can consent themselves, so "self" is the
+ * default; the other options stay supported and a setting picks which counts:
  *   "self": the young person's own opt-in counts;
  *   "guardian": only a parent or guardian's opt-in counts;
  *   "either": either counts;
- *   null: under-18s never get composed layouts (the default).
+ *   null: under-18s never get composed layouts.
  */
 export type MinorConsentRule = "self" | "guardian" | "either" | null;
 /** Who actually opted an under-18 in. */

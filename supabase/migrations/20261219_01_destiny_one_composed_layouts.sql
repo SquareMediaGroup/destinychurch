@@ -4,9 +4,9 @@
 --   • d1_settings.composed_layouts_enabled: the master switch, OFF by default.
 --     DestinyAI itself (assistant_enabled) must also be on.
 --   • d1_settings.composed_layouts_minor_consent: who must opt an under-18 in.
---     NULL (default): under-18s never get composed layouts. 'self' = the young
---     person's own opt-in counts, 'guardian' = only a parent or guardian's,
---     'either' = both count. Not yet decided by the church, so it is a setting.
+--     Default 'self' (Kai, 2026-12-18): the young person's own opt-in counts.
+--     'guardian' = only a parent or guardian's, 'either' = both count,
+--     NULL = under-18s never get composed layouts. Still a setting.
 --   • d1_composed_layout_prefs: the member's choice. 18+ is opt-out
 --     (adult_opted_out), under-18s are opt-in (minor_opt_in_by).
 --   • d1_composed_layouts: the exact layout of each answer (sealed), or what
@@ -17,7 +17,7 @@
 
 alter table public.d1_settings
   add column if not exists composed_layouts_enabled boolean not null default false,
-  add column if not exists composed_layouts_minor_consent text
+  add column if not exists composed_layouts_minor_consent text default 'self'
     check (composed_layouts_minor_consent in ('self', 'guardian', 'either'));
 
 create table if not exists public.d1_composed_layout_prefs (

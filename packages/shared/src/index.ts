@@ -24,6 +24,7 @@ export * from "./destinyOne/policy";
 export * from "./destinyOne/bible";
 export * from "./destinyOne/bibleVerses";
 export * from "./destinyOne/bibleLayout";
+export * from "./destinyOne/bibleImage";
 export * from "./destinyOne/accountRules";
 export * from "./destinyOne/outage";
 export * from "./destinyOne/client";

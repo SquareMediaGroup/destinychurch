@@ -13,7 +13,7 @@
 // link to read it in the Bible App, as it does when YouVersion is down.
 
 import "server-only";
-import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, type D1Passage, type D1VerseRef } from "@destiny/shared";
+import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, verseImage, type D1VerseImage, type D1Passage, type D1VerseRef } from "@destiny/shared";
 import { searchReferences } from "@/lib/connectors/bibleSearch";
 import { createServiceClient } from "@/utils/supabase/service";
 import { broadcastToGroup } from "@/lib/destinyOne/chat.server";
@@ -165,6 +165,30 @@ export async function verseOfTheDay(): Promise<{ date: string; result: PassageRe
     await supabase.from("d1_bible_votd").upsert({ day: date, passage_id: passageId });
   }
   return { date, result: await getPassage(passageId) };
+}
+
+let artwork: { date: string; at: number; image: D1VerseImage | null } | null = null;
+
+/**
+ * YouVersion's artwork for today's verse, or null. Their image ids change from
+ * one answer to the next, so nothing is stored: it is only remembered in this
+ * server process for an hour.
+ */
+export async function verseOfTheDayImage(): Promise<D1VerseImage | null> {
+  const { date, dayOfYear } = ukDay();
+  if (artwork?.date === date && Date.now() - artwork.at < 3_600_000) return artwork.image;
+  const day = await yv(`/verse-of-the-days/${dayOfYear}?language_ranges[]=en`);
+  if (!day?.ok) return null;
+  const json = (await day.json().catch(() => null)) as { image_id?: unknown; data?: { image_id?: unknown } } | null;
+  const id = json?.image_id ?? json?.data?.image_id;
+  let image: D1VerseImage | null = null;
+  if (typeof id === "string" || typeof id === "number") {
+    const res = await yv(`/images/${encodeURIComponent(String(id))}?size=card`);
+    if (!res?.ok) return null;
+    image = verseImage(await res.json().catch(() => null));
+  }
+  artwork = { date, at: Date.now(), image };
+  return image;
 }
 
 /**

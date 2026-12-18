@@ -24,6 +24,11 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.18",
+    // The start of the YouVersion update, so an X.X release (always shows the splash).
+    features: [{ icon: "doc", title: "Verse of the day artwork", body: "The verse of the day now comes with YouVersion's own artwork." }],
+  },
+  {
     version: "0.17.1",
     // A redesign of one card and a small fix, so a patch with no splash.
     features: [

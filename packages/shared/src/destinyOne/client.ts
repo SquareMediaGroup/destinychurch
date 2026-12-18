@@ -4,6 +4,7 @@
 // hand it a stub. Every method returns the envelope's `data` or throws a
 // D1ApiError carrying the server's stable error code.
 
+import type { D1VerseImage } from "./bibleImage";
 import type {
   D1Checklist,
   D1ChecklistSubmitInput,
@@ -321,7 +322,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     /** A passage's words in the church's Bible (or `bibleId`), with its copyright line. "unavailable" when YouVersion can't be reached. */
     passage: (passageId: string, bibleId?: number, layout?: boolean) => call<D1Passage>("GET", `/bible/passage${q({ id: passageId, bible: bibleId ? String(bibleId) : undefined, layout: layout ? "1" : undefined })}`),
     /** YouVersion's verse of the day, in the church's Bible. */
-    verseOfTheDay: () => call<D1Passage & { date: string }>("GET", "/bible/votd"),
+    verseOfTheDay: () => call<D1Passage & { date: string; image?: D1VerseImage | null }>("GET", "/bible/votd"),
     /** Take the verse card off my own message. */
     removeVerseCard: (messageId: number) => call<{ ok: true }>("DELETE", `/messages/${messageId}/verse`),
     /** Groups open to join in my communities (and that I'm not in): for under-18s, only ones marked suitable. */

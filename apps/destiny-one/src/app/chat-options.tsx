@@ -1,6 +1,7 @@
 // Chat options — the sheet behind "More" on a chat row's swipe actions (as in
-// WhatsApp): the chat's picture and name, then Mute, Group info, Pin and
-// Read/Unread, and Leave group apart at the bottom.
+// WhatsApp): the chat's picture and name, then Mute, Group info, Lock chat,
+// Add to Favourites, Pin and Read/Unread, and Leave group and Delete chat
+// apart at the bottom.
 //
 // Opened with ?id=<group id>. It reads the chat from the Chats list's cache,
 // so it updates as soon as an action applies.
@@ -13,9 +14,10 @@ import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { Avatar, Card, Separator } from "@/components/ui";
 import { api } from "@/lib/api";
-import { canPin, markChatRead, markChatUnread, toggleChatMute, toggleChatPin } from "@/lib/chatActions";
+import { canPin, deleteChat, markChatRead, markChatUnread, toggleChatFavourite, toggleChatMute, toggleChatPin } from "@/lib/chatActions";
 import { haptic } from "@/lib/haptics";
 import { removeGroupLocally } from "@/lib/queries";
+import { canLock, toggleChatLock } from "@/state/chatLock";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { errorMessage, useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
@@ -30,6 +32,8 @@ export default function ChatOptions() {
 
   if (!g) return null;
   const pinned = prefs.pinned.includes(g.id);
+  const favourite = prefs.favourites.includes(g.id);
+  const locked = prefs.locked.includes(g.id);
   const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
   const danger = t.dark ? "#FF6961" : "#D70015";
 
@@ -61,6 +65,34 @@ export default function ChatOptions() {
     ]);
   }
 
+  async function lock() {
+    if (!g) return;
+    if (!locked && !(await canLock())) {
+      Alert.alert("Set up Face ID or a passcode", "To lock a chat, first turn on Face ID, Touch ID or a passcode in your phone's Settings.");
+      return;
+    }
+    if (await toggleChatLock(g.id, g.name)) {
+      haptic.success();
+      router.back();
+    }
+  }
+
+  function remove() {
+    if (!g) return;
+    Alert.alert(`Delete ${g.name}?`, "The chat and its saved messages and files are removed from this phone. You stay in the group, and the chat comes back when someone sends a new message.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          haptic.success();
+          router.back();
+          deleteChat(g);
+        },
+      },
+    ]);
+  }
+
   return (
     <View style={{ backgroundColor: liquidGlass ? "transparent" : t.grouped, paddingTop: 22, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 4 }}>
@@ -81,6 +113,10 @@ export default function ChatOptions() {
             <Option icon="info" label="Group info" onPress={() => router.replace(`/group/${g.id}/info`)} />
           </>
         )}
+        <Separator inset={56} />
+        <Option icon="lock" label={locked ? "Unlock chat" : "Lock chat"} onPress={() => void lock()} />
+        <Separator inset={56} />
+        <Option icon="heart" label={favourite ? "Remove from Favourites" : "Add to Favourites"} onPress={act(() => toggleChatFavourite(g))} />
         {canPin(g) ? (
           <>
             <Separator inset={56} />
@@ -94,6 +130,8 @@ export default function ChatOptions() {
       {g.kind === "group" ? (
         <Card>
           <Option icon="leave" label="Leave group" color={danger} onPress={leave} />
+          <Separator inset={56} />
+          <Option icon="trash" label="Delete chat" color={danger} onPress={remove} />
         </Card>
       ) : null}
     </View>

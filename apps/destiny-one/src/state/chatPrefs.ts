@@ -1,6 +1,7 @@
-// Pinned chats and "Mark as unread", per member, kept on this phone.
+// How I've arranged my chat list, per member, kept on this phone: pinned,
+// marked unread, favourites, locked and deleted chats.
 //
-// Both are personal list-tidying (as in WhatsApp), so for now they live in
+// All of it is personal list-tidying (as in WhatsApp), so for now it lives in
 // AsyncStorage rather than on the server: they don't follow you to another
 // phone. A sign-out forgets them with the rest of that account's local data.
 //
@@ -8,26 +9,36 @@
 //                 their community card (under Announcements). At most 3 per
 //                 community, as in WhatsApp; a fourth unpins the oldest.
 //   markedUnread  chat ids shown with an unread dot until opened or marked read.
+//   favourites    chat ids in the Favourites filter.
+//   locked        chat ids that need Face ID (or the passcode) to open, with
+//                 no preview line in the list and no peek (state/chatLock.ts).
+//   deleted       chat id -> the time of its latest message when I deleted it.
+//                 Hidden from the list, with its saved messages gone from the
+//                 phone, until a newer message arrives (as WhatsApp does when
+//                 you delete a chat you're still in). I stay in the group.
 
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activeMemberId } from "@/lib/accounts";
 
-interface Prefs {
+export interface ChatPrefs {
   pinned: string[];
   markedUnread: string[];
+  favourites: string[];
+  locked: string[];
+  deleted: Record<string, string>;
 }
 
-const EMPTY: Prefs = { pinned: [], markedUnread: [] };
+const EMPTY: ChatPrefs = { pinned: [], markedUnread: [], favourites: [], locked: [], deleted: {} };
 const key = (memberId: string) => `d1.chatPrefs.v1.${memberId}`;
-const cache = new Map<string, Prefs>();
+const cache = new Map<string, ChatPrefs>();
 const loading = new Set<string>();
 const listeners = new Set<() => void>();
 const notify = () => {
   for (const l of listeners) l();
 };
 
-function current(): Prefs {
+function current(): ChatPrefs {
   const member = activeMemberId();
   if (!member) return EMPTY;
   const hit = cache.get(member);
@@ -36,8 +47,8 @@ function current(): Prefs {
     loading.add(member);
     AsyncStorage.getItem(key(member))
       .then((raw) => {
-        const parsed = raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
-        if (!cache.has(member)) cache.set(member, { pinned: parsed.pinned ?? [], markedUnread: parsed.markedUnread ?? [] });
+        const parsed = raw ? (JSON.parse(raw) as Partial<ChatPrefs>) : {};
+        if (!cache.has(member)) cache.set(member, { ...EMPTY, ...parsed });
       })
       .catch(() => {
         if (!cache.has(member)) cache.set(member, EMPTY);
@@ -50,7 +61,7 @@ function current(): Prefs {
   return EMPTY;
 }
 
-function update(fn: (p: Prefs) => Prefs) {
+function update(fn: (p: ChatPrefs) => ChatPrefs) {
   const member = activeMemberId();
   if (!member) return;
   const next = fn(cache.get(member) ?? EMPTY);
@@ -64,12 +75,20 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-/** This member's pinned and marked-unread chats; re-renders when they change. */
-export function useChatPrefs(): Prefs {
+/** This member's chat list arrangement; re-renders when it changes. */
+export function useChatPrefs(): ChatPrefs {
   return useSyncExternalStore(subscribe, current, current);
 }
 
 const MAX_PINS = 3;
+
+const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+
+/** Deleted on this phone, and nothing newer has arrived since. */
+export function isDeletedChat(p: ChatPrefs, g: { id: string; lastMessage: { createdAt: string } | null }): boolean {
+  const at = p.deleted[g.id];
+  return at !== undefined && (g.lastMessage?.createdAt ?? "") <= at;
+}
 
 export const chatPrefs = {
   isPinned: (groupId: string) => current().pinned.includes(groupId),
@@ -91,6 +110,23 @@ export const chatPrefs = {
     const ids = Array.isArray(groupIds) ? groupIds : [groupIds];
     if (!ids.some((id) => current().markedUnread.includes(id))) return;
     update((p) => ({ ...p, markedUnread: p.markedUnread.filter((id) => !ids.includes(id)) }));
+  },
+  isFavourite: (groupId: string) => current().favourites.includes(groupId),
+  toggleFavourite(groupId: string) {
+    update((p) => ({ ...p, favourites: toggle(p.favourites, groupId) }));
+  },
+  isLocked: (groupId: string) => current().locked.includes(groupId),
+  setLocked(groupId: string, locked: boolean) {
+    update((p) => ({ ...p, locked: locked ? [...p.locked.filter((x) => x !== groupId), groupId] : p.locked.filter((x) => x !== groupId) }));
+  },
+  /** Hide a chat until something newer than `lastAt` arrives. Unpins and unmarks it too. */
+  markDeleted(groupId: string, lastAt: string) {
+    update((p) => ({
+      ...p,
+      deleted: { ...p.deleted, [groupId]: lastAt },
+      pinned: p.pinned.filter((x) => x !== groupId),
+      markedUnread: p.markedUnread.filter((x) => x !== groupId),
+    }));
   },
   /** Signing an account out: its pins go with it. */
   forget(memberId: string) {

@@ -32,16 +32,24 @@ import { haptic } from "@/lib/haptics";
 import { prefetchGroup, toggleChatArchive } from "@/lib/queries";
 import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
-import { useChatPrefs } from "@/state/chatPrefs";
+import { isDeletedChat, useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
-type Filter = "all" | "unread" | "announcements";
+type Filter = "all" | "unread" | "favourites" | "announcements";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
+  { key: "favourites", label: "Favourites" },
   { key: "announcements", label: "Announcements" },
 ];
+
+const EMPTY: Record<Filter, { title: string; body: string }> = {
+  all: { title: "No chats here", body: "Chats you've deleted come back when someone sends a new message." },
+  unread: { title: "All caught up", body: "You've read everything." },
+  favourites: { title: "No favourites yet", body: "Swipe a chat left, tap More, then Add to Favourites." },
+  announcements: { title: "No announcements", body: "None of your communities have announcements." },
+};
 
 // White labels on these all pass 4.5:1.
 const BLUE = "#0B62D6";
@@ -92,12 +100,14 @@ function ChatRow({ group: g }: { group: D1GroupSummary }) {
   const prefs = useChatPrefs();
   const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
   const pinned = prefs.pinned.includes(g.id);
+  // A locked chat shows no peek: its messages stay behind Face ID.
+  const locked = prefs.locked.includes(g.id);
   return (
     <Link href={`/group/${g.id}`} asChild>
       <Link.Trigger>
-        <CardGroupRow group={g} onPressIn={() => prefetchGroup(g.id)} />
+        <CardGroupRow group={g} onPressIn={locked ? undefined : () => prefetchGroup(g.id)} />
       </Link.Trigger>
-      <Link.Preview />
+      {locked ? null : <Link.Preview />}
       <Link.Menu>
         {unread ? (
           <Link.MenuAction icon="checkmark.message" onPress={() => markChatRead(g)}>
@@ -166,8 +176,16 @@ function Chats() {
         .map((c) => ({
           community: c,
           groups: orderedGroups(c, prefs.pinned)
-            .filter((g) => !g.archived)
-            .filter((g) => (filter === "unread" ? g.unreadCount > 0 || prefs.markedUnread.includes(g.id) : filter === "announcements" ? g.kind === "announcements" : true)),
+            .filter((g) => !g.archived && !isDeletedChat(prefs, g))
+            .filter((g) =>
+              filter === "unread"
+                ? g.unreadCount > 0 || prefs.markedUnread.includes(g.id)
+                : filter === "favourites"
+                  ? prefs.favourites.includes(g.id)
+                  : filter === "announcements"
+                    ? g.kind === "announcements"
+                    : true,
+            ),
         }))
         .filter((x) => x.groups.length > 0),
     [communities, filter, prefs],
@@ -288,7 +306,11 @@ function Chats() {
       <WelcomeChecklist />
       <VerseOfTheDay />
       {communitiesError && communities ? <OfflineBanner outage={outage} /> : null}
-      {assistant && !assistant.archived && filter !== "announcements" && (filter !== "unread" || assistant.unreadCount > 0 || prefs.markedUnread.includes(assistant.id)) ? (
+      {assistant &&
+      !assistant.archived &&
+      filter !== "announcements" &&
+      (filter !== "unread" || assistant.unreadCount > 0 || prefs.markedUnread.includes(assistant.id)) &&
+      (filter !== "favourites" || prefs.favourites.includes(assistant.id)) ? (
         // DestinyAI: the only one-to-one chat, pinned above the communities.
         <View style={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 4 }}>
           <Card shadow>
@@ -346,7 +368,7 @@ function Chats() {
     communities.length === 0 ? (
       <EmptyState title="No chats yet" body="You're not in any groups yet. Your team leader will add you." />
     ) : (
-      <EmptyState title={filter === "unread" ? "All caught up" : "No announcements"} body={filter === "unread" ? "You've read everything." : "None of your communities have announcements."} />
+      <EmptyState {...EMPTY[filter]} />
     );
 
   return (

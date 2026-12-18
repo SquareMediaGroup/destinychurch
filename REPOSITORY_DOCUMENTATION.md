@@ -7316,7 +7316,8 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   no `setOpenGroup`, no composer or header buttons, no receive haptic, no notification prompt.
 - **Chat list actions** (0.16, `src/lib/chatActions.ts`): Read, Unread, Mute, Pin and Read all, shared by the
   swipe actions, the peek menu, the More sheet and Select mode. **More** opens `app/chat-options.tsx`, a
-  form sheet like WhatsApp's (Mute, Group info, Pin, Mark as read/unread, then Leave group). The **...**
+  form sheet like WhatsApp's (Mute, Group info, Lock chat, Add to Favourites, Pin, Mark as read/unread,
+  then Leave group and Delete chat). The **...**
   button top left of Chats offers **Select chats** (tick several, then Read/Unread or Archive them from a
   bar above the tab bar) and **Read all**; the **+** (New group, leaders) is orange.
   **Pin** and **Mark as unread** are kept on the phone only (`src/state/chatPrefs.ts`, AsyncStorage, per
@@ -7324,6 +7325,14 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   Announcements in their community card (`orderedGroups(c, pinned)`), at most 3 per community (a fourth
   unpins the oldest). A chat marked unread shows an orange dot, counts on the Chats tab badge and in
   the Unread filter, and clears when opened or marked read.
+  **Favourites** get their own filter chip on Chats. **Lock chat** (`src/state/chatLock.ts`,
+  `components/ChatLockGate.tsx`): opening a locked chat, from anywhere, asks for Face ID / Touch ID or the
+  passcode, and it stays open until the app goes to the background; its row shows "Locked chat" with no
+  preview or draft, and it has no peek. Locking and unlocking also ask first. It doesn't change what push
+  notifications show. **Delete chat** (ordinary groups only): hides the chat and forgets its saved messages,
+  media and downloads on this phone (`forgetChatLocally`) without leaving the group; it reappears when a
+  newer message arrives (`isDeletedChat`). There's no server-side delete, so reopening it loads its history again.
+  All of these are phone-only, in `chatPrefs` with the pins.
 - **Progressive blur** (`src/components/ScrollEdgeBlur.tsx`, `expo-blur`): Chats, Church and Profile blur
   content scrolling under the status bar and header buttons, strongest at the top and easing out
   below the bar, with a small centred title once the large one has scrolled away. expo-blur has no

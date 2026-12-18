@@ -2,11 +2,12 @@
 // hold menu, the More sheet and Select mode all call these.
 //
 // Read and Mute go to the server, apply at once and roll back if it says no.
-// Pin and Mark as unread are kept on this phone (state/chatPrefs.ts).
+// Pin, Mark as unread, Favourites, Lock and Delete are kept on this phone
+// (state/chatPrefs.ts, state/chatLock.ts).
 
 import type { D1CommunitySummary, D1GroupSummary } from "@destiny/shared";
 import { api } from "@/lib/api";
-import { keys, updateGroupSummary } from "@/lib/queries";
+import { forgetChatLocally, keys, updateGroupSummary } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { chatPrefs } from "@/state/chatPrefs";
 
@@ -67,4 +68,28 @@ export function readAllChats() {
 
 export function anyUnread(): boolean {
   return allChats().some(isUnread);
+}
+
+export function toggleChatFavourite(g: D1GroupSummary) {
+  chatPrefs.toggleFavourite(g.id);
+}
+
+/**
+ * Announcements belong to the whole community, so they can't be deleted from
+ * the list. Nor can DestinyAI: once hidden there'd be no way back to it (it
+ * only speaks when spoken to). Archive does that job for it.
+ */
+export function canDelete(g: D1GroupSummary): boolean {
+  return g.kind === "group";
+}
+
+/**
+ * Delete chat: off the list and its saved messages and files off this phone,
+ * until someone sends something new. I stay in the group; it's read, so it
+ * stops counting as unread.
+ */
+export function deleteChat(g: D1GroupSummary) {
+  markChatRead(g);
+  chatPrefs.markDeleted(g.id, g.lastMessage?.createdAt ?? "");
+  forgetChatLocally(g.id);
 }

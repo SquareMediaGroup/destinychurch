@@ -48,12 +48,15 @@ export function CardGroupRow({
   const t = useTheme();
   const prefs = useChatPrefs();
   const pinned = prefs.pinned.includes(group.id);
+  // Locked: no preview line or draft, just "Locked chat".
+  const locked = prefs.locked.includes(group.id);
   const markedUnread = group.unreadCount === 0 && prefs.markedUnread.includes(group.id);
   const unread = group.unreadCount > 0 || markedUnread;
   const frozen = group.state === "frozen";
   const { who, line, italic } = previewParts(group);
   // Something half-written here takes the preview line's place, as in WhatsApp.
-  const draft = useChatDraft(group.id).trim().split("\n", 1)[0];
+  const fullDraft = useChatDraft(group.id).trim().split("\n", 1)[0];
+  const draft = locked ? "" : fullDraft;
   const label = [
     group.name,
     group.kind === "announcements" ? "announcements" : null,
@@ -61,7 +64,7 @@ export function CardGroupRow({
     pinned ? "pinned" : null,
     group.muted ? "muted" : null,
     group.unreadCount > 0 ? `${group.unreadCount} unread` : markedUnread ? "marked unread" : null,
-    draft ? `Draft: ${draft}` : `${who}${line}`,
+    locked ? "locked" : draft ? `Draft: ${draft}` : `${who}${line}`,
   ]
     .filter(Boolean)
     .join(", ");
@@ -94,7 +97,9 @@ export function CardGroupRow({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, lineHeight: 19, color: t.muted }}>
             {frozen ? <Text style={{ color: t.text, fontWeight: "600" }}>Paused · </Text> : null}
-            {draft ? (
+            {locked ? (
+              "Locked chat"
+            ) : draft ? (
               <>
                 <Text style={{ color: t.tint, fontWeight: "600" }}>Draft: </Text>
                 {draft}
@@ -107,6 +112,7 @@ export function CardGroupRow({
             )}
           </Text>
           {group.muted ? <Icon name="bellOff" size={15} color={t.subtle} /> : null}
+          {locked ? <Icon name="lock" size={15} color={t.subtle} /> : null}
           {pinned ? <Icon name="pin" size={15} color={t.subtle} /> : null}
           {group.unreadCount > 0 ? <CountBadge count={group.unreadCount} small /> : markedUnread ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: t.tint }} /> : null}
         </View>

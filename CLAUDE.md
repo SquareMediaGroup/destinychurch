@@ -14,8 +14,9 @@ Expo and the Next dev server serve whatever is on disk in the checkout they were
 
 - Before starting or restarting a dev server, or telling the user a change is ready to try on the simulator: run `git fetch origin` and check `git status -sb`. If the checkout is behind `origin/main`, fast-forward it (`git pull --ff-only origin main`) or say it is behind.
 - After a PR merges, update the local `main` checkout the dev server runs from, and re-run `npm install` in `apps/destiny-one` if its `package.json` changed.
-- After pulling, restart Expo with a cleared cache: `npx expo start -c`.
-- When the user says a change is missing on the simulator, check first: which checkout/branch is Expo serving (`lsof -a -p <expo pid> -d cwd`), is it behind `origin/main`, and is the PR actually merged. Only then look at the code.
+- **Release builds are the default.** To put Destiny One on the simulator or a phone, build it in Release from `apps/destiny-one`: `npx expo run:ios --configuration Release` (add `--device` for a connected iPhone). A Release build carries its own JavaScript bundle, so it runs without Metro and shows exactly what was on disk when it was built: after pulling, rebuild rather than just restarting Expo.
+- Use a debug development build (`npx expo run:ios`, then `npx expo start -c`) only when the user asks for one, or for live reload while debugging. In that case, after pulling, restart Expo with a cleared cache: `npx expo start -c`.
+- When the user says a change is missing on the simulator, check first: was the installed build made before the change (a Release build needs rebuilding after every pull), or, for a debug build, which checkout/branch Expo is serving (`lsof -a -p <expo pid> -d cwd`). Then: is the checkout behind `origin/main`, and is the PR actually merged. Only then look at the code.
 - Say clearly if a feature lives in an unmerged PR or needs an unapplied Supabase migration, so it is not mistaken for a stale build.
 
 ## Destiny One versions

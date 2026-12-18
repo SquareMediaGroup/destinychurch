@@ -2207,6 +2207,8 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_messages` | `body` (sealed ciphertext, see part 10; 4000 characters before sealing), `reply_to`, `attachment_id`, `content` (jsonb: a poll, whose question and option labels are sealed, or an event snapshot taken at send time), soft-delete `deleted_at`/`deleted_by`. Immutable except the delete stamp |
 | `d1_message_terms` | The blind search index (part 10): keyed hashes of every prefix of every word in a body, per group. No plaintext |
 | `d1_message_edits` | Part 11: the text an edit replaced (sealed), one row per edit, for the safeguarding transcript. Deny-all RLS; removed with its message by the purge |
+| `d1_composed_layout_prefs` | DestinyAI composed layouts (V2, migration 20261219_01): per member, `adult_opted_out` (18+ is opt-out) and `minor_opt_in_by` self/guardian (under-18s are opt-in). Deny-all RLS |
+| `d1_composed_layouts` | Every layout DestinyAI composed, accepted or rejected (spec sealed, reasons), per message, for the safeguarding transcript. Deny-all RLS; removed with its message. `d1_settings` gains `composed_layouts_enabled` (off) and `composed_layouts_minor_consent` (null/self/guardian/either) |
 | `d1_pins` | Part 13: pinned messages per group (who pinned, when). At most 3; deny-all RLS |
 | `d1_poll_votes` | One row per (poll message, member, option). Written only by `d1_vote()`, which enforces single choice and current membership and broadcasts `poll_vote` (with `groupId`) |
 | Bible: `d1_bible_passages`, `d1_bible_versions`, `d1_bible_votd`, `d1_messages.verse_ref`, `d1_settings.bible_id` | The Bible connection (1.1, migration `20261113_01_destiny_one_bible.sql`). `bible_id` is the church's default version (YouVersion Platform id, **113 = NIV UK**, changed at Admin → Destiny One → Settings). `verse_ref` is a message's verse card: sealed `{"passageId","bibleId"}` of its first reference (constraint `d1_messages_verse_ref_sealed`); only the reference is stored with the message, never the words. The three `d1_bible_*` tables are caches (deny-all RLS, service role only): passage words for everyone (kept `D1_BIBLE_CACHE_HOURS`, 24 by default, **to be set from the publisher's licence**), each version's name and copyright line (a week), and which passage is the verse of the day per UK date. Bible text is reference material, not member data, so it isn't sealed. **Apply before deploying**: message reads select `verse_ref` |
@@ -2489,6 +2491,16 @@ ChurchSuite calendar), plus `share_event` (attaches one event card to the answer
 6 questions a minute per member, has a safeguarding section in its prompt (999, Childline, Samaritans,
 the Safeguarding Lead), and says sorry in the chat rather than going quiet if anything fails. In its own
 chat it re-reads the last 16 messages for follow-ups, and only reads text (the composer is text-only there).
+
+**Composed layouts (V2 foundation, off, nothing calls it yet).** `packages/shared/src/destinyOne/composedLayout.ts`
+is the contract for DestinyAI composing its own layouts (plan: `docs/destiny-ai-v2-plan.md`): the parts schema,
+`validateLayout()` (drops, never repairs; unknown parts or fields, hidden characters, link-like text, nudging and
+reserved-look wording all reject the whole layout), the action allow-list `ACTIONS` (id plus the labels it may carry,
+never a URL), the link allow-list (`destinytees.uk` paths; `checkOpenUrl()` re-checks at tap time; giving opens in
+Safari and only via `give.open` when asked) and `layoutAccess()` (master flag, DestinyAI on, 18+ opt-out, under-18 opt-in
+with a setting for whose consent counts, restricted subset for under-18s and groups). `lib/destinyOne/composedLayout.server.ts`
+reads the flag and member choice, stores each layout sealed in `d1_composed_layouts` and feeds the audited transcript
+route (`composedLayouts` on each message). Tests: `tests/unit/destiny-one-composed-layout.spec.ts`.
 
 **Live answers (streaming).** While DestinyAI works, `liveUpdates()` in `assistant.server.ts` sends
 `assistant_status` (what it's doing: "Checking the calendar", "Searching the web", or "Thinking") and

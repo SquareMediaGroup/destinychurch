@@ -6,6 +6,8 @@
 // Lives in the shared package so the website and the desktop app read one set
 // of types; lib/destinyOne/adminTypes.ts re-exports it for the website.
 
+import type { LayoutTranscriptEntry } from "./composedLayout";
+
 export type MemberStatus = "pending" | "active" | "suspended";
 export type LeaderRole = "admin" | "cg_leader" | "senior_leader";
 
@@ -233,6 +235,8 @@ export interface AdminTranscript {
     deleted_at: string | null;
     sender: { id: string; display_name: string } | null;
     attachment: { id: string; mime_type: string; size_bytes: number; url: string | null } | null;
+    /** Layouts DestinyAI composed for this message (V2), accepted or rejected. Empty until that feature is on. */
+    composedLayouts?: LayoutTranscriptEntry[];
   }[];
 }
 

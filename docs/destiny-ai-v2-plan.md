@@ -43,6 +43,7 @@ The model outputs a small **layout spec** (JSON) built only from approved primit
 - **18 and over are opt-out.** On by default for adults, with a clear switch to turn it off in settings.
 - Consent is recorded per member with a date and wording version, and can be withdrawn at any time. Withdrawing falls back to plain text answers and fixed cards.
 - The foundation is in PR #235, with the setting `composed_layouts_minor_consent`, defaulting to `self`.
+- **Under-18s start with the restricted set of parts and actions** (decided 18 Dec 2026), widened only after the safeguarding lead has reviewed real transcripts.
 - Guardrails still apply to everyone. Consent does not relax the validator, allow-lists or safeguarding review. The DPIA must record the child's own consent and why it is appropriate, and the privacy notice must be readable by a 13 year old.
 
 ## Risks
@@ -84,7 +85,7 @@ V1 (merged) gives the screens layouts reuse: Church tab (sermons, live, give, ev
 
 ## Open questions for Kai
 
-1. ~~**Under-18s:**~~ **Answered (Kai, 18 Dec 2026): under-18s consent for themselves.** See "Consent" below. Still open inside this: which primitives and actions under-18s get at first (recommended: the restricted subset in the table above until the safeguarding lead has seen real transcripts).
+1. ~~**Under-18s:**~~ **Answered (Kai, 18 Dec 2026): under-18s consent for themselves.** See "Consent" below. **Also decided (Kai, 18 Dec 2026): under-18s get the restricted set of parts and actions at first** (read-only parts, existing cards and the safe actions, no free-text forms) until the safeguarding lead has seen real transcripts.
 2. **Group chats:** composed layouts when someone tags `@DestinyAI`, where many people see one answer? (Recommended: read-only layouts and info cards only.)
 3. **Prayer:** may the AI suggest a prayer request, or only open an empty form when asked? (Recommended: only when asked.)
 4. **Who owns it?** Someone must own the safeguarding review, the fixed label wording and the no-nudging rule through the build.

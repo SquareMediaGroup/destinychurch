@@ -13,7 +13,7 @@
 // link to read it in the Bible App, as it does when YouVersion is down.
 
 import "server-only";
-import { bibleWebUrl, findReference, isPassageId, passageLabel, type D1Passage, type D1VerseRef } from "@destiny/shared";
+import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, type D1Passage, type D1VerseRef } from "@destiny/shared";
 import { searchReferences } from "@/lib/connectors/bibleSearch";
 import { createServiceClient } from "@/utils/supabase/service";
 import { broadcastToGroup } from "@/lib/destinyOne/chat.server";
@@ -91,18 +91,35 @@ function toPassage(bibleId: number, passageId: string, reference: string, conten
   };
 }
 
-/** A passage's words, from our cache or YouVersion. */
-export async function getPassage(passageId: string, bibleId?: number): Promise<PassageResult> {
+/** The passage with its headings and verse numbers, or plain if the HTML wasn't understood. */
+function withLayout(passage: D1Passage, html: string): D1Passage | null {
+  const blocks = passageBlocks(html);
+  if (!blocks) return null;
+  const text = blocks.map((b) => (b.type === "heading" ? b.text : b.verses.map((v) => v.text).join(" "))).join("\n");
+  return { ...passage, text, blocks };
+}
+
+/**
+ * A passage's words, from our cache or YouVersion. `layout` asks for headings
+ * and verse numbers too: their HTML is cached apart, under "<id>#h".
+ */
+export async function getPassage(passageId: string, bibleId?: number, layout = false): Promise<PassageResult> {
   if (!isPassageId(passageId)) return { status: "not_found" };
   const id = bibleId ?? (await defaultBibleId());
   const supabase = createServiceClient();
 
-  const { data: cached } = await supabase.from("d1_bible_passages").select("reference, content, fetched_at").eq("bible_id", id).eq("passage_id", passageId).maybeSingle();
+  const key = layout ? `${passageId}#h` : passageId;
+  const { data: cached } = await supabase.from("d1_bible_passages").select("reference, content, fetched_at").eq("bible_id", id).eq("passage_id", key).maybeSingle();
   const fresh = cached && Date.now() - Date.parse(cached.fetched_at as string) < CACHE_MS;
-  if (fresh) return { status: "ok", passage: toPassage(id, passageId, cached.reference as string, cached.content as string, await getVersion(id)) };
+  if (fresh) {
+    const passage = toPassage(id, passageId, cached.reference as string, layout ? "" : (cached.content as string), await getVersion(id));
+    if (!layout) return { status: "ok", passage };
+    const laid = withLayout(passage, cached.content as string);
+    return laid ? { status: "ok", passage: laid } : getPassage(passageId, id);
+  }
 
   if (!bibleConfigured()) return { status: "unavailable", reason: "not_configured" };
-  const res = await yv(`/bibles/${id}/passages/${passageId}?format=text&include_headings=false&include_notes=false`);
+  const res = await yv(`/bibles/${id}/passages/${passageId}?format=${layout ? "html" : "text"}&include_headings=${layout}&include_notes=false`);
   if (res?.status === 404) return { status: "not_found" };
   if (!res?.ok) {
     if (res) console.error(`⚠️ YouVersion passage ${passageId} returned ${res.status}`);
@@ -112,10 +129,15 @@ export async function getPassage(passageId: string, bibleId?: number): Promise<P
   if (!json?.content) return { status: "not_found" };
 
   const now = new Date().toISOString();
-  await supabase.from("d1_bible_passages").upsert({ bible_id: id, passage_id: passageId, reference: json.reference ?? "", content: json.content, fetched_at: now });
+  await supabase.from("d1_bible_passages").upsert({ bible_id: id, passage_id: key, reference: json.reference ?? "", content: json.content, fetched_at: now });
   // Words past the cache window go: the licence decides how long we may keep them.
   void supabase.from("d1_bible_passages").delete().lt("fetched_at", new Date(Date.now() - CACHE_MS).toISOString()).then(() => undefined);
-  return { status: "ok", passage: toPassage(id, passageId, json.reference ?? "", json.content, await getVersion(id)) };
+  const passage = toPassage(id, passageId, json.reference ?? "", layout ? "" : json.content, await getVersion(id));
+  if (!layout) return { status: "ok", passage };
+  const laid = withLayout(passage, json.content);
+  if (laid) return { status: "ok", passage: laid };
+  console.error(`⚠️ YouVersion HTML for ${passageId} had no verse numbers`);
+  return getPassage(passageId, id);
 }
 
 /** Today's date and day of the year, in UK time (the verse changes at midnight here). */

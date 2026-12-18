@@ -8692,8 +8692,9 @@ same database as the data rather than in a separate Synapse module.
   Appearance (`state/verseOfDay.ts`) or the card's **More** button, and silently when it can't load. The words are
   set in a serif over one of the bundled wallpaper photos, a different one each day, with **Read**, **Send**
   (to a chat), **Share** (system share sheet: words, reference, version and bible.com link) and **More**
-  underneath; **Read** opens the whole chapter (`/passage?whole=1`), whose Bible App button carries on from the
-  next chapter; tapping the card opens just the verse, with
+  underneath; the card and **Read** open the whole chapter (`/passage?whole=1`), with section headings and
+  verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
+  to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
   `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
   "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a

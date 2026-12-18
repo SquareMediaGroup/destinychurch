@@ -1,13 +1,13 @@
 // A whole passage (from a verse card's "Read more", or the verse of the day):
 // the words, the version and copyright line, Read in Bible App, and Share to a
 // chat, which sends the reference as a message so it arrives as a verse card.
-// The verse of the day's Read opens its whole chapter here (whole=1), and the
-// Bible App button then carries on from the next chapter.
+// The verse of the day opens its whole chapter here (whole=1), with headings and
+// verse numbers, and the Bible App button then carries on from the next chapter.
 
 import { ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BIBLE_BOOKS } from "@destiny/shared";
+import { BIBLE_BOOKS, type D1PassageBlock } from "@destiny/shared";
 import { ErrorState, FloatingBack, LargeTitle, Lead, PrimaryButton, TextButton } from "@/components/ui";
 import { openInBibleApp, passageUrl, usePassage } from "@/lib/bible";
 import { errorMessage } from "@/state/session";
@@ -18,7 +18,7 @@ export default function Passage() {
   const insets = useSafeAreaInsets();
   const { id, bible, votd, whole } = useLocalSearchParams<{ id: string; bible?: string; votd?: string; whole?: string }>();
   const bibleId = Number(bible) || 0;
-  const passage = usePassage(id, bibleId);
+  const passage = usePassage(id, bibleId, !!whole);
   // After a whole chapter, the next one (the same one again at the end of a book).
   const [book, chapter] = id.split(".");
   const next = whole && Number(chapter) < (BIBLE_BOOKS.find((b) => b.id === book)?.chapters ?? 0) ? `${book}.${Number(chapter) + 1}` : null;
@@ -36,7 +36,11 @@ export default function Passage() {
           <ErrorState message={errorMessage(passage.error, "Couldn't load this verse.")} onRetry={() => void passage.refetch()} />
         ) : passage.data ? (
           <>
-            <Text selectable style={{ fontSize: 19, lineHeight: 29, color: t.text }}>{passage.data.text}</Text>
+            {passage.data.blocks ? (
+              <Blocks blocks={passage.data.blocks} />
+            ) : (
+              <Text selectable style={{ fontSize: 19, lineHeight: 29, color: t.text }}>{passage.data.text}</Text>
+            )}
             {passage.data.copyright ? <Text style={{ fontSize: 12, lineHeight: 17, color: t.muted }}>{passage.data.copyright}</Text> : null}
           </>
         ) : null}
@@ -44,6 +48,32 @@ export default function Passage() {
         <TextButton label={whole ? "Carry on in the Bible App" : "Read in Bible App"} onPress={() => void openInBibleApp(url)} style={{ alignSelf: "center" }} />
       </ScrollView>
       <FloatingBack background={t.grouped} />
+    </View>
+  );
+}
+
+/** A chapter as printed: section headings, paragraphs and poetry, with verse numbers. */
+function Blocks({ blocks }: { blocks: D1PassageBlock[] }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 10 }}>
+      {blocks.map((b, i) =>
+        b.type === "heading" ? (
+          <Text key={i} accessibilityRole="header" style={{ fontSize: 17, fontWeight: "700", color: t.text, marginTop: i ? 10 : 0 }}>
+            {b.text}
+          </Text>
+        ) : (
+          <Text key={i} selectable style={{ fontSize: 19, lineHeight: 29, color: t.text, paddingLeft: b.indent * 16 }}>
+            {b.verses.map((v, j) => (
+              <Text key={j}>
+                {j ? " " : ""}
+                {v.number ? <Text style={{ fontSize: 12, fontWeight: "700", color: t.muted }}>{`${v.number}\u00A0`}</Text> : null}
+                {v.text}
+              </Text>
+            ))}
+          </Text>
+        ),
+      )}
     </View>
   );
 }

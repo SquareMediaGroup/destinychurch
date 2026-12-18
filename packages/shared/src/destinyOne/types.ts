@@ -243,7 +243,14 @@ export interface D1Passage {
   copyright: string | null;
   /** On bible.com, which opens the Bible App when it is installed. */
   webUrl: string;
+  /** Headings and verse numbers, when asked for (layout=1) and the markup was understood. */
+  blocks?: D1PassageBlock[];
 }
+
+export type D1PassageBlock =
+  | { type: "heading"; text: string }
+  /** One paragraph or line of poetry (indent 1-4). A verse with no number runs on from the one before. */
+  | { type: "paragraph"; indent: number; verses: { number?: string; text: string }[] };
 
 /** A group offered in Discover groups, with the asking member's own request (if any). */
 export interface D1DiscoverGroup {

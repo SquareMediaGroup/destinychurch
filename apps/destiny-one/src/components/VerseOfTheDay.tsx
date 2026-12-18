@@ -1,8 +1,8 @@
 // The card near the top of Chats with YouVersion's verse of the day (their pick;
 // we can't choose it), in the church's Bible: the words in a serif face over one
 // of the bundled landscape photos, a different one each day. Tap it to read the
-// whole passage; underneath, send it to a chat, share it, or hide the card (also
-// in Appearance). Read opens the whole chapter. Hidden too when it can't be loaded (it's a nicety: no error).
+// whole chapter; underneath, send it to a chat, share it, or hide the card (also
+// in Appearance). Hidden too when it can't be loaded (it's a nicety: no error).
 
 import { ActionSheetIOS, Alert, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
@@ -60,8 +60,7 @@ export function VerseOfTheDay() {
   const photo = photoFiles(PHOTOS[Math.floor(Date.parse(date) / 86_400_000) % PHOTOS.length]);
   const size = verseSize(v.text.length);
   const reference = [v.reference, v.abbreviation].filter(Boolean).join(" ");
-  const open = () => router.push({ pathname: "/passage", params: { id: v.passageId, bible: String(v.bibleId), votd: "1" } });
-  // Read is the whole chapter; tapping the card is just the verse.
+  // The card and Read both open the whole chapter.
   const readChapter = () => router.push({ pathname: "/passage", params: { id: v.passageId.split(".").slice(0, 2).join("."), bible: String(v.bibleId), whole: "1" } });
   const share = () => void Share.share({ message: `${v.text}\n\n${reference}\n${passageUrl(v.passageId, v.bibleId)}` }).catch(() => undefined);
 
@@ -74,9 +73,9 @@ export function VerseOfTheDay() {
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.34)" }]} />
           <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
           <Pressable
-            onPress={open}
+            onPress={readChapter}
             accessibilityRole="button"
-            accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the passage.`}
+            accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
             style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
           >
             <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)" }}>Verse of the day</Text>

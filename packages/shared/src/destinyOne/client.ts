@@ -319,7 +319,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     vote: (messageId: number, optionIds: string[]) =>
       call<{ ok: true }>("POST", `/messages/${messageId}/vote`, { optionIds }),
     /** A passage's words in the church's Bible (or `bibleId`), with its copyright line. "unavailable" when YouVersion can't be reached. */
-    passage: (passageId: string, bibleId?: number) => call<D1Passage>("GET", `/bible/passage${q({ id: passageId, bible: bibleId ? String(bibleId) : undefined })}`),
+    passage: (passageId: string, bibleId?: number, layout?: boolean) => call<D1Passage>("GET", `/bible/passage${q({ id: passageId, bible: bibleId ? String(bibleId) : undefined, layout: layout ? "1" : undefined })}`),
     /** YouVersion's verse of the day, in the church's Bible. */
     verseOfTheDay: () => call<D1Passage & { date: string }>("GET", "/bible/votd"),
     /** Take the verse card off my own message. */

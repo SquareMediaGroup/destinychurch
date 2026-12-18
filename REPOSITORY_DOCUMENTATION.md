@@ -2203,7 +2203,7 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_consents` | Which version of `privacy` / `terms` / `chat_review_notice` a member accepted, when |
 | `d1_communities`, `d1_community_members` | Communities and who is in them (`admin`/`member`) |
 | `d1_groups` | `kind` (`announcements`/`group`/`assistant`, see part 18), `owner_id` (assistant chats only), `department`, `state` (`active`/`frozen`/`archived`), `freeze_kind` (`auto`/`manual`), `frozen_reason` |
-| `d1_group_members` | Membership incl. history (`left_at` kept, so a review can see who was present when), `last_read_message_id`, `muted_until`, `archived_at` (per-person chat archive: hides + silences the chat for that member only) |
+| `d1_group_members` | Membership incl. history (`left_at` kept, so a review can see who was present when), `last_read_message_id`, `muted_until`, `archived_at` (per-person chat archive: hides + silences the chat for that member only), `locked_at` (per-person Lock chat: Face ID to open in the app, and that member's pushes for it say "New message" with no sender or text) |
 | `d1_messages` | `body` (sealed ciphertext, see part 10; 4000 characters before sealing), `reply_to`, `attachment_id`, `content` (jsonb: a poll, whose question and option labels are sealed, or an event snapshot taken at send time), soft-delete `deleted_at`/`deleted_by`. Immutable except the delete stamp |
 | `d1_message_terms` | The blind search index (part 10): keyed hashes of every prefix of every word in a body, per group. No plaintext |
 | `d1_message_edits` | Part 11: the text an edit replaced (sealed), one row per edit, for the safeguarding transcript. Deny-all RLS; removed with its message by the purge |
@@ -5145,7 +5145,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
-| `groups/[id]/read`, `/mute`, `/archive`, `/attachments` | POST | Read marker (also tells senders whose messages everyone has now read: `d1_mark_read`), mute, archive/unarchive for the caller only (`{ archived }`), signed upload URL |
+| `groups/[id]/read`, `/mute`, `/archive`, `/lock`, `/attachments` | POST | Read marker (also tells senders whose messages everyone has now read: `d1_mark_read`), mute, archive/unarchive for the caller only (`{ archived }`), lock/unlock for the caller only (`{ locked }`; `D1GroupSummary.locked`), signed upload URL |
 | `groups/[id]/attachments?ids=` | GET | Fresh signed links (1 hour) for cached attachments whose links expired: only files in this group, sent since you joined, not deleted, not from someone you've blocked. Up to 60 ids |
 | `groups/[id]/media?before=&limit=` | GET | Group info → Photos and files: messages that carry a photo or file, paged like `messages` (60 a page, up to 100). Same visibility as the chat (since you joined, not deleted, not blocked senders), with fresh signed links |
 | `groups/[id]/typing` | POST | "I'm typing": broadcasts `typing { groupId, memberId, name }` on the group topic over the REST broadcast (nothing stored). Only if you can post there. The app calls it at most every 4 s while the box has text; each one shows you as typing for 6 s. 30 a minute |
@@ -7328,11 +7328,13 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   **Favourites** get their own filter chip on Chats. **Lock chat** (`src/state/chatLock.ts`,
   `components/ChatLockGate.tsx`): opening a locked chat, from anywhere, asks for Face ID / Touch ID or the
   passcode, and it stays open until the app goes to the background; its row shows "Locked chat" with no
-  preview or draft, and it has no peek. Locking and unlocking also ask first. It doesn't change what push
-  notifications show. **Delete chat** (ordinary groups only): hides the chat and forgets its saved messages,
+  preview or draft, and it has no peek. Locking and unlocking also ask first. The lock is stored on the
+  server (`d1_group_members.locked_at`, `POST groups/[id]/lock`), so it follows the member to another phone,
+  and `push.server.ts` still notifies them but with "New message" under the group name instead of the
+  sender and text (a mention too; muting still wins). **Delete chat** (ordinary groups only): hides the chat and forgets its saved messages,
   media and downloads on this phone (`forgetChatLocally`) without leaving the group; it reappears when a
   newer message arrives (`isDeletedChat`). There's no server-side delete, so reopening it loads its history again.
-  All of these are phone-only, in `chatPrefs` with the pins.
+  Favourites and deleted chats are phone-only, in `chatPrefs` with the pins.
 - **Progressive blur** (`src/components/ScrollEdgeBlur.tsx`, `expo-blur`): Chats, Church and Profile blur
   content scrolling under the status bar and header buttons, strongest at the top and easing out
   below the bar, with a small centred title once the large one has scrolled away. expo-blur has no

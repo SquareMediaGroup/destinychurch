@@ -49,7 +49,7 @@ export function CardGroupRow({
   const prefs = useChatPrefs();
   const pinned = prefs.pinned.includes(group.id);
   // Locked: no preview line or draft, just "Locked chat".
-  const locked = prefs.locked.includes(group.id);
+  const locked = group.locked;
   const markedUnread = group.unreadCount === 0 && prefs.markedUnread.includes(group.id);
   const unread = group.unreadCount > 0 || markedUnread;
   const frozen = group.state === "frozen";

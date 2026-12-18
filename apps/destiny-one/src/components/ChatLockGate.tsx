@@ -9,15 +9,15 @@ import { Icon } from "@/components/Icon";
 import { BackButton, PrimaryButton } from "@/components/ui";
 import { useGroupSummary } from "@/state/session";
 import { isUnlocked, unlockChat } from "@/state/chatLock";
-import { useChatPrefs } from "@/state/chatPrefs";
 import { useTheme } from "@/theme/tokens";
 
 export function ChatLockGate({ id, children }: { id: string; children: ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const locked = useChatPrefs().locked.includes(id);
-  const name = useGroupSummary(id)?.group.name ?? "this chat";
-  const [open, setOpen] = useState(() => isUnlocked(id));
+  const summary = useGroupSummary(id)?.group;
+  const locked = Boolean(summary?.locked);
+  const name = summary?.name ?? "this chat";
+  const [open, setOpen] = useState(() => isUnlocked(id, locked));
 
   async function unlock() {
     if (await unlockChat(id, name)) setOpen(true);

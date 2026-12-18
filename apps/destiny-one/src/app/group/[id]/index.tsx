@@ -34,7 +34,7 @@ import { uploadAttachment } from "@/lib/upload";
 import { useConversation, type LocalMessage } from "@/lib/useConversation";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { chatDrafts } from "@/state/drafts";
-import { chatPrefs, useChatPrefs } from "@/state/chatPrefs";
+import { chatPrefs } from "@/state/chatPrefs";
 import { ChatLockGate, LockedPeek } from "@/components/ChatLockGate";
 import { useAssistantStream } from "@/state/assistantStream";
 import { useDestinyAIEnabled } from "@/lib/appGate";
@@ -57,7 +57,7 @@ const MAX_JUMP_PAGES = 10;
 // A locked chat asks for Face ID first, and shows nothing in a peek.
 export default function GroupChat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const locked = useChatPrefs().locked.includes(id);
+  const locked = Boolean(useGroupSummary(id)?.group.locked);
   if (useIsPreview()) return locked ? <LockedPeek /> : <GroupPeek id={id} />;
   return (
     <ChatLockGate id={id}>

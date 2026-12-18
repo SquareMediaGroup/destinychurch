@@ -33,7 +33,7 @@ export default function ChatOptions() {
   if (!g) return null;
   const pinned = prefs.pinned.includes(g.id);
   const favourite = prefs.favourites.includes(g.id);
-  const locked = prefs.locked.includes(g.id);
+  const locked = g.locked;
   const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
   const danger = t.dark ? "#FF6961" : "#D70015";
 
@@ -71,7 +71,7 @@ export default function ChatOptions() {
       Alert.alert("Set up Face ID or a passcode", "To lock a chat, first turn on Face ID, Touch ID or a passcode in your phone's Settings.");
       return;
     }
-    if (await toggleChatLock(g.id, g.name)) {
+    if (await toggleChatLock(g)) {
       haptic.success();
       router.back();
     }

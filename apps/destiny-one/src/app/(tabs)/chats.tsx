@@ -101,7 +101,7 @@ function ChatRow({ group: g }: { group: D1GroupSummary }) {
   const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
   const pinned = prefs.pinned.includes(g.id);
   // A locked chat shows no peek: its messages stay behind Face ID.
-  const locked = prefs.locked.includes(g.id);
+  const locked = g.locked;
   return (
     <Link href={`/group/${g.id}`} asChild>
       <Link.Trigger>

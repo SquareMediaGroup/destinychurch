@@ -1,5 +1,6 @@
 // How I've arranged my chat list, per member, kept on this phone: pinned,
-// marked unread, favourites, locked and deleted chats.
+// marked unread, favourites and deleted chats. (Locked chats are on the server,
+// D1GroupSummary.locked, because the server writes the notifications.)
 //
 // All of it is personal list-tidying (as in WhatsApp), so for now it lives in
 // AsyncStorage rather than on the server: they don't follow you to another
@@ -10,8 +11,6 @@
 //                 community, as in WhatsApp; a fourth unpins the oldest.
 //   markedUnread  chat ids shown with an unread dot until opened or marked read.
 //   favourites    chat ids in the Favourites filter.
-//   locked        chat ids that need Face ID (or the passcode) to open, with
-//                 no preview line in the list and no peek (state/chatLock.ts).
 //   deleted       chat id -> the time of its latest message when I deleted it.
 //                 Hidden from the list, with its saved messages gone from the
 //                 phone, until a newer message arrives (as WhatsApp does when
@@ -25,11 +24,10 @@ export interface ChatPrefs {
   pinned: string[];
   markedUnread: string[];
   favourites: string[];
-  locked: string[];
   deleted: Record<string, string>;
 }
 
-const EMPTY: ChatPrefs = { pinned: [], markedUnread: [], favourites: [], locked: [], deleted: {} };
+const EMPTY: ChatPrefs = { pinned: [], markedUnread: [], favourites: [], deleted: {} };
 const key = (memberId: string) => `d1.chatPrefs.v1.${memberId}`;
 const cache = new Map<string, ChatPrefs>();
 const loading = new Set<string>();
@@ -114,10 +112,6 @@ export const chatPrefs = {
   isFavourite: (groupId: string) => current().favourites.includes(groupId),
   toggleFavourite(groupId: string) {
     update((p) => ({ ...p, favourites: toggle(p.favourites, groupId) }));
-  },
-  isLocked: (groupId: string) => current().locked.includes(groupId),
-  setLocked(groupId: string, locked: boolean) {
-    update((p) => ({ ...p, locked: locked ? [...p.locked.filter((x) => x !== groupId), groupId] : p.locked.filter((x) => x !== groupId) }));
   },
   /** Hide a chat until something newer than `lastAt` arrives. Unpins and unmarks it too. */
   markDeleted(groupId: string, lastAt: string) {

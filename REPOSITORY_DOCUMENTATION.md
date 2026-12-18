@@ -8615,7 +8615,7 @@ same database as the data rather than in a separate Synapse module.
   then every chat you can post in (active, and Announcements only where you're an admin). Pick one and
   it's sent, then that chat opens. Photos go through `cleanImage` like any other; anything else is
   refused with a reason. Signed out: "Sign in first".
-- **Church tab** (`(tabs)/church.tsx`, V1, decided 2026-11-30): Live now (or the next service), Coming up
+- **Church tab** (`(tabs)/church/index.tsx`, V1, decided 2026-11-30; on iOS 26 it sits in a one-screen stack, `church/_layout.tsx`, for the system large title and scroll edge effect): Live now (or the next service), Coming up
   (the next 4 events with your answer or the counts; See all → `events`), Sermons (the latest plays
   inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
   phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)

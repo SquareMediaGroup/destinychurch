@@ -295,7 +295,7 @@ function Sermons({ church }: { church: D1Church }) {
             >
               <Image source={{ uri: s.thumbnailUrl }} accessibilityIgnoresInvertColors style={{ width: 220, aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: t.fill }} />
               <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: "600", color: t.text }}>{s.title}</Text>
-              <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>{sermonLine(s)}</Text>
+              <Text numberOfLines={2} style={{ fontSize: 13, color: t.muted }}>{sermonLine(s)}</Text>
             </Pressable>
           ))}
         </ScrollView>

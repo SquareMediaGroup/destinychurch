@@ -21,7 +21,7 @@ import { Appear, PressableScale } from "@/components/Motion";
 import type { MessageMenuActions } from "@/components/MessageMenu";
 import { Divider, MessageBubble, buildRows, type Row } from "@/components/MessageBubble";
 import { NotificationPrompt } from "@/components/NotificationPrompt";
-import { Avatar, ConfirmDialog, EmptyState, ErrorState, PrimaryButton, withAlpha } from "@/components/ui";
+import { Avatar, Bone, ConfirmDialog, EmptyState, ErrorState, PrimaryButton, withAlpha } from "@/components/ui";
 import { DESTINY_AI, canEditMessage, canSendAs, findMentions } from "@destiny/shared";
 import type { D1GroupDetail } from "@destiny/shared";
 import type { Account } from "@/lib/accounts";
@@ -481,8 +481,11 @@ function GroupChatScreen() {
               }} />
           </View>
         ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <ActivityIndicator color={ORANGE} />
+          // Bubble shapes where the messages will land, so opening a chat isn't a blank screen.
+          <View accessible accessibilityLabel="Loading messages" style={{ flex: 1, justifyContent: "flex-end", gap: 10, paddingHorizontal: 12, paddingBottom: insets.bottom + 84 }}>
+            {(["62%", "48%", "70%", "40%", "56%"] as const).map((width, i) => (
+              <Bone key={width} width={width} height={i % 2 ? 38 : 58} radius={18} style={{ alignSelf: i % 2 ? "flex-end" : "flex-start" }} />
+            ))}
           </View>
         )
       ) : (

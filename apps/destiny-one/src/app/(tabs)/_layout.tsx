@@ -10,9 +10,11 @@
 // hook. All accounts are still reachable from the Profile screen.)
 
 import { useRef } from "react";
+import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useTabAvatar } from "@/components/TabAvatar";
+import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
 import { useChatPrefs } from "@/state/chatPrefs";
@@ -20,6 +22,10 @@ import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
 const CHURCH_ICON = { default: require("../../../assets/tabs/church.png"), selected: require("../../../assets/tabs/church-fill.png") };
+// For Android, which has no SF Symbols: the app's own line icons. iOS uses `sf` over these.
+const CHATS_ICON = require("../../../assets/tabs/chats.png");
+const SEARCH_ICON = require("../../../assets/tabs/search.png");
+const PERSON_ICON = require("../../../assets/tabs/person.png");
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -47,10 +53,23 @@ export default function TabsLayout() {
 
   return (
     <>
-      <NativeTabs tintColor={t.tint}>
+      <NativeTabs
+        tintColor={t.tint}
+        // Android's Material bar, left alone, lifts the selected icon to make room for a label
+        // we don't show, and takes its colours from the system. iOS needs none of this.
+        {...(Platform.OS === "android"
+          ? {
+              labelVisibilityMode: "unlabeled" as const,
+              backgroundColor: t.bg,
+              iconColor: { default: t.muted, selected: t.tint },
+              indicatorColor: withAlpha(t.tint, 0.16),
+              rippleColor: withAlpha(t.tint, 0.12),
+            }
+          : null)}
+      >
         <NativeTabs.Trigger name="chats" accessibilityLabel="Chats" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label hidden>Chats</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
+          <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} src={CHATS_ICON} renderingMode="template" />
           {unreadChats > 0 && <NativeTabs.Trigger.Badge>{unreadChats > 99 ? "99+" : String(unreadChats)}</NativeTabs.Trigger.Badge>}
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="church" accessibilityLabel="Church" disableAutomaticContentInsets listeners={tabTick}>
@@ -60,7 +79,7 @@ export default function TabsLayout() {
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="find" accessibilityLabel="Search" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label hidden>Search</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="magnifyingglass" />
+          <NativeTabs.Trigger.Icon sf="magnifyingglass" src={SEARCH_ICON} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger
           name="profile"
@@ -80,10 +99,11 @@ export default function TabsLayout() {
           }}
         >
           <NativeTabs.Trigger.Label hidden>Profile</NativeTabs.Trigger.Label>
-          {avatarIcons ? (
+          {/* Android tints every tab image one colour, which turns a photo into a grey disc: the symbol there. */}
+          {avatarIcons && Platform.OS === "ios" ? (
             <NativeTabs.Trigger.Icon src={avatarIcons} renderingMode="original" />
           ) : (
-            <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} />
+            <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} src={PERSON_ICON} renderingMode="template" />
           )}
         </NativeTabs.Trigger>
       </NativeTabs>

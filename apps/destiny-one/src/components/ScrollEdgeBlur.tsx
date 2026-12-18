@@ -11,6 +11,8 @@
 // It fades in over the first few points of scrolling, so at rest the screen
 // looks exactly as before (the blur material has a faint tint of its own). Android draws only the
 // gradient: its blur needs a blurTarget, and these screens scroll natively.
+// With no blur behind it, Android's gradient is nearly solid, or cards show
+// through the status bar and title.
 //
 // `scrollY` is the screen's scroll offset (Animated.event, native driver).
 // `title` shows a small centred title that fades in once the
@@ -60,7 +62,7 @@ export function ScrollEdgeBlur({ background, title, scrollY }: { background: str
           ))
         : null}
       <LinearGradient
-        colors={[withAlpha(background, 0.6), withAlpha(background, 0.4), withAlpha(background, 0)]}
+        colors={Platform.OS === "ios" ? [withAlpha(background, 0.6), withAlpha(background, 0.4), withAlpha(background, 0)] : [background, withAlpha(background, 0.96), withAlpha(background, 0)]}
         locations={[0, solid / height, 1]}
         style={StyleSheet.absoluteFill}
       />

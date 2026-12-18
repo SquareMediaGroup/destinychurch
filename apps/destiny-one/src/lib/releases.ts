@@ -24,6 +24,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.17",
+    // A new look, so an X.X release (always shows the splash).
+    features: [
+      { icon: "sparkle", title: "Apple's own blur", body: "On iOS 26, Chats, Church, Search and Profile blur under their titles as you scroll." },
+      { icon: "search", title: "Buttons that flow", body: "On iOS 26, the orange + now morphs into Search as you open a chat, and back again." },
+      { icon: "info", title: "Names on the tabs", body: "Chats, Church, Search and Profile are named under their icons." },
+    ],
+  },
+  {
     version: "0.16.6",
     // A visual polish, so a patch with no splash.
     features: [{ icon: "sparkle", title: "Smoother Chats", body: "On iOS 26, Chats now blurs under its title the way Apple's own apps do." }],

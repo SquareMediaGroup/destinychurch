@@ -128,9 +128,25 @@ export async function listNotes(accessToken: string, bibleId: number, chapterId:
 
 /** Notes made here are always private. */
 export async function addNote(accessToken: string, bibleId: number, passageId: string, content: string): Promise<void> {
+  await asMember(accessToken, "/notes", { method: "POST", body: { request_id: randomUUID(), content: noteText(content), status: "private", passage: { bible_id: bibleId, passage_id: passage(passageId) } } });
+}
+
+/** Every note the member has, newest page first. */
+export async function allNotes(accessToken: string, page?: string): Promise<{ notes: D1Note[]; next: string | null }> {
+  const params = new URLSearchParams({ page_size: "50" });
+  if (page) params.set("page_token", page);
+  const json = (await asMember(accessToken, `/notes?${params}`)) as { data?: YvNote[]; next_page_token?: string | null } | null;
+  return { notes: (json?.data ?? []).map(toNote), next: json?.next_page_token ?? null };
+}
+
+function noteText(content: string): string {
   const text = content.trim();
   if (!text || text.length > 4000) throw new OneError("invalid", "A note needs between 1 and 4000 characters.");
-  await asMember(accessToken, "/notes", { method: "POST", body: { request_id: randomUUID(), content: text, status: "private", passage: { bible_id: bibleId, passage_id: passage(passageId) } } });
+  return text;
+}
+
+export async function editNote(accessToken: string, noteId: string, content: string): Promise<void> {
+  await asMember(accessToken, `/notes/${encodeURIComponent(noteId)}`, { method: "PATCH", body: { content: noteText(content) } });
 }
 
 export async function deleteNote(accessToken: string, noteId: string): Promise<void> {

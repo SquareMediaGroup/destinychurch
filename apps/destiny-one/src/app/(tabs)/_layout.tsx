@@ -1,4 +1,4 @@
-// Chats / Church / Search / Profile, on the system tab bar (UITabBarController).
+// Chats / Church / Bible / Search / Profile, on the system tab bar (UITabBarController).
 //
 // On iOS 26 this is Apple's real Liquid Glass tab bar: it floats, shrinks as
 // you scroll and follows Reduce Transparency / Reduce Motion by itself. Screens
@@ -26,6 +26,7 @@ const CHURCH_ICON = { default: require("../../../assets/tabs/church.png"), selec
 const CHATS_ICON = require("../../../assets/tabs/chats.png");
 const SEARCH_ICON = require("../../../assets/tabs/search.png");
 const PERSON_ICON = require("../../../assets/tabs/person.png");
+const BIBLE_ICON = require("../../../assets/tabs/bible.png");
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -77,6 +78,10 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Label>Church</NativeTabs.Trigger.Label>
           {/* Our own drawing: Apple has no church symbol, and building.columns reads as a bank. */}
           <NativeTabs.Trigger.Icon src={CHURCH_ICON} renderingMode="template" />
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="bible" accessibilityLabel="Bible" disableAutomaticContentInsets listeners={tabTick}>
+          <NativeTabs.Trigger.Label>Bible</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "book", selected: "book.fill" }} src={BIBLE_ICON} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="find" accessibilityLabel="Search" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>

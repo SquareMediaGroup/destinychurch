@@ -24,10 +24,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.18.1",
+    splash: true,
+    features: [
+      { icon: "docLines", title: "A Bible tab", body: "Every book and chapter, in the version you choose." },
+      { icon: "play", title: "Audio Bible", body: "Listen with the screen off, at your speed, following along verse by verse." },
+      { icon: "search", title: "Search, videos and notes", body: "Find verses by theme, watch Bible videos, and keep your YouVersion notes." },
+    ],
+  },
+  {
     version: "0.18",
     // The start of the YouVersion update, so an X.X release (always shows the splash).
     features: [
-      { icon: "doc", title: "Verse of the day artwork", body: "The verse of the day now comes with YouVersion's own artwork." },
       { icon: "docLines", title: "Connect YouVersion", body: "Connect your Bible App account to highlight verses and keep private notes." },
       { icon: "play", title: "Listen and search", body: "Play a chapter aloud, and find verses by what they're about in Search." },
     ],

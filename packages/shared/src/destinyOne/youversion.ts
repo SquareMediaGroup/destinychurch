@@ -32,6 +32,30 @@ export interface D1BibleAudio {
   copyright: string | null;
   /** True when the church's version has no recording and this is the NIV. */
   otherVersion: boolean;
+  /** Where each verse starts and ends, for following along. */
+  timings: { passageId: string; start: number; end: number }[];
+}
+
+export interface D1BibleVideo {
+  id: string;
+  title: string;
+  description: string;
+  passageIds: string[];
+  /** Seconds. */
+  runtime: number;
+  thumbnailUrl: string | null;
+  url: string;
+}
+
+export interface D1BibleVersion {
+  id: number;
+  abbreviation: string;
+  title: string;
+}
+
+export interface D1BibleSuggestions {
+  queries: string[];
+  topics: { name: string; related: string[] }[];
 }
 
 export type D1YouVersionRequest =
@@ -41,5 +65,7 @@ export type D1YouVersionRequest =
   | { action: "highlights"; accessToken: string; bibleId: number; chapterId: string }
   | { action: "highlight"; accessToken: string; bibleId: number; passageId: string; color: string | null }
   | { action: "notes"; accessToken: string; bibleId: number; chapterId: string }
+  | { action: "allNotes"; accessToken: string; page?: string }
+  | { action: "editNote"; accessToken: string; noteId: string; content: string }
   | { action: "addNote"; accessToken: string; bibleId: number; passageId: string; content: string }
   | { action: "deleteNote"; accessToken: string; noteId: string };

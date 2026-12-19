@@ -13,7 +13,7 @@
 // link to read it in the Bible App, as it does when YouVersion is down.
 
 import "server-only";
-import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, verseImage, type D1BibleAudio, type D1VerseImage, type D1Passage, type D1VerseRef } from "@destiny/shared";
+import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, type D1BibleAudio, type D1BibleSuggestions, type D1BibleVersion, type D1BibleVideo, type D1Passage, type D1VerseRef } from "@destiny/shared";
 import { searchReferences } from "@/lib/connectors/bibleSearch";
 import { createServiceClient } from "@/utils/supabase/service";
 import { broadcastToGroup } from "@/lib/destinyOne/chat.server";
@@ -167,30 +167,6 @@ export async function verseOfTheDay(): Promise<{ date: string; result: PassageRe
   return { date, result: await getPassage(passageId) };
 }
 
-let artwork: { date: string; at: number; image: D1VerseImage | null } | null = null;
-
-/**
- * YouVersion's artwork for today's verse, or null. Their image ids change from
- * one answer to the next, so nothing is stored: it is only remembered in this
- * server process for an hour.
- */
-export async function verseOfTheDayImage(): Promise<D1VerseImage | null> {
-  const { date, dayOfYear } = ukDay();
-  if (artwork?.date === date && Date.now() - artwork.at < 3_600_000) return artwork.image;
-  const day = await yv(`/verse-of-the-days/${dayOfYear}?language_ranges[]=en`);
-  if (!day?.ok) return null;
-  const json = (await day.json().catch(() => null)) as { image_id?: unknown; data?: { image_id?: unknown } } | null;
-  const id = json?.image_id ?? json?.data?.image_id;
-  let image: D1VerseImage | null = null;
-  if (typeof id === "string" || typeof id === "number") {
-    const res = await yv(`/images/${encodeURIComponent(String(id))}?size=card`);
-    if (!res?.ok) return null;
-    image = verseImage(await res.json().catch(() => null));
-  }
-  artwork = { date, at: Date.now(), image };
-  return image;
-}
-
 /**
  * References YouVersion finds for a theme ("John 14:27"), best first, for
  * DestinyAI. Null when it couldn't be asked. YouVersion's search returns
@@ -276,9 +252,11 @@ export async function chapterAudio(chapterId: string, bibleId?: number): Promise
   if (!audio) return null;
   const res = await yv(`/audio-bibles/${encodeURIComponent(audio.id)}/books/${book}/chapters/${chapter}`);
   if (!res?.ok) return null;
-  const sources = ((await res.json().catch(() => null)) as { playback_sources?: { url?: string; format?: string }[] } | null)?.playback_sources ?? [];
+  const chapterData = (await res.json().catch(() => null)) as { playback_sources?: { url?: string; format?: string }[]; timings?: { passage_id?: string; start_ms?: number; end_ms?: number }[] } | null;
+  const sources = chapterData?.playback_sources ?? [];
+  const timings = (chapterData?.timings ?? []).flatMap((v) => (v.passage_id && Number.isFinite(v.start_ms) && Number.isFinite(v.end_ms) ? [{ passageId: v.passage_id, start: (v.start_ms as number) / 1000, end: (v.end_ms as number) / 1000 }] : []));
   const url = (sources.find((s) => s.format === "mp3") ?? sources[0])?.url;
-  return url ? { url, title: audio.title ?? "Audio Bible", copyright: audio.copyright ?? null, otherVersion: !own } : null;
+  return url ? { url, title: audio.title ?? "Audio Bible", copyright: audio.copyright ?? null, otherVersion: !own, timings } : null;
 }
 
 /** Verses about what was typed, with their words, best first. */
@@ -293,4 +271,50 @@ export async function searchPassages(query: string): Promise<D1Passage[]> {
     }),
   );
   return found.filter((p): p is D1Passage => p !== null);
+}
+
+// ── Videos, versions and search suggestions ─────────────────────────────────
+
+/** YouVersion's Bible videos, a page at a time. Their links expire, so nothing is stored. */
+export async function bibleVideos(page?: string): Promise<{ videos: D1BibleVideo[]; next: string | null } | null> {
+  const params = new URLSearchParams({ "language_ranges[]": "en", page_size: "25" });
+  if (page) params.set("page_token", page);
+  const res = await yv(`/videos?${params}`);
+  if (!res?.ok) return null;
+  const json = (await res.json().catch(() => null)) as {
+    data?: { id?: string; title?: string; description?: string; passage_ids?: string[]; runtime?: number; thumbnail?: { url?: string }; playback_sources?: { url?: string }[] }[];
+    next_page_token?: string | null;
+  } | null;
+  const videos = (json?.data ?? []).flatMap((v) => {
+    const url = v.playback_sources?.[0]?.url;
+    return v.id && url ? [{ id: v.id, title: v.title ?? "Video", description: v.description ?? "", passageIds: v.passage_ids ?? [], runtime: v.runtime ?? 0, thumbnailUrl: v.thumbnail?.url ?? null, url }] : [];
+  });
+  return { videos, next: json?.next_page_token ?? null };
+}
+
+/** The English Bibles our key may show. */
+export async function bibleVersions(): Promise<D1BibleVersion[] | null> {
+  const res = await yv(`/bibles?language_ranges[]=en&page_size=50`);
+  if (!res?.ok) return null;
+  const json = (await res.json().catch(() => null)) as { data?: { id?: number; abbreviation?: string; localized_abbreviation?: string; title?: string; localized_title?: string }[] } | null;
+  return (json?.data ?? [])
+    .flatMap((v) => (v.id ? [{ id: v.id, abbreviation: v.localized_abbreviation || v.abbreviation || String(v.id), title: v.localized_title || v.title || "Bible" }] : []))
+    .sort((a, b) => a.abbreviation.localeCompare(b.abbreviation));
+}
+
+/** What to offer while someone types: searches others make, and themes. */
+export async function bibleSuggestions(query: string): Promise<D1BibleSuggestions> {
+  const params = new URLSearchParams({ query, "language_ranges[]": "en" });
+  const read = async <T>(path: string) => {
+    const res = await yv(`${path}?${params}`);
+    return res?.ok ? ((await res.json().catch(() => null)) as T | null) : null;
+  };
+  const [queries, topics] = await Promise.all([
+    read<{ data?: { text?: string }[] }>("/search-queries"),
+    read<{ topics?: { text?: string; subtopics?: string[] }[] }>("/search-topics"),
+  ]);
+  return {
+    queries: (queries?.data ?? []).flatMap((q) => (q.text ? [q.text] : [])).slice(0, 8),
+    topics: (topics?.topics ?? []).flatMap((t) => (t.text ? [{ name: t.text, related: (t.subtopics ?? []).slice(0, 5) }] : [])).slice(0, 5),
+  };
 }

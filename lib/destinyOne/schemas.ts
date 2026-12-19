@@ -342,6 +342,8 @@ export const adminSettingsSchema = z
       .optional(),
     latestVersionNotes: z.string().trim().max(1000).transform((v) => v || null).nullable().optional(),
     assistantEnabled: z.boolean().optional(),
+    composedLayoutsEnabled: z.boolean().optional(),
+    composedLayoutsMinorConsent: z.enum(["self", "guardian", "either"]).nullable().optional(),
     bibleId: z.number().int().min(1).max(100000).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");

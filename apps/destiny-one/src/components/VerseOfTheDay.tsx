@@ -1,10 +1,9 @@
 // The card near the top of Chats with YouVersion's verse of the day (their pick;
-// we can't choose it). It rests as a slim strip (the reference and one line) and
-// a tap morphs it open into their own artwork when we can get it, and otherwise
-// the words, in the church's Bible, over one of the bundled landscape photos. Tap
-// the open card to read the whole chapter; underneath, send it to a chat, share
-// it, or hide the card (also in Appearance). Hidden too when it can't be loaded
-// (it's a nicety: no error).
+// we can't choose it), in the church's Bible, over one of the bundled landscape
+// photos, a different one each day. It rests as a slim strip (the reference and
+// one line) and a tap morphs it open; tap the open card to read the whole
+// chapter; underneath, listen, send it to a chat, share it, or hide the card (also
+// in Appearance). Hidden too when it can't be loaded (it's a nicety: no error).
 
 import { useState } from "react";
 import { ActionSheetIOS, Alert, Animated, Easing, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
@@ -16,17 +15,18 @@ import { animateLayout, reduceMotion } from "@/components/Motion";
 import { api } from "@/lib/api";
 import { passageUrl } from "@/lib/bible";
 import { haptic } from "@/lib/haptics";
+import { bibleAudio } from "@/state/bibleAudio";
 import { useVerseOfDayHidden, verseOfDay } from "@/state/verseOfDay";
 import { photoFiles } from "@/theme/photoWallpapers";
 import { useTheme } from "@/theme/tokens";
 
 /** Photos with a calm middle for words to sit on (assets/wallpapers). */
-const PHOTOS = ["clouds", "dusk", "sunrise", "stars", "woodland", "alpine", "valley", "shoreline", "meadow"];
+export const PHOTOS = ["clouds", "dusk", "sunrise", "stars", "woodland", "alpine", "valley", "shoreline", "meadow"];
 const LAYER = { position: "absolute", top: 0, left: 0, right: 0 } as const;
 const SERIF = Platform.OS === "ios" ? "ui-serif" : "serif";
 
 /** Today in the UK, so the card refetches once the day turns over. */
-function ukDate(): string {
+export function ukDate(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
@@ -56,8 +56,6 @@ function hideMenu() {
 
 export function VerseOfTheDay() {
   const t = useTheme();
-  // The address of artwork that wouldn't load, so our own card stands in.
-  const [broken, setBroken] = useState<string | null>(null);
   const hidden = useVerseOfDayHidden();
   const [open, setOpen] = useState(false);
   // 0 is the slim strip, 1 the full card. Both are laid out all along (and
@@ -71,7 +69,6 @@ export function VerseOfTheDay() {
   const v = votd.data;
   const photo = photoFiles(PHOTOS[Math.floor(Date.parse(date) / 86_400_000) % PHOTOS.length]);
   const size = verseSize(v.text.length);
-  const art = v.image && v.image.url !== broken ? v.image : null;
   const reference = [v.reference, v.abbreviation].filter(Boolean).join(" ");
   // The card and Read both open the whole chapter.
   const readChapter = () => router.push({ pathname: "/passage", params: { id: v.passageId.split(".").slice(0, 2).join("."), bible: String(v.bibleId), whole: "1" } });
@@ -101,32 +98,30 @@ export function VerseOfTheDay() {
             importantForAccessibility={open ? "auto" : "no-hide-descendants"}
             style={[LAYER, { opacity: progress.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0, 1] }) }]}
           >
-            {art ? (
-              // Their picture carries the words, so nothing is laid over it.
-              <Pressable onPress={readChapter} accessibilityRole="button" accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`} style={({ pressed }) => ({ backgroundColor: "#22262B", opacity: pressed ? 0.85 : 1 })}>
-                <Image source={{ uri: art.url }} onError={() => setBroken(art.url)} style={{ width: "100%", aspectRatio: art.width / art.height }} />
-                <Text style={{ paddingHorizontal: 20, paddingTop: 12, fontSize: 13, color: "rgba(255,255,255,0.82)" }}>
-                  {["Verse of the day", v.reference, art.attribution].filter(Boolean).join(" · ")}
+            <Pressable
+              onPress={readChapter}
+              accessibilityRole="button"
+              accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
+              style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)", paddingRight: 44 }}>Verse of the day</Text>
+              <Text style={{ fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginTop: 2 }}>{reference}</Text>
+              <View style={{ minHeight: 196, justifyContent: "center", paddingVertical: 24 }}>
+                <Text numberOfLines={8} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: size, lineHeight: Math.round(size * 1.38), color: "#FFFFFF" }}>
+                  {v.text}
                 </Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={readChapter}
-                accessibilityRole="button"
-                accessibilityLabel={`Verse of the day, ${reference}. ${v.text} Opens the chapter.`}
-                style={({ pressed }) => ({ padding: 20, paddingBottom: 12, opacity: pressed ? 0.7 : 1 })}
-              >
-                <Text style={{ fontSize: 13, fontWeight: "500", color: "rgba(255,255,255,0.82)", paddingRight: 44 }}>Verse of the day</Text>
-                <Text style={{ fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginTop: 2 }}>{reference}</Text>
-                <View style={{ minHeight: 196, justifyContent: "center", paddingVertical: 24 }}>
-                  <Text numberOfLines={8} maxFontSizeMultiplier={1.4} style={{ fontFamily: SERIF, fontSize: size, lineHeight: Math.round(size * 1.38), color: "#FFFFFF" }}>
-                    {v.text}
-                  </Text>
-                </View>
-              </Pressable>
-            )}
+              </View>
+            </Pressable>
             <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
               <Action icon="doc" label="Read" onPress={readChapter} />
+                <Action
+                  icon="play"
+                  label="Listen"
+                  onPress={() => {
+                    void bibleAudio.play(v.passageId.split(".").slice(0, 2).join("."), v.bibleId);
+                    readChapter();
+                  }}
+                />
               <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
               <Action icon="share" label="Share" onPress={share} />
               <Action icon="more" label="More" onPress={hideMenu} />

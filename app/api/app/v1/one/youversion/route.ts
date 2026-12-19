@@ -37,6 +37,11 @@ export const POST = oneRoute(async (request) => {
       return oneJson({ ok: true });
     case "notes":
       return oneJson(await yv.listNotes(str(body.accessToken), bible(body.bibleId), str(body.chapterId)));
+    case "allNotes":
+      return oneJson(await yv.allNotes(str(body.accessToken), body.page ? str(body.page) : undefined));
+    case "editNote":
+      await yv.editNote(str(body.accessToken), str(body.noteId), str(body.content));
+      return oneJson({ ok: true });
     case "addNote":
       await yv.addNote(str(body.accessToken), bible(body.bibleId), str(body.passageId), str(body.content));
       return oneJson({ ok: true });

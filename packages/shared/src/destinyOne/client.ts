@@ -4,8 +4,7 @@
 // hand it a stub. Every method returns the envelope's `data` or throws a
 // D1ApiError carrying the server's stable error code.
 
-import type { D1VerseImage } from "./bibleImage";
-import type { D1BibleAudio, D1Highlight, D1Note, D1YouVersionRequest, D1YouVersionTokens } from "./youversion";
+import type { D1BibleAudio, D1BibleSuggestions, D1BibleVersion, D1BibleVideo, D1Highlight, D1Note, D1YouVersionRequest, D1YouVersionTokens } from "./youversion";
 import type {
   D1Checklist,
   D1ChecklistSubmitInput,
@@ -323,10 +322,15 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     /** A passage's words in the church's Bible (or `bibleId`), with its copyright line. "unavailable" when YouVersion can't be reached. */
     passage: (passageId: string, bibleId?: number, layout?: boolean) => call<D1Passage>("GET", `/bible/passage${q({ id: passageId, bible: bibleId ? String(bibleId) : undefined, layout: layout ? "1" : undefined })}`),
     /** YouVersion's verse of the day, in the church's Bible. */
-    verseOfTheDay: () => call<D1Passage & { date: string; image?: D1VerseImage | null }>("GET", "/bible/votd"),
+    verseOfTheDay: () => call<D1Passage & { date: string }>("GET", "/bible/votd"),
     bibleAudio: (chapterId: string, bibleId?: number) => call<D1BibleAudio>("GET", `/bible/audio${q({ id: chapterId, bible: bibleId || undefined })}`),
     bibleSearch: (query: string) => call<D1Passage[]>("GET", `/bible/search${q({ q: query })}`, undefined, { timeoutMs: SLOW_MS }),
+    bibleSuggest: (query: string) => call<D1BibleSuggestions>("GET", `/bible/suggest${q({ q: query })}`),
+    bibleVideos: (page?: string) => call<{ videos: D1BibleVideo[]; next: string | null }>("GET", `/bible/videos${q({ page })}`, undefined, { timeoutMs: SLOW_MS }),
+    bibleVersions: () => call<D1BibleVersion[]>("GET", "/bible/versions"),
     // The member's own YouVersion account (youversion.ts).
+    allBibleNotes: (accessToken: string, page?: string) => call<{ notes: D1Note[]; next: string | null }>("POST", "/youversion", { action: "allNotes", accessToken, page } satisfies D1YouVersionRequest),
+    editBibleNote: (accessToken: string, noteId: string, content: string) => call<{ ok: true }>("POST", "/youversion", { action: "editNote", accessToken, noteId, content } satisfies D1YouVersionRequest),
     youVersionStart: (challenge: string, state: string, nonce: string) => call<{ url: string }>("POST", "/youversion", { action: "start", challenge, state, nonce } satisfies D1YouVersionRequest),
     youVersionExchange: (code: string, verifier: string) => call<D1YouVersionTokens>("POST", "/youversion", { action: "exchange", code, verifier } satisfies D1YouVersionRequest),
     youVersionRefresh: (refreshToken: string) => call<D1YouVersionTokens>("POST", "/youversion", { action: "refresh", refreshToken } satisfies D1YouVersionRequest),

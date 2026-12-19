@@ -14,7 +14,7 @@
 // symbol. Elsewhere we cross-fade our icons.
 
 import { useEffect, useState } from "react";
-import { Animated, View } from "react-native";
+import { Animated, Platform, View } from "react-native";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
@@ -78,7 +78,10 @@ function Buttons({ mode }: { mode: Mode }) {
   });
   const layer = { position: "absolute" as const, alignItems: "center" as const, justifyContent: "center" as const, width: SIZE, height: SIZE };
 
-  const bar = { position: "absolute" as const, top: insets.top, left: insets.left, right: insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, paddingHorizontal: 16 };
+  // iPhone Duo moves the status bar to the side, so the large "Chats" title starts
+  // at the very top: both buttons go to the right of it instead of across it.
+  const sideBar = Platform.OS === "ios" && !inChat && (insets.left > 0 || insets.right > 0) && insets.top < 30;
+  const bar = { position: "absolute" as const, gap: 10, top: insets.top, left: insets.left, right: insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: sideBar ? ("flex-end" as const) : ("space-between" as const), paddingHorizontal: 16 };
   const size = { width: SIZE, height: SIZE };
 
   if (liquidGlass && NativeTopButton) {

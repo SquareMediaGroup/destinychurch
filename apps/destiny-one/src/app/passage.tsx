@@ -69,7 +69,9 @@ export default function Passage() {
       <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 20, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={{ gap: 6 }}>
           {votd ? <Text style={{ fontSize: 13, fontWeight: "600", color: t.tint }}>Verse of the day</Text> : null}
+          <Pressable accessibilityRole="button" accessibilityHint="Opens the list of books" disabled={!whole} onPress={() => router.push("/bible-books")}>
           <LargeTitle>{passage.data?.reference ?? id}</LargeTitle>
+        </Pressable>
           {passage.data?.versionTitle ? <Lead>{passage.data.versionTitle}</Lead> : null}
         </View>
         {chapterId && passage.data ? (

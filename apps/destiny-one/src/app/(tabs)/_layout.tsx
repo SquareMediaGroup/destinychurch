@@ -9,10 +9,11 @@
 // (The old long-press on Profile is gone: the system bar has no long-press
 // hook. All accounts are still reachable from the Profile screen.)
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { useTwoPane } from "@/components/Pane";
 import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
@@ -49,6 +50,22 @@ export default function TabsLayout() {
   // Your own picture as the Profile icon (a circle, with a tint ring when selected); the person symbol until one is set.
   const { icons: avatarIcons, renderer: avatarRenderer } = useTabAvatar(me?.avatarUrl, t.tint);
 
+  // Launched with an iPhone Duo already unfolded, iOS never draws the side tab
+  // bar until the device is folded and reopened. Hiding it for a moment and
+  // showing it again makes it lay itself out.
+  const wide = useTwoPane();
+  const [wideAtLaunch] = useState(wide);
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "ios" || !wideAtLaunch) return;
+    const hide = setTimeout(() => setNudge(true), 300);
+    const show = setTimeout(() => setNudge(false), 600);
+    return () => {
+      clearTimeout(hide);
+      clearTimeout(show);
+    };
+  }, [wideAtLaunch]);
+
   // A selection tick as you move between tabs.
   const tabTick = { tabPress: () => haptic.selection() };
 
@@ -56,6 +73,7 @@ export default function TabsLayout() {
     <>
       <NativeTabs
         tintColor={t.tint}
+        hidden={nudge}
         // Android's Material bar, left alone, labels only the selected tab and takes its
         // colours from the system. iOS needs none of this.
         {...(Platform.OS === "android"

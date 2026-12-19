@@ -13,7 +13,7 @@
 // link to read it in the Bible App, as it does when YouVersion is down.
 
 import "server-only";
-import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, type D1Passage, type D1VerseRef } from "@destiny/shared";
+import { bibleWebUrl, findReference, isPassageId, passageBlocks, passageLabel, verseImage, type D1BibleAudio, type D1VerseImage, type D1Passage, type D1VerseRef } from "@destiny/shared";
 import { searchReferences } from "@/lib/connectors/bibleSearch";
 import { createServiceClient } from "@/utils/supabase/service";
 import { broadcastToGroup } from "@/lib/destinyOne/chat.server";
@@ -167,6 +167,30 @@ export async function verseOfTheDay(): Promise<{ date: string; result: PassageRe
   return { date, result: await getPassage(passageId) };
 }
 
+let artwork: { date: string; at: number; image: D1VerseImage | null } | null = null;
+
+/**
+ * YouVersion's artwork for today's verse, or null. Their image ids change from
+ * one answer to the next, so nothing is stored: it is only remembered in this
+ * server process for an hour.
+ */
+export async function verseOfTheDayImage(): Promise<D1VerseImage | null> {
+  const { date, dayOfYear } = ukDay();
+  if (artwork?.date === date && Date.now() - artwork.at < 3_600_000) return artwork.image;
+  const day = await yv(`/verse-of-the-days/${dayOfYear}?language_ranges[]=en`);
+  if (!day?.ok) return null;
+  const json = (await day.json().catch(() => null)) as { image_id?: unknown; data?: { image_id?: unknown } } | null;
+  const id = json?.image_id ?? json?.data?.image_id;
+  let image: D1VerseImage | null = null;
+  if (typeof id === "string" || typeof id === "number") {
+    const res = await yv(`/images/${encodeURIComponent(String(id))}?size=card`);
+    if (!res?.ok) return null;
+    image = verseImage(await res.json().catch(() => null));
+  }
+  artwork = { date, at: Date.now(), image };
+  return image;
+}
+
 /**
  * References YouVersion finds for a theme ("John 14:27"), best first, for
  * DestinyAI. Null when it couldn't be asked. YouVersion's search returns
@@ -232,4 +256,41 @@ export async function attachVerseCard(messageId: number, groupId: string, body: 
 /** The sender takes the card off their message (as they would a link preview). */
 export async function removeVerseCard(messageId: number, groupId: string): Promise<void> {
   await setVerseRef(messageId, groupId, null);
+}
+
+// ── Audio and search ────────────────────────────────────────────────────────
+
+/** NIV: what we offer when the church's version has no recording. */
+const AUDIO_FALLBACK_BIBLE = 111;
+
+/** A chapter read aloud, or null when YouVersion has no recording of it. */
+export async function chapterAudio(chapterId: string, bibleId?: number): Promise<D1BibleAudio | null> {
+  const [book, chapter] = chapterId.split(".");
+  if (!isPassageId(chapterId) || !chapter) return null;
+  const id = bibleId ?? (await defaultBibleId());
+  const list = await yv(`/audio-bibles?language_ranges[]=en`);
+  if (!list?.ok) return null;
+  const all = ((await list.json().catch(() => null)) as { data?: { id: string; bible_ids?: number[]; title?: string; copyright?: string | null }[] } | null)?.data ?? [];
+  const own = all.find((a) => a.bible_ids?.includes(id));
+  const audio = own ?? all.find((a) => a.bible_ids?.includes(AUDIO_FALLBACK_BIBLE));
+  if (!audio) return null;
+  const res = await yv(`/audio-bibles/${encodeURIComponent(audio.id)}/books/${book}/chapters/${chapter}`);
+  if (!res?.ok) return null;
+  const sources = ((await res.json().catch(() => null)) as { playback_sources?: { url?: string; format?: string }[] } | null)?.playback_sources ?? [];
+  const url = (sources.find((s) => s.format === "mp3") ?? sources[0])?.url;
+  return url ? { url, title: audio.title ?? "Audio Bible", copyright: audio.copyright ?? null, otherVersion: !own } : null;
+}
+
+/** Verses about what was typed, with their words, best first. */
+export async function searchPassages(query: string): Promise<D1Passage[]> {
+  const refs = (await searchVerses(query)) ?? [];
+  const bibleId = await defaultBibleId();
+  const found = await Promise.all(
+    refs.slice(0, 6).map(async (label) => {
+      const ref = findReference(label);
+      const got = ref ? await getPassage(ref.passageId, bibleId) : null;
+      return got?.status === "ok" ? got.passage : null;
+    }),
+  );
+  return found.filter((p): p is D1Passage => p !== null);
 }

@@ -5120,6 +5120,9 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `messages/[id]` | PATCH | `{ body }` — edit my own message's text (15 minutes, 10 times; `d1_edit_message`). Sealed with new search terms; `message_edited` goes to the group over the REST broadcast (it carries text). 20 a minute, no push |
 | `bible/passage` | GET | `?id=JHN.3.16[&bible=113]`: a passage's words, reference, version name, abbreviation, copyright line and bible.com link, from the cache or YouVersion. `unavailable` when YouVersion is down or not set up; the app then says "Couldn't load this verse". 120 a minute |
 | `bible/votd` | GET | YouVersion's verse of the day (their pick) in the church's Bible, with `date`. One YouVersion call a day for everyone |
+| `bible/audio` | GET | `?id=PSA.23[&bible=]`: a chapter read aloud (the NIV when the church's version has no recording) |
+| `bible/search` | GET | `?q=`: up to 6 verses about what was typed, with their words |
+| `youversion` | POST | `{action}`: sign-in (`start`, `exchange`, `refresh`), highlights and private notes in the member's own YouVersion account. Tokens stay on the phone; nothing is stored here |
 | `messages/[id]/verse` | DELETE | The sender takes the verse card off their own message |
 | `discover` | GET | Discover groups for the caller (see `d1_can_discover`). Each carries their own waiting request id, or when a decline lets them ask again |
 | `groups/[id]/join-request` | POST, DELETE | Ask to join `{ note? }` (sealed; the group's admins get a push naming the person, never the note) or take the request back |
@@ -8693,7 +8696,8 @@ same database as the data rather than in a separate Synapse module.
   Appearance (`state/verseOfDay.ts`) or the card's **More** button, and silently when it can't load. The words are
   set in a serif over one of the bundled wallpaper photos, a different one each day, with **Read**, **Send**
   (to a chat), **Share** (system share sheet: words, reference, version and bible.com link) and **More**
-  underneath; the card and **Read** open the whole chapter (`/passage?whole=1`), with section headings and
+  underneath (the photo card stands in when `bible/votd` returns no `image`, which is YouVersion's own artwork
+  for the day); the card and **Read** open the whole chapter (`/passage?whole=1`), with section headings and
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
@@ -9107,3 +9111,13 @@ This repository serves as a **reusable platform** for churches nationwide, licen
 **Last Updated:** November 7, 2026  
 **For:** Destiny Church Tees Valley  
 **By:** Square Media Group (Malachi <malachi@squaremediagroup.org>)
+
+## Destiny One: Connect YouVersion (0.18)
+
+A member can connect their own YouVersion account (`app/youversion.tsx`, from Profile). It is OAuth with PKCE:
+`lib/destinyOne/youversion.server.ts` builds the sign-in address (the app key is the client id), the web route
+`/api/youversion/callback` hands YouVersion's answer to the app (`destinyone://youversion`), and the app keeps the
+tokens in the Keychain / Keystore per account (`lib/youversion.ts`, forgotten on sign-out). On a whole chapter
+(`app/passage.tsx`, `components/ChapterTools.tsx`) a tap on a verse offers highlight colours and a private note.
+The callback address must be registered for the app key; `YOUVERSION_REDIRECT_URI` overrides the default
+(`https://destinychurch.vercel.app/api/youversion/callback`).

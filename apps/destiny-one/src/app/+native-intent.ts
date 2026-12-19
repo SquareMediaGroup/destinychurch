@@ -5,7 +5,10 @@
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   try {
-    if (new URL(path).hostname === "expo-sharing") return "/share";
+    const host = new URL(path).hostname;
+    if (host === "expo-sharing") return "/share";
+    // Android delivers the end of "Connect YouVersion" as a link too.
+    if (host === "youversion") return "/youversion";
   } catch {
     // A plain path, not a URL: leave it alone.
   }

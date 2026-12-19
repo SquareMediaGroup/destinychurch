@@ -39,6 +39,7 @@ import { setReportingMember } from "@/lib/sentry";
 import { chatDrafts } from "@/state/drafts";
 import { forgetWelcome } from "@/state/welcomeChecklist";
 import { forgetNotes } from "@/state/notes";
+import { forgetYouVersion } from "@/lib/youversion";
 import { chatPrefs } from "@/state/chatPrefs";
 import { hasSeenSetup } from "@/state/setupSeen";
 
@@ -202,6 +203,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           chatDrafts.forget(meRef.current.id);
           forgetWelcome(meRef.current.id);
           forgetNotes(meRef.current.id);
+          void forgetYouVersion(meRef.current.id);
           chatPrefs.forget(meRef.current.id);
         }
         // Nobody is signed in to this account here now, so its message previews must stop too.
@@ -392,6 +394,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         chatDrafts.forget(memberId);
         forgetWelcome(memberId);
         forgetNotes(memberId);
+        void forgetYouVersion(memberId);
         chatPrefs.forget(memberId);
       }
       await accounts.removeAccount(slot, { signOut: false });
@@ -411,6 +414,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       chatDrafts.forget(memberId);
       forgetWelcome(memberId);
       forgetNotes(memberId);
+      void forgetYouVersion(memberId);
       chatPrefs.forget(memberId);
       void releasePushOf(memberId).catch(() => undefined);
     }

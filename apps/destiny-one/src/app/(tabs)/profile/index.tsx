@@ -22,6 +22,7 @@ import { Avatar, Card, CardButton, LargeTitle, SectionLabel, Separator, Settings
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
 import { queryClient } from "@/lib/queryClient";
+import { useYouVersion } from "@/lib/youversion";
 import { errorMessage, useSession } from "@/state/session";
 import { haptic } from "@/lib/haptics";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
@@ -44,6 +45,7 @@ function Profile() {
   const taps = useRef(0);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fearfullyMade = useFearfullyMade();
+  const youVersion = useYouVersion();
 
   const top = me ? topRole(me.roles) : null;
   const role = top ? D1_ROLE_LABELS[top] : "Member";
@@ -236,6 +238,10 @@ function Profile() {
 
       <Section title="Notes">
         <SettingsRow icon="docLines" label="Sermon notes" onPress={() => router.push("/notes")} />
+      </Section>
+
+      <Section title="Connected accounts">
+        <SettingsRow icon="docLines" label="YouVersion" value={youVersion.tokens ? "Connected" : undefined} onPress={() => router.push("/youversion")} />
       </Section>
 
       <Section title="Preferences">

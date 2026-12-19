@@ -9163,5 +9163,8 @@ and unfolded (wide and landscape) Chats, Bible and Profile split in two (`compon
 `useScreenParams` rather than the route, and `BackButton` hides itself there. Known: launched unfolded, the native tab bar
 does not appear until the phone is folded and opened again.
 
+Launched already unfolded, iOS never draws the side tab bar, so `(tabs)/_layout.tsx` hides it for a moment and
+shows it again after mount (0.19.1).
+
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
 events, Bible references and verses, and messages. Search opened from a chat stays on messages and chats.

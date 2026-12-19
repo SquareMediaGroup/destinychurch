@@ -26,6 +26,10 @@ export const RELEASES: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
+    version: "0.19.1",
+    features: [{ icon: "check", title: "Tabs on iPhone Duo", body: "The tabs now show when you open the app with your phone already unfolded." }],
+  },
+  {
     version: "0.18.2",
     features: [{ icon: "docLines", title: "Easier to find your place", body: "A clearer list of books with your recent chapters, and a new version picker." }, { icon: "check", title: "Better on iPhone Duo", body: "Unfolded, chats, Bible chapters and settings open beside the list." }, { icon: "search", title: "Search everything", body: "Chats, messages, groups, events and Bible verses in one place." }],
   },

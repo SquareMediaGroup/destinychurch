@@ -530,7 +530,7 @@ function livePrayerContent(content: D1MessageContent, state: PrayerState | undef
   };
 }
 
-async function shape(rows: MessageRow[], callerId: string): Promise<D1Message[]> {
+async function shape(rows: MessageRow[], callerId: string, viewer: Caller | null): Promise<D1Message[]> {
   if (rows.length === 0) return [];
   const supabase = createServiceClient();
   const ids = rows.map((r) => r.id);
@@ -554,7 +554,7 @@ async function shape(rows: MessageRow[], callerId: string): Promise<D1Message[]>
 
   const urlFor = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
   // Layouts DestinyAI composed (V2): only its own answers, and none while the master switch is off.
-  const layouts = await layoutsForApp(rows.filter((r) => r.sender_id === DESTINY_AI_ID && !r.deleted_at).map((r) => ({ id: r.id, group_id: r.group_id })));
+  const layouts = await layoutsForApp(rows.filter((r) => r.sender_id === DESTINY_AI_ID && !r.deleted_at).map((r) => ({ id: r.id, group_id: r.group_id })), viewer);
 
   return rows.map((r) => {
     const mine = (reactions ?? []).filter((x) => x.message_id === r.id);
@@ -632,7 +632,7 @@ export async function listMessages(
   const hasMore = rows.length > opts.limit;
   const page = rows.slice(0, opts.limit);
   return {
-    messages: (await shape(page, caller.member.id)).reverse(),
+    messages: (await shape(page, caller.member.id, caller)).reverse(),
     nextBefore: hasMore ? page[page.length - 1].id : null,
     ...(wantsMark ? { readMark: mark ?? null } : {}),
   };
@@ -658,7 +658,7 @@ export async function listPrayerRequests(caller: Caller, groupId: string): Promi
   const { data, error: msgError } = await supabase.from("d1_messages").select(MESSAGE_SELECT).in("id", ids).is("deleted_at", null).order("id", { ascending: false });
   if (msgError) throw fromDbError(msgError);
   const rows = ((data ?? []) as unknown as MessageRow[]).filter((r) => !r.sender_id || !blocked.includes(r.sender_id));
-  return shape(rows, caller.member.id);
+  return shape(rows, caller.member.id, caller);
 }
 
 /**
@@ -677,7 +677,7 @@ async function pinnedMessages(caller: Caller, groupId: string, joinedAt: string)
   ]);
   if (msgError) throw fromDbError(msgError);
   const rows = ((data ?? []) as unknown as MessageRow[]).filter((r) => !r.sender_id || !blocked.includes(r.sender_id));
-  const shaped = await shape(rows, caller.member.id);
+  const shaped = await shape(rows, caller.member.id, caller);
   return ids.map((id) => shaped.find((m) => m.id === id)).filter((m): m is D1Message => !!m);
 }
 
@@ -689,11 +689,11 @@ export async function blockedIds(memberId: string): Promise<string[]> {
 }
 
 export async function getMessage(caller: Caller, messageId: number): Promise<D1Message> {
-  return getMessageFor(caller.member.id, messageId);
+  return getMessageFor(caller.member.id, messageId, caller);
 }
 
 /** A message as `memberId` sees it (their own votes and reactions). Used by jobs, which have no request. */
-export async function getMessageFor(memberId: string, messageId: number): Promise<D1Message> {
+export async function getMessageFor(memberId: string, messageId: number, viewer: Caller | null = null): Promise<D1Message> {
   const { data, error } = await createServiceClient()
     .from("d1_messages")
     .select(MESSAGE_SELECT)
@@ -701,6 +701,6 @@ export async function getMessageFor(memberId: string, messageId: number): Promis
     .maybeSingle();
   if (error) throw fromDbError(error);
   if (!data) throw new OneError("not_found", "That message doesn't exist.");
-  const [message] = await shape([data as unknown as MessageRow], memberId);
+  const [message] = await shape([data as unknown as MessageRow], memberId, viewer);
   return message;
 }

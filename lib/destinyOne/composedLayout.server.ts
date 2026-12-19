@@ -15,6 +15,7 @@ import "server-only";
 import {
   LAYOUT_SCHEMA_VERSION,
   layoutAccess,
+  canViewLayout,
   validateLayout,
   type D1ComposedLayout,
   type LayoutAccess,
@@ -150,9 +151,12 @@ export async function storeLayoutAttempts(args: {
  * The accepted layouts for these messages, for the app. Empty while the master
  * switch is off (the kill switch needs no app release: answers just show as text).
  */
-export async function layoutsForApp(rows: { id: number; group_id: string }[]): Promise<Map<number, D1ComposedLayout>> {
+export async function layoutsForApp(rows: { id: number; group_id: string }[], viewer: Caller | null): Promise<Map<number, D1ComposedLayout>> {
   const out = new Map<number, D1ComposedLayout>();
-  if (!rows.length || !(await getSettings()).composedLayoutsEnabled) return out;
+  // No known reader (a background job), or one who may not see layouts: plain text.
+  if (!rows.length || !viewer) return out;
+  const access = await composedLayoutAccess(viewer, { inGroup: true });
+  if (!access.allowed) return out;
   const groupOf = new Map(rows.map((r) => [r.id, r.group_id]));
   const { data } = await createServiceClient()
     .from("d1_composed_layouts")
@@ -162,6 +166,7 @@ export async function layoutsForApp(rows: { id: number; group_id: string }[]): P
     .order("id");
   for (const r of data ?? []) {
     const id = r.message_id as number;
+    if (!canViewLayout(access, viewer.policy.isAdult, r.audience as string)) continue;
     try {
       const parsed = JSON.parse(openBody(r.spec as string, groupOf.get(id) as string) ?? "") as D1ComposedLayout;
       // Stored specs are checked again on the way out: an older or edited row can never reach the app unchecked.

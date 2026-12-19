@@ -475,6 +475,15 @@ export type LayoutAccess =
   | { allowed: true; audience: LayoutAudience }
   | { allowed: false; reason: "off" | "assistant_off" | "opted_out" | "minor_not_opted_in" | "minor_not_allowed" | "under_minimum_age" };
 
+/**
+ * May this *reader* be shown a stored layout? Asked for every person reading a
+ * message, not only the one who asked DestinyAI: a group answer is seen by
+ * everyone in it. Under-18s only ever see the restricted kind.
+ */
+export function canViewLayout(access: LayoutAccess, isAdult: boolean, audience: string): boolean {
+  return access.allowed && (isAdult || audience === "restricted");
+}
+
 export function layoutAccess(i: LayoutAccessInput): LayoutAccess {
   if (!i.enabled) return { allowed: false, reason: "off" };
   if (!i.assistantEnabled) return { allowed: false, reason: "assistant_off" };

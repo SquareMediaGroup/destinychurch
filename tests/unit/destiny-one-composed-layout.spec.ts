@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import {
+import { canViewLayout,
   ACTIONS,
   LAYOUT_LIMITS,
   checkOpenUrl,
@@ -250,4 +250,12 @@ test.describe("refs", () => {
     const r = ok(wrap({ type: "card", kind: "event", ref: "evt-1" }, { type: "button", label: "Watch sermon", action: { id: "open.sermon", ref: "vid-1" } }));
     expect(r.ok && layoutRefs(r.spec.root)).toEqual([{ kind: "event", ref: "evt-1" }, { kind: "sermon", ref: "vid-1" }]);
   });
+});
+
+test("who may read a stored layout is asked of the reader, not the asker", () => {
+  expect(canViewLayout({ allowed: false, reason: "opted_out" }, true, "restricted")).toBe(false);
+  expect(canViewLayout({ allowed: false, reason: "minor_not_opted_in" }, false, "restricted")).toBe(false);
+  expect(canViewLayout({ allowed: true, audience: "restricted" }, false, "full")).toBe(false);
+  expect(canViewLayout({ allowed: true, audience: "restricted" }, false, "restricted")).toBe(true);
+  expect(canViewLayout({ allowed: true, audience: "full" }, true, "full")).toBe(true);
 });

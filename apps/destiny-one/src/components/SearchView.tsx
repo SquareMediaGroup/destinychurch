@@ -145,13 +145,17 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const { version } = useBibleReading();
   const read = (passageId: string, bibleId: number) => router.push({ pathname: "/passage", params: { id: passageId.split(".").slice(0, 2).join("."), bible: String(bibleId), whole: "1" } });
 
+  // Alongside anything else, three verses are enough; on their own, show them all.
+  const others = groups.length || toJoin.length || foundEvents.length || messages.length;
+  const shownVerses = others ? found.slice(0, 3) : found;
+
   const sections = [
     ...(reference ? [{ title: "Go to", data: [{ kind: "reference", hit: reference } as Item] }] : []),
     ...(groups.length ? [{ title: "Groups", data: groups.map((hit): Item => ({ kind: "group", hit })) }] : []),
     ...(toJoin.length ? [{ title: "Groups you can join", data: toJoin.map((hit): Item => ({ kind: "join", hit })) }] : []),
     ...(foundEvents.length ? [{ title: "Events", data: foundEvents.map((hit): Item => ({ kind: "event", hit })) }] : []),
     ...(messages.length ? [{ title: "Messages", data: messages.map((hit): Item => ({ kind: "message", hit })) }] : []),
-    ...(found.length ? [{ title: "Bible", data: found.map((hit): Item => ({ kind: "verse", hit })) }] : []),
+    ...(shownVerses.length ? [{ title: "Bible", data: shownVerses.map((hit): Item => ({ kind: "verse", hit })) }] : []),
   ];
 
   // On iOS 26 the tab's title and blur are the system's: the list is then the

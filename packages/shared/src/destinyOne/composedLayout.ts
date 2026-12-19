@@ -342,7 +342,7 @@ export function validateLayout(input: unknown, ctx: LayoutContext): LayoutResult
         const kind = token(v.kind, CARD_KINDS, `${path}.kind`) ?? "event";
         const ref = typeof v.ref === "string" ? v.ref : "";
         if (!REF.test(ref)) fail(`${path}.ref`, "is not an id");
-        else if (!ctx.knownRefs[kind].has(ref)) fail(`${path}.ref`, `is not a ${kind} the server found for this answer`);
+        else if (!ctx.knownRefs[kind].has(ref)) fail(`${path}.ref`, `is not ${kind === "event" ? "an event" : "a sermon"} the server found for this answer`);
         return { type: "card", kind, ref };
       }
       case "button": {
@@ -385,7 +385,7 @@ export function validateLayout(input: unknown, ctx: LayoutContext): LayoutResult
     let ref: string | undefined;
     if (def.refKind) {
       ref = typeof v.ref === "string" ? v.ref : "";
-      if (!REF.test(ref) || !ctx.knownRefs[def.refKind].has(ref)) fail(`${path}.ref`, `is not a ${def.refKind} the server found for this answer`);
+      if (!REF.test(ref) || !ctx.knownRefs[def.refKind].has(ref)) fail(`${path}.ref`, `is not ${def.refKind === "event" ? "an event" : "a sermon"} the server found for this answer`);
     } else if (v.ref !== undefined) fail(`${path}.ref`, "this action takes no ref");
     return ref === undefined ? { id } : { id, ref };
   };

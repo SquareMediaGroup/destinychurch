@@ -3,7 +3,7 @@
 // can post here" (announcements), or the paused card (frozen group).
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View, type TextInputInstance } from "react-native";
+import { AppState, ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View, type TextInputInstance } from "react-native";
 import { GroupPeek } from "@/components/GroupPeek";
 import { router, useFocusEffect, useIsPreview } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -98,6 +98,8 @@ function GroupChatScreen() {
   const [blockBusy, setBlockBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<LocalMessage | null>(null);
   const [editing, setEditing] = useState<LocalMessage | null>(null);
+  // What was typed for an edit the server didn't take, put back in the box.
+  const [unsavedEdit, setUnsavedEdit] = useState<{ id: number; text: string } | null>(null);
   const [showJump, setShowJump] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // Good news in the same place as `toast`, which is for things that went wrong.
@@ -161,6 +163,11 @@ function GroupChatScreen() {
       if (preview) return;
       markRead();
       chatPrefs.clearUnread(id); // opening it answers "Mark as unread"
+      // And again on coming back: markRead does nothing while the app is away.
+      const sub = AppState.addEventListener("change", (state) => {
+        if (state === "active") markRead();
+      });
+      return () => sub.remove();
     }, [id, markRead, preview]),
   );
 
@@ -307,6 +314,7 @@ function GroupChatScreen() {
 
   function startEdit(m: LocalMessage) {
     setReplyTo(null);
+    setUnsavedEdit(null);
     setEditing(m);
     // The composer remounts holding the message's text; focus it once it has.
     requestAnimationFrame(() => input.current?.focus());
@@ -316,7 +324,12 @@ function GroupChatScreen() {
     if (editing) {
       const target = editing;
       setEditing(null);
-      await convo.edit(target.id, text, findMentions(text, mentionables)).catch((err) => setToast(errorMessage(err, "Couldn't save the edit. Try again.")));
+      await convo.edit(target.id, text, findMentions(text, mentionables)).catch((err) => {
+        setToast(errorMessage(err, "Couldn't save the edit. Try again."));
+        // Back into editing with the new text, unless another edit has started.
+        setUnsavedEdit({ id: target.id, text });
+        setEditing((current) => current ?? target);
+      });
       return;
     }
     const reply = replyTo;
@@ -438,7 +451,10 @@ function GroupChatScreen() {
       key={editing ? `edit-${editing.id}` : `compose-${scheduledDone}`}
       ref={input}
       editing={editing?.body ? { text: editing.body } : null}
-      onCancelEdit={() => setEditing(null)}
+      onCancelEdit={() => {
+        setUnsavedEdit(null);
+        setEditing(null);
+      }}
       replying={replyTo ? { name: replyTo.mine ? "yourself" : replyTo.sender?.displayName ?? "Former member", text: messageSummary(replyTo) } : null}
       onCancelReply={() => setReplyTo(null)}
       onSend={sendText}
@@ -451,7 +467,7 @@ function GroupChatScreen() {
       onAttachPrayer={isAssistant ? undefined : () => router.push(`/group/${id}/prayer`)}
       onAttachVerse={isAssistant ? undefined : () => router.push({ pathname: "/verse", params: { groupId: id } })}
       onError={setToast}
-      initialText={editing?.body ?? chatDrafts.get(id)}
+      initialText={editing ? (unsavedEdit?.id === editing.id ? unsavedEdit.text : (editing.body ?? "")) : chatDrafts.get(id)}
       onTextChange={
         editing
           ? undefined

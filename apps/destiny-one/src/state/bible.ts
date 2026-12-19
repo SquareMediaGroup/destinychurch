@@ -12,10 +12,8 @@ interface Reading {
   recent: string[];
   /** The versions picked lately, newest first (never the church's 0). */
   versions: number[];
-  /** The days a chapter was opened, "2026-12-19", newest last. */
-  days: string[];
 }
-let reading: Reading = { version: 0, last: null, recent: [], versions: [], days: [] };
+let reading: Reading = { version: 0, last: null, recent: [], versions: [] };
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const l of listeners) l();
@@ -34,16 +32,10 @@ function set(next: Partial<Reading>) {
   void AsyncStorage.setItem(KEY, JSON.stringify(reading)).catch(() => undefined);
 }
 
-/** A date as this phone sees it. */
-export function day(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 export const bibleReading = {
   setVersion: (version: number) => set({ version, versions: version ? [version, ...reading.versions.filter((v) => v !== version)].slice(0, 3) : reading.versions }),
   setLast: (last: string) => {
-    const today = day(new Date());
-    set({ last, recent: [last, ...reading.recent.filter((c) => c !== last)].slice(0, 8), days: [...reading.days.filter((d) => d !== today), today].slice(-14) });
+    set({ last, recent: [last, ...reading.recent.filter((c) => c !== last)].slice(0, 8) });
   },
 };
 

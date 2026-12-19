@@ -6,12 +6,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { passageLabel, type D1PassageBlock } from "@destiny/shared";
 import { ListenButton, NoteList, useChapterMarks, VerseBar } from "@/components/ChapterTools";
 import { Icon } from "@/components/Icon";
 import { MiniPlayer } from "@/components/MiniPlayer";
+import { usePane, useScreenParams } from "@/components/Pane";
 import { ErrorState, FloatingBack, LargeTitle, Lead, PrimaryButton, TextButton } from "@/components/ui";
 import { openInBibleApp, passageUrl, usePassage } from "@/lib/bible";
 import { bibleReading, useBibleReading } from "@/state/bible";
@@ -22,7 +23,8 @@ import { useTheme } from "@/theme/tokens";
 export default function Passage() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { id, bible, votd, whole } = useLocalSearchParams<{ id: string; bible?: string; votd?: string; whole?: string }>();
+  const [{ id, bible, votd, whole }, setParams] = useScreenParams<{ id: string; bible?: string; votd?: string; whole?: string }>();
+  const pane = usePane();
   const chosen = useBibleReading().version;
   // A link to a particular version keeps it until you pick another here.
   const bibleId = chosen || Number(bible) || 0;
@@ -33,7 +35,7 @@ export default function Passage() {
   const go = (to: string) => {
     setSelected(null);
     scroller.current?.scrollTo({ y: 0, animated: false });
-    router.setParams({ id: to });
+    setParams({ id: to });
   };
   // Listening, highlights and notes belong to a whole chapter.
   const chapterId = whole ? `${book}.${chapter}` : null;
@@ -58,9 +60,9 @@ export default function Passage() {
   }, [spoken]);
   useEffect(() => {
     const now = playing?.chapterId ?? null;
-    if (heard.current && heard.current === chapterId && now && now !== chapterId) router.setParams({ id: now });
+    if (heard.current && heard.current === chapterId && now && now !== chapterId) setParams({ id: now });
     heard.current = now;
-  }, [playing?.chapterId, chapterId]);
+  }, [playing?.chapterId, chapterId, setParams]);
 
   const url = next ? passageUrl(next, bibleId) : passageUrl(id, bibleId, passage.data?.webUrl);
 
@@ -69,9 +71,9 @@ export default function Passage() {
       <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 20, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <View style={{ gap: 6 }}>
           {votd ? <Text style={{ fontSize: 13, fontWeight: "600", color: t.tint }}>Verse of the day</Text> : null}
-          <Pressable accessibilityRole="button" accessibilityHint="Opens the list of books" disabled={!whole} onPress={() => router.push("/bible-books")}>
-          <LargeTitle>{passage.data?.reference ?? id}</LargeTitle>
-        </Pressable>
+          <Pressable accessibilityRole="button" accessibilityHint="Opens the list of books" disabled={!whole || !!pane} onPress={() => router.push("/bible-books")}>
+            <LargeTitle>{passage.data?.reference ?? id}</LargeTitle>
+          </Pressable>
           {passage.data?.versionTitle ? <Lead>{passage.data.versionTitle}</Lead> : null}
         </View>
         {chapterId && passage.data ? (

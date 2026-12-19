@@ -1,11 +1,12 @@
 // Every book in one list. A tap opens its chapters underneath; the chapters you
 // opened lately stay pinned at the bottom.
 
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BIBLE_BOOKS, passageLabel } from "@destiny/shared";
+import { OpenPassage } from "@/components/Pane";
 import { FloatingBack, LargeTitle, SectionLabel } from "@/components/ui";
 import { useBibleReading } from "@/state/bible";
 import { useTheme } from "@/theme/tokens";
@@ -20,7 +21,12 @@ export default function BibleBooks() {
   const [open, setOpen] = useState<string | null>(reading);
   const scroller = useRef<ScrollViewInstance>(null);
   const placed = useRef(false);
-  const read = (chapterId: string) => router.push({ pathname: "/passage", params: { id: chapterId, bible: String(version), whole: "1" } });
+  const beside = useContext(OpenPassage);
+  const read = (chapterId: string) => {
+    const params = { id: chapterId, bible: String(version), whole: "1" };
+    if (beside) beside(params);
+    else router.push({ pathname: "/passage", params });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>

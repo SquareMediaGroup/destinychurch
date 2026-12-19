@@ -9139,5 +9139,10 @@ at a time by YouVersion, so they show on their chapter and have no list of their
 
 **iPhone Duo** (0.18.2): the status and tab bars sit on the side. Chats' two top buttons move right of the large title
 (`components/TopButtons.tsx`), grey screens colour their side strips to match (`GROUPED` in `app/_layout.tsx`), and
-the Bible tab puts today's verse beside the week, tiles and "carry on" when wide. Known: launched unfolded, the native tab bar
+and unfolded (wide and landscape) Chats, Bible and Profile split in two (`components/Pane.tsx`,
+`state/panes.ts`): the tab on the left; the chat, chapter or settings page on the right. A screen in a half reads
+`useScreenParams` rather than the route, and `BackButton` hides itself there. Known: launched unfolded, the native tab bar
 does not appear until the phone is folded and opened again.
+
+The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
+events, Bible references and verses, and messages. Search opened from a chat stays on messages and chats.

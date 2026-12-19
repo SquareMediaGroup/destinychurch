@@ -3,9 +3,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useScreenParams } from "@/components/Pane";
 import { Card, FloatingBack, LargeTitle, PickRow, SectionLabel } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { api } from "@/lib/api";
@@ -32,7 +33,7 @@ function untilFor(hours: number): string | null {
 export default function NotificationSettings() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+  const [{ groupId }, setParams] = useScreenParams<{ groupId?: string }>();
   const { communities, me, setMe } = useSession();
 
   /** Shown at once, put back if the server says no. */
@@ -134,7 +135,7 @@ export default function NotificationSettings() {
           <Card>
             {(communities ?? []).flatMap((c) =>
               c.groups.map((g) => (
-                <Pressable key={g.id} onPress={() => router.setParams({ groupId: g.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
+                <Pressable key={g.id} onPress={() => setParams({ groupId: g.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
                   <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.sep }}>
                     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                       <Text numberOfLines={1} style={{ fontSize: 17, color: t.text }}>

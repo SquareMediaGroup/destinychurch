@@ -16,6 +16,9 @@
 import { useMemo, useState } from "react";
 import { ActionSheetIOS, Alert, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Link, Stack, router } from "expo-router";
+import GroupChat from "@/app/group/[id]";
+import { SplitView, useTwoPane } from "@/components/Pane";
+import { setPanes, usePanes } from "@/state/panes";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
@@ -100,12 +103,21 @@ function Row({ group: g, selecting, selected, onToggle }: { group: D1GroupSummar
 /** A chat row that opens on tap and peeks on press and hold. */
 function ChatRow({ group: g }: { group: D1GroupSummary }) {
   const prefs = useChatPrefs();
+  const split = useTwoPane();
   const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
   const pinned = prefs.pinned.includes(g.id);
   // A locked chat shows no peek: its messages stay behind Face ID.
   const locked = g.locked;
   return (
-    <Link href={`/group/${g.id}`} asChild>
+    <Link
+      href={`/group/${g.id}`}
+      asChild
+      onPress={(e) => {
+        if (!split) return;
+        e.preventDefault();
+        setPanes({ chat: g.id });
+      }}
+    >
       <Link.Trigger>
         <CardGroupRow group={g} onPressIn={locked ? undefined : () => prefetchGroup(g.id)} />
       </Link.Trigger>
@@ -143,10 +155,39 @@ function ChatRow({ group: g }: { group: D1GroupSummary }) {
   );
 }
 
-export default withTabBarInsets(Chats);
+export default withTabBarInsets(ChatsTab);
+
+/** The list; on iPhone Duo unfolded, with the chat you picked beside it. */
+function ChatsTab() {
+  const t = useTheme();
+  const split = useTwoPane();
+  const { chat } = usePanes();
+  const { communities, assistant } = useSession();
+  if (!split) return <Chats />;
+  // Not one of yours any more (another account, or you left it): nothing open.
+  const open = chat && (assistant?.id === chat || communities?.some((c) => c.groups.some((g) => g.id === chat))) ? chat : null;
+  return (
+    <SplitView
+      left={<Chats />}
+      params={open ? { id: open } : {}}
+      background={t.bg}
+      right={
+        open ? (
+          <GroupChat key={open} />
+        ) : (
+          <View style={{ flex: 1, justifyContent: "center", backgroundColor: t.bg }}>
+            <EmptyState title="Pick a chat" body="It opens here, beside your list." />
+          </View>
+        )
+      }
+    />
+  );
+}
 
 function Chats() {
   const t = useTheme();
+  const split = useTwoPane();
+  const native = liquidGlass && !split;
   // Includes the tab bar, wherever the system put it (the side, on iPhone Duo).
   const insets = useSafeAreaInsets();
   const bottomPad = useTabBarClearance(110);
@@ -252,7 +293,7 @@ function Chats() {
   });
 
   // In the system bar: select mode's Done and count. Otherwise just "Chats".
-  const nativeBar = liquidGlass ? (
+  const nativeBar = native ? (
     <Stack.Screen
       options={{
         title: !selecting ? "Chats" : selected.size === 0 ? "Select chats" : `${selected.size} selected`,
@@ -268,7 +309,7 @@ function Chats() {
   ) : null;
 
   // Stays put over the list (with the blur under it) rather than scrolling away.
-  const topBar = liquidGlass ? null : (
+  const topBar = native ? null : (
     <>
       <ScrollEdgeBlur background={t.bg} title={selecting ? undefined : "Chats"} scrollY={scrollY} />
       <View style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: HEADER_BAR, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
@@ -320,8 +361,8 @@ function Chats() {
   ) : null;
 
   const header = (
-    <View style={{ paddingTop: liquidGlass ? 0 : insets.top + HEADER_BAR }}>
-      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>}
+    <View style={{ paddingTop: native ? 0 : insets.top + HEADER_BAR }}>
+      {native ? null : <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>}
       <SeasonalGreeting />
       <WelcomeChecklist />
       <VerseOfTheDay />
@@ -376,7 +417,7 @@ function Chats() {
 
   if (!communities) {
     const waiting = communitiesError ? <ErrorState message={communitiesError} onRetry={() => void refreshCommunities()} /> : <ListSkeleton />;
-    if (liquidGlass) {
+    if (native) {
       return (
         <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingLeft: insets.left, paddingRight: insets.right }}>
           {header}
@@ -403,11 +444,11 @@ function Chats() {
   const list = (
     <Animated.FlatList
       // The system bar settles the list itself, and rests it below zero.
-      {...(liquidGlass ? null : settle)}
-      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
+      {...(native ? null : settle)}
+      contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
       style={{ flex: 1, backgroundColor: t.bg }}
       extraData={[selecting, selected, prefs]}
-      contentContainerStyle={{ paddingBottom: (liquidGlass ? 24 : bottomPad) + (selecting ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
+      contentContainerStyle={{ paddingBottom: (native ? 24 : bottomPad) + (selecting ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
       data={cards}
       keyExtractor={(x) => x.community.id}
       ListHeaderComponent={header}
@@ -436,7 +477,7 @@ function Chats() {
   );
 
   // The list has to be the screen's first view for the system bar to follow it.
-  if (liquidGlass) {
+  if (native) {
     return (
       <>
         {list}

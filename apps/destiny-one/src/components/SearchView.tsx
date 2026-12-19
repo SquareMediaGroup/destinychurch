@@ -1,5 +1,7 @@
-// Search — groups (by name, department or community, from the cached chat
-// list) and messages (GET /search/messages: only groups you're in, since you
+// Search. The tab covers everything: your chats and groups (by name, department
+// or community, from the cached chat list), groups you could ask to join, church
+// events, Bible verses and messages. Opened from a chat it is messages and chats
+// only. Messages (GET /search/messages: only groups you're in, since you
 // joined, never deleted messages).
 //
 // Two homes: the Search tab ("tab") and the full-screen search opened from
@@ -13,19 +15,22 @@ import { router, useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "@/components/ScreenInsets";
-import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1GroupSummary, type D1MessageHit, type D1Passage } from "@destiny/shared";
+import { MIN_SEARCH_CHARS, findReference, type D1CommunitySummary, type D1DiscoverGroup, type D1EventSummary, type D1GroupSummary, type D1MessageHit, type D1Passage } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
+import { EventRow } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
-import { listTime } from "@/lib/format";
-import { prefetchGroup } from "@/lib/queries";
+import { eventActions } from "@/lib/events";
+import { listTime, plural } from "@/lib/format";
+import { prefetchGroup, useEvents } from "@/lib/queries";
+import { useBibleReading } from "@/state/bible";
 import { jumpTo } from "@/state/jump";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type GroupHit = { g: D1GroupSummary; c: D1CommunitySummary };
-type Item = { kind: "group"; hit: GroupHit } | { kind: "message"; hit: D1MessageHit } | { kind: "verse"; hit: D1Passage };
+type Item = { kind: "group"; hit: GroupHit } | { kind: "join"; hit: D1DiscoverGroup } | { kind: "event"; hit: D1EventSummary } | { kind: "reference"; hit: { passageId: string; label: string } } | { kind: "message"; hit: D1MessageHit } | { kind: "verse"; hit: D1Passage };
 
 /** A window of the body around the first matching word, split for highlighting. */
 function snippet(body: string, query: string): { pre: string; hit: string; post: string } {
@@ -128,8 +133,23 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const verses = useQuery({ queryKey: ["bibleSearch", settled], queryFn: () => api.bibleSearch(settled), enabled: isTab && settled.length >= 3, staleTime: 3_600_000, retry: false });
   const found = isTab && settled === q ? (verses.data ?? []) : [];
 
+  // Events and groups to join are already whole lists: filtered here as you type.
+  const { data: events } = useEvents();
+  const joinable = useQuery({ queryKey: ["discover"], queryFn: () => api.discoverGroups(), enabled: isTab && q.length >= MIN_SEARCH_CHARS, staleTime: 60_000, retry: false });
+  const has = (...fields: (string | null)[]) => fields.some((f) => f?.toLowerCase().includes(q.toLowerCase()));
+  const wanted = isTab && q.length >= MIN_SEARCH_CHARS;
+  const foundEvents = wanted ? (events ?? []).filter((e) => has(e.name, e.location)).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 5) : [];
+  const toJoin = wanted ? (joinable.data ?? []).filter((g) => has(g.name, g.blurb, g.communityName, g.meetingArea)).slice(0, 5) : [];
+  // "John 3" typed in full goes straight there.
+  const reference = isTab ? findReference(q) : null;
+  const { version } = useBibleReading();
+  const read = (passageId: string, bibleId: number) => router.push({ pathname: "/passage", params: { id: passageId.split(".").slice(0, 2).join("."), bible: String(bibleId), whole: "1" } });
+
   const sections = [
+    ...(reference ? [{ title: "Go to", data: [{ kind: "reference", hit: reference } as Item] }] : []),
     ...(groups.length ? [{ title: "Groups", data: groups.map((hit): Item => ({ kind: "group", hit })) }] : []),
+    ...(toJoin.length ? [{ title: "Groups you can join", data: toJoin.map((hit): Item => ({ kind: "join", hit })) }] : []),
+    ...(foundEvents.length ? [{ title: "Events", data: foundEvents.map((hit): Item => ({ kind: "event", hit })) }] : []),
     ...(messages.length ? [{ title: "Messages", data: messages.map((hit): Item => ({ kind: "message", hit })) }] : []),
     ...(found.length ? [{ title: "Bible", data: found.map((hit): Item => ({ kind: "verse", hit })) }] : []),
   ];
@@ -145,7 +165,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           ref={inputRef}
           value={query}
           onChangeText={setQuery}
-          placeholder={scope && scopeName ? `Search in ${scopeName}` : "Search messages and groups"}
+          placeholder={scope && scopeName ? `Search in ${scopeName}` : isTab ? "Search chats, verses, events" : "Search messages and groups"}
           autoFocus={!isTab}
           autoCorrect={false}
           returnKeyType="search"
@@ -207,13 +227,15 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
         style={native ? { flex: 1, backgroundColor: t.bg } : undefined}
         contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
         ListHeaderComponent={native ? <View style={{ paddingTop: 8, paddingBottom: 18 }}>{controls}</View> : undefined}
-        keyExtractor={(item) => (item.kind === "group" ? `g${item.hit.g.id}` : item.kind === "verse" ? `v${item.hit.passageId}` : `m${item.hit.id}`)}
+        keyExtractor={(item) =>
+          item.kind === "group" ? `g${item.hit.g.id}` : item.kind === "join" ? `j${item.hit.groupId}` : item.kind === "event" ? `e${item.hit.seriesKey}` : item.kind === "reference" ? "r" : item.kind === "verse" ? `v${item.hit.passageId}` : `m${item.hit.id}`
+        }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         stickySectionHeadersEnabled={false}
         contentContainerStyle={native ? [side, { paddingBottom: 24 }] : { paddingTop: 18, paddingBottom: isTab ? tabBottom : 40 }}
         renderSectionHeader={({ section }) => (
-          <Text style={{ paddingHorizontal: 20, paddingBottom: 6, paddingTop: section.title === "Messages" && groups.length ? 14 : 0, fontSize: 13, fontWeight: "600", color: t.muted }}>{section.title}</Text>
+          <Text style={{ paddingHorizontal: 20, paddingBottom: 6, paddingTop: section.title === sections[0]?.title ? 0 : 14, fontSize: 13, fontWeight: "600", color: t.muted }}>{section.title}</Text>
         )}
         ListEmptyComponent={
           loading ? (
@@ -239,12 +261,38 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
               </Pressable>
             );
           }
+          if (item.kind === "reference")
+            return (
+              <Pressable accessibilityRole="button" onPress={() => read(item.hit.passageId, version)} style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
+                <Text style={{ fontSize: 17, fontWeight: "600", color: t.tint }}>{`Read ${item.hit.label}`}</Text>
+              </Pressable>
+            );
+          if (item.kind === "join") {
+            const g = item.hit;
+            return (
+              <Pressable accessibilityRole="button" onPress={() => router.push("/discover")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
+                <Avatar name={g.name} size={40} />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{g.name}</Text>
+                  <Text style={{ fontSize: 14, color: t.muted }}>{[g.communityName, plural(g.memberCount, "member")].join(" · ")}</Text>
+                </View>
+              </Pressable>
+            );
+          }
+          if (item.kind === "event") {
+            const e = item.hit;
+            return (
+              <View style={{ paddingHorizontal: 16 }}>
+                <EventRow event={e} onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: e.slug } })} onLongPress={() => eventActions(e)} />
+              </View>
+            );
+          }
           if (item.kind === "verse") {
             const v = item.hit;
             return (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push({ pathname: "/passage", params: { id: v.passageId.split(".").slice(0, 2).join("."), bible: String(v.bibleId), whole: "1" } })}
+                onPress={() => read(v.passageId, v.bibleId)}
                 style={({ pressed }) => ({ gap: 2, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}
               >
                 <Text style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{v.reference}</Text>
@@ -293,14 +341,13 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
 }
 
 /**
- * The Search tab before anything's typed: what it searches. (Church events
- * moved to the Church tab on 2026-11-30.)
+ * The Search tab before anything's typed: what it searches.
  */
 function SearchHint() {
   const t = useTheme();
   return (
     <View style={{ paddingHorizontal: 16 }}>
-      <Text style={{ paddingHorizontal: 4, fontSize: 15, color: t.muted }}>Find a group by name, a message by what it said, or a Bible verse by what it&apos;s about.</Text>
+      <Text style={{ paddingHorizontal: 4, fontSize: 15, color: t.muted }}>Find a chat or group by name, a message by what it said, a church event, or a Bible verse by what it&apos;s about.</Text>
     </View>
   );
 }

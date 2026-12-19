@@ -54,20 +54,21 @@ function BibleTab() {
   const versionName = version ? (versions.data?.find((v) => v.id === version)?.abbreviation ?? "Version") : "Church's";
 
   const carryOn = (
-    <Photo fill={wide} source={hero?.full} height={wide ? undefined : 250} onPress={() => read(resume)} label={`Read ${passageLabel(resume)}`}>
-      <Text style={{ fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.85)" }}>{last ? "Carry on reading" : "Start reading"}</Text>
-      <Text style={{ fontFamily: SERIF, fontSize: 36, color: "#FFFFFF" }}>{passageLabel(resume)}</Text>
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-        <Pill label="Read" icon="docLines" solid onPress={() => read(resume)} />
-        <Pill
-          label="Listen"
-          icon="play"
-          onPress={() => {
-            void bibleAudio.play(resume, version || (votd.data?.bibleId ?? 0));
-            read(resume);
-          }}
-        />
+    <Photo row source={hero?.full} onPress={() => read(resume)} label={`Read ${passageLabel(resume)}`}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.85)" }}>{last ? "Carry on reading" : "Start reading"}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: SERIF, fontSize: 24, color: "#FFFFFF" }}>{passageLabel(resume)}</Text>
       </View>
+      <Pill label="Read" icon="docLines" solid onPress={() => read(resume)} />
+      <Pill
+        label="Listen"
+        icon="play"
+        iconOnly
+        onPress={() => {
+          void bibleAudio.play(resume, version || (votd.data?.bibleId ?? 0));
+          read(resume);
+        }}
+      />
     </Photo>
   );
   const verse = votd.data ? (
@@ -80,6 +81,30 @@ function BibleTab() {
     </View>
   ) : null;
 
+  const weekCard = (
+    <Card style={{ padding: 16, gap: 12 }}>
+      <Text style={{ fontSize: 15, fontWeight: "700", color: t.text }}>{count ? `${count} of the last 7 days` : "Open a chapter to start your week"}</Text>
+      <View accessible accessibilityLabel={`Read on ${count} of the last 7 days`} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        {week.map((d) => (
+          <View key={d.key} style={{ alignItems: "center", gap: 6 }}>
+            <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: d.done ? t.tint : t.fill }}>
+              {d.done ? <Icon name="check" size={15} color="#FFFFFF" strokeWidth={3} /> : null}
+            </View>
+            <Text style={{ fontSize: 11, color: t.muted }}>{d.letter}</Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+  const tiles = (
+    <View style={{ flexDirection: "row", gap: 10 }}>
+      <Tile icon="search" label="Search" onPress={() => router.push("/bible-search")} />
+      <Tile icon="play" label="Videos" onPress={() => router.push("/bible-videos")} />
+      <Tile icon="pencil" label="Notes" onPress={() => router.push("/bible-notes")} />
+      <Tile icon="sliders" label={versionName} onPress={() => router.push("/bible-version")} />
+    </View>
+  );
+
   const content = (
     <ScrollView
       contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
@@ -87,43 +112,24 @@ function BibleTab() {
     >
       {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Bible</LargeTitle>}
 
-        {wide ? (
-          // Open flat on iPhone Duo there is room for both side by side.
-          <View style={{ flexDirection: "row", gap: 14 }}>
-            <View style={{ flex: 1 }}>{verse}</View>
-            <View style={{ flex: 1, gap: 10 }}>
-              <SectionLabel>{last ? "Where you were" : "Start here"}</SectionLabel>
-              {carryOn}
-            </View>
+      {wide ? (
+        // Open flat on iPhone Duo there is room for two columns.
+        <View style={{ flexDirection: "row", gap: 14 }}>
+          <View style={{ flex: 1 }}>{verse}</View>
+          <View style={{ flex: 1, gap: 14 }}>
+            {weekCard}
+            {tiles}
+            {carryOn}
           </View>
-        ) : null}
-
-        {wide ? null : verse}
-
-      <Card style={{ padding: 16, gap: 12 }}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: t.text }}>{count ? `${count} of the last 7 days` : "Open a chapter to start your week"}</Text>
-        <View accessible accessibilityLabel={`Read on ${count} of the last 7 days`} style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          {week.map((d) => (
-            <View key={d.key} style={{ alignItems: "center", gap: 6 }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: d.done ? t.tint : t.fill }}>
-                {d.done ? <Icon name="check" size={15} color="#FFFFFF" strokeWidth={3} /> : null}
-              </View>
-              <Text style={{ fontSize: 11, color: t.muted }}>{d.letter}</Text>
-            </View>
-          ))}
         </View>
-      </Card>
-
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <Tile icon="search" label="Search" onPress={() => router.push("/bible-search")} />
-        <Tile icon="play" label="Videos" onPress={() => router.push("/bible-videos")} />
-        <Tile icon="pencil" label="Notes" onPress={() => router.push("/bible-notes")} />
-        <Tile icon="sliders" label={versionName} onPress={() => router.push("/bible-version")} />
-      </View>
-
-
-
-        {wide ? null : carryOn}
+      ) : (
+        <>
+          {verse}
+          {weekCard}
+          {tiles}
+          {carryOn}
+        </>
+      )}
 
         <Card>
           <SettingsRow icon="docLines" label="Books and chapters" onPress={() => router.push("/bible-books")} />
@@ -186,11 +192,11 @@ function BibleTab() {
 }
 
 /** White words over a dimmed photo, so it reads the same in light and dark. */
-function Photo({ source, height, fill, label, onPress, children }: { source?: ImageSourcePropType; height?: number; fill?: boolean; label: string; onPress: () => void; children: React.ReactNode }) {
+function Photo({ source, fill, row, label, onPress, children }: { source?: ImageSourcePropType; fill?: boolean; row?: boolean; label: string; onPress: () => void; children: React.ReactNode }) {
   const t = useTheme();
   return (
     <View style={[{ borderRadius: 26, backgroundColor: "#22262B", flexGrow: fill ? 1 : 0 }, t.shadow]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessible={false} onPress={onPress} style={({ pressed }) => ({ flexGrow: fill ? 1 : 0, minHeight: height, borderRadius: 26, overflow: "hidden", justifyContent: "flex-end", padding: 20, opacity: pressed ? 0.85 : 1 })}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} accessible={false} onPress={onPress} style={({ pressed }) => ({ flexGrow: fill ? 1 : 0, borderRadius: 26, overflow: "hidden", justifyContent: "flex-end", padding: row ? 16 : 20, ...(row ? { flexDirection: "row" as const, alignItems: "center" as const, gap: 10 } : null), opacity: pressed ? 0.85 : 1 })}>
         {/* The wrapper fills the card, padding and all; a percentage on the image itself would stop at the padding. */}
         <View style={StyleSheet.absoluteFill}>{source ? <Image source={source} resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : null}</View>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
@@ -201,12 +207,12 @@ function Photo({ source, height, fill, label, onPress, children }: { source?: Im
   );
 }
 
-function Pill({ label, icon, solid, onPress }: { label: string; icon: IconName; solid?: boolean; onPress: () => void }) {
+function Pill({ label, icon, solid, iconOnly, onPress }: { label: string; icon: IconName; solid?: boolean; iconOnly?: boolean; onPress: () => void }) {
   const ink = solid ? "#111111" : "#FFFFFF";
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 42, paddingHorizontal: 20, borderRadius: 21, backgroundColor: solid ? "#FFFFFF" : "rgba(255,255,255,0.22)", opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 42, minWidth: 42, paddingHorizontal: iconOnly ? 0 : 18, borderRadius: 21, backgroundColor: solid ? "#FFFFFF" : "rgba(255,255,255,0.22)", opacity: pressed ? 0.7 : 1 })}>
       <Icon name={icon} size={15} color={ink} />
-      <Text style={{ fontSize: 15, fontWeight: "700", color: ink }}>{label}</Text>
+      {iconOnly ? null : <Text style={{ fontSize: 15, fontWeight: "700", color: ink }}>{label}</Text>}
     </Pressable>
   );
 }

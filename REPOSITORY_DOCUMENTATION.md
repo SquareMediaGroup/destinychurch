@@ -9139,5 +9139,5 @@ at a time by YouVersion, so they show on their chapter and have no list of their
 
 **iPhone Duo** (0.18.2): the status and tab bars sit on the side. Chats' two top buttons move right of the large title
 (`components/TopButtons.tsx`), grey screens colour their side strips to match (`GROUPED` in `app/_layout.tsx`), and
-the Bible tab shows today's verse and "carry on" side by side when wide. Known: launched unfolded, the native tab bar
+the Bible tab puts today's verse beside the week, tiles and "carry on" when wide. Known: launched unfolded, the native tab bar
 does not appear until the phone is folded and opened again.

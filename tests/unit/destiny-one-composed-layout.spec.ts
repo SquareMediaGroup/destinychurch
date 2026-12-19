@@ -96,7 +96,7 @@ test.describe("prompt injection and untrusted text", () => {
     expect(rejected(wrap({ type: "button", label: "Give", action: { id: "give.open" } }))).toContain("only when the member asked");
   });
   test("the model cannot invent an event or sermon id it was not handed", () => {
-    expect(rejected(wrap({ type: "card", kind: "event", ref: "evt-999" }))).toContain("not a event the server found");
+    expect(rejected(wrap({ type: "card", kind: "event", ref: "evt-999" }))).toContain("not an event the server found");
     expect(rejected(wrap({ type: "button", label: "Watch sermon", action: { id: "open.sermon", ref: "evt-1" } }))).toContain("not a sermon");
     expect(rejected(wrap({ type: "card", kind: "event", ref: "../../etc/passwd" }))).toContain("is not an id");
   });

@@ -26,6 +26,7 @@ export * from "./destinyOne/bibleVerses";
 export * from "./destinyOne/bibleLayout";
 export * from "./destinyOne/youversion";
 export * from "./destinyOne/accountRules";
+export * from "./destinyOne/composedLayout";
 export * from "./destinyOne/outage";
 export * from "./destinyOne/client";
 export * from "./destinyOne/signedUrls";

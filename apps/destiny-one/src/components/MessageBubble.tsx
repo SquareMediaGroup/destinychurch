@@ -14,6 +14,7 @@ import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import { DESTINY_AI_ID, mentionSegments, type D1EventContent, type D1LinkPreview, type D1LeaderRole, type D1Message, type D1PollContent, type D1PrayerContent, type D1SermonContent, type Mentionable } from "@destiny/shared";
 import { ChurchCards } from "@/components/ChurchCards";
+import { ComposedLayout } from "@/components/ComposedLayout";
 import { Emoji } from "@/components/Emoji";
 import { Icon } from "@/components/Icon";
 import { MessageMenu, type MessageMenuActions } from "@/components/MessageMenu";
@@ -280,6 +281,13 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
           </Text>
         ) : null}
         {m.linkPreview ? <LinkCard preview={m.linkPreview} mine={m.mine} /> : null}
+        {m.layout ? (
+          <ComposedLayout
+            layout={m.layout}
+            tone={k}
+            renderCard={(card) => (card.kind === "event" ? <EventCard content={card} mine={m.mine} /> : <SermonCard content={card} mine={m.mine} />)}
+          />
+        ) : null}
         {m.verse ? <VerseCard verse={m.verse} tones={tones(t, m.mine)} style={{ marginHorizontal: -6 }} /> : null}
         {/* Edited messages say so, inside the bubble, so it shows whether or not the time does. */}
         {m.editedAt ? (

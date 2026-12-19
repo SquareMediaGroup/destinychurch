@@ -33,6 +33,7 @@ import { Icon } from "@/components/Icon";
 import { Avatar, Card, CardButton, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
+import { useComposedLayoutPrefs } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { useYouVersion } from "@/lib/youversion";
 import { errorMessage, useSession } from "@/state/session";
@@ -87,6 +88,8 @@ function Profile() {
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fearfullyMade = useFearfullyMade();
   const youVersion = useYouVersion();
+  // Only offered once the church has switched composed layouts on.
+  const { data: layoutPrefs } = useComposedLayoutPrefs();
 
   const top = me ? topRole(me.roles) : null;
   const role = top ? D1_ROLE_LABELS[top] : "Member";
@@ -291,6 +294,12 @@ function Profile() {
         <SettingsRow icon="sliders" label="Appearance" onPress={() => show("appearance")} />
         <Separator inset={62} />
         <SettingsRow icon="storage" label="Storage and data" onPress={() => show("storage-data")} />
+        {layoutPrefs?.available ? (
+          <>
+            <Separator inset={62} />
+            <SettingsRow icon="sparkle" label="DestinyAI layouts" value={layoutPrefs.enabled ? "On" : "Off"} onPress={() => router.push("/composed-layouts")} />
+          </>
+        ) : null}
       </Section>
 
       <Section title="Privacy and safety">

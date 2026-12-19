@@ -47,6 +47,7 @@ export const keys = {
   appConfig: ["appConfig"] as const,
   deletionsSeen: ["deletionsSeen"] as const,
   events: ["events"] as const,
+  composedLayoutPrefs: ["composedLayoutPrefs"] as const,
   church: ["church"] as const,
   serving: ["serving"] as const,
   checklist: (slug: string, date: string) => ["checklist", slug, date] as const,
@@ -418,6 +419,11 @@ export function useGroup(id: string | undefined) {
 
 export function useMessages(groupId: string) {
   return useQuery({ queryKey: keys.messages(groupId), queryFn: () => fetchLatestMessages(groupId), enabled: !!groupId });
+}
+
+/** Whether DestinyAI composes layouts for me, and my choice (Profile > DestinyAI layouts). */
+export function useComposedLayoutPrefs() {
+  return useQuery({ queryKey: keys.composedLayoutPrefs, queryFn: () => api.composedLayoutPrefs(), staleTime: 60_000 });
 }
 
 /** Group info → Photos and files (newest page; older pages are added by the screen). `fetch: false` only reads the cache. */

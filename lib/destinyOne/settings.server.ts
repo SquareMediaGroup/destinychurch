@@ -20,6 +20,10 @@ export interface D1Settings {
   latestVersionNotes: string | null;
   /** DestinyAI on or off for everyone: its chat, @DestinyAI in groups, and answers. Off for V1. */
   assistantEnabled: boolean;
+  /** DestinyAI may compose layouts from approved parts (V2). Off by default; DestinyAI must be on too. */
+  composedLayoutsEnabled: boolean;
+  /** Who must opt an under-18 in to composed layouts. Default "self" (the young person, decided 2026-12-18). null: under-18s never get them. */
+  composedLayoutsMinorConsent: "self" | "guardian" | "either" | null;
   /** The church's default Bible version (YouVersion Platform id; 113 = NIV UK). */
   bibleId: number;
 }
@@ -34,6 +38,8 @@ const DEFAULTS: D1Settings = {
   latestVersion: null,
   latestVersionNotes: null,
   assistantEnabled: false,
+  composedLayoutsEnabled: false,
+  composedLayoutsMinorConsent: "self",
   bibleId: 113,
 };
 
@@ -55,6 +61,9 @@ export async function getSettings(): Promise<D1Settings> {
     latestVersionNotes: data.latest_version_notes,
     // "*" above, so a server deployed before 20261130_01 still reads the row; until then DestinyAI stays as it was (on).
     assistantEnabled: (data as { assistant_enabled?: boolean }).assistant_enabled ?? true,
+    // Off until migration 20261219_01 adds them and someone switches them on.
+    composedLayoutsEnabled: (data as { composed_layouts_enabled?: boolean }).composed_layouts_enabled === true,
+    composedLayoutsMinorConsent: (data as { composed_layouts_minor_consent?: D1Settings["composedLayoutsMinorConsent"] }).composed_layouts_minor_consent ?? null,
     // Read with select("*") so the settings still load before migration 20261113_01 adds it.
     bibleId: Number((data as { bible_id?: number }).bible_id) || 113,
   };

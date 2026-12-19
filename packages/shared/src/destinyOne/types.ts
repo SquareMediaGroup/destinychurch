@@ -10,6 +10,7 @@
 // work emails, already published on the church website, never a member's.)
 
 import type { ChurchCardSet } from "../churchCards";
+import type { D1ComposedLayout } from "./composedLayout";
 
 export type D1MemberStatus = "pending" | "active" | "suspended" | "deleted";
 /**
@@ -634,6 +635,8 @@ export interface D1Message {
   linkPreview: D1LinkPreview | null;
   /** The verse card for the first Bible reference in the text (found by the server after sending). The words are fetched separately (api.passage). */
   verse?: D1VerseRef | null;
+  /** DestinyAI's composed layout for this answer (V2), shown under its text. Absent when off or not composed. */
+  layout?: D1ComposedLayout | null;
   deleted: boolean;
   mine: boolean;
 }

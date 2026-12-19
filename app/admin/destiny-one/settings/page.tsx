@@ -111,7 +111,7 @@ export default function DestinyOneSettingsPage() {
   }, []);
   const { error, setError } = useAdminLoader(load);
 
-  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes" | "assistantEnabled" | "bibleId";
+  type Editable = "allowAccessRequests" | "inviteExpiryDays" | "minBuildIos" | "minBuildAndroid" | "forceUpdateMessage" | "maintenanceMessage" | "latestVersion" | "latestVersionNotes" | "assistantEnabled" | "composedLayoutsEnabled" | "composedLayoutsMinorConsent" | "bibleId";
 
   async function save(body: Partial<Pick<AdminSettings, Editable>>) {
     setSaved("");
@@ -169,6 +169,31 @@ export default function DestinyOneSettingsPage() {
               disappears and @DestinyAI does nothing. Old answers stay in their chats. Keep it off until the DPIA and the decision on
               under-18s are signed off.
             </p>
+          </section>
+
+          <section className={`${cardClass} p-6`}>
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-bold text-destiny-grey dark:text-white">DestinyAI composed layouts</p>
+              <Toggle checked={settings.composedLayoutsEnabled} onChange={(next) => save({ composedLayoutsEnabled: next })} label="DestinyAI composed layouts" />
+            </div>
+            <p className="mt-2 text-sm text-destiny-grey/60 dark:text-white/60">
+              On: DestinyAI can lay out some answers from approved parts (cards, lists, tables, buttons) instead of plain text.
+              Everything it makes is checked, stored for safeguarding review, and falls back to text if it fails a check. Adults
+              can turn it off in the app; under-18s only get it if they turn it on, and only a restricted set (no buttons).
+              DestinyAI above must also be on. Off switches every composed layout back to plain text straight away.
+            </p>
+            <label className={`${labelClass} mt-4`} htmlFor="s-minor-consent">Who can turn it on for an under-18</label>
+            <select
+              id="s-minor-consent"
+              className={inputClass}
+              value={settings.composedLayoutsMinorConsent ?? ""}
+              onChange={(e) => save({ composedLayoutsMinorConsent: (e.target.value || null) as AdminSettings["composedLayoutsMinorConsent"] })}
+            >
+              <option value="self">The young person themselves</option>
+              <option value="guardian">Only a parent or guardian</option>
+              <option value="either">Either</option>
+              <option value="">Nobody (under-18s never get it)</option>
+            </select>
           </section>
 
           <section className={`${cardClass} p-6`}>

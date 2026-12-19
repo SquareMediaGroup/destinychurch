@@ -5,6 +5,7 @@ import { recordAudit } from "@/lib/audit.server";
 import { requireTranscriptReader } from "@/lib/destinyOne/admin.server";
 import { MEDIA_BUCKET } from "@/lib/destinyOne/chat.server";
 import { loadMessageKeyring, openBody, openContent } from "@/lib/destinyOne/crypto.server";
+import { layoutsForMessages } from "@/lib/destinyOne/composedLayout.server";
 
 // GET /api/admin/destiny-one/safeguarding/groups/[id]/transcript?reason=…&from=…&to=…
 //
@@ -92,6 +93,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     : { data: [] as { path: string | null; signedUrl: string }[] };
   const urlFor = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
 
+  // Layouts DestinyAI composed (V2), as members saw them. Empty until that feature is on.
+  const layouts = await layoutsForMessages(groupId, rows.map((m) => m.id));
+
   await recordAudit({
     action: "view",
     section: "safeguarding",
@@ -125,6 +129,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       edits: (edits ?? [])
         .filter((e) => e.message_id === m.id)
         .map((e) => ({ body: openBody(e.previous_body as string, groupId), replacedAt: e.edited_at as string })),
+      composedLayouts: layouts.get(m.id) ?? [],
       attachment: m.attachment ? { ...m.attachment, url: urlFor.get(m.attachment.storage_path) ?? null } : null,
     })),
   });

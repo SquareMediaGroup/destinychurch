@@ -9126,7 +9126,7 @@ The callback address must be registered for the app key; `YOUVERSION_REDIRECT_UR
 
 ## Destiny One: the Bible tab (0.18.1)
 
-The fourth of five tabs (`app/(tabs)/bible/`): carry on from the last chapter, every book and chapter, and links to
+The third of five tabs (`app/(tabs)/bible/`): carry on from the last chapter, the books list (`app/bible-books.tsx`, with recent chapters), and links to
 search (`app/bible-search.tsx`, with YouVersion's suggested searches and themes), videos (`app/bible-videos.tsx`,
 `app/bible-video.tsx`), notes (`app/bible-notes.tsx`, edit and delete) and the version picker
 (`app/bible-version.tsx`; 0 means the church's default). Version and last chapter are kept on the phone
@@ -9136,3 +9136,13 @@ search (`app/bible-search.tsx`, with YouVersion's suggested searches and themes)
 lock screen controls, background playback, speed, 15 second skips, the next chapter starting by itself, and the
 spoken verse tinted and scrolled to (from the recording's verse timings). Highlights can only be listed a chapter
 at a time by YouVersion, so they show on their chapter and have no list of their own.
+
+**iPhone Duo** (0.18.2): the status and tab bars sit on the side. Chats' two top buttons move right of the large title
+(`components/TopButtons.tsx`), grey screens colour their side strips to match (`GROUPED` in `app/_layout.tsx`), and
+and unfolded (wide and landscape) Chats, Bible and Profile split in two (`components/Pane.tsx`,
+`state/panes.ts`): the tab on the left; the chat, chapter or settings page on the right. A screen in a half reads
+`useScreenParams` rather than the route, and `BackButton` hides itself there. Known: launched unfolded, the native tab bar
+does not appear until the phone is folded and opened again.
+
+The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
+events, Bible references and verses, and messages. Search opened from a chat stays on messages and chats.

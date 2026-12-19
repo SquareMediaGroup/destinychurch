@@ -4,10 +4,22 @@
 // heading. Sign out and the version at the bottom. On iOS 26 the title and the
 // blur under it are the system's (_layout.tsx).
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Switch, Text, View } from "react-native";
 import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
+import Appearance from "@/app/appearance";
+import BibleCopyright from "@/app/bible-copyright";
+import Blocked from "@/app/blocked";
+import ChatSafety from "@/app/chat-safety";
+import Help from "@/app/help";
+import Notes from "@/app/notes";
+import Notifications from "@/app/notifications";
+import StorageData from "@/app/storage-data";
+import WhatsNew from "@/app/whats-new";
+import YouVersion from "@/app/youversion";
+import { SplitView, useTwoPane } from "@/components/Pane";
+import { setPanes, usePanes } from "@/state/panes";
 import * as ImagePicker from "expo-image-picker";
 import { File, Paths } from "expo-file-system";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,10 +42,39 @@ import { ORANGE, INK, useTheme } from "@/theme/tokens";
 const BETA_TAPS = 10;
 const TAP_WINDOW_MS = 2000;
 
-export default withTabBarInsets(Profile);
+// The pages that can sit beside the list. The rest are short tasks that close
+// themselves when done, so they still open over everything.
+const PAGES: Record<string, ComponentType> = {
+  appearance: Appearance,
+  notifications: Notifications,
+  "storage-data": StorageData,
+  youversion: YouVersion,
+  notes: Notes,
+  blocked: Blocked,
+  "chat-safety": ChatSafety,
+  "bible-copyright": BibleCopyright,
+  help: Help,
+  "whats-new": WhatsNew,
+};
+
+export default withTabBarInsets(ProfileTab);
+
+function ProfileTab() {
+  const split = useTwoPane();
+  const { page, pageParams } = usePanes();
+  if (!split) return <Profile />;
+  const Page = PAGES[page] ?? Appearance;
+  return <SplitView left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
+}
 
 function Profile() {
   const t = useTheme();
+  const split = useTwoPane();
+  const native = liquidGlass && !split;
+  const show = (page: keyof typeof PAGES & string) => {
+    if (split) setPanes({ page, pageParams: {} });
+    else router.push(`/${page}` as Href);
+  };
   // Includes the tab bar, wherever the system put it (the side, on iPhone Duo).
   const insets = useSafeAreaInsets();
   const bottomPad = useTabBarClearance(110);
@@ -136,7 +177,7 @@ function Profile() {
     }
     tapTimer.current = setTimeout(() => {
       // A single tap opens What's new, as before; a few stray ones do nothing.
-      if (taps.current === 1) router.push("/whats-new");
+      if (taps.current === 1) show("whats-new");
       taps.current = 0;
     }, TAP_WINDOW_MS);
   }
@@ -186,13 +227,13 @@ function Profile() {
   return (
     <>
     <Animated.ScrollView
-      onScroll={liquidGlass ? undefined : edge.onScroll}
+      onScroll={native ? undefined : edge.onScroll}
       scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: t.grouped }}
-      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
-      contentContainerStyle={{ paddingTop: liquidGlass ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: liquidGlass ? 24 : bottomPad, gap: 22 }}
+      contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
+      contentContainerStyle={{ paddingTop: native ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: native ? 24 : bottomPad, gap: 22 }}
     >
-      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Profile</LargeTitle>}
+      {native ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Profile</LargeTitle>}
 
       <Card style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingLeft: 16 }}>
         <Pressable onPress={changeAvatar} onLongPress={fearfullyMade.onLongPress} disabled={avatarBusy} accessibilityRole="button" accessibilityLabel={me?.avatarUrl ? "Change or remove your picture" : "Add a picture"} style={{ opacity: avatarBusy ? 0.5 : 1 }}>
@@ -237,19 +278,19 @@ function Profile() {
       </Section>
 
       <Section title="Notes">
-        <SettingsRow icon="docLines" label="Sermon notes" onPress={() => router.push("/notes")} />
+        <SettingsRow icon="docLines" label="Sermon notes" onPress={() => show("notes")} />
       </Section>
 
       <Section title="Connected accounts">
-        <SettingsRow icon="docLines" label="YouVersion" value={youVersion.tokens ? "Connected" : undefined} onPress={() => router.push("/youversion")} />
+        <SettingsRow icon="docLines" label="YouVersion" value={youVersion.tokens ? "Connected" : undefined} onPress={() => show("youversion")} />
       </Section>
 
       <Section title="Preferences">
-        <SettingsRow icon="bell" iconBg={ORANGE} iconColor={INK} label="Notifications" onPress={() => router.push("/notifications")} />
+        <SettingsRow icon="bell" iconBg={ORANGE} iconColor={INK} label="Notifications" onPress={() => show("notifications")} />
         <Separator inset={62} />
-        <SettingsRow icon="sliders" label="Appearance" onPress={() => router.push("/appearance")} />
+        <SettingsRow icon="sliders" label="Appearance" onPress={() => show("appearance")} />
         <Separator inset={62} />
-        <SettingsRow icon="storage" label="Storage and data" onPress={() => router.push("/storage-data")} />
+        <SettingsRow icon="storage" label="Storage and data" onPress={() => show("storage-data")} />
       </Section>
 
       <Section title="Privacy and safety">
@@ -264,21 +305,21 @@ function Profile() {
           <Switch value={me?.readReceipts ?? true} onValueChange={(on) => void setReadReceipts(on)} disabled={savingReceipts} trackColor={{ true: ORANGE }} accessibilityLabel="Read receipts" />
         </View>
         <Separator inset={62} />
-        <SettingsRow icon="block" label="Blocked people" value={me?.blocked.length ? String(me.blocked.length) : undefined} onPress={() => router.push("/blocked")} />
+        <SettingsRow icon="block" label="Blocked people" value={me?.blocked.length ? String(me.blocked.length) : undefined} onPress={() => show("blocked")} />
         <Separator inset={62} />
-        <SettingsRow icon="shield" label="How your chats are kept safe" onPress={() => router.push("/chat-safety")} />
+        <SettingsRow icon="shield" label="How your chats are kept safe" onPress={() => show("chat-safety")} />
         <Separator inset={62} />
         <SettingsRow icon="doc" label="Privacy notice" onPress={() => openDocument("privacy")} />
         <Separator inset={62} />
         <SettingsRow icon="terms" label="Terms" onPress={() => openDocument("terms")} />
         <Separator inset={62} />
-        <SettingsRow icon="docLines" label="Bible copyright" onPress={() => router.push("/bible-copyright")} />
+        <SettingsRow icon="docLines" label="Bible copyright" onPress={() => show("bible-copyright")} />
       </Section>
 
       <Section title="Support">
-        <SettingsRow icon="help" label="Help" onPress={() => router.push("/help")} />
+        <SettingsRow icon="help" label="Help" onPress={() => show("help")} />
         <Separator inset={62} />
-        <SettingsRow icon="sparkle" label="What's new" onPress={() => router.push("/whats-new")} />
+        <SettingsRow icon="sparkle" label="What's new" onPress={() => show("whats-new")} />
         <Separator inset={62} />
         <SettingsRow icon="flag" label="Report a problem" onPress={() => router.push({ pathname: "/feedback", params: { kind: "problem" } })} />
         <Separator inset={62} />
@@ -296,7 +337,7 @@ function Profile() {
         <Text style={{ textAlign: "center", fontSize: 13, color: t.subtle }}>Destiny One {Constants.expoConfig?.version ?? ""}</Text>
       </Pressable>
     </Animated.ScrollView>
-    {liquidGlass ? null : <ScrollEdgeBlur background={t.grouped} title="Profile" scrollY={edge.scrollY} />}
+    {native ? null : <ScrollEdgeBlur background={t.grouped} title="Profile" scrollY={edge.scrollY} />}
     {fearfullyMade.node}
     </>
   );

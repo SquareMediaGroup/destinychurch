@@ -24,6 +24,10 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.18.2",
+    features: [{ icon: "docLines", title: "Easier to find your place", body: "A clearer list of books with your recent chapters, and a new version picker." }, { icon: "check", title: "Better on iPhone Duo", body: "Unfolded, chats, Bible chapters and settings open beside the list." }, { icon: "search", title: "Search everything", body: "Chats, messages, groups, events and Bible verses in one place." }],
+  },
+  {
     version: "0.18.1",
     splash: true,
     features: [

@@ -6,14 +6,16 @@
 
 import { Stack } from "expo-router";
 import { liquidGlass } from "@/components/GlassSurface";
+import { useTwoPane } from "@/components/Pane";
 import { useTheme } from "@/theme/tokens";
 
 export function NativeHeaderStack({ title, background }: { title: string; background: "bg" | "grouped" }) {
   const t = useTheme();
+  const split = useTwoPane();
   return (
     <Stack
       screenOptions={{
-        headerShown: liquidGlass,
+        headerShown: liquidGlass && !split,
         title,
         headerTransparent: true,
         headerLargeTitleEnabled: true,

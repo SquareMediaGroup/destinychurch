@@ -5,7 +5,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View, type TextInputInstance } from "react-native";
 import { GroupPeek } from "@/components/GroupPeek";
-import { router, useFocusEffect, useIsPreview, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useIsPreview } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
@@ -15,6 +15,7 @@ import { AssistantStreaming } from "@/components/AssistantStreaming";
 import { Composer } from "@/components/Composer";
 import { Backdrop } from "@/components/Wallpaper";
 import { GlassSurface } from "@/components/GlassSurface";
+import { usePane, useScreenParams } from "@/components/Pane";
 import { useRegisterChatButtons } from "@/state/topButtons";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale } from "@/components/Motion";
@@ -57,7 +58,7 @@ const MAX_JUMP_PAGES = 10;
 /** A peek from the chats list draws a light read-only view; only a real open builds the chat. */
 // A locked chat asks for Face ID first, and shows nothing in a peek.
 export default function GroupChat() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const [{ id }] = useScreenParams<{ id: string }>();
   const locked = Boolean(useGroupSummary(id)?.group.locked);
   if (useIsPreview()) return locked ? <LockedPeek /> : <GroupPeek id={id} />;
   return (
@@ -72,11 +73,12 @@ function GroupChatScreen() {
   // Pressing and holding a chat in the list peeks at it here: read-only, and
   // it doesn't count as reading it (no receipts, the badge stays).
   const preview = useIsPreview();
+  const pane = usePane();
   const safe = useSafeAreaInsets();
   const insets = preview ? { top: 8, bottom: 0, left: 0, right: 0 } : safe;
   // The home-indicator padding under the message box is only needed while the keyboard is down.
   const keyboard = useKeyboardShown();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const [{ id }] = useScreenParams<{ id: string }>();
   const { me, setMe, accounts, activeSlot, isLeader } = useSession();
   // Only when there's another account on this phone, and never from a child account (then a slow tap must still just send).
   const sendAsEnabled = accounts.length > 1 && canSendAs(accounts.find((a) => a.slot === activeSlot));
@@ -566,7 +568,16 @@ function GroupChatScreen() {
             </GlassSurface>
           )}
         </Pressable>
-        <View style={{ width: 44 }} />
+        {/* Beside the list there's no shared search button above, so the chat draws its own. */}
+        {pane && !isAssistant ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Search in this chat" onPress={openSearch}>
+            <GlassSurface interactive style={[{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, t.shadow]}>
+              <Icon name="search" size={22} color={t.text} strokeWidth={2.2} />
+            </GlassSurface>
+          </Pressable>
+        ) : (
+          <View style={{ width: 44 }} />
+        )}
       </View>
       )}
 

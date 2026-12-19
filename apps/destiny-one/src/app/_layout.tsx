@@ -223,6 +223,10 @@ function App() {
       <UpdatePrompt />
       <ShakeToReport />
       <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }}>
+        {/* Grey pages: the strips beside them (iPhone Duo's side bars) are grey too. */}
+        {GROUPED.map((name) => (
+          <Stack.Screen key={name} name={name} options={{ contentStyle: content(t.grouped) }} />
+        ))}
         <Stack.Screen name="(tabs)" options={{ animation: "fade", contentStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="group/[id]/index" options={{ contentStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="welcome" options={{ animation: "fade" }} />
@@ -264,6 +268,9 @@ function App() {
     </SessionProvider>
   );
 }
+
+/** Screens drawn on the grey page colour. */
+const GROUPED = ["appearance", "bible-books", "bible-copyright", "bible-notes", "bible-search", "bible-version", "bible-videos", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "share-verse", "storage", "storage-data", "whats-new", "youversion"];
 
 /**
  * Bottom sheets. On iOS 26 the system draws the glass sheet with corners that

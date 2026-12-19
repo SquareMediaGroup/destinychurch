@@ -8,8 +8,9 @@
 // cross-fades in and settles, a new colour pops your bubbles.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Animated, Image, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
+import { ActivityIndicator, Alert, Animated, Image, ScrollView, StyleSheet, Switch, Text, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useScreenWidth } from "@/components/Pane";
 import { RING_GAP, SelectRing, ThemeModePicker, Tick } from "@/components/AppearancePicker";
 import { GlassSurface } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
@@ -59,7 +60,7 @@ export default function AppearanceScreen() {
   // "Your photo" is only in use while its file is still there.
   const onPhoto = isPhotoWallpaper(current.wallpaper) && (current.wallpaper !== CUSTOM_WALLPAPER || ownPhoto !== null);
 
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useScreenWidth();
   // Three across on a phone; more on a wide screen (the inside of a foldable), so tiles stay phone-sized.
   // An even count there, so a partly folded iPhone Duo splits the grid cleanly at the fold (Apple HIG).
   // The root stack pads the sides by the safe area (the side status bar on iPhone Duo).

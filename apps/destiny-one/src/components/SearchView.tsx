@@ -150,11 +150,12 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const shownVerses = others ? found.slice(0, 3) : found;
 
   const sections = [
-    ...(reference ? [{ title: "Go to", data: [{ kind: "reference", hit: reference } as Item] }] : []),
     ...(groups.length ? [{ title: "Groups", data: groups.map((hit): Item => ({ kind: "group", hit })) }] : []),
     ...(toJoin.length ? [{ title: "Groups you can join", data: toJoin.map((hit): Item => ({ kind: "join", hit })) }] : []),
     ...(foundEvents.length ? [{ title: "Events", data: foundEvents.map((hit): Item => ({ kind: "event", hit })) }] : []),
     ...(messages.length ? [{ title: "Messages", data: messages.map((hit): Item => ({ kind: "message", hit })) }] : []),
+    // The Bible comes after your own chats, groups and events.
+    ...(reference ? [{ title: "Go to", data: [{ kind: "reference", hit: reference } as Item] }] : []),
     ...(shownVerses.length ? [{ title: "Bible", data: shownVerses.map((hit): Item => ({ kind: "verse", hit })) }] : []),
   ];
 

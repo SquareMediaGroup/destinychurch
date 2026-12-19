@@ -1,7 +1,8 @@
-# Real Motion: capturing the real product
+# Real Motion: capturing a real app or website
 
-The film shows the actual interface. The data in it is invented, and nothing real is changed or
-contacted.
+How to put the actual product on screen, for any video: promo stills, a feature in action, or the
+steps of a tutorial. The film shows the real interface with invented data, and nothing real is
+changed or contacted.
 
 ## 1. A safe copy to film
 

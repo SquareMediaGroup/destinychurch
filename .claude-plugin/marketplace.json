@@ -1,11 +1,13 @@
 {
   "name": "squaremedia-tools",
-  "owner": { "name": "Square Media Group" },
+  "owner": {
+    "name": "Square Media Group"
+  },
   "plugins": [
     {
       "name": "real-motion",
       "source": "./plugins/real-motion",
-      "description": "Real Motion: SaaS promo films, product demos and tutorial videos in Remotion, with aggressive ease-in-out motion and real captured product screens."
+      "description": "Real Motion: everything needed to make polished videos in Remotion - promos, ads, explainers, announcements, social clips, event teasers, title sequences and tutorials - with one aggressive ease-in-out, real visuals, music, captions, formats and rendering."
     }
   ]
 }

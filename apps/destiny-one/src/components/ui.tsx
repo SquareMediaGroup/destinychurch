@@ -255,7 +255,8 @@ export function Avatar({ name, size, radius, announcements, assistant, uri }: { 
   }
   return (
     <View style={{ width: size, height: size, borderRadius: r, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ color: "#FFFFFF", fontSize: Math.round(size * 0.37), fontWeight: "600", letterSpacing: 0.5 }}>{initials(name)}</Text>
+      {/* The circle doesn't grow with the text size, so its initials don't either. */}
+      <Text allowFontScaling={false} style={{ color: "#FFFFFF", fontSize: Math.round(size * 0.37), fontWeight: "600", letterSpacing: 0.5 }}>{initials(name)}</Text>
     </View>
   );
 }

@@ -1,4 +1,4 @@
-// The composer's "+" menu: a Liquid Glass panel that grows out of the + button
+// The composer's "+" menu on Android (iPhone has Apple's own: AttachMenu.ios.tsx): a Liquid Glass panel that grows out of the + button
 // (anchored to it, scaling up from its corner on a spring), one row per option
 // with an icon in a round well and a label, the rows following in a quick
 // stagger. Tap outside or pick a row to close; it shrinks back into the button.
@@ -10,7 +10,7 @@
 // and either retake or use it; the photo is then re-encoded like every other
 // image (src/lib/cleanImage.ts, via the composer), so no location leaves the phone.
 //
-// On Android and older iOS the glass falls back to the app's solid surface.
+// The glass falls back to the app's solid surface.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Image, Linking, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from "react-native";

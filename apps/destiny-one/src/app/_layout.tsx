@@ -4,7 +4,7 @@
 
 // First, so crash reporting is running before anything else loads.
 import { withErrorReporting } from "@/lib/sentry";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { liquidGlass } from "@/components/GlassSurface";
 import { AppState, Platform, StyleSheet, View } from "react-native";
 import { Stack, router, usePathname, useSegments } from "expo-router";
@@ -222,7 +222,7 @@ function App() {
       <ReleaseSplash />
       <UpdatePrompt />
       <ShakeToReport />
-      <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }} screenLayout={sheetInsets}>
         {/* Grey pages: the strips beside them (iPhone Duo's side bars) are grey too. */}
         {GROUPED.map((name) => (
           <Stack.Screen key={name} name={name} options={{ contentStyle: content(t.grouped) }} />
@@ -267,6 +267,18 @@ function App() {
       <SwitchBanner />
     </SessionProvider>
   );
+}
+
+/** Full pages that also open on top of a page sheet (from New group), where they become part of it. */
+const OVER_SHEETS = ["add-people", "invite"];
+
+/**
+ * A page sheet starts below the status bar, but the insets above it are the whole
+ * screen's, which left an empty band at the top. Its own provider asks the system
+ * for the sheet's real insets.
+ */
+function sheetInsets({ route, options, children }: { route: { name: string }; options: { presentation?: string }; children: ReactElement }) {
+  return options.presentation === "modal" || OVER_SHEETS.includes(route.name) ? <SafeAreaProvider>{children}</SafeAreaProvider> : children;
 }
 
 /** Screens drawn on the grey page colour. */

@@ -38,6 +38,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { Appear, Pop, PressableScale, Shake } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/systemSettings";
+import { useKeepUnsaved } from "@/lib/unsaved";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
@@ -111,15 +112,18 @@ export function Beam({
 
 // ── Buttons ─────────────────────────────────────────────────────────────────
 
-export function PrimaryButton({ label, onPress, busy, disabled, style }: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+/** White on this is 5.5:1. */
+const DELETE_RED = "#C9281E";
+
+export function PrimaryButton({ label, onPress, busy, disabled, destructive, style }: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; /** Deletes something: red, and without the glow that invites a tap. */ destructive?: boolean; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const off = disabled || busy;
   return (
     <PressableScale accessibilityRole="button" accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off} onPress={onPress} feedback="tick" scaleTo={0.97} wrapStyle={style}>
       {({ pressed }) => (
-        <Beam radius={999} active={!disabled} style={{ opacity: disabled ? 0.4 : 1 }}>
-          <View style={[styles.pill, { backgroundColor: t.btn, opacity: pressed ? 0.88 : 1 }]}>
-            {busy ? <ActivityIndicator color={t.onBtn} /> : <Text style={[styles.pillText, { color: t.onBtn }]}>{label}</Text>}
+        <Beam radius={999} active={!disabled && !destructive} dim={destructive ? "transparent" : undefined} style={{ opacity: disabled ? 0.4 : 1 }}>
+          <View style={[styles.pill, { backgroundColor: destructive ? DELETE_RED : t.btn, opacity: pressed ? 0.88 : 1 }]}>
+            {busy ? <ActivityIndicator color={destructive ? "#FFFFFF" : t.onBtn} /> : <Text style={[styles.pillText, { color: destructive ? "#FFFFFF" : t.onBtn }]}>{label}</Text>}
           </View>
         </Beam>
       )}
@@ -398,7 +402,8 @@ export function ModalHeader({ title, icon = "close" }: { title: string; icon?: "
  * of the screen, and KeyboardAvoidingView measures from the sheet, not the
  * screen, so the gap is passed as the keyboard offset.
  */
-export function ModalForm({ children }: { children: ReactNode }) {
+export function ModalForm({ children, unsaved = false }: { children: ReactNode; /** Closing now would lose something: ask first (call doneWithForm() before leaving once it's sent). */ unsaved?: boolean }) {
+  useKeepUnsaved(unsaved);
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardShown();

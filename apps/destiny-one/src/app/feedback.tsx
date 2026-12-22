@@ -83,7 +83,7 @@ export default function Feedback() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!body.trim()}>
       <ModalHeader title={kind === "problem" ? "Report a problem" : "Send feedback"} />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>

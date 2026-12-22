@@ -25,6 +25,7 @@ import { dataSettings } from "@/state/dataSettings";
 import { eventPick, useEventPick } from "@/state/eventPick";
 import { scheduleDraft } from "@/state/scheduleDraft";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 const DAY_MS = 86_400_000;
@@ -126,6 +127,7 @@ export default function Schedule() {
         else scheduleDraft.clear();
       }
       void queryClient.invalidateQueries({ queryKey: keys.scheduled(id) });
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err, "Couldn't schedule it. Try again."));
@@ -144,6 +146,7 @@ export default function Schedule() {
           try {
             await api.deleteScheduledMessage(id, item.id);
             void queryClient.invalidateQueries({ queryKey: keys.scheduled(id) });
+            doneWithForm();
             router.back();
           } catch (err) {
             Alert.alert("Couldn't delete it", errorMessage(err));
@@ -156,8 +159,8 @@ export default function Schedule() {
   const canEditText = !poll && (editing === null || (existing && !existing.attachmentId && !existing.event) || !!existing?.body);
 
   return (
-    <ModalForm>
-      <ModalHeader title={editing !== null ? "Scheduled message" : "Schedule"} />
+    <ModalForm unsaved={text !== null || !!photo || !!event || (!!poll && !existing)}>
+      <ModalHeader title={editing !== null ? "Scheduled message" : "Schedule"} icon="back" />
       <ScrollView contentContainerStyle={{ gap: 18, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         {poll ? (
           <Card>

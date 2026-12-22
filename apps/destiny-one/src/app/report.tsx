@@ -8,6 +8,7 @@ import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, Pr
 import { api } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 import { haptic } from "@/lib/haptics";
 
@@ -30,6 +31,7 @@ export default function Report() {
     try {
       await api.report(Number(messageId), text.slice(0, MAX));
       haptic.success();
+      doneWithForm();
       router.replace("/report-sent");
     } catch (err) {
       setError(errorMessage(err));
@@ -39,7 +41,7 @@ export default function Report() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!note.trim()}>
       <ModalHeader title="Report message" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 4, paddingVertical: 12, paddingHorizontal: 14 }}>

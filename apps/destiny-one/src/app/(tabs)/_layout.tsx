@@ -19,6 +19,7 @@ import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
+import { setBadge } from "@/lib/push";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
@@ -36,6 +37,11 @@ export default function TabsLayout() {
   const { markedUnread } = useChatPrefs();
   // How many chats have something unread, or are marked unread (muted and archived ones don't count), on the Chats tab.
   const unreadChats = (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => (g.unreadCount > 0 || markedUnread.includes(g.id)) && !g.muted && !g.archived).length, 0);
+  // The same number on the app icon, once the list has loaded (0 before then would wipe it).
+  const listed = !!communities;
+  useEffect(() => {
+    if (listed) void setBadge(unreadChats);
+  }, [listed, unreadChats]);
   const lastProfilePress = useRef<number | null>(null);
 
   /** Double press on Profile: hop to the most recently used other account (Face ID only if it's been a while). */

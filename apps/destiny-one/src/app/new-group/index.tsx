@@ -14,6 +14,7 @@ import { invalidateCommunities, keys, setGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { picker, usePicked } from "@/state/picker";
 import { errorMessage, useSession } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 import { haptic } from "@/lib/haptics";
 
@@ -69,7 +70,8 @@ export default function NewGroup() {
       );
       invalidateCommunities();
       haptic.success();
-      router.dismiss();
+      doneWithForm();
+      router.back();
       router.push(`/group/${g.id}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -79,7 +81,7 @@ export default function NewGroup() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!name.trim() || !!department.trim() || !!description.trim() || picked.length > 0}>
       <ModalHeader title="New group" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
@@ -110,7 +112,7 @@ export default function NewGroup() {
             <Pressable
               accessibilityRole="button"
               disabled={!community}
-              onPress={() => router.push({ pathname: "/add-people", params: { communityId: community?.id } })}
+              onPress={() => router.push({ pathname: "/new-group/people", params: { communityId: community?.id } })}
               style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" })}
             >
               <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>

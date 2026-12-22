@@ -6,7 +6,7 @@
 // line of the message (lib/destinyOne/push.server.ts). `data.groupId` says
 // which group to open on tap.
 
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -15,6 +15,7 @@ import { activeMemberId } from "@/lib/accounts";
 import { api } from "@/lib/api";
 import { config } from "@/lib/config";
 import { registerMessageCategory } from "@/lib/notificationActions";
+import { currentOpenGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 
 let registeredToken: string | null = null;
@@ -61,14 +62,44 @@ async function register(token: string): Promise<void> {
   if (memberId) await save(HELD, { token, memberId } satisfies Held);
 }
 
+/** For the chat being read right now, by the account it's open in. */
+function isOnScreen(notification: Notifications.Notification): boolean {
+  if (AppState.currentState !== "active") return false;
+  const data = notification.request.content.data as { type?: unknown; groupId?: unknown; memberId?: unknown } | undefined;
+  if (data?.type !== "message" || typeof data.groupId !== "string" || data.groupId !== currentOpenGroup()) return false;
+  return typeof data.memberId !== "string" || data.memberId === activeMemberId();
+}
+
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: true,
-  }),
+  handleNotification: async (notification) => {
+    // The message is already appearing in front of them: no banner over it, and nothing left behind.
+    const show = !isOnScreen(notification);
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: show };
+  },
 });
+
+/** Takes a chat's notifications out of Notification Center once it's been opened. */
+export async function clearChatNotifications(groupId: string): Promise<void> {
+  try {
+    const mine = activeMemberId();
+    for (const n of await Notifications.getPresentedNotificationsAsync()) {
+      const data = n.request.content.data as { type?: unknown; groupId?: unknown; memberId?: unknown } | undefined;
+      if (data?.type !== "message" || data.groupId !== groupId || (typeof data.memberId === "string" && data.memberId !== mine)) continue;
+      await Notifications.dismissNotificationAsync(n.request.identifier);
+    }
+  } catch {
+    // Not available (e.g. web). They stay until swiped away.
+  }
+}
+
+/** The number on the app icon. Only set when it's different: setting it to 0 also empties Notification Center. */
+export async function setBadge(count: number): Promise<void> {
+  try {
+    if ((await Notifications.getBadgeCountAsync()) !== count) await Notifications.setBadgeCountAsync(count);
+  } catch {
+    // Not available, or not allowed.
+  }
+}
 
 export type PushResult = "registered" | "denied" | "unsupported";
 
@@ -109,6 +140,7 @@ async function currentToken(): Promise<string | null> {
  */
 export async function unregisterPush({ everywhere }: { everywhere: boolean }): Promise<void> {
   const held = await load<Held>(HELD);
+  void setBadge(0);
   try {
     const token = held?.token ?? registeredToken ?? undefined;
     if (token || everywhere) await within(api.unregisterPushToken({ token, everywhere }), SIGN_OUT_WAIT_MS);
@@ -173,6 +205,11 @@ export async function movePushToActiveAccount(): Promise<void> {
   const token = await currentToken();
   if (!token) return;
   await register(token);
+}
+
+/** Whether it's the daily "people prayed for you", which opens the group's Prayer page. */
+export function isPrayerSummary(response: Notifications.NotificationResponse): boolean {
+  return (response.notification.request.content.data as { prayerSummary?: unknown } | undefined)?.prayerSummary === true;
 }
 
 /** The group a tapped notification refers to, if any. */

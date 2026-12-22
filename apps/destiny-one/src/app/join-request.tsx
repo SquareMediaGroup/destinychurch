@@ -8,6 +8,7 @@ import { Field, FieldLabel, FormError, ModalForm, ModalHeader, PrimaryButton } f
 import { api } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 export default function JoinRequest() {
@@ -23,6 +24,7 @@ export default function JoinRequest() {
     try {
       await api.requestJoin(groupId, note.trim() || null);
       void queryClient.invalidateQueries({ queryKey: ["discover"] });
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err, "Couldn't send your request. Try again."));
@@ -32,7 +34,7 @@ export default function JoinRequest() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!note.trim()}>
       <ModalHeader title="Ask to join" />
       <ScrollView contentContainerStyle={{ gap: 14, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <Text style={{ fontSize: 22, fontWeight: "700", color: t.text, paddingHorizontal: 4 }}>{name ?? "This group"}</Text>

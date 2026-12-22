@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { MAX_PRAYER_LENGTH } from "@destiny/shared";
 import { Field, FieldLabel, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { prayerDraft } from "@/state/prayerDraft";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 export default function PrayerRequest() {
@@ -18,11 +19,12 @@ export default function PrayerRequest() {
   function send() {
     if (!trimmed) return;
     prayerDraft.set(id, trimmed);
+    doneWithForm();
     router.back();
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!trimmed}>
       <ModalHeader title="Prayer request" />
       <ScrollView contentContainerStyle={{ gap: 14, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>

@@ -17,7 +17,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { UpdateScreen } from "@/components/UpdateScreen";
 import { useAppGate } from "@/lib/appGate";
 import { api } from "@/lib/api";
-import { flushPushReleases, groupIdFrom } from "@/lib/push";
+import { flushPushReleases, groupIdFrom, isPrayerSummary } from "@/lib/push";
 import { handleNotificationAction, registerMessageCategory, registerNotificationTask } from "@/lib/notificationActions";
 import { currentOpenGroup, keys } from "@/lib/queries";
 import { pendingSplash } from "@/lib/releaseSplash";
@@ -31,7 +31,7 @@ import { appearance } from "@/state/appearance";
 import { dataSettings } from "@/state/dataSettings";
 import { networkUsage } from "@/state/networkUsage";
 import { useShakeToReportListener } from "@/lib/useShakeToReport";
-import { notificationTap, usePendingNotificationGroup } from "@/state/notificationTap";
+import { notificationTap, usePendingNotification } from "@/state/notificationTap";
 import { AccessGuard, SessionProvider, isInApp, useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -67,7 +67,7 @@ function useNotificationTaps() {
       if (handled.has(key)) return;
       handled.add(key);
       const id = groupIdFrom(r);
-      if (id) notificationTap.set(id);
+      if (id) notificationTap.set(id, isPrayerSummary(r));
       try {
         Notifications.clearLastNotificationResponse();
       } catch {
@@ -155,7 +155,7 @@ function UpdatePrompt() {
  */
 function OpenFromNotification() {
   const { ready, session, me } = useSession();
-  const pending = usePendingNotificationGroup();
+  const pending = usePendingNotification();
   const segments = useSegments();
   const inApp = isInApp(segments[0] as string | undefined);
   const active = ready && me?.onboarding === "active" && me.outstandingConsents.length === 0;
@@ -169,7 +169,8 @@ function OpenFromNotification() {
     }
     if (!active || !inApp) return;
     notificationTap.clear();
-    if (currentOpenGroup() !== pending) router.push(`/group/${pending}`);
+    if (pending.prayers) router.push(`/group/${pending.groupId}/prayers`);
+    else if (currentOpenGroup() !== pending.groupId) router.push(`/group/${pending.groupId}`);
   }, [pending, ready, session, active, inApp]);
 
   return null;
@@ -249,6 +250,18 @@ function App() {
         <Stack.Screen name="setup" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="notices" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="new-group" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="group/[id]/poll" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="group/[id]/prayer" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="group/[id]/prayer-answer" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="group/[id]/discover-settings" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="join-request" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="verse" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="select-text" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        {/* Over a chat it's a sheet; from Schedule, a page, so it isn't a sheet on top of a page. */}
+        <Stack.Screen
+          name="group/[id]/event-picker"
+          options={({ route }) => ({ contentStyle: content(t.grouped), presentation: (route.params as { for?: string } | undefined)?.for === "schedule" ? "card" : "modal" })}
+        />
         <Stack.Screen name="report" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
         <Stack.Screen name="report-sent" options={{ presentation: "modal", gestureEnabled: false }} />
         <Stack.Screen name="feedback" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
@@ -297,7 +310,7 @@ function sheetInsets({ route, options, children }: { route: { name: string }; op
 }
 
 /** Screens drawn on the grey page colour. */
-const GROUPED = ["appearance", "bible-books", "bible-copyright", "bible-notes", "bible-search", "bible-version", "bible-videos", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "share-verse", "storage", "storage-data", "whats-new", "youversion"];
+const GROUPED = ["appearance", "bible-books", "bible-copyright", "bible-notes", "bible-search", "bible-version", "bible-videos", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "data-choice", "discover", "event/[slug]", "events", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "share-verse", "storage", "storage-data", "whats-new", "youversion"];
 
 /**
  * Bottom sheets. On iOS 26 the system draws the glass sheet with corners that

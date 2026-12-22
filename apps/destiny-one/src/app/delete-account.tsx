@@ -13,7 +13,7 @@ import { useTheme } from "@/theme/tokens";
 
 const POINTS = [
   "You'll leave every group and community.",
-  "Your messages stay, shown as \"Former member\", for a little while. Then they're deleted.",
+  "Your messages stay, shown as \"Former member\", for up to a year, in case our safeguarding team needs them. Then they're deleted.",
   "This can't be undone.",
 ];
 
@@ -40,7 +40,7 @@ export default function DeleteAccount() {
   }
 
   return (
-    <AuthScreen back grouped footer={<PrimaryButton label="Delete my account" onPress={del} busy={busy} disabled={typed.trim() !== "DELETE"} />}>
+    <AuthScreen back grouped footer={<PrimaryButton label="Delete my account" destructive onPress={del} busy={busy} disabled={typed.trim() !== "DELETE"} />}>
       <View style={{ paddingTop: 14, paddingHorizontal: 4, gap: 8 }}>
         <LargeTitle>Delete my account</LargeTitle>
         <Lead>Here&apos;s what happens:</Lead>

@@ -7,6 +7,7 @@ import { Bone, CardButton, ConfirmDialog, Field, FieldLabel, FormError, ModalHea
 import { api } from "@/lib/api";
 import { removeGroupLocally, setGroup, updateGroupSummary, useGroup } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 export default function EditGroup() {
@@ -40,12 +41,14 @@ export default function EditGroup() {
     try {
       const updated = await api.updateGroup(id, archived ? { archived: true } : { name: name.trim(), department: department.trim() || null, description: description.trim() || null });
       if (archived) {
+        doneWithForm();
         router.dismissTo("/chats");
         removeGroupLocally(id);
         return;
       }
       setGroup(updated);
       updateGroupSummary(id, (g) => ({ ...g, name: updated.name, department: updated.department }));
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err));
@@ -56,7 +59,7 @@ export default function EditGroup() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!group && (name !== group.name || department !== (group.department ?? "") || description !== (group.description ?? ""))}>
       <ModalHeader title="Edit group" icon="back" />
       {!group && !shownError ? (
         <SkeletonGroup label="Loading group" style={{ gap: 20, paddingTop: 14, flex: 1 }}>

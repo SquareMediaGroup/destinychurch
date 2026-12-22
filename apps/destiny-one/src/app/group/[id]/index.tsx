@@ -30,6 +30,7 @@ import { messageSummary, plural } from "@/lib/format";
 import { api } from "@/lib/api";
 import { downloadAttachment, isPhoto, shareFile } from "@/lib/media";
 import { haptic } from "@/lib/haptics";
+import { clearChatNotifications } from "@/lib/push";
 import { hideSender, keys, setOpenGroup, updateMessages } from "@/lib/queries";
 import { answeredMark, isReadByAll } from "@/lib/sendStatus";
 import { uploadAttachment } from "@/lib/upload";
@@ -160,10 +161,13 @@ function GroupChatScreen() {
     useCallback(() => {
       if (preview) return;
       markRead();
+      void clearChatNotifications(id);
       chatPrefs.clearUnread(id); // opening it answers "Mark as unread"
       // And again on coming back: markRead does nothing while the app is away.
       const sub = AppState.addEventListener("change", (state) => {
-        if (state === "active") markRead();
+        if (state !== "active") return;
+        markRead();
+        void clearChatNotifications(id);
       });
       return () => sub.remove();
     }, [id, markRead, preview]),
@@ -517,7 +521,8 @@ function GroupChatScreen() {
             setTimeout(() => list.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 }), 120);
           }}
           contentContainerStyle={{ paddingTop: 24, paddingBottom: insets.top + 70 + (shownPin ? 58 : 0) + (scheduledCount > 0 ? 54 : 0) }}
-          keyboardDismissMode="interactive"
+          // Not "interactive": the message box can't follow the keyboard down, so it was left floating.
+          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           onEndReached={() => void convo.loadOlder()}
           onEndReachedThreshold={0.4}
@@ -769,6 +774,7 @@ const ChatRow = memo(function ChatRow({ row, groupId, group, highlighted, replyT
     onCopy: () => {
       if (m.body) void Clipboard.setStringAsync(m.body);
     },
+    onSelectText: () => router.push({ pathname: "/select-text", params: { groupId, messageId: String(m.id) } }),
     onEdit: canPost && canEditMessage(m) ? () => run().edit(m) : null,
     onShare: m.attachment ? () => run().share(m) : null,
     onForward: m.content?.kind === "poll" || m.content?.kind === "prayer" ? null : () => router.push({ pathname: "/forward", params: { groupId, messageId: String(m.id) } }),

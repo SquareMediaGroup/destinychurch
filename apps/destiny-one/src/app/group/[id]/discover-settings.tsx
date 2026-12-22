@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { ORANGE, useTheme } from "@/theme/tokens";
 import type { D1GroupDetail } from "@destiny/shared";
 
@@ -31,6 +32,7 @@ export default function DiscoverSettings() {
     try {
       await api.setDiscover(id, { on, blurb: blurb.trim() || null, meetingDay: day, meetingArea: area.trim() || null });
       void queryClient.invalidateQueries({ queryKey: keys.group(id) });
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save that. Try again."));
@@ -40,7 +42,7 @@ export default function DiscoverSettings() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={on !== (current?.on ?? false) || blurb !== (current?.blurb ?? "") || day !== (current?.meetingDay ?? null) || area !== (current?.meetingArea ?? "")}>
       <ModalHeader title="Discover groups" />
       <ScrollView contentContainerStyle={{ gap: 18, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>

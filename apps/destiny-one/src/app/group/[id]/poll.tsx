@@ -13,6 +13,7 @@ import { queryClient } from "@/lib/queryClient";
 import { pollDraft } from "@/state/pollDraft";
 import { scheduleDraft } from "@/state/scheduleDraft";
 import { useSession } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 type Closes = "never" | "hour" | "today" | "tomorrow" | "pick";
@@ -107,6 +108,7 @@ export default function Poll() {
     const built = build(new Date());
     if (!built) return;
     pollDraft.set(id, built);
+    doneWithForm();
     router.back();
   }
 
@@ -116,11 +118,13 @@ export default function Poll() {
     const built = build(new Date());
     if (!built) return;
     scheduleDraft.set({ groupId: id, body: null, mentions: null, poll: built });
-    router.replace(`/group/${id}/schedule`);
+    doneWithForm();
+    router.back();
+    router.push(`/group/${id}/schedule`);
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!question.trim() || options.some((o) => o.trim())}>
       <ModalHeader title="Poll" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>

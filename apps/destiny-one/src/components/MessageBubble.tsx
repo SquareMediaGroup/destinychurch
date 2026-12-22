@@ -9,7 +9,7 @@
 
 import { router } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type ViewInstance } from "react-native";
+import { Animated, Image, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type ViewInstance } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import { DESTINY_AI_ID, mentionSegments, type D1EventContent, type D1LinkPreview, type D1LeaderRole, type D1Message, type D1PollContent, type D1PrayerContent, type D1SermonContent, type Mentionable } from "@destiny/shared";
@@ -27,6 +27,7 @@ import { VoiceNote } from "@/components/VoiceNote";
 import { Avatar, MemberTag, withAlpha } from "@/components/ui";
 import { clock, dayLabel, eventWhen, expiresIn, fileMeta, formatBytes, formatUkTime, messageSummary, plural, sameDay, videoLength } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { hasLink, linkParts } from "@/lib/links";
 import { noteLoaded, useAutoDownload } from "@/state/dataSettings";
 import type { Rect } from "@/lib/menuLayout";
 import { clockDelay } from "@/lib/sendStatus";
@@ -239,7 +240,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
   // what's inside: then a layer behind the bubble says who and what, and opens
   // the menu, and each control is reached by itself.
   const spoken = [`${name}.`, replyTo ? `Replying to ${replyName}: ${replyText}.` : null, m.forwarded ? "Forwarded." : null, m.body || messageSummary(m), m.editedAt ? "Edited." : null, m.mine ? null : clock(m.createdAt)].filter(Boolean).join(" ");
-  const linked = /\bhttps?:\/\//i.test(m.body ?? "");
+  const linked = hasLink(m.body ?? "");
   const controls = linked || Boolean(m.attachment || m.localAttachment || m.content || m.linkPreview || m.layout || m.verse);
   const say = {
     accessible: true,
@@ -425,25 +426,20 @@ function Mentions({ text, ids, people, meId, mine }: { text: string; ids: string
   );
 }
 
-const LINK_RE = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+/** A web page opens in the in-app browser; an email or a number goes to Mail or Phone. */
+function openLink(url: string) {
+  if (/^https?:/i.test(url)) void WebBrowser.openBrowserAsync(url);
+  else void Linking.openURL(url).catch(() => undefined);
+}
 
-/** Plain text with its http(s) links underlined; tapping one opens it in the in-app browser. */
+/** Plain text with its links, emails and phone numbers underlined and tappable. */
 function Links({ text, color }: { text: string; color: string }) {
-  const parts: { text: string; url: string | null }[] = [];
-  let at = 0;
-  for (const m of text.matchAll(LINK_RE)) {
-    const url = m[0].replace(/[.,;:!?)\]}'"]+$/, "");
-    const start = m.index ?? 0;
-    if (start > at) parts.push({ text: text.slice(at, start), url: null });
-    parts.push({ text: url, url });
-    at = start + url.length;
-  }
-  if (at < text.length) parts.push({ text: text.slice(at), url: null });
+  const parts = linkParts(text);
   return (
     <>
       {parts.map((p, i) =>
         p.url ? (
-          <Text key={i} accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(p.url!)} style={{ color, textDecorationLine: "underline" }}>
+          <Text key={i} accessibilityRole="link" onPress={() => openLink(p.url!)} style={{ color, textDecorationLine: "underline" }}>
             {p.text}
           </Text>
         ) : (

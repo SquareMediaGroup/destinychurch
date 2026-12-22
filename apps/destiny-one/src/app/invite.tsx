@@ -62,7 +62,7 @@ export default function Invite() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!name.trim() || !!email.trim()}>
       <ModalHeader title="Invite by email" icon="back" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>

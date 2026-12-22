@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, FlatList, Image, Pressable, Text, View, useWi
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Icon } from "@/components/Icon";
 import { Segmented } from "@/components/Segmented";
 import { VoiceNote } from "@/components/VoiceNote";
@@ -36,7 +37,9 @@ function columnsFor(width: number): number {
   return width < 900 ? 6 : 8;
 }
 
-export default function GroupMedia() {
+export default withChatLock(GroupMedia);
+
+function GroupMedia() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();

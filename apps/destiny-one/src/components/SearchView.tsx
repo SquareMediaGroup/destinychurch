@@ -25,6 +25,7 @@ import { eventActions } from "@/lib/events";
 import { listTime, plural } from "@/lib/format";
 import { prefetchGroup, useEvents } from "@/lib/queries";
 import { useBibleReading } from "@/state/bible";
+import { useUnlockedChats } from "@/state/chatLock";
 import { jumpTo } from "@/state/jump";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -80,7 +81,10 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const q = query.trim();
   // The last results stay on screen while the next search runs.
   const searching = q.length >= MIN_SEARCH_CHARS;
-  const messages = searching ? (result?.messages ?? []) : [];
+  // Nothing said in a locked chat, unless it's open to me right now.
+  const unlocked = useUnlockedChats();
+  const hidden = new Set((communities ?? []).flatMap((c) => c.groups.filter((g) => g.locked && !unlocked.has(g.id)).map((g) => g.id)));
+  const messages = searching ? (result?.messages ?? []).filter((m) => !hidden.has(m.groupId)) : [];
   const current = result?.q === q && result?.scope === scope;
   const loading = searching && !current;
   const error = searching && current ? result.error : null;

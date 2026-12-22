@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1Message } from "@destiny/shared";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Card, EmptyState, ErrorState, FloatingBack, LargeTitle, SectionLabel, TextButton } from "@/components/ui";
 import { PrayerCard } from "@/components/MessageBubble";
 import { api } from "@/lib/api";
@@ -15,7 +16,9 @@ import { jumpTo } from "@/state/jump";
 import { errorMessage } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
-export default function Prayers() {
+export default withChatLock(Prayers);
+
+function Prayers() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();

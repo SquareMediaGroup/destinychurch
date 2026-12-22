@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signedUrlNeedsRefresh } from "@destiny/shared";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Icon } from "@/components/Icon";
 import { expiresIn, formatBytes } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -21,7 +22,9 @@ import { useGroupMedia, useMessages } from "@/lib/queries";
 import { refreshAttachmentUrls } from "@/lib/useConversation";
 import { errorMessage } from "@/state/session";
 
-export default function VideoScreen() {
+export default withChatLock(VideoScreen);
+
+function VideoScreen() {
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
   const insets = useSafeAreaInsets();
   // From the chat, or an older one loaded in Group info → Photos and files.

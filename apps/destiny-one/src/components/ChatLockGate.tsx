@@ -1,15 +1,30 @@
-// Stands in front of a locked chat until Face ID (or the passcode) says it's
-// the phone's owner. Asks once on arrival; if that's cancelled it waits with
-// an Unlock button rather than showing anything of the chat.
+// Stands in front of everything from a locked chat (the chat, its photos and
+// files, prayers, the viewer) until Face ID (or the passcode) says it's the
+// phone's owner. Asks on arrival, and again when the app comes back from the
+// background; if that's cancelled it waits with an Unlock button rather than
+// showing anything of the chat. While one is open, iOS blurs the app in the
+// app switcher.
 
-import { useEffect, useState, type ReactNode } from "react";
-import { AppState, Text, View } from "react-native";
+import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
+import { AppState, Platform, Text, View } from "react-native";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
+import * as ScreenCapture from "expo-screen-capture";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { BackButton, PrimaryButton } from "@/components/ui";
 import { useGroupSummary } from "@/state/session";
-import { isUnlocked, unlockChat } from "@/state/chatLock";
+import { unlockChat, useUnlockedChats } from "@/state/chatLock";
 import { useTheme } from "@/theme/tokens";
+
+// How many open locked screens want the app switcher picture hidden.
+let covers = 0;
+function coverAppSwitcher(): () => void {
+  if (Platform.OS !== "ios") return () => undefined;
+  if (++covers === 1) void ScreenCapture.enableAppSwitcherProtectionAsync(1).catch(() => undefined);
+  return () => {
+    if (--covers === 0) void ScreenCapture.disableAppSwitcherProtectionAsync().catch(() => undefined);
+  };
+}
 
 export function ChatLockGate({ id, children }: { id: string; children: ReactNode }) {
   const t = useTheme();
@@ -17,27 +32,34 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
   const summary = useGroupSummary(id)?.group;
   const locked = Boolean(summary?.locked);
   const name = summary?.name ?? "this chat";
-  // Asked as if locked, so it's still right if the chat list (or the lock) turns up after this mounts.
-  const [open, setOpen] = useState(() => isUnlocked(id, true));
-  // Left on screen while the app goes to the background: lock it again, not just the next one opened.
+  // Worked out every time, never remembered: a lock that arrives late, or the
+  // app going to the background, closes this at once.
+  const unlocked = useUnlockedChats().has(id);
+  const shut = locked && !unlocked;
+  const focused = useIsFocused();
+
+  useEffect(() => (locked && unlocked ? coverAppSwitcher() : undefined), [locked, unlocked]);
+
+  // Ask when a shut chat is in front of you, and once more each time the app
+  // comes back. Face ID itself only makes the app inactive, so cancelling it
+  // doesn't ask again.
+  const away = useRef(AppState.currentState === "background");
   useEffect(() => {
+    if (!shut || !focused) return;
+    if (AppState.currentState !== "background") void unlockChat(id, name);
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "background") setOpen(false);
+      if (state === "background") away.current = true;
+      else if (state === "active" && away.current) {
+        away.current = false;
+        void unlockChat(id, name);
+      }
     });
     return () => sub.remove();
-  }, []);
-
-  async function unlock() {
-    if (await unlockChat(id, name)) setOpen(true);
-  }
-
-  useEffect(() => {
-    if (locked && !open) void unlockChat(id, name).then((ok) => ok && setOpen(true));
-    // Ask once, on arrival.
+    // The name is only for the question; a new one shouldn't ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [shut, focused, id]);
 
-  if (!locked || open) return <>{children}</>;
+  if (!shut) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
       <View style={{ height: 52, justifyContent: "center", paddingHorizontal: 12 }}>
@@ -47,10 +69,22 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
         <Icon name="lock" size={40} color={t.muted} />
         <Text style={{ fontSize: 20, fontWeight: "700", color: t.text, textAlign: "center" }}>{name} is locked</Text>
         <Text style={{ fontSize: 15, color: t.muted, textAlign: "center" }}>Use Face ID or your passcode to open it.</Text>
-        <PrimaryButton label="Unlock" onPress={() => void unlock()} style={{ alignSelf: "stretch", marginTop: 12 }} />
+        <PrimaryButton label="Unlock" onPress={() => void unlockChat(id, name)} style={{ alignSelf: "stretch", marginTop: 12 }} />
       </View>
     </View>
   );
+}
+
+/** Puts a screen that shows part of a chat behind its lock. The chat is the screen's `id` or `groupId`. */
+export function withChatLock(Screen: ComponentType) {
+  return function Locked() {
+    const { id, groupId } = useLocalSearchParams<{ id?: string; groupId?: string }>();
+    return (
+      <ChatLockGate id={groupId ?? id ?? ""}>
+        <Screen />
+      </ChatLockGate>
+    );
+  };
 }
 
 /** What a peek at a locked chat shows (from anywhere that offers one). */

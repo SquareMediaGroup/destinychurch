@@ -9168,3 +9168,37 @@ shows it again after mount (0.19.1).
 
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
 events, Bible references and verses, and messages. Search opened from a chat stays on messages and chats.
+
+## Destiny One: Siri shortcuts (0.19.4)
+
+iPhone only. Built with Apple's App Intents through `expo-app-intents` (alpha, **pinned to 0.5.9**: later 0.5.x
+versions want a newer `@expo/ui` than the app has, so raise the two together). The Swift is in
+`apps/destiny-one/app-intents/`, an Expo inline-modules folder that compiles into the app itself, which is where
+Apple's build step looks for intents. Adding or changing one needs a new native build; an `eas update` won't carry it.
+
+| Say (always with "in Destiny One") | Intent | Opens the app? |
+|---|---|---|
+| "When's the next service", "Is church live" | `ChurchServiceIntent` | No |
+| "What's on" | `UpcomingEventsIntent` (a tap on an event runs `OpenEventIntent`, iOS 17+) | No |
+| "Start sermon notes" | `StartSermonNotesIntent` | Yes |
+| "Open my serving checklist" | `OpenServingChecklistIntent` | Yes |
+| "Read today's verse" | `OpenVerseOfTheDayIntent` | Yes |
+| "Play John" (Siri asks which chapter) | `PlayBibleChapterIntent` | Yes |
+
+**Answers without opening the app** are pure Swift (`ChurchFeed.swift`), because JavaScript may not be running. They
+only read the website's public feeds, `/api/app/v1/live` and `/events`, so they never touch an account or its session.
+The API address comes from `D1ApiBaseUrl` in Info.plist, set by `app.config.js` from the same place as `config.ts`.
+Changing the shape of those two feeds changes what Siri says.
+
+**Everything else** leaves a request on the phone and opens the app, so the phone has to be unlocked.
+`components/SiriShortcuts.tsx` is mounted by `app/_layout.tsx` once someone is signed in and past the launch screens;
+it checks each request (`lib/siriShortcuts.ts`, tested in `tests/unit/destiny-one-siri.spec.ts`) and drops any older
+than two minutes, so signing in later doesn't open a screen out of nowhere. The checklist is the one for your next
+service, or the team list when there isn't exactly one.
+
+**Rules for adding more.** Phrases, intent and parameter names, and `BibleBook`'s raw values are kept by people's saved
+shortcuts: add, never rename. Apple allows 10 shortcuts (6 used). Don't add an `@AppIntent(.tool)` intent: Apple says
+one is enough to take every App Shortcut away from Siri, and they do nothing in App Store builds while Siri AI is a
+developer preview. Nothing from chats is given to Siri or Spotlight. Before that changes (opening a chat by name,
+say): only the active account's groups, cleared on sign-out and account switch, never locked chats, and an entry in
+the DPIA first.

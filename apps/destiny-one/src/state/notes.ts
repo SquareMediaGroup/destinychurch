@@ -75,12 +75,18 @@ function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** A new note, titled with the sermon and today's date (or just the date). */
-export async function createNote(sermon: SermonNote["sermon"] = null): Promise<SermonNote> {
+/**
+ * A new note, titled with the sermon and today's date (or just the date).
+ * Asked twice for the same `id` (a Siri request delivered again), it returns
+ * the note already made.
+ */
+export async function createNote(sermon: SermonNote["sermon"] = null, id: string = newId()): Promise<SermonNote> {
   const memberId = activeMemberId();
+  const made = memberId ? (await load(memberId)).find((n) => n.id === id) : undefined;
+  if (made) return made;
   const now = new Date();
   const date = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-  const note: SermonNote = { id: newId(), title: sermon ? `${sermon.title} (${date})` : `Sermon notes, ${date}`, body: "", sermon, createdAt: now.toISOString(), updatedAt: now.toISOString() };
+  const note: SermonNote = { id, title: sermon ? `${sermon.title} (${date})` : `Sermon notes, ${date}`, body: "", sermon, createdAt: now.toISOString(), updatedAt: now.toISOString() };
   if (memberId) await store(memberId, [note, ...(await load(memberId))]);
   return note;
 }

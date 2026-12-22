@@ -24,6 +24,7 @@ import { pendingSplash } from "@/lib/releaseSplash";
 import { hasSeenSetup } from "@/state/setupSeen";
 import { markUpdatePromptSeen, pendingUpdatePrompt } from "@/lib/updatePrompt";
 import { persistOptions, queryClient } from "@/lib/queryClient";
+import { SiriShortcuts } from "@/components/SiriShortcuts";
 import { SwitchBanner } from "@/components/SwitchBanner";
 import { TopButtons } from "@/components/TopButtons";
 import { appearance } from "@/state/appearance";
@@ -175,6 +176,19 @@ function OpenFromNotification() {
 }
 
 /**
+ * Siri shortcuts that open the app, once someone is signed in, has accepted the
+ * notices and is past the launch screen. Until then the request waits, and is
+ * dropped if it gets old (lib/siriShortcuts.ts).
+ */
+function FromSiri() {
+  const { ready, me } = useSession();
+  const segments = useSegments();
+  const inApp = isInApp(segments[0] as string | undefined);
+  const active = ready && me?.onboarding === "active" && me.outstandingConsents.length === 0;
+  return active && inApp ? <SiriShortcuts /> : null;
+}
+
+/**
  * The app, behind the forced-update / maintenance gate. Expo Router needs the
  * navigator mounted at all times (a notification tap navigates), so when the
  * gate is closed the update screen covers it completely: it takes every touch,
@@ -219,6 +233,7 @@ function App() {
       <StatusBar style="auto" />
       <AccessGuard />
       <OpenFromNotification />
+      <FromSiri />
       <ReleaseSplash />
       <UpdatePrompt />
       <ShakeToReport />

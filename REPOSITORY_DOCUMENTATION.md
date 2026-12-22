@@ -9221,12 +9221,12 @@ Apple's build step looks for intents. Adding or changing one needs a new native 
 | "Start sermon notes" | `StartSermonNotesIntent` | Yes |
 | "Open my serving checklist" | `OpenServingChecklistIntent` | Yes |
 | "Read today's verse" | `OpenVerseOfTheDayIntent` | Yes |
-| "Play John" (Siri asks which chapter) | `PlayBibleChapterIntent` | Yes |
 
 **Answers without opening the app** are pure Swift (`ChurchFeed.swift`), because JavaScript may not be running. They
 only read the website's public feeds, `/api/app/v1/live` and `/events`, so they never touch an account or its session.
 The API address comes from `D1ApiBaseUrl` in Info.plist, set by `app.config.js` from the same place as `config.ts`.
-Changing the shape of those two feeds changes what Siri says.
+Changing the shape of those two feeds changes what Siri says. The list under "What's on" draws its own panel: Siri can
+show a dark card while telling the view it's in light mode, so never rely on the card behind it for contrast.
 
 **Everything else** leaves a request on the phone and opens the app, so the phone has to be unlocked.
 `components/SiriShortcuts.tsx` is mounted by `app/_layout.tsx` once someone is signed in and past the launch screens;
@@ -9234,8 +9234,8 @@ it checks each request (`lib/siriShortcuts.ts`, tested in `tests/unit/destiny-on
 than two minutes, so signing in later doesn't open a screen out of nowhere. The checklist is the one for your next
 service, or the team list when there isn't exactly one.
 
-**Rules for adding more.** Phrases, intent and parameter names, and `BibleBook`'s raw values are kept by people's saved
-shortcuts: add, never rename. Apple allows 10 shortcuts (6 used). Don't add an `@AppIntent(.tool)` intent: Apple says
+**Rules for adding more.** Phrases, and intent and parameter names, are kept by people's saved shortcuts: add, never
+rename. Apple allows 10 shortcuts (5 used). There is no "play the Bible": the audio Bible goes in 0.20. Don't add an `@AppIntent(.tool)` intent: Apple says
 one is enough to take every App Shortcut away from Siri, and they do nothing in App Store builds while Siri AI is a
 developer preview. Nothing from chats is given to Siri or Spotlight. Before that changes (opening a chat by name,
 say): only the active account's groups, cleared on sign-out and account switch, never locked chats, and an entry in

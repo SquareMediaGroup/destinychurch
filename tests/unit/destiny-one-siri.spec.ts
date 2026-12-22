@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
 import type { D1ServingSlot } from "../../packages/shared/src/destinyOne/types";
-import { BIBLE_BOOKS } from "../../packages/shared/src/destinyOne/bible";
 import { nextChecklist, readSiriRequest, SIRI_REQUEST_MS } from "../../apps/destiny-one/src/lib/siriShortcuts";
 
 /**
@@ -19,14 +18,11 @@ test.describe("what Siri asked for", () => {
     expect(ask("startNotes")).toEqual({ kind: "startNotes", noteId: "siri-A1" });
     expect(ask("openChecklist")).toEqual({ kind: "openChecklist" });
     expect(ask("openVerse")).toEqual({ kind: "openVerse" });
-    expect(ask("playChapter", { chapterId: "JHN.3" })).toEqual({ kind: "playChapter", chapterId: "JHN.3" });
     expect(ask("openEvent", { slug: "alpha-at-destiny" })).toEqual({ kind: "openEvent", slug: "alpha-at-destiny" });
   });
 
   test("anything malformed or unknown is dropped", () => {
-    expect(ask("playChapter")).toBeNull();
-    expect(ask("playChapter", { chapterId: "JHN.99" })).toBeNull();
-    expect(ask("playChapter", { chapterId: "JHN.3.16" })).toBeNull();
+    expect(ask("openEvent")).toBeNull();
     expect(ask("openEvent", { slug: "" })).toBeNull();
     expect(ask("deleteEverything")).toBeNull();
   });
@@ -53,18 +49,10 @@ test.describe("which checklist", () => {
 });
 
 test.describe("the Swift side matches", () => {
-  test("Bible books: ids, names and chapter counts", () => {
-    const source = swift("PlayBibleChapterIntent.swift");
-    const ids = new Map([...source.matchAll(/^ {2}case (\w+) = "(\w+)"$/gm)].map((m) => [m[1], m[2]]));
-    const names = new Map([...source.matchAll(/^ {4}\.(\w+): "([^"]+)",$/gm)].map((m) => [m[1], m[2]]));
-    const chapters = new Map([...source.matchAll(/^ {4}case \.(\w+): (\d+)$/gm)].map((m) => [m[1], Number(m[2])]));
-    expect([...ids].map(([key, id]) => ({ id, name: names.get(key), chapters: chapters.get(key) }))).toEqual(BIBLE_BOOKS.map(({ id, name, chapters: c }) => ({ id, name, chapters: c })));
-  });
-
   test("every request it sends is one the app understands", () => {
-    const sent = ["EventIntents.swift", "OpenAppIntents.swift", "PlayBibleChapterIntent.swift"].flatMap((f) => [...swift(f).matchAll(/dispatch\(name: "(\w+)"/g)].map((m) => m[1]));
-    expect(sent.sort()).toEqual(["openChecklist", "openEvent", "openVerse", "playChapter", "startNotes"]);
-    for (const name of sent) expect(ask(name, { chapterId: "GEN.1", slug: "x" })).not.toBeNull();
+    const sent = ["EventIntents.swift", "OpenAppIntents.swift"].flatMap((f) => [...swift(f).matchAll(/dispatch\(name: "(\w+)"/g)].map((m) => m[1]));
+    expect(sent.sort()).toEqual(["openChecklist", "openEvent", "openVerse", "startNotes"]);
+    for (const name of sent) expect(ask(name, { slug: "x" })).not.toBeNull();
   });
 
   test("every phrase names the app, and there are at most 10 shortcuts", () => {

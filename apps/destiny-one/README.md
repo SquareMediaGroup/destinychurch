@@ -54,7 +54,7 @@ a root npm workspace, on purpose: the website's build never installs React Nativ
 
 ## Siri shortcuts
 
-"When's the next service in Destiny One", "Start sermon notes in Destiny One" and four more (iPhone only). The Swift is in
+"When's the next service in Destiny One", "Start sermon notes in Destiny One" and three more (iPhone only). The Swift is in
 `app-intents/`, and changing it needs a new native build. See "Siri shortcuts" in `REPOSITORY_DOCUMENTATION.md`.
 
 ## Sign-in flow

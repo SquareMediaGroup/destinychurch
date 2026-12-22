@@ -2,9 +2,11 @@
 // place. From the top:
 //   - Live now (when the service is streaming), else the next service
 //   - Serving: "You're serving today" from the ChurchSuite rota, else the
-//     team checklists list (components/Serving.tsx)
+//     team checklists list (components/Serving.tsx). On the rota, the
+//     service plan too (service-plan/[id].tsx)
 //   - Coming up: the next few events with Going / Maybe, "See all"
 //   - Sermons: the latest playable right here, then the ones before it
+//   - Songs from the last service (ChurchSuite Planning)
 //   - Give: the website's giving page, opened in Safari outside the app
 //     (App Store rules on donations, Guideline 3.2.2)
 //
@@ -14,22 +16,23 @@
 // Each part copes on its own: YouTube being down empties Sermons and offers
 // the channel instead, and the rest of the tab still works.
 
+import { Fragment } from "react";
 import { Animated, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { D1Church, D1EventSummary, D1Sermon, D1Serving } from "@destiny/shared";
+import type { D1Church, D1EventSummary, D1RecentSongs, D1Sermon, D1ServicePlanSummary, D1Serving } from "@destiny/shared";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
-import { ServingCard, TeamList, londonToday } from "@/components/Serving";
+import { ServingCard, TeamList, londonToday, servingDay } from "@/components/Serving";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
-import { Bone, Card, ErrorState, LargeTitle, SettingsRow, TextButton } from "@/components/ui";
+import { Bone, Card, ErrorState, LargeTitle, Separator, SettingsRow, TextButton } from "@/components/ui";
 import { eventWhen } from "@/lib/format";
-import { useChurch, useEvents, useServing } from "@/lib/queries";
+import { useChurch, useEvents, useRecentSongs, useServing } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
 import { usePullRefresh } from "@/lib/usePullRefresh";
@@ -46,7 +49,8 @@ function Church() {
   const church = useChurch();
   const events = useEvents();
   const serving = useServing();
-  const pull = usePullRefresh(() => Promise.all([church.refetch(), events.refetch(), serving.refetch()]));
+  const songs = useRecentSongs();
+  const pull = usePullRefresh(() => Promise.all([church.refetch(), events.refetch(), serving.refetch(), songs.refetch()]));
 
   const content = (
     <Animated.ScrollView
@@ -73,6 +77,8 @@ function Church() {
       ) : (
         <Bone height={200} radius={22} />
       )}
+
+      <Songs data={songs.data} />
 
       {church.data ? <Give url={church.data.giveUrl} /> : null}
     </Animated.ScrollView>
@@ -128,7 +134,8 @@ function BigCard({ icon, iconBg, iconColor, title, body, onPress, accessibilityL
  */
 function Serving({ data, loading }: { data: D1Serving | undefined; loading: boolean }) {
   if (loading) return <Bone height={120} radius={22} />;
-  if (!data || !data.teams.length) return null;
+  const plans = data?.plans ?? [];
+  if (!data || (!data.teams.length && !plans.length)) return null;
   const counts = new Map(data.teams.flatMap((t) => t.checklists.map((c) => [c.slug, c.taskCount] as const)));
   const slots = (data.upcoming ?? []).slice(0, 2);
   if (slots.length) {
@@ -138,6 +145,12 @@ function Serving({ data, loading }: { data: D1Serving | undefined; loading: bool
           <ServingCard key={`${s.checklistSlug}:${s.serviceDate}`} slot={s} taskCount={counts.get(s.checklistSlug) ?? 0} />
         ))}
         <Card>
+          {plans.map((p) => (
+            <Fragment key={p.id}>
+              <PlanRow plan={p} />
+              <Separator inset={62} />
+            </Fragment>
+          ))}
           <SettingsRow label="Open a different checklist" onPress={() => router.push("/checklists")} />
         </Card>
       </View>
@@ -146,8 +159,46 @@ function Serving({ data, loading }: { data: D1Serving | undefined; loading: bool
   return (
     <View style={{ gap: 10 }}>
       <Heading title="Serving" />
-      <TeamList teams={data.teams} date={londonToday()} />
+      {plans.length ? (
+        <Card>
+          {plans.map((p, i) => (
+            <Fragment key={p.id}>
+              {i > 0 ? <Separator inset={62} /> : null}
+              <PlanRow plan={p} />
+            </Fragment>
+          ))}
+        </Card>
+      ) : null}
+      {data.teams.length ? <TeamList teams={data.teams} date={londonToday()} /> : null}
     </View>
+  );
+}
+
+/** Opens a service's running order. Only there for people on the rota that day. */
+function PlanRow({ plan }: { plan: D1ServicePlanSummary }) {
+  const day = servingDay(plan.date).replace(/^./, (c) => c.toUpperCase());
+  return (
+    <SettingsRow
+      icon="docLines"
+      label="Service plan"
+      value={plan.time ? `${day}, ${plan.time}` : day}
+      onPress={() => router.push({ pathname: "/service-plan/[id]", params: { id: String(plan.id) } })}
+    />
+  );
+}
+
+/** The songs from the last service. Hidden when there are none, or ChurchSuite can't be read. */
+function Songs({ data }: { data: D1RecentSongs | undefined }) {
+  if (!data?.date || !data.songs.length) return null;
+  const day = new Date(`${data.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+  return (
+    <Card>
+      <SettingsRow
+        icon="music"
+        label={`Songs from ${day}`}
+        onPress={() => router.push("/songs")}
+      />
+    </Card>
   );
 }
 

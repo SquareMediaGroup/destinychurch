@@ -110,6 +110,27 @@ function roleNames(s: Serving, l: Lookups): string[] {
   return s.roleIds.map((id) => l.roles.get(id) ?? "").filter(Boolean);
 }
 
+/**
+ * The days I'm serving (whether or not there's a checklist for it), each with
+ * the names of what I'm on: roles, rota and ministry, lower-cased. Decides who
+ * can open a day's service plan, and which team notes on it are theirs.
+ */
+export function servingDays(raw: RotaWeekRaw, me: RotaPerson): Map<string, Set<string>> {
+  const days = new Map<string, Set<string>>();
+  if (!me.contactId && !me.childId) return days;
+  const l = lookups(raw);
+  for (const s of servingsOf(raw)) {
+    const at = l.dates.get(s.dateId);
+    if (!at || !isMe(s, me)) continue;
+    const day = londonDate(at);
+    const names = days.get(day) ?? new Set<string>();
+    const rota = l.rotas.get(s.rotaId);
+    for (const n of [...roleNames(s, l), rota?.name ?? "", rota?.ministryId ? (l.ministries.get(rota.ministryId) ?? "") : ""]) if (n) names.add(norm(n));
+    days.set(day, names);
+  }
+  return days;
+}
+
 /** The checklist a serving belongs to, if any: role names, then rota name, then ministry name. */
 export function matchChecklist<T extends Pick<ChecklistMatcher, "rotaMatch">>(names: { roles: string[]; rota: string; ministry: string }, checklists: T[]): T | null {
   const tiers = [names.roles, [names.rota], [names.ministry]];

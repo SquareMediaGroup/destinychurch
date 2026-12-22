@@ -63,10 +63,10 @@ const ROTA_TTL_MS = 10 * 60 * 1000;
 const ROTA_FAIL_TTL_MS = 60 * 1000;
 let rotaCache: { from: string; at: number; raw: RotaWeekRaw | null } | null = null;
 
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** This week's rota (today + 6 days), or null when ChurchSuite can't be read. */
-async function rotaWeek(today: string): Promise<RotaWeekRaw | null> {
+export async function rotaWeek(today: string): Promise<RotaWeekRaw | null> {
   if (!churchSuiteConfigured()) return null;
   const fresh = rotaCache && rotaCache.from === today && Date.now() - rotaCache.at < (rotaCache.raw ? ROTA_TTL_MS : ROTA_FAIL_TTL_MS);
   if (fresh) return rotaCache!.raw;
@@ -81,7 +81,7 @@ async function rotaWeek(today: string): Promise<RotaWeekRaw | null> {
   return raw;
 }
 
-const me = (caller: Caller) => ({ contactId: caller.member.churchsuite_contact_id, childId: caller.member.churchsuite_child_id });
+export const me = (caller: Caller) => ({ contactId: caller.member.churchsuite_contact_id, childId: caller.member.churchsuite_child_id });
 
 // ── App reads ───────────────────────────────────────────────────────────────
 

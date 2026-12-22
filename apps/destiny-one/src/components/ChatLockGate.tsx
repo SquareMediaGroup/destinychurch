@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
 import { AppState, Platform, Text, View } from "react-native";
-import { useIsFocused, useLocalSearchParams } from "expo-router";
+import { useIsFocused, useLocalSearchParams, usePathname } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
@@ -39,6 +39,8 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
   const unlocked = useUnlockedChats().has(id);
   const shut = locked && !unlocked;
   const focused = useIsFocused();
+  // The chat screen itself already has a Back button, drawn above it by TopButtons.
+  const hasBack = /^\/group\/[^/]+$/.test(usePathname());
 
   useEffect(() => (locked && unlocked ? coverAppSwitcher() : undefined), [locked, unlocked]);
 
@@ -65,7 +67,7 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
       <View style={{ height: 52, justifyContent: "center", paddingHorizontal: 12 }}>
-        <BackButton />
+        {hasBack ? null : <BackButton />}
       </View>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 }}>
         <Icon name="lock" size={40} color={t.muted} />

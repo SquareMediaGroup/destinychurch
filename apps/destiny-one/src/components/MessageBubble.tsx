@@ -8,7 +8,7 @@
 // Messages. Swipe a message right to reply; press and hold for the menu.
 
 import { router } from "expo-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type ViewInstance } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
@@ -260,6 +260,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
   ) : (
     // Holding squeezes the bubble over the long-press delay, so it visibly
     // builds towards the menu opening; letting go springs it back.
+    <HoldMenu value={hasMenu ? openMenu : undefined}>
     <PressableScale
       onPress={m.status === "failed" ? onRetry : undefined}
       onLongPress={hasMenu ? openMenu : undefined}
@@ -314,6 +315,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
       </View>
       {tail ? <Tail color={m.mine ? t.send : t.bubbleIn} mine={m.mine} /> : null}
     </PressableScale>
+    </HoldMenu>
   );
 
   // Sent messages get the press-and-hold menu; unsent and deleted ones have nothing to act on.
@@ -426,6 +428,10 @@ function Mentions({ text, ids, people, meId, mine }: { text: string; ids: string
   );
 }
 
+/** Opens the message's menu. A photo, file, card or link takes the touch itself, so each passes a hold on. */
+const HoldMenu = createContext<(() => void) | undefined>(undefined);
+const useHold = () => ({ onLongPress: use(HoldMenu), delayLongPress: 300 });
+
 /** A web page opens in the in-app browser; an email or a number goes to Mail or Phone. */
 function openLink(url: string) {
   if (/^https?:/i.test(url)) void WebBrowser.openBrowserAsync(url);
@@ -434,12 +440,13 @@ function openLink(url: string) {
 
 /** Plain text with its links, emails and phone numbers underlined and tappable. */
 function Links({ text, color }: { text: string; color: string }) {
+  const hold = useHold();
   const parts = linkParts(text);
   return (
     <>
       {parts.map((p, i) =>
         p.url ? (
-          <Text key={i} accessibilityRole="link" onPress={() => openLink(p.url!)} style={{ color, textDecorationLine: "underline" }}>
+          <Text key={i} accessibilityRole="link" onLongPress={hold.onLongPress} onPress={() => openLink(p.url!)} style={{ color, textDecorationLine: "underline" }}>
             {p.text}
           </Text>
         ) : (
@@ -452,10 +459,12 @@ function Links({ text, color }: { text: string; color: string }) {
 
 /** The preview the server made for the message's first link: picture, site, title, a line of description. */
 function LinkCard({ preview, mine }: { preview: D1LinkPreview; mine: boolean }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, mine);
   return (
     <Pressable
+      {...hold}
       onPress={() => void WebBrowser.openBrowserAsync(preview.url)}
       accessibilityRole="link"
       accessibilityLabel={`${preview.title}${preview.siteName ? `, ${preview.siteName}` : ""}. Opens the link.`}
@@ -482,6 +491,7 @@ function LinkCard({ preview, mine }: { preview: D1LinkPreview; mine: boolean }) 
 }
 
 function Attachment({ m, onOpen }: { m: LocalMessage; onOpen: (url: string) => void }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, m.mine);
   const a = m.attachment;
@@ -516,6 +526,7 @@ function Attachment({ m, onOpen }: { m: LocalMessage; onOpen: (url: string) => v
   const fileName = local?.name ?? (mime === "application/pdf" ? "PDF document" : mime.startsWith("image/") ? "Photo" : "File");
   return (
     <Pressable
+      {...hold}
       disabled={!url}
       onPress={() => url && onOpen(url)}
       accessibilityRole="button"
@@ -553,6 +564,7 @@ function VideoAttachment({
   mine: boolean;
   onOpen: () => void;
 }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, mine);
   const durationMs = attachment?.durationMs ?? localMeta?.durationMs ?? null;
@@ -569,6 +581,7 @@ function VideoAttachment({
   const label = ["Video", durationMs != null ? videoLength(durationMs) : null, size != null ? formatBytes(size) : null].filter(Boolean).join(", ");
   return (
     <Pressable
+      {...hold}
       disabled={sending || !attachment?.url}
       onPress={onOpen}
       accessibilityRole="button"
@@ -592,6 +605,7 @@ function VideoAttachment({
  * the size) instead, and loads on a tap.
  */
 function PhotoAttachment({ attachment, url, mine, onOpen }: { attachment: NonNullable<LocalMessage["attachment"]>; url: string; mine: boolean; onOpen: (url: string) => void }) {
+  const hold = useHold();
   const t = useTheme();
   const auto = useAutoDownload("photos", attachment.id, mine);
   const [tapped, setTapped] = useState(false);
@@ -616,7 +630,7 @@ function PhotoAttachment({ attachment, url, mine, onOpen }: { attachment: NonNul
   }
 
   return (
-    <PressableScale onPress={() => onOpen(url)} accessibilityRole="imagebutton" accessibilityLabel="Photo. Opens full screen." scaleTo={0.97} wrapStyle={{ marginTop: 2, marginHorizontal: -8 }}>
+    <PressableScale {...hold} onPress={() => onOpen(url)} accessibilityRole="imagebutton" accessibilityLabel="Photo. Opens full screen." scaleTo={0.97} wrapStyle={{ marginTop: 2, marginHorizontal: -8 }}>
       <Image accessibilityIgnoresInvertColors source={{ uri: url }} style={{ width: 220, height: 220, borderRadius: 14, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(attachment, mine)} />
     </PressableScale>
   );
@@ -665,11 +679,13 @@ function SermonCard({ content, mine }: { content: D1SermonContent; mine: boolean
 }
 
 function EventCard({ content, mine }: { content: D1EventContent; mine: boolean }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, mine);
   const { event } = content;
   return (
     <Pressable
+      {...hold}
       // Its page in the app (Going / Maybe); the page offers the website if the event has finished.
       onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: event.slug, webUrl: event.webUrl ?? "" } })}
       accessibilityRole="button"

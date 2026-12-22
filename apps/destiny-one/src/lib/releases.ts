@@ -31,9 +31,13 @@ const ALL: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
-    version: "0.21",
+    version: "0.22.1",
     name: "Snow Leopard",
+    // 0.20 (the service plan and songs) and 0.21 (Snow Leopard) never went out on their own: they ship together here.
+    splash: true,
     features: [
+      { icon: "docLines", title: "The service plan", body: "Serving this week? See the running order, your team's notes, and each song's key and tempo." },
+      { icon: "music", title: "Songs from Sunday", body: "Find the songs we sang at the last service, and open them in Spotify." },
       { icon: "check", title: "All about refinement", body: "The whole app has been gone over to look, sound and feel right." },
       { icon: "lock", title: "Locked chats stay locked", body: "Destiny One asks again whenever you come back, and hides what's on screen when you switch apps." },
       { icon: "people", title: "Easier for everyone", body: "Better with VoiceOver, larger text, Increase Contrast and Reduce Motion, with clearer orange text." },

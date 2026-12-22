@@ -6,7 +6,7 @@
 // Params: groupId, messageId.
 
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
@@ -80,7 +80,19 @@ function Document() {
           }}
         />
       ) : file ? (
-        <WebView source={{ uri: file.uri }} originWhitelist={["file://*"]} allowingReadAccessToURL={file.uri} style={{ flex: 1, backgroundColor: t.grouped }} />
+        // A PDF takes a moment to draw, so the spinner stays until it has.
+        <WebView
+          startInLoadingState
+          renderLoading={() => (
+            <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", backgroundColor: t.grouped }]}>
+              <ActivityIndicator color={t.tint} />
+            </View>
+          )}
+          source={{ uri: file.uri }}
+          originWhitelist={["file://*"]}
+          allowingReadAccessToURL={file.uri}
+          style={{ flex: 1, backgroundColor: t.grouped }}
+        />
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator color={t.tint} />

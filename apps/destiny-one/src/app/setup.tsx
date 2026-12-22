@@ -1,9 +1,9 @@
 // A10 Setup — shown once to every member (AccessGuard sends them here the first
-// time they reach the app), in three steps: 1 Appearance (System, Light, Dark,
-// True dark), 2 Read receipts, 3 Notifications. All can be changed later in
-// Profile. The theme applies live as they choose; read receipts are saved at
-// the end. Skipping keeps the defaults (System, receipts on, notifications
-// asked later). Step 3 counts as the notifications ask, so the first-group
+// time they reach the app), in two steps: 1 Read receipts, 2 Notifications. Both
+// can be changed later in Profile; read receipts are saved at the end. How the
+// app looks isn't asked: it follows the phone until changed in Profile.
+// Skipping keeps the defaults (receipts on, notifications asked later).
+// Step 2 counts as the notifications ask, so the first-group
 // prompt (NotificationPrompt) doesn't repeat it.
 
 import { useState } from "react";
@@ -13,7 +13,6 @@ import { router } from "expo-router";
 import { AuthScreen } from "@/components/AuthScreen";
 import { Icon } from "@/components/Icon";
 import { Card, FormError, LargeTitle, Lead, PrimaryButton, SectionLabel, TextButton } from "@/components/ui";
-import { ThemeModePicker } from "@/components/AppearancePicker";
 import { ASKED_KEY } from "@/components/NotificationPrompt";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -35,9 +34,8 @@ const RECEIPT_CHOICES: { on: boolean; title: string; body: string }[] = [
   },
 ];
 
-const TITLES = ["Choose your look", "Read receipts", "Notifications"] as const;
+const TITLES = ["Read receipts", "Notifications"] as const;
 const LEADS = [
-  "Pick how Destiny One looks. You can change it any time in Profile.",
   "Choose whether people can see when you've read their messages. You can change it any time in Profile.",
   "Know when your groups post. You can mute any group, or turn this off, at any time.",
 ] as const;
@@ -46,14 +44,14 @@ export default function Setup() {
   const t = useTheme();
   const { me, setMe } = useSession();
   const [receipts, setReceipts] = useState(true);
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [step, setStep] = useState<0 | 1>(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   /** Moves on, and tells VoiceOver: nothing else on screen says the page changed. */
-  function go(to: 0 | 1 | 2) {
+  function go(to: 0 | 1) {
     setStep(to);
-    AccessibilityInfo.announceForAccessibilityWithOptions(`Step ${to + 1} of 3. ${TITLES[to]}`, { queue: true });
+    AccessibilityInfo.announceForAccessibilityWithOptions(`Step ${to + 1} of 2. ${TITLES[to]}`, { queue: true });
   }
 
   /** Remember it's been seen (so it never comes back), then on to the chats. */
@@ -83,20 +81,18 @@ export default function Setup() {
       footer={
         <>
           <FormError message={error} />
-          {step < 2 ? <PrimaryButton label="Next" onPress={() => go(step === 0 ? 1 : 2)} /> : <PrimaryButton label="Turn on notifications" onPress={() => void done(true)} busy={busy} />}
+          {step === 0 ? <PrimaryButton label="Next" onPress={() => go(1)} /> : <PrimaryButton label="Turn on notifications" onPress={() => void done(true)} busy={busy} />}
           {step === 0 ? (
             <TextButton label="Skip for now" onPress={() => void finish()} style={{ alignSelf: "center", paddingVertical: 8 }} />
-          ) : step === 1 ? (
-            <TextButton label="Back" onPress={() => go(0)} style={{ alignSelf: "center", paddingVertical: 8 }} />
-          ) : (
+                    ) : (
             <TextButton label="Not now" onPress={() => void done(false)} style={{ alignSelf: "center", paddingVertical: 8 }} />
           )}
         </>
       }
     >
       <View style={{ paddingTop: 30, paddingHorizontal: 4, gap: 8 }}>
-        <View accessible accessibilityLabel={`Step ${step + 1} of 3`} style={{ flexDirection: "row", gap: 6, marginBottom: 10 }}>
-          {[0, 1, 2].map((i) => (
+        <View accessible accessibilityLabel={`Step ${step + 1} of 2`} style={{ flexDirection: "row", gap: 6, marginBottom: 10 }}>
+          {[0, 1].map((i) => (
             <View
               key={i}
               style={{
@@ -113,11 +109,6 @@ export default function Setup() {
       </View>
 
       {step === 0 ? (
-        <View style={{ marginTop: 28, gap: 8 }}>
-          <SectionLabel>Appearance</SectionLabel>
-          <ThemeModePicker />
-        </View>
-      ) : step === 1 ? (
         <View style={{ marginTop: 28, gap: 8 }}>
           <SectionLabel>Read receipts</SectionLabel>
           <Card>

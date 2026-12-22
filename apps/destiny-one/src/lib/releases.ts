@@ -29,6 +29,18 @@ const ALL: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
+    // Destiny One 0.21 Snow Leopard: a release of refinements.
+    version: "0.21",
+    features: [
+      { icon: "check", title: "Snow Leopard", body: "This one is all about refinement: the whole app has been gone over to look, sound and feel right." },
+      { icon: "lock", title: "Locked chats stay locked", body: "Destiny One asks again whenever you come back, and hides what's on screen when you switch apps." },
+      { icon: "people", title: "Easier for everyone", body: "Better with VoiceOver, larger text, Increase Contrast and Reduce Motion, with clearer orange text." },
+      { icon: "play", title: "Sound that behaves", body: "Only one thing plays at a time, and on iOS 26 the Bible player follows you from tab to tab." },
+      { icon: "bell", title: "Tidier notifications", body: "Grouped by chat, and cleared once you've read them." },
+      { icon: "photo", title: "Lots of small things", body: "Send up to five photos at once, tap phone numbers and emails, select part of a message, and forms ask before throwing away what you've written." },
+    ],
+  },
+  {
     version: "0.19.4",
     splash: true,
     iosOnly: true,

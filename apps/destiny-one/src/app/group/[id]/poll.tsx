@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { MAX_POLL_DEADLINE_DAYS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, validatePoll, validatePollDeadline, type D1GroupDetail, type D1PollDraft } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { WhenPicker } from "@/components/WhenPicker";
-import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel, TextButton } from "@/components/ui";
+import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel, SwitchRow, TextButton } from "@/components/ui";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { pollDraft } from "@/state/pollDraft";
@@ -160,7 +160,7 @@ export default function Poll() {
 
         <View style={{ gap: 8 }}>
           <Card>
-            <PickRow label="Allow selecting more than one option" on={allowMultiple} onPress={() => setAllowMultiple((v) => !v)} />
+            <SwitchRow label="Allow selecting more than one option" on={allowMultiple} onChange={setAllowMultiple} />
           </Card>
         </View>
 
@@ -182,7 +182,7 @@ export default function Poll() {
           </Card>
           {closes !== "never" && canManage ? (
             <Card>
-              <PickRow label="Pin the result when it closes" on={pinResult} onPress={() => setPinResult((v) => !v)} />
+              <SwitchRow label="Pin the result when it closes" on={pinResult} onChange={setPinResult} />
             </Card>
           ) : null}
         </View>

@@ -13,13 +13,12 @@ import type { D1GroupSummary } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { Avatar, Card, Separator } from "@/components/ui";
-import { api } from "@/lib/api";
 import { canPin, deleteChat, markChatRead, markChatUnread, toggleChatFavourite, toggleChatMute, toggleChatPin } from "@/lib/chatActions";
 import { haptic } from "@/lib/haptics";
-import { removeGroupLocally } from "@/lib/queries";
+import { confirmLeaveGroup } from "@/lib/leaveGroup";
 import { canLock, toggleChatLock } from "@/state/chatLock";
 import { useChatPrefs } from "@/state/chatPrefs";
-import { errorMessage, useSession } from "@/state/session";
+import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
 export default function ChatOptions() {
@@ -39,36 +38,16 @@ export default function ChatOptions() {
 
   // Most options apply and close the sheet, so the change shows on the list behind.
   const act = (fn: () => void) => () => {
-    haptic.selection();
     fn();
     router.back();
   };
 
-  function leave() {
-    if (!g) return;
-    Alert.alert(`Leave ${g.name}?`, "You won't get new messages from this group. A leader can add you back. If the group stops meeting the rules, it will pause.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Leave",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await api.leaveGroup(g.id);
-            haptic.success();
-            router.back();
-            removeGroupLocally(g.id);
-          } catch (err) {
-            Alert.alert("Couldn't leave the group", errorMessage(err));
-          }
-        },
-      },
-    ]);
-  }
+  const leave = () => confirmLeaveGroup(g, () => router.back());
 
   async function lock() {
     if (!g) return;
     if (!locked && !(await canLock())) {
-      Alert.alert("Set up Face ID or a passcode", "To lock a chat, first turn on Face ID, Touch ID or a passcode in your phone's Settings.");
+      Alert.alert("Set up a passcode", "To lock a chat, first turn on a passcode in your phone's Settings.");
       return;
     }
     if (await toggleChatLock(g)) {

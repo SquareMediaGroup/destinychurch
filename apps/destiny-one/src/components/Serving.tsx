@@ -17,7 +17,6 @@ import type { D1ServingSlot, D1ServingTeam } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { Card } from "@/components/ui";
-import { haptic } from "@/lib/haptics";
 import { useChecklistProgress } from "@/state/checklistProgress";
 import { INK, ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
@@ -41,7 +40,6 @@ const startTime = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
 export function openChecklist(slug: string, date: string) {
-  haptic.selection();
   router.push({ pathname: "/checklist/[slug]", params: { slug, date } });
 }
 
@@ -125,7 +123,6 @@ export function TeamList({ teams, date, startOpen }: { teams: D1ServingTeam[]; d
             {i > 0 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.sep, marginLeft: 16 }} /> : null}
             <Pressable
               onPress={() => {
-                haptic.selection();
                 setOpen(isOpen ? null : team.slug);
               }}
               accessibilityRole="button"

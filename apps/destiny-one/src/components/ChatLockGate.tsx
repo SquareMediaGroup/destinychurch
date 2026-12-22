@@ -14,6 +14,7 @@ import { Icon } from "@/components/Icon";
 import { BackButton, PrimaryButton } from "@/components/ui";
 import { useGroupSummary } from "@/state/session";
 import { unlockChat, useUnlockedChats } from "@/state/chatLock";
+import { useUnlockName } from "@/lib/unlockName";
 import { useTheme } from "@/theme/tokens";
 
 // How many open locked screens want the app switcher picture hidden.
@@ -28,6 +29,7 @@ function coverAppSwitcher(): () => void {
 
 export function ChatLockGate({ id, children }: { id: string; children: ReactNode }) {
   const t = useTheme();
+  const unlockName = useUnlockName();
   const insets = useSafeAreaInsets();
   const summary = useGroupSummary(id)?.group;
   const locked = Boolean(summary?.locked);
@@ -68,7 +70,7 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 }}>
         <Icon name="lock" size={40} color={t.muted} />
         <Text style={{ fontSize: 20, fontWeight: "700", color: t.text, textAlign: "center" }}>{name} is locked</Text>
-        <Text style={{ fontSize: 15, color: t.muted, textAlign: "center" }}>Use Face ID or your passcode to open it.</Text>
+        <Text style={{ fontSize: 15, color: t.muted, textAlign: "center" }}>{unlockName === "your passcode" ? "Use your passcode to open it." : `Use ${unlockName} or your passcode to open it.`}</Text>
         <PrimaryButton label="Unlock" onPress={() => void unlockChat(id, name)} style={{ alignSelf: "stretch", marginTop: 12 }} />
       </View>
     </View>

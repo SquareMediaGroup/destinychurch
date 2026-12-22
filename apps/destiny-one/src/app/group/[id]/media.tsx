@@ -5,7 +5,7 @@
 // browser. Scrolling to the end loads older ones.
 
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Image, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -75,6 +75,10 @@ function GroupMedia() {
     if (isVideo(m)) {
       if (m.attachment.expired) Alert.alert("That video has expired.");
       else router.push({ pathname: "/video", params: { groupId: id, messageId: String(m.id) } });
+      return;
+    }
+    if (Platform.OS === "ios") {
+      router.push({ pathname: "/document", params: { groupId: id, messageId: String(m.id) } });
       return;
     }
     // Links in the cache may have expired: always ask for a fresh one before opening.

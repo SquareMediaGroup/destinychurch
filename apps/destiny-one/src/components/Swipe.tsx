@@ -201,7 +201,6 @@ export function SwipeActions({ children, actions, leading = [], background }: { 
       accessibilityRole="button"
       accessibilityLabel={a.label}
       onPress={() => {
-        haptic.selection();
         close();
         a.onPress();
       }}

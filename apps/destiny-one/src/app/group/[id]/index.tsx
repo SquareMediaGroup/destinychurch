@@ -3,7 +3,7 @@
 // can post here" (announcements), or the paused card (frozen group).
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { AppState, ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View, type TextInputInstance } from "react-native";
+import { ActivityIndicator, Alert, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View, type TextInputInstance } from "react-native";
 import { GroupPeek } from "@/components/GroupPeek";
 import { router, useFocusEffect, useIsPreview } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -29,6 +29,7 @@ import type { Account } from "@/lib/accounts";
 import { messageSummary, plural } from "@/lib/format";
 import { api } from "@/lib/api";
 import { downloadAttachment, isPhoto, shareFile } from "@/lib/media";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
 import { clearChatNotifications } from "@/lib/push";
 import { hideSender, keys, setOpenGroup, updateMessages } from "@/lib/queries";
@@ -396,10 +397,9 @@ function GroupChatScreen() {
           { text: "Close poll", onPress: () => void api.closePoll(m.id).catch((err) => setToast(errorMessage(err, "Couldn't close the poll. Try again."))) },
         ]),
       retry: (m) =>
-        Alert.alert("Message not sent", undefined, [
-          { text: "Try again", onPress: () => void convo.retry(m.id) },
-          { text: "Delete", style: "destructive", onPress: () => convo.discard(m.id) },
-          { text: "Cancel", style: "cancel" },
+        choose("Message not sent", [
+          { label: "Try again", run: () => void convo.retry(m.id) },
+          { label: "Delete", destructive: true, run: () => convo.discard(m.id) },
         ]),
       openAttachment: (m, url) => {
         // An event card carries its own web address; only files need a signed link.
@@ -419,6 +419,10 @@ function GroupChatScreen() {
           return;
         }
         // Files (PDFs): the cached link may have expired; attachmentUrl fetches a fresh one if so.
+        if (Platform.OS === "ios") {
+          router.push({ pathname: "/document", params: { groupId: id, messageId: String(m.id) } });
+          return;
+        }
         void convo.attachmentUrl(m).then((fresh) => {
           if (fresh) void WebBrowser.openBrowserAsync(fresh);
           else setToast("Couldn't open that file. Try again.");
@@ -608,7 +612,6 @@ function GroupChatScreen() {
             accessibilityLabel={`Pinned message${pinned.length > 1 ? ` ${(pinIndex % pinned.length) + 1} of ${pinned.length}` : ""}: ${messageSummary(shownPin)}. Shows it in the chat.`}
             scaleTo={0.98}
             onPress={() => {
-              haptic.selection();
               jumpTo.set(id, shownPin.id);
               setPinIndex((i) => i + 1);
             }}

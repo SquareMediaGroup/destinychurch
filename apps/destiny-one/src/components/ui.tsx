@@ -18,6 +18,7 @@ import {
   Linking,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -585,6 +586,17 @@ export function ConfirmDialog({
     );
   }, [visible]);
   return null;
+}
+
+/** An on/off setting. */
+export function SwitchRow({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
+      <Text style={{ flex: 1, fontSize: 17, color: t.text }}>{label}</Text>
+      <Switch value={on} onValueChange={onChange} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel={label} />
+    </View>
+  );
 }
 
 /** A check mark on the right of a picker row. */

@@ -153,7 +153,6 @@ export function AttachSheet({ visible, anchor, onClose, onPhotos, onVideo, onPho
                   <CameraPane
                     live={camera === "on"}
                     onBack={() => {
-                      haptic.selection();
                       morph(0);
                     }}
                     onUse={onPhoto}
@@ -179,7 +178,6 @@ function Row({ icon, label, onPress, index, count, progress }: { icon: IconName;
         accessibilityRole="menuitem"
         accessibilityLabel={label}
         onPress={() => {
-          haptic.selection();
           onPress();
         }}
         style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 8, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 22, backgroundColor: pressed ? t.fill : "transparent" })}
@@ -269,7 +267,6 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
           <PressableScale
             accessibilityRole="button"
             onPress={() => {
-              haptic.selection();
               setShot(null);
             }}
             scaleTo={0.92}
@@ -346,7 +343,6 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
                   label={b.label}
                   active={b.active}
                   onPress={() => {
-                    haptic.selection();
                     b.onPress();
                   }}
                 />
@@ -366,7 +362,6 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
           icon={more ? "close" : "more"}
           label={more ? "Fewer options" : "More options"}
           onPress={() => {
-            haptic.selection();
             setMore((v) => !v);
           }}
         />

@@ -22,6 +22,8 @@ import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
 import { setBadge } from "@/lib/push";
 import { useIsListening } from "@/state/bibleAudio";
+import { useSegments } from "expo-router";
+import { rememberTab } from "@/state/lastTab";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
@@ -79,6 +81,9 @@ export default function TabsLayout() {
   const tabTick = { tabPress: () => haptic.selection() };
 
   const listening = useIsListening();
+
+  const tab = (useSegments() as string[])[1];
+  useEffect(() => rememberTab(tab), [tab]);
 
   return (
     <>

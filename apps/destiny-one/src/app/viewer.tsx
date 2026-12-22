@@ -135,7 +135,6 @@ function Viewer() {
           onMomentumScrollEnd={(e) => {
             const next = Math.round(e.nativeEvent.contentOffset.x / width);
             if (next !== index) {
-              haptic.selection();
               setIndex(next);
             }
           }}
@@ -211,7 +210,6 @@ function useTaps(onTap: () => void, onDoubleTap: (e: GestureResponderEvent) => v
     if (now - lastTap.current < DOUBLE_TAP_MS) {
       lastTap.current = 0;
       if (single.current) clearTimeout(single.current);
-      haptic.selection();
       onDoubleTap(e);
       return;
     }

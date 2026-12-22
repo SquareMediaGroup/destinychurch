@@ -37,6 +37,7 @@ import { useComposedLayoutPrefs } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { useYouVersion } from "@/lib/youversion";
 import { errorMessage, useSession } from "@/state/session";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
 
@@ -146,10 +147,9 @@ function Profile() {
       void pickAvatar();
       return;
     }
-    Alert.alert("Profile picture", undefined, [
-      { text: "Choose photo", onPress: () => void pickAvatar() },
-      { text: "Remove picture", style: "destructive", onPress: () => void removeAvatar() },
-      { text: "Cancel", style: "cancel" },
+    choose("Profile picture", [
+      { label: "Choose photo", run: () => void pickAvatar() },
+      { label: "Remove picture", destructive: true, run: () => void removeAvatar() },
     ]);
   }
 

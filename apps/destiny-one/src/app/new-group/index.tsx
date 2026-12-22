@@ -3,7 +3,7 @@
 // itself once the rule holds. The live note counts you in.
 
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { checkComposition, MIN_GROUP_ADULTS, MIN_GROUP_MEMBERS, type D1CommunitySummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
@@ -16,6 +16,7 @@ import { picker, usePicked } from "@/state/picker";
 import { errorMessage, useSession } from "@/state/session";
 import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
 
 export default function NewGroup() {
@@ -45,11 +46,23 @@ export default function NewGroup() {
   const adults = picked.filter((p) => p.isAdult).length + (me?.isAdult ? 1 : 0);
   const rule = checkComposition({ members, adults });
 
-  function cycleCommunity() {
-    if (manageable.length < 2) return;
-    const i = manageable.findIndex((c) => c.id === communityId);
-    setCommunityId(manageable[(i + 1) % manageable.length].id);
-    picker.clear();
+  function pickCommunity() {
+    choose("Community", manageable.map((c) => ({ label: c.id === communityId ? `${c.name} (chosen)` : c.name, run: () => changeCommunity(c) })));
+  }
+
+  /** The people picked belong to the old community, so they go: say so first. */
+  function changeCommunity(c: D1CommunitySummary) {
+    if (c.id === communityId) return;
+    const change = () => {
+      setCommunityId(c.id);
+      picker.clear();
+    };
+    if (picked.length === 0) change();
+    else
+      Alert.alert(`Change to ${c.name}?`, "The people you've picked will be cleared.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Change", onPress: change },
+      ]);
   }
 
   async function create() {
@@ -94,7 +107,7 @@ export default function NewGroup() {
         </View>
 
         <Card>
-          <Pressable accessibilityRole="button" onPress={cycleCommunity} disabled={manageable.length < 2} accessibilityHint={manageable.length > 1 ? "Changes community" : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+          <Pressable accessibilityRole="button" onPress={pickCommunity} disabled={manageable.length < 2} accessibilityHint={manageable.length > 1 ? "Changes community" : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Community</Text>
             <Text style={{ fontSize: 17, color: t.muted }}>{community?.name ?? "None"}</Text>
             {manageable.length > 1 ? <Icon name="updown" size={14} color={t.subtle} strokeWidth={2.4} /> : null}

@@ -58,14 +58,14 @@ export default function Accounts() {
           return (
             <View key={account.slot}>
               {i > 0 ? <Separator inset={74} /> : null}
+              <View style={{ flexDirection: "row" }}>
               <Pressable
                 onPress={() => void open(account)}
                 onLongPress={current ? undefined : () => remove(account)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: current }}
                 accessibilityLabel={current ? `${account.displayName}, current account` : `Switch to ${account.displayName}`}
-                accessibilityHint={current ? undefined : "Hold to sign out of this account"}
-                style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" }]}
+                style={({ pressed }) => [{ flex: 1, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" }]}
               >
                 <Avatar name={account.displayName} uri={account.avatarUrl} size={44} />
                 <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -84,6 +84,12 @@ export default function Accounts() {
                   <Icon name="check" size={20} color={t.tint} strokeWidth={2.4} />
                 ) : null}
               </Pressable>
+              {current ? null : (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Sign out of ${account.displayName}`} onPress={() => remove(account)} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16 }}>
+                  <Text style={{ fontSize: 15, color: t.tint }}>Sign out</Text>
+                </Pressable>
+              )}
+              </View>
             </View>
           );
         })}
@@ -103,7 +109,7 @@ export default function Accounts() {
       {adding ? <AddAccountChoices /> : null}
 
       <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-        Switching asks you to unlock your phone. Notifications come to the account you&apos;re using. Hold an account to sign out of it.
+        Switching asks you to unlock your phone. Notifications come to the account you&apos;re using.
       </Text>
     </View>
   );

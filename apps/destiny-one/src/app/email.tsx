@@ -86,8 +86,9 @@ export default function Email() {
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="email"
-          textContentType="emailAddress"
+          // The name the password on the next page is saved under, so Passwords can offer both.
+          autoComplete="username"
+          textContentType="username"
           returnKeyType="go"
           onSubmitEditing={usePassword}
           autoFocus

@@ -217,7 +217,6 @@ export function MessageMenu({
           ))}
           <Pressable
             onPress={() => {
-              haptic.selection();
               setPicking((v) => !v);
             }}
             accessibilityRole="button"

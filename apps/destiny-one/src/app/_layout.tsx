@@ -256,6 +256,7 @@ function App() {
         <Stack.Screen name="group/[id]/discover-settings" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
         <Stack.Screen name="join-request" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
         <Stack.Screen name="verse" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="document" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
         <Stack.Screen name="select-text" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
         {/* Over a chat it's a sheet; from Schedule, a page, so it isn't a sheet on top of a page. */}
         <Stack.Screen

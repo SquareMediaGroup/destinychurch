@@ -6,7 +6,7 @@
 // The event comes from the events list already loaded (useEvents), so the
 // page opens with no wait. Params: slug, and webUrl from a chat's event card.
 
-import { Image, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Linking, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +18,7 @@ import { clock, eventWhen } from "@/lib/format";
 import { useEvents, useRsvpPeople } from "@/lib/queries";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
+import { config } from "@/lib/config";
 import { usePullRefresh } from "@/lib/usePullRefresh";
 
 /** "14 December, 18:30 to 20:00", or just the start when the end is the same moment or another day. */
@@ -66,6 +67,8 @@ export default function EventPage() {
   );
 }
 
+const mapsUrl = (place: string) => (Platform.OS === "ios" ? `https://maps.apple.com/?q=${encodeURIComponent(place)}` : `geo:0,0?q=${encodeURIComponent(place)}`);
+
 function Details({ event }: { event: D1EventSummary }) {
   const t = useTheme();
   const { isLeader } = useSession();
@@ -112,6 +115,15 @@ function Details({ event }: { event: D1EventSummary }) {
           label="Share to a chat"
           onPress={() => router.push({ pathname: "/send-event", params: { seriesKey: event.seriesKey, slug: event.slug, name: event.name } })}
         />
+        <Separator inset={56} />
+        {/* The website's calendar file: iPhone offers to add it, with no calendar permission needed. */}
+        <SettingsRow icon="calendar" label="Add to calendar" onPress={() => void WebBrowser.openBrowserAsync(`${config.apiBaseUrl}/api/events/${encodeURIComponent(event.slug)}/ics`)} />
+        {event.location ? (
+          <>
+            <Separator inset={56} />
+            <SettingsRow icon="location" label="Open in Maps" onPress={() => void Linking.openURL(mapsUrl(event.location!)).catch(() => undefined)} />
+          </>
+        ) : null}
         <Separator inset={56} />
         <SettingsRow icon="info" label="Full details and sign-up" onPress={() => void WebBrowser.openBrowserAsync(event.webUrl)} />
       </Card>

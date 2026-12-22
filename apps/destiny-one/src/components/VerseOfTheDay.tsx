@@ -6,7 +6,7 @@
 // in Appearance). Hidden too when it can't be loaded (it's a nicety: no error).
 
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Animated, Easing, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
@@ -14,7 +14,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { animateLayout, reduceMotion } from "@/components/Motion";
 import { api } from "@/lib/api";
 import { passageUrl } from "@/lib/bible";
-import { haptic } from "@/lib/haptics";
+import { choose } from "@/lib/choose";
 import { bibleAudio } from "@/state/bibleAudio";
 import { useVerseOfDayHidden, verseOfDay } from "@/state/verseOfDay";
 import { photoFiles } from "@/theme/photoWallpapers";
@@ -36,22 +36,11 @@ function verseSize(length: number): number {
 }
 
 function hideMenu() {
-  haptic.selection();
   const hide = () => {
     animateLayout();
     verseOfDay.setHidden(true);
   };
-  const message = "You can turn it back on in Appearance.";
-  if (Platform.OS === "ios") {
-    ActionSheetIOS.showActionSheetWithOptions({ message, options: ["Hide verse of the day", "Cancel"], cancelButtonIndex: 1 }, (i) => {
-      if (i === 0) hide();
-    });
-  } else {
-    Alert.alert("Verse of the day", message, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Hide", onPress: hide },
-    ]);
-  }
+  choose(undefined, [{ label: "Hide verse of the day", run: hide }], "You can turn it back on in Appearance.");
 }
 
 export function VerseOfTheDay() {
@@ -75,7 +64,6 @@ export function VerseOfTheDay() {
   const share = () => void Share.share({ message: `${v.text}\n\n${reference}\n${passageUrl(v.passageId, v.bibleId)}` }).catch(() => undefined);
 
   const toggle = () => {
-    haptic.selection();
     setOpen(!open);
     // No spring: it starts and lands softly, with nothing overshooting.
     Animated.timing(progress, { toValue: open ? 0 : 1, duration: reduceMotion() ? 0 : 520, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: false }).start();

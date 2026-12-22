@@ -29,7 +29,6 @@ import { ServingCard, TeamList, londonToday } from "@/components/Serving";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
 import { Bone, Card, ErrorState, LargeTitle, SettingsRow, TextButton } from "@/components/ui";
 import { eventWhen } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
 import { useChurch, useEvents, useServing } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
@@ -167,7 +166,6 @@ function LiveOrNext({ church }: { church: D1Church }) {
         body={live.title ?? "Watch the service as it happens."}
         accessibilityLabel={`Live now. ${live.title ?? "Watch the service"}`}
         onPress={() => {
-          haptic.selection();
           void WebBrowser.openBrowserAsync(sermonWatchUrl(videoId));
         }}
       />
@@ -219,7 +217,6 @@ function EventLine({ event, first }: { event: D1EventSummary; first: boolean }) 
   return (
     <Pressable
       onPress={() => {
-        haptic.selection();
         router.push({ pathname: "/event/[slug]", params: { slug: event.slug } });
       }}
       accessibilityRole="button"
@@ -323,7 +320,6 @@ function Give({ url }: { url: string }) {
         title="Give to Destiny"
         body="Opens our giving page in your browser. Thank you for your generosity."
         onPress={() => {
-          haptic.selection();
           void Linking.openURL(url);
         }}
       />

@@ -26,6 +26,13 @@ export const RELEASES: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
+    version: "0.19.3",
+    features: [
+      { icon: "photo", title: "Attaching works on older iPhones", body: "Photos, videos and documents open from the + menu again, and the menu is now Apple's own." },
+      { icon: "check", title: "Tidier on iOS 17", body: "The tab bar has its background back, and pop-up pages no longer start with a gap." },
+    ],
+  },
+  {
     version: "0.19.1",
     features: [{ icon: "check", title: "Tabs on iPhone Duo", body: "The tabs now show when you open the app with your phone already unfolded." }],
   },

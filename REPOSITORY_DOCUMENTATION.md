@@ -2443,8 +2443,11 @@ the text field when the box is empty. It works like WhatsApp: hold to record and
 cancel, slide up to lock it hands-free (then the bin and Send appear); a quick tap just shows a hint. The gesture
 is a `PanResponder` in `Composer.tsx`; the field shows a recording readout (time, "Slide to cancel") and it stops
 by itself at 5 minutes, recording mono AAC at 64 kbps (`expo-audio`). The camera is no longer in the text field;
-it is under the + menu (`src/components/AttachSheet.tsx`: a Liquid Glass panel that grows out of the
-+ button, with Camera, Photos, Document, Poll and Event rows; the + turns to a × while it's open). Under a second is
+it is under the + menu. On iPhone that is Apple's own menu (`src/components/AttachMenu.ios.tsx`, SwiftUI `Menu`
+from `@expo/ui`) and Camera opens Apple's own camera (`launchCameraAsync`). The drawn panel it replaced was a
+React Native `Modal`, and iOS won't open a picker while one is still closing, so on iOS 17 Photos, Video and
+Document did nothing. Android has no SwiftUI and keeps the drawn panel and its camera card
+(`src/components/AttachSheet.tsx`). Under a second is
 dropped. In a bubble, nothing loads until Play, and only one voice note plays at a time. Voice notes can't
 be searched (there's no text).
 
@@ -9001,6 +9004,10 @@ same database as the data rather than in a separate Synapse module.
   whichever edge it is. `useTabBarClearance` keeps the old fixed bottom padding while the bar is at the
   bottom, and drops to the home-indicator inset when the bar is on a side. The custom popups
   (`MessageMenu` via `lib/menuLayout.ts`, `AttachSheet`, `SwitchBanner`) stay inside the side insets.
+  Page sheets (`presentation: "modal"`) also get their own `SafeAreaProvider`, from `sheetInsets` in
+  `app/_layout.tsx` (the root stack's `screenLayout`): a sheet starts below the status bar, so the window's
+  top inset left an empty band above its header. Before iOS 26 the tab bar sets
+  `disableTransparentOnScrollEdge`, or it goes see-through over the lists.
   Photo grids use an even column count on wide screens (Group media 6/8, Appearance 4), so a partly
   folded display splits them cleanly at the fold. On every other iPhone in portrait the side insets
   are 0, so none of this changes the layout there. Not done yet: a list + chat split view on the

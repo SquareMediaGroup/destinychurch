@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { liquidGlass } from "@/components/GlassSurface";
 import { useTwoPane } from "@/components/Pane";
 import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
@@ -74,6 +75,10 @@ export default function TabsLayout() {
       <NativeTabs
         tintColor={t.tint}
         hidden={nudge}
+        // Before iOS 26 the system bar turns see-through whenever it thinks nothing is scrolled
+        // under it. It can't tell here (the screens manage their own insets), so list text
+        // showed through the labels: keep its normal blurred background instead.
+        disableTransparentOnScrollEdge={Platform.OS === "ios" && !liquidGlass}
         // Android's Material bar, left alone, labels only the selected tab and takes its
         // colours from the system. iOS needs none of this.
         {...(Platform.OS === "android"

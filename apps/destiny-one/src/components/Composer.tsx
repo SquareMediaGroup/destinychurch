@@ -1,14 +1,16 @@
 // The message composer: attach (image or PDF, 20 MB) from files or the photo
-// library, take a photo with the camera in the + menu (every image is re-encoded first so no
+// library, take a photo with the camera from the + menu (Apple's own menu and
+// camera on iPhone, AttachMenu.ios.tsx; ours on Android, AttachSheet.tsx. Every image is re-encoded first so no
 // location or other hidden details leave the phone: src/lib/cleanImage.ts), a
 // glass text field, the reply bar,
 // and the send button that swaps in for the attach shortcut once there's text.
 
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { Animated, PanResponder, Pressable, Text, TextInput, View, type TextInputInstance, type ViewInstance } from "react-native";
+import { Alert, Animated, Linking, PanResponder, Pressable, Text, TextInput, View, type TextInputInstance, type ViewInstance } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_LENGTH, MAX_VIDEO_BYTES, MAX_VIDEO_MS, STANDARD_VIDEO_BYTES, VIDEO_MIME_TYPES, mentionQuery, mentionSuggestions, type Mentionable } from "@destiny/shared";
+import { AttachMenu } from "@/components/AttachMenu";
 import { AttachSheet, type MenuAnchor } from "@/components/AttachSheet";
 import { GlassSurface } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
@@ -191,6 +193,26 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
     await imagePickerAsset(res.assets[0], "Photo.jpg");
   }
 
+  /** iPhone: Apple's own camera, full screen, with its own Retake and Use Photo. */
+  async function takePhoto() {
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) {
+      Alert.alert("Camera access is off", "Allow the camera to take a photo to send in a chat.", [
+        { text: "Not now", style: "cancel" },
+        { text: "Open Settings", onPress: () => void Linking.openSettings() },
+      ]);
+      return;
+    }
+    const res = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1 });
+    if (res.canceled || !res.assets[0]) return;
+    await imagePickerAsset(res.assets[0], "Photo.jpg");
+  }
+
+  const openCamera = () => void takePhoto().catch(() => onError("Couldn't open the camera. Try again."));
+  const openPhotos = () => void pickPhoto().catch(() => onError("Couldn't open your photos. Try again."));
+  const openVideos = () => void pickVideo().catch(() => onError("Couldn't open your videos. Try again."));
+  const openFiles = () => void pickFile().catch(() => onError("Couldn't open your files. Try again."));
+
   /**
    * A video from the library. On iOS the system shrinks it to 1080p (720p on the
    * Standard upload quality) while it is picked, so a 4K clip arrives small
@@ -330,7 +352,19 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
             </GlassSurface>
           </Appear>
         ) : null}
-        {textOnly ? null : <View ref={plusRef} collapsable={false}><PressableScale
+        {textOnly ? null : AttachMenu ? (
+          <AttachMenu
+            disabled={!!editing}
+            onCamera={openCamera}
+            onPhotos={openPhotos}
+            onVideo={openVideos}
+            onDocument={openFiles}
+            onPoll={onAttachPoll}
+            onEvent={onAttachEvent}
+            onVerse={onAttachVerse}
+            onPrayer={onAttachPrayer}
+          />
+        ) : <View ref={plusRef} collapsable={false}><PressableScale
           onPress={() => {
             haptic.selection();
             plusRef.current?.measureInWindow((x, y, width, height) => {
@@ -448,22 +482,18 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
         />
       ) : null}
 
-      <AttachSheet
+      {AttachMenu ? null : <AttachSheet
         visible={sheetOpen}
         anchor={anchor}
         onClose={() => setSheetOpen(false)}
         onPhotos={() => {
           setSheetOpen(false);
-          // Same as Document below: iOS won't present the photo picker while the sheet's Modal is still dismissing.
-          setTimeout(() => {
-            void pickPhoto().catch(() => onError("Couldn't open your photos. Try again."));
-          }, 350);
+          // Let the sheet close first.
+          setTimeout(openPhotos, 350);
         }}
         onVideo={() => {
           setSheetOpen(false);
-          setTimeout(() => {
-            void pickVideo().catch(() => onError("Couldn't open your videos. Try again."));
-          }, 350);
+          setTimeout(openVideos, 350);
         }}
         onPhoto={(uri) => {
           setSheetOpen(false);
@@ -471,11 +501,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
         }}
         onDocument={() => {
           setSheetOpen(false);
-          // iOS won't present the document picker while the sheet's Modal is still
-          // dismissing (it silently does nothing), so wait out the 220 ms slide-out.
-          setTimeout(() => {
-            void pickFile().catch(() => onError("Couldn't open your files. Try again."));
-          }, 350);
+          setTimeout(openFiles, 350);
         }}
         onPoll={() => {
           setSheetOpen(false);
@@ -501,7 +527,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
               }
             : undefined
         }
-      />
+      />}
     </View>
   );
 });

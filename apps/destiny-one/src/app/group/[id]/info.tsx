@@ -2,7 +2,7 @@
 // (canManage): the rules panel, Add people, manage members (C3), Edit (C4).
 
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -178,7 +178,7 @@ export default function GroupInfo() {
           {group.description ? <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted, maxWidth: 300, textAlign: "center" }}>{group.description}</Text> : null}
         </View>
 
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           <Tile icon="search" label="Search" onPress={() => router.push({ pathname: "/search", params: { groupId: group.id } })} />
           <Tile icon="bell" label={group.muted ? "Muted" : "Mute"} onPress={() => router.push({ pathname: "/notifications", params: { groupId: group.id } })} />
           {group.kind === "announcements" ? null : (
@@ -297,10 +297,12 @@ export default function GroupInfo() {
 
 function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const t = useTheme();
+  // Large text: two tiles to a row, as tall as their words need.
+  const large = useWindowDimensions().fontScale > 1.3;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, height: 64, borderRadius: 18, backgroundColor: pressed ? t.fill : t.card, borderWidth: 0.5, borderColor: t.glassLine, alignItems: "center", justifyContent: "center", gap: 4 })}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flexGrow: 1, flexShrink: 1, flexBasis: large ? "40%" : 0, minHeight: 64, paddingVertical: large ? 10 : 0, paddingHorizontal: 2, borderRadius: 18, backgroundColor: pressed ? t.fill : t.card, borderWidth: 0.5, borderColor: t.glassLine, alignItems: "center", justifyContent: "center", gap: 4 })}>
       <Icon name={icon} size={21} color={t.tint} />
-      <Text style={{ fontSize: 12, fontWeight: "600", color: t.text }}>{label}</Text>
+      <Text style={{ fontSize: 12, fontWeight: "600", color: t.text, textAlign: "center" }}>{label}</Text>
     </Pressable>
   );
 }

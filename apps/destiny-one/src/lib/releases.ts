@@ -35,7 +35,7 @@ const ALL: Release[] = [
       { icon: "check", title: "Snow Leopard", body: "This one is all about refinement: the whole app has been gone over to look, sound and feel right." },
       { icon: "lock", title: "Locked chats stay locked", body: "Destiny One asks again whenever you come back, and hides what's on screen when you switch apps." },
       { icon: "people", title: "Easier for everyone", body: "Better with VoiceOver, larger text, Increase Contrast and Reduce Motion, with clearer orange text." },
-      { icon: "play", title: "Sound that behaves", body: "Only one thing plays at a time, and on iOS 26 the Bible player follows you from tab to tab." },
+      { icon: "play", title: "Sound that behaves", body: "A voice message stops when you play another or start a video, and recording carries on if your phone locks." },
       { icon: "bell", title: "Tidier notifications", body: "Grouped by chat, and cleared once you've read them." },
       { icon: "photo", title: "Lots of small things", body: "Send up to five photos at once, tap phone numbers and emails, select part of a message, and forms ask before throwing away what you've written." },
     ],

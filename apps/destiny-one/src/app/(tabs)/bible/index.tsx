@@ -1,8 +1,8 @@
 // The Bible tab: today's verse over a photo, where you left off, a way in by how you're feeling, and videos.
 
-import { useContext, useEffect, useRef } from "react";
+import { useContext } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
-import { router, useIsFocused, usePathname } from "expo-router";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,32 +33,14 @@ function BibleScreen() {
   const split = useTwoPane();
   const { passage, books } = usePanes();
   const { version, last } = useBibleReading();
-  // Folding with a chapter picked opens it over the tab, so you carry on reading; unfolding puts it back beside.
-  const focused = useIsFocused();
-  const path = usePathname();
-  const was = useRef(split);
-  const carried = useRef(false);
-  useEffect(() => {
-    if (was.current === split) return;
-    was.current = split;
-    if (!split && focused && passage) {
-      carried.current = true;
-      router.push({ pathname: "/passage", params: passage as { id: string } });
-    } else if (split && carried.current) {
-      carried.current = false;
-      if (path !== "/passage") return;
-      setPanes({ passage: { ...passage, id: last ?? passage?.id } });
-      router.back();
-    }
-  }, [split, focused, passage, last, path]);
+  if (!split) return <BibleTab />;
   const open = (params: Params) => setPanes({ passage: params });
   const shown = passage ?? { id: last ?? "JHN.1", bible: String(version), whole: "1" };
   return (
-    <OpenPassage.Provider value={split ? open : null}>
+    <OpenPassage.Provider value={open}>
       <SplitView
-        split={split}
-        left={books && split ? <BibleBooks /> : <BibleTab />}
-        leftBack={books && split ? () => setPanes({ books: false }) : undefined}
+        left={books ? <BibleBooks /> : <BibleTab />}
+        leftBack={books ? () => setPanes({ books: false }) : undefined}
         right={<Passage />}
         params={shown}
         setParams={(next) => open({ ...shown, ...next })}
@@ -149,7 +131,7 @@ function BibleTab() {
 
       <View style={{ gap: 10 }}>
         <SectionLabel>What&apos;s on your mind?</SectionLabel>
-        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {FEELINGS.map((f) => (
             <Chip key={f} label={f} onPress={() => router.push({ pathname: "/bible-search", params: { q: f.toLowerCase() } })} />
           ))}
@@ -159,18 +141,19 @@ function BibleTab() {
       {rail.length ? (
         <View style={{ gap: 10 }}>
           <SectionLabel>Watch</SectionLabel>
-          <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
             {rail.map((v) => (
               <Pressable
                 key={v.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Watch ${v.title}`}
                 onPress={() => {
+                  bibleAudio.stop();
                   router.push({ pathname: "/bible-video", params: { url: v.url, title: v.title } });
                 }}
                 style={{ width: 220, gap: 6 }}
               >
-                {v.thumbnailUrl ? <Image accessibilityIgnoresInvertColors source={{ uri: v.thumbnailUrl }} style={{ width: 220, aspectRatio: 16 / 9, borderRadius: 16, backgroundColor: t.fill }} /> : null}
+                {v.thumbnailUrl ? <Image source={{ uri: v.thumbnailUrl }} style={{ width: 220, aspectRatio: 16 / 9, borderRadius: 16, backgroundColor: t.fill }} /> : null}
                 <Text numberOfLines={2} style={{ fontSize: 14, fontWeight: "600", color: t.text }}>{v.title}</Text>
               </Pressable>
             ))}
@@ -180,8 +163,7 @@ function BibleTab() {
 
     </ScrollView>
   );
-  // On iOS 26 it's in the tab bar instead (TabBarPlayer), on every tab.
-  const player = playing && !split && !liquidGlass ? (
+  const player = playing && !split ? (
     <View style={{ position: "absolute", left: 12, right: 12, bottom: barPad }}>
       <MiniPlayer opensChapter />
     </View>
@@ -210,7 +192,7 @@ function Photo({ source, row, label, onPress, children }: { source?: ImageSource
     <View style={[{ borderRadius: 26, backgroundColor: "#22262B" }, t.shadow]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessible={false} onPress={onPress} style={({ pressed }) => ({ borderRadius: 26, overflow: "hidden", justifyContent: "flex-end", padding: row ? 16 : 20, ...(row ? { flexDirection: "row" as const, alignItems: "center" as const, gap: 10 } : null), opacity: pressed ? 0.85 : 1 })}>
         {/* The wrapper fills the card, padding and all; a percentage on the image itself would stop at the padding. */}
-        <View style={StyleSheet.absoluteFill}>{source ? <Image accessibilityIgnoresInvertColors source={source} resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : null}</View>
+        <View style={StyleSheet.absoluteFill}>{source ? <Image source={source} resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : null}</View>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
         <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.65)"]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
         {children}

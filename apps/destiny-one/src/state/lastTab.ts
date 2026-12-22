@@ -1,11 +1,12 @@
 // The tab you were on last, so a cold start opens there again rather than always
-// on Chats. Search isn't kept: it's somewhere you pass through.
+// on Chats. Search isn't kept (it's somewhere you
+// pass through), nor is Bible, which 0.20 takes away.
 
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const KEY = "d1.lastTab";
-const TABS = ["chats", "church", "bible", "profile"] as const;
+const TABS = ["chats", "church", "profile"] as const;
 export type Tab = (typeof TABS)[number];
 const isTab = (v: unknown): v is Tab => (TABS as readonly unknown[]).includes(v);
 

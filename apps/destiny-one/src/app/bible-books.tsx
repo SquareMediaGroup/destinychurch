@@ -69,7 +69,7 @@ export default function BibleBooks() {
       {recent.length ? (
         <View style={{ borderTopWidth: 1, borderTopColor: t.fill2, paddingTop: 12, paddingBottom: insets.bottom + 10, gap: 8 }}>
           <Text style={{ fontSize: 15, fontWeight: "700", color: t.text, paddingHorizontal: 20 }}>Recents</Text>
-          <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
             {recent.map((c) => (
               <Pressable key={c} accessibilityRole="button" onPress={() => read(c)} style={({ pressed }) => ({ minWidth: 140, minHeight: 52, justifyContent: "center", borderRadius: 14, paddingHorizontal: 16, backgroundColor: pressed ? t.fill2 : t.fill })}>
                 <Text style={{ fontSize: 17, color: t.text }}>{passageLabel(c)}</Text>

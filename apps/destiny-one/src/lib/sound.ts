@@ -1,5 +1,5 @@
-// One thing makes sound at a time. The audio Bible, voice messages, recordings,
-// videos and sermons all share the phone's one audio session, so iOS doesn't
+// One thing makes sound at a time. Voice messages, recordings, videos and
+// sermons all share the phone's one audio session, so iOS doesn't
 // stop one for another: whatever starts calls takeSound(), which pauses the last.
 
 import { Platform } from "react-native";
@@ -7,8 +7,6 @@ import { setAudioModeAsync, type AudioMode } from "expo-audio";
 
 /** Every mode is complete: a setting left out goes back to its default, not to what it was. */
 export const SOUND = {
-  /** Carries on with the phone locked, and past the silent switch. */
-  bible: { playsInSilentMode: true, allowsRecording: false, shouldPlayInBackground: true, interruptionMode: "doNotMix" },
   voice: { playsInSilentMode: true, allowsRecording: false, shouldPlayInBackground: false, interruptionMode: "doNotMix" },
   /** Stops other apps' music, and keeps going if the phone locks part-way through (iPhone). */
   recording: { playsInSilentMode: true, allowsRecording: true, shouldPlayInBackground: false, interruptionMode: "doNotMix", ...(Platform.OS === "ios" ? { allowsBackgroundRecording: true } : {}) },

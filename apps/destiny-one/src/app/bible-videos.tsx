@@ -6,6 +6,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Card, ErrorState, FloatingBack, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { bibleAudio } from "@/state/bibleAudio";
 import { errorMessage } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -33,11 +34,12 @@ export default function BibleVideos() {
             accessibilityRole="button"
             accessibilityLabel={`Watch ${v.title}`}
             onPress={() => {
+              bibleAudio.stop();
               router.push({ pathname: "/bible-video", params: { url: v.url, title: v.title } });
             }}
           >
             <Card style={{ overflow: "hidden" }}>
-              {v.thumbnailUrl ? <Image accessibilityIgnoresInvertColors source={{ uri: v.thumbnailUrl }} style={{ width: "100%", aspectRatio: 16 / 9 }} /> : null}
+              {v.thumbnailUrl ? <Image source={{ uri: v.thumbnailUrl }} style={{ width: "100%", aspectRatio: 16 / 9 }} /> : null}
               <View style={{ padding: 14, gap: 4 }}>
                 <Text style={{ fontSize: 16, fontWeight: "700", color: t.text }}>{v.title}</Text>
                 <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 19, color: t.muted }}>{v.description}</Text>

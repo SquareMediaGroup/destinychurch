@@ -48,8 +48,8 @@ function loadWebView(): WebViewComponent | null {
   }
 }
 
-// The page is YouTube's, so it's asked to say when its video starts (to pause the
-// audio Bible and voice messages) and told to pause when one of those does.
+// The page is YouTube's, so it's asked to say when its video starts (to pause
+// voice messages) and told to pause when one of those does.
 const SAY_WHEN_PLAYING = `document.addEventListener("play", function () { window.ReactNativeWebView.postMessage("play"); }, true); true;`;
 const PAUSE = `document.querySelectorAll("video").forEach(function (v) { v.pause(); }); true;`;
 

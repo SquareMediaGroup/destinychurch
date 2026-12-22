@@ -7,7 +7,7 @@ import { router } from "expo-router";
 import { passageLabel } from "@destiny/shared";
 import { Icon, type IconName } from "@/components/Icon";
 import { Card } from "@/components/ui";
-import { bibleAudio, SKIP_SECONDS, useBibleAudio } from "@/state/bibleAudio";
+import { bibleAudio, useBibleAudio } from "@/state/bibleAudio";
 import { useTheme } from "@/theme/tokens";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -28,8 +28,6 @@ export function MiniPlayer({ opensChapter }: { opensChapter?: boolean }) {
     <Card shadow style={{ padding: 12, gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Pressable
-          accessibilityRole={opensChapter ? "button" : undefined}
-          accessibilityHint={opensChapter ? "Opens the chapter" : undefined}
           style={{ flex: 1 }}
           disabled={!opensChapter}
           onPress={() => router.push({ pathname: "/passage", params: { id: now.chapterId, bible: String(now.bibleId), whole: "1" } })}
@@ -53,7 +51,7 @@ export function MiniPlayer({ opensChapter }: { opensChapter?: boolean }) {
         accessibilityLabel="Position"
         accessibilityValue={{ text: `${clock(now.position)} of ${clock(now.duration)}` }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-        onAccessibilityAction={(e) => bibleAudio.seek(now.position + (e.nativeEvent.actionName === "increment" ? SKIP_SECONDS : -SKIP_SECONDS))}
+        onAccessibilityAction={(e) => bibleAudio.seek(now.position + (e.nativeEvent.actionName === "increment" ? 15 : -15))}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
@@ -74,11 +72,11 @@ export function MiniPlayer({ opensChapter }: { opensChapter?: boolean }) {
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={{ width: 40, fontSize: 11, color: t.muted }}>{clock(at * now.duration)}</Text>
         <Step icon="back" label="Previous chapter" onPress={() => bibleAudio.skipChapter(-1)} />
-        <Skip label={`-${SKIP_SECONDS}`} says={`Back ${SKIP_SECONDS} seconds`} onPress={() => bibleAudio.seek(now.position - SKIP_SECONDS)} />
+        <Skip label="-15" says="Back 15 seconds" onPress={() => bibleAudio.seek(now.position - 15)} />
         <Pressable accessibilityRole="button" accessibilityLabel={now.playing ? "Pause" : "Play"} onPress={bibleAudio.toggle} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: t.text }}>
           {now.audio ? <Icon name={now.playing ? "pause" : "play"} size={18} color={t.bg} /> : <ActivityIndicator color={t.bg} />}
         </Pressable>
-        <Skip label={`+${SKIP_SECONDS}`} says={`Forward ${SKIP_SECONDS} seconds`} onPress={() => bibleAudio.seek(now.position + SKIP_SECONDS)} />
+        <Skip label="+15" says="Forward 15 seconds" onPress={() => bibleAudio.seek(now.position + 15)} />
         <Step icon="chevronRight" label="Next chapter" onPress={() => bibleAudio.skipChapter(1)} />
         <Text style={{ width: 40, fontSize: 11, color: t.muted, textAlign: "right" }}>{clock(now.duration)}</Text>
       </View>
@@ -101,37 +99,5 @@ function Skip({ label, says, onPress }: { label: string; says: string; onPress: 
     <Pressable accessibilityRole="button" accessibilityLabel={says} onPress={onPress} hitSlop={8} style={{ padding: 6 }}>
       <Text style={{ fontSize: 14, fontWeight: "700", color: t.text }}>{label}</Text>
     </Pressable>
-  );
-}
-
-/**
- * What's playing, in the system tab bar's own slot (iOS 26): on every tab, and in
- * line with the bar when it shrinks. Tapping it opens the chapter, which has the
- * full player.
- */
-export function TabBarPlayer() {
-  const t = useTheme();
-  const now = useBibleAudio();
-  if (!now) return null;
-  return (
-    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 6 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${passageLabel(now.chapterId)}, audio Bible`}
-        accessibilityHint="Opens the chapter"
-        onPress={() => router.push({ pathname: "/passage", params: { id: now.chapterId, bible: String(now.bibleId), whole: "1" } })}
-        style={{ flex: 1, alignSelf: "stretch", justifyContent: "center" }}
-      >
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 15, fontWeight: "600", color: t.text }}>
-          {passageLabel(now.chapterId)}
-        </Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={now.playing ? "Pause" : "Play"} onPress={bibleAudio.toggle} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-        {now.audio ? <Icon name={now.playing ? "pause" : "play"} size={18} color={t.text} strokeWidth={2.4} /> : <ActivityIndicator color={t.text} />}
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Stop listening" onPress={bibleAudio.stop} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-        <Icon name="close" size={14} color={t.muted} strokeWidth={2.6} />
-      </Pressable>
-    </View>
   );
 }

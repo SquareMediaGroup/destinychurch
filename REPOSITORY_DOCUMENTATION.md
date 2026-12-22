@@ -9159,7 +9159,7 @@ search (`app/bible-search.tsx`, with YouVersion's suggested searches and themes)
 (`state/bible.ts`). The reader is `/passage?whole=1`, with previous and next chapter.
 
 **Audio** (`state/bibleAudio.ts`, `components/MiniPlayer.tsx`): one `expo-audio` player for the whole app, with
-lock screen controls, background playback, speed, 10 second skips, the next chapter starting by itself, and the
+lock screen controls, background playback, speed, 15 second skips, the next chapter starting by itself, and the
 spoken verse tinted and scrolled to (from the recording's verse timings). Highlights can only be listed a chapter
 at a time by YouVersion, so they show on their chapter and have no list of their own.
 
@@ -9184,9 +9184,6 @@ documentation. What to know before changing any of it:
 - **Sound** (`lib/sound.ts`): one thing plays at a time. Anything that makes sound calls `takeSound(owner, pause, mode)`,
   which pauses whatever had it. Always pass a whole mode from `SOUND`: `setAudioModeAsync` resets every setting you leave
   out. Recording carries on with the phone locked.
-- **Bible audio**: the next chapter is fetched near the end of the current one, so it carries on with the phone locked. On
-  iOS 26 the player is the tab bar's bottom accessory (`TabBarPlayer`), on every tab; older iPhones and Android keep the
-  card on the Bible tab.
 - **Accessibility**: `lib/systemSettings.ts` has Reduce Motion and Increase Contrast; `theme/tokens.ts` has the stronger
   colours. Give every `Field` an `accessibilityLabel` and every `Pressable` a role. Use `t.tint` for orange text
   (`ORANGE` is too pale on white) and `INK` for anything drawn on orange.
@@ -9197,13 +9194,13 @@ documentation. What to know before changing any of it:
 - **Haptics** are for a choice changing, not for ordinary buttons.
 - **Pull to refresh** (`lib/usePullRefresh.ts`): never tie the spinner to React Query's `isRefetching`.
 - **iPhone Duo**: `SplitView` stays mounted when folded (`split={false}`), so the list keeps its filter and place. The open
-  chat or chapter moves to its own page on folding, and back beside the list on unfolding.
+  chat moves to its own page on folding, and back beside the list on unfolding.
 - **Notifications**: grouped by chat (`threadId`), silent for the chat on screen, cleared once read. The icon's number
   comes from `d1_unread_chats` (migration `20261222_01`); until that is applied, notifications are sent without one.
 - **Documents**: PDFs download, then show in `app/document.tsx` (iPhone). Android still opens the browser.
 - **Links** (`lib/links.ts`): web addresses, emails and UK phone numbers in messages. "Select text" is
   `app/select-text.tsx`.
-- **Launch**: opens on the last tab used (`state/lastTab.ts`), except Search. Setup no longer asks about appearance.
+- **Launch**: opens on the last tab used (`state/lastTab.ts`), except Search and Bible. Setup no longer asks about appearance.
 - **Privacy manifest**: `ios.privacyManifests` in `app.json` lists what the app collects. Keep it matching App Store
   Connect's privacy answers.
 

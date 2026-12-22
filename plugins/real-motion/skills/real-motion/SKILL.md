@@ -1,130 +1,121 @@
 ---
 name: real-motion
-description: Make polished promo films, launch videos, product demos and tutorials for SaaS and software products in Remotion, in the Real Motion style - aggressive ease-in-out motion, masked word reveals, devices rising into place, camera punch-ins on the real UI, short crossfades - using real screenshots of the product captured with Playwright against pretend data. Use when asked for a promo, launch, explainer, ad, sizzle, feature or product video, an app or website demo, a tutorial or walkthrough video, or a video thumbnail, for any web or mobile product.
+description: Everything needed to make a polished video in code with Remotion, in the Real Motion style - one aggressive ease-in-out for every move, masked word reveals, things rising into place, camera punch-ins, short crossfades. Covers any kind of video - promos, launch films, ads, product demos, explainers, announcements, event teasers and recaps, social clips (vertical, square, landscape), quote and stat videos, title sequences, tutorials - plus story, visuals (real product screens, photos, footage), music, voiceover, captions, platform formats, rendering, thumbnails and delivery. Use whenever someone asks to make, edit or render a video, animation, motion graphic, promo, reel, short, intro or outro, or a video thumbnail.
 ---
 
 # Real Motion
 
-Product films that feel expensive: every move uses one aggressive ease (slow start, very fast
-middle, long soft landing), nothing drifts or bounces, holds are perfectly still, and the product
-on screen is the real one. The same kit makes two kinds of film:
+Make videos that feel expensive. One discipline runs through all of them: every move uses one
+aggressive ease (slow start, very fast middle, long soft landing), things land and then hold
+perfectly still, nothing drifts or bounces, and what's on screen is real (the actual product, real
+photos, true numbers). The same kit makes a 6-second ad, a vertical event teaser, a 60-second
+launch film or a 5-minute tutorial.
 
-- **Promo films** (20 to 90 s): launch videos, ads, feature announcements, homepage loops.
-- **Walkthroughs** (1 to 9 min): tutorials, onboarding and help videos, feature demos, with a
-  cursor, clicks, camera punch-ins and captions over real captured steps.
+Read the reference that matches the job before you start:
+
+| Reference | Read it for |
+| --- | --- |
+| [references/story.md](references/story.md) | Every kind of video: its length, structure and beats; writing the words on screen. |
+| [references/motion.md](references/motion.md) | The curve, durations, choreography, type and colour. Always. |
+| [references/remotion.md](references/remotion.md) | Remotion itself: project set-up, compositions, timing, assets, fonts, props, rendering. |
+| [references/visuals.md](references/visuals.md) | Product screens, photos, footage, logos, icons, stock and generated images. |
+| [references/sound.md](references/sound.md) | Music, sound effects, voiceover, captions and subtitles, loudness. |
+| [references/formats.md](references/formats.md) | Sizes and safe areas per platform, export settings, thumbnails, delivery. |
+| [references/capture.md](references/capture.md) | Filming a real app or website safely with pretend data (Playwright). |
+| [references/walkthroughs.md](references/walkthroughs.md) | Tutorials and how-to videos: captured steps with a cursor, clicks and captions. |
 
 ## The kit
 
-Everything is in this skill's `assets/`. Copy it into the project, don't retype it:
+Copy what you need from this skill's `assets/` into the project; don't retype it.
 
 | File | What it gives you |
 | --- | --- |
-| `assets/kit/theme.ts` | `EASE` (the house curve), colour and font tokens to set to the brand. |
-| `assets/kit/motion.tsx` | `kf()` (keyframes with the house ease), `Exit`, `Rise`, `Enter`, `RevealText`, `Headline`, `Kicker`, `Body`, `WordSwap`, `CountUp`, `Typewriter`, `PunchIn`/`usePunch`, `Highlight`, `Cursor`, `Stagger`, `Page`, `Center`. |
-| `assets/kit/frames.tsx` | `BrowserFrame` and `PhoneFrame`, drawn in code, so there are no bezel images to license. |
-| `assets/kit/ExamplePromo.tsx` | A complete promo: hook, problem, product reveal, features, mobile, proof, CTA. |
-| `assets/kit/Walkthrough.tsx` | `defineWalkthrough()`: turns a captured step list into a full tutorial film. |
-| `assets/capture/record.cjs` | Playwright recorder: steps with before/after frames and cursor targets, or promo stills. |
-| `assets/capture/contact-sheet.py` | Contact sheets of captured steps, to check before rendering. |
+| `assets/kit/theme.ts` | `EASE` (the house curve), `EASE_SOFT`, colour and font tokens to set to the brand. |
+| `assets/kit/motion.tsx` | `kf()` keyframes with the house ease; `Exit`, `Rise`, `Enter`, `Stagger`; type: `RevealText`, `Headline`, `Kicker`, `Body`, `WordSwap`, `CountUp`, `Typewriter`; emphasis: `PunchIn`/`usePunch`, `Highlight`, `Cursor`; layout: `Page`, `Center`. |
+| `assets/kit/media.tsx` | `KenBurns` (photo), `Footage` (video clip), `Scrim`, `LowerThird`, `QuoteCard`, `LogoReveal`, `Captions` (word by word), `Soundtrack` (music ducking under voice), `useLayout()`. |
+| `assets/kit/frames.tsx` | `BrowserFrame`, `PhoneFrame`: devices drawn in code, no bezel images to license. |
+| `assets/kit/ExamplePromo.tsx` | A 35 s landscape product promo: hook, problem, reveal, features, mobile, proof, CTA. |
+| `assets/kit/ExampleSocial.tsx` | A 20 s vertical announcement from photos: hook, what, a person, a quote, details, logo. |
+| `assets/kit/Walkthrough.tsx` | `defineWalkthrough()`: a full tutorial film from captured steps. |
+| `assets/capture/record.cjs` | Playwright recorder: product stills for any video, or captured steps for tutorials. |
+| `assets/capture/contact-sheet.py` | Contact sheets of captured steps. |
 | `assets/capture/chapters.mjs` | YouTube chapter timestamps for a walkthrough. |
 
-## Setting up
+## How to make any video
 
-1. **Look first.** If the repo already has a Remotion project or video notes (a README in the
-   video folder), read them and extend what's there. Reuse its theme, fonts and assets.
-2. **New project:** `npx create-video@latest --blank` (or add `remotion`, `@remotion/cli` and
-   `@remotion/transitions` at the same exact version to an existing package). Copy
-   `assets/kit/*` into `src/kit/` and `assets/capture/*` into `capture/`. Playwright is needed for
-   capture (`npm i -D playwright`).
-3. **Brand it:** set `C` (page, ink, muted, accent, accentBright, dark) and `F` (display, body,
-   label) in `theme.ts`. Load the brand's fonts with `@remotion/fonts` from files in `public/fonts`
-   so renders never depend on the network. Keep `EASE`.
-4. Register compositions in `Root.tsx`: 1920x1080 at 30 fps for landscape; add 1080x1920 (stories,
-   reels) or 1080x1080 (feeds) versions by laying the same scenes out again, not by cropping.
+1. **Brief.** Ask, or work out:
+   - Who it's for, and the one thing they should remember or do.
+   - Where it plays: site, YouTube, Instagram, TikTok, LinkedIn, a screen in a room, a pitch.
+   - How long it is, and whether it has sound.
+   - What real material exists: product, photos, footage, logo, music, voice.
 
-## The motion rules
+   Pick the video type and its beats from [story.md](references/story.md).
+2. **Words first.** Write every on-screen line, scene by scene, before any code. Cut until each
+   scene says one thing in under 10 words. Read it aloud at the scene's length.
+3. **Gather real material.**
+   - Product screens are captured, not mocked up ([capture.md](references/capture.md)).
+   - Photos and footage come from the user or properly licensed sources ([visuals.md](references/visuals.md)).
+   - The logo and brand colours come from the user's own files.
+   - Never invent people, quotes, customer logos or numbers.
+4. **Set up the project** ([remotion.md](references/remotion.md)).
+   - If the repo already has a Remotion project or video notes (a README in the video folder), read
+     them and extend what's there, reusing its theme, fonts and assets.
+   - Otherwise create one and copy in the kit.
+   - Brand `theme.ts`: set the colours `C` and fonts `F`, and load font files locally. Keep `EASE`.
+5. **Build scenes.**
+   - Use a `TransitionSeries` with 8-frame fades, as in the two examples.
+   - Each scene is a component wrapped in `Exit`, built from the kit's pieces, 3 to 6 s long.
+   - Keep layout per shape with `useLayout()`. Lay each size out again rather than cropping.
+6. **Sound** ([sound.md](references/sound.md)).
+   - A licensed music bed, cut to its beat when it has one. Optionally a voiceover, with the music
+     ducked under it.
+   - Captions on anything social or with speech.
+7. **Check before rendering.**
+   - Render stills at each scene's landing frame (`npx remotion still … --frame=N`) and look at
+     every one: overlaps, text touching devices, unreadable type over photos, empty or loading
+     screens, typos, real personal data, the platform's safe areas.
+   - Fix, then watch a full low-res render once.
+8. **Render and deliver** ([formats.md](references/formats.md)).
+   - Render at the platform's size with the right codec.
+   - Make the thumbnail or poster, and write the description with chapters and credits.
+   - Check the file with `ffprobe` and look at its first, middle and last frames.
+   - Hand over the files. Claude can't post to YouTube or social platforms.
 
-The style lives or dies on these. Details and timings: [references/motion.md](references/motion.md).
+When the user wants to watch while you work, start Remotion Studio (`npx remotion studio`) and
+keep it open. Render a file only when they ask for one or the job needs one.
 
-- **One ease for everything:** `kf(frame, [a, b, …], [x, y, …])` uses `EASE` =
-  `bezier(0.86, 0, 0.07, 1)`. No springs, no linear moves, no CSS transitions. Camera moves under
-  other motion (walkthroughs) use `EASE_SOFT`.
-- **Move, then hold perfectly still.** A keyframe pair per move; between moves, nothing changes.
-- **Things enter with purpose:** headlines reveal word by word from behind a mask (4-frame
-  stagger), devices rise from below (`Rise`, about 46 frames), copy fades up 26 px.
-- **Every scene leaves on its own** (`Exit`: lift and fade over the last 22 frames), so the
-  crossfade between scenes is only 8 frames. Never a long dissolve.
-- **Punch in on the point.** `PunchIn` zooms 1.6 to 2.2x into the part of the UI that matters
-  (36 frames in, hold, 36 out), and the copy beside it fades by `usePunch` so it's never covered.
-- **Pace:** a scene is 3 to 6 s. A headline needs about 0.3 s a word plus 1 s to land.
-- **Restraint:** light pages, one accent colour, no glows, gradients, particles or emoji.
-  Big type (90 to 150 px), tight tracking (-0.035em), generous space.
+## The motion rules (short version)
 
-## Making a promo
+Details: [motion.md](references/motion.md).
 
-Full craft notes, script templates and formats: [references/promo.md](references/promo.md).
-
-1. **Brief:** who it's for, the one thing they should remember, where it plays (site hero, social,
-   launch post, ad) and how long (15, 30, 45 or 60 to 90 s).
-2. **Script as scenes:** hook (the promise, 3 s) → problem (the pain, said plainly) → product
-   appears → 2 to 4 features, each one benefit shown in the real UI → proof (numbers, logos,
-   quote) → call to action (name, promise, URL). Write every line first; cut until each scene
-   says one thing in under 10 words.
-3. **Capture the real product** (next section) at the sizes the scenes need: full pages for
-   `BrowserFrame`, phone viewport for `PhoneFrame`, and sequences of frames for typing or a
-   result appearing.
-4. **Build scenes** from `ExamplePromo.tsx`: a `TransitionSeries` with 8-frame fades, each scene
-   wrapped in `Exit`, laid out with the kit's pieces.
-5. **Check stills** at the key frames of each scene (`npx remotion still … --frame=N`) and look at
-   them: overlaps, text running into devices, empty screens. Then render.
-
-## Making a walkthrough
-
-1. **Plan:** one audience per video. List every page and action from the code (routes, buttons,
-   what each one really does). Parts of 3 to 8 steps, in the order someone learns them.
-2. **Capture** with `capture/record.cjs`: `t.part(name, fn)`, `t.step(caption, locator, action,
-   { zoom, hold, typing, wait })`, `t.look(caption, locator, { zoom, hold })`. See
-   [references/capture.md](references/capture.md).
-3. **Check** every contact sheet (`python3 capture/contact-sheet.py …`): wrong boxes, empty states,
-   errors, pop-ups that should have closed, captions that don't match the screen. Re-film until
-   clean.
-4. **Compose:** `defineWalkthrough({ dir, steps, kicker, title, accent, blurb, outro, end, music })`
-   returns `{ Component, frames }` to register. Render, then check the duration and a few frames.
-5. **Publish:** poster still, thumbnail, chapters (`node capture/chapters.mjs …`), description
-   with the music credit, and a listing on the product's help page if it has one.
-
-## Capturing the real product safely
-
-The film shows the real interface with invented data. Full method:
-[references/capture.md](references/capture.md).
-
-- **Pretend data only:** invented names and `@example.com` emails. Never a real account, inbox,
-  customer or private message.
-- **Nothing real is touched:** point the app at a stand-in (an API answered in the browser with
-  `ctx.route`, a fake backend, or a seeded local database). Payment, email, AI and other third-party
-  keys stay unset.
-- A stand-in session signs the browser in as a pretend user with exactly the right permissions.
-- Swap `localhost` for the real domain on screen before each screenshot (`realHost`).
-- **Captions and claims tell the truth:** read the code behind each button before describing it.
-  In promos, every number and claim must be real and approved by the user. Never invent customer
-  logos, quotes or stats.
-
-## Thumbnails
-
-1280x720, rendered as a Remotion `<Still>`:
-- **Left:** the subject in big type, plus a short promise.
-- **Right:** a real screen from the film running off the edge, inside `BrowserFrame` or a rounded
-  card.
-- Keep the brand colours and type, use one accent, and keep the text readable at phone size.
-- Name the file after the video's title when handing it over.
+- **One ease:** `kf()` with `EASE = bezier(0.86, 0, 0.07, 1)` for every move. No springs, bounces,
+  linear moves or CSS transitions. Camera moves under other motion use `EASE_SOFT`.
+- **Move, then hold perfectly still.**
+- **Enter with purpose:** headlines reveal word by word from behind a mask, devices and cards rise
+  from below, copy fades up 26 px.
+- **Exit on its own:** each scene lifts and fades over its last 22 frames, so crossfades are 8 frames.
+- **Point the eye:** punch in on what matters (1.6 to 2.2x), with nearby text faded out of its way.
+- **Restraint:** light pages, one accent colour, big type with tight tracking, generous space.
+  No glows, particles, lens flares, glitch effects or emoji.
+- **Photos and footage** may move slowly and continuously (`KenBurns`, `Footage`), because that
+  reads as camera. The type over them still follows the rules.
 
 ## Always
 
-- **Music:** use only tracks the user can license. Put the credit wherever the licence asks,
-  including the video description.
-- **Repo hygiene:** don't commit rendered videos or captured frames to git; commit the scripts,
-  step lists and stills.
-- **Delivery:** hand the user the MP4 (CRF about 18), the thumbnail and the description text.
-  Claude can't upload to YouTube or social platforms.
-- **Final check:** before handing over, check the render with `ffprobe` (duration, audio) and look
-  at frames from the start, middle and end.
+- **Real and true:** what's on screen is real, and every claim, number, quote and logo is
+  approved by the user. Product shots use invented data, never a real person's account or
+  messages. Nobody's likeness is used without permission.
+- **Licensed:** music, fonts, photos, footage and icons are things the user can license. Credit
+  them where the licence asks, including the description. Companies using Remotion may need a
+  Remotion company licence: point the user to remotion.dev/license.
+- **No renders in git:** commit the source (scenes, scripts, step lists, small stills). Never
+  commit rendered videos or captured frame folders.
+- **Delivery:** hand over the MP4 (or the platform's format), the thumbnail and the description
+  text.
+
+## If Remotion's own skills are installed
+
+Remotion publishes its own agent skills (`remotion-best-practices` and its references). When they
+are available, use them for API detail: 3D, Lottie, maps, light leaks, audio visualisation,
+Mediabunny, Studio interactivity and Lambda. This skill covers the craft and the house style; for
+any API this skill doesn't cover, check the Remotion docs.

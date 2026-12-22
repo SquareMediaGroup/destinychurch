@@ -3,7 +3,7 @@
     "name": "Destiny One",
     "slug": "destiny-one",
     "scheme": "destinyone",
-    "version": "0.19.3",
+    "version": "0.19.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -133,10 +133,16 @@
           "url": "https://de.sentry.io/"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-app-intents"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "inlineModules": {
+        "watchedDirectories": [
+          "app-intents"
+        ]
+      }
     },
     "extra": {
       "apiBaseUrl": "https://destinychurch.vercel.app",

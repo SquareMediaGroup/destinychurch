@@ -6,6 +6,7 @@
 // with no entry never shows anything. Bump app.json's version and add the
 // entry at the top when you ship.
 
+import { Platform } from "react-native";
 import type { IconName } from "@/components/Icon";
 
 export interface Feature {
@@ -19,12 +20,24 @@ export interface Release {
   version: string;
   /** Required on a patch entry (X.X.X); a release (X.X) always shows. */
   splash?: boolean;
+  /** Only for iPhones (Siri, say): Android never sees the entry or its splash. */
+  iosOnly?: boolean;
   features: Feature[];
 }
 
-export const RELEASES: Release[] = [
+const ALL: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
+  {
+    version: "0.19.4",
+    splash: true,
+    iosOnly: true,
+    features: [
+      { icon: "clock", title: "Ask Siri about church", body: "Say \"When's the next service in Destiny One\" or \"What's on in Destiny One\"." },
+      { icon: "docLines", title: "Straight to where you need", body: "\"Start sermon notes\", \"Open my serving checklist\" or \"Read today's verse\", then \"in Destiny One\"." },
+      { icon: "play", title: "Play the Bible", body: "Say \"Play John in Destiny One\", then tell Siri which chapter." },
+    ],
+  },
   {
     version: "0.19.3",
     features: [
@@ -276,3 +289,4 @@ export const RELEASES: Release[] = [
   },
 ];
 
+export const RELEASES = ALL.filter((r) => !r.iosOnly || Platform.OS === "ios");

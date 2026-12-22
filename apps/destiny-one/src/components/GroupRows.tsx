@@ -8,7 +8,7 @@ import { Avatar, BetaTag, CountBadge } from "@/components/ui";
 import { listTime } from "@/lib/format";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useChatDraft } from "@/state/drafts";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 /**
  * Announcements first, then chats I've pinned (latest pin highest, as in
@@ -81,7 +81,7 @@ export function CardGroupRow({
     >
       {selected === undefined ? null : (
         <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: selected ? 0 : 1.5, borderColor: t.subtle, backgroundColor: selected ? ORANGE : "transparent" }}>
-          {selected ? <Icon name="check" size={15} color="#FFFFFF" strokeWidth={2.6} /> : null}
+          {selected ? <Icon name="check" size={15} color={INK} strokeWidth={2.6} /> : null}
         </View>
       )}
       <Avatar name={group.name} size={44} radius={14} announcements={group.kind === "announcements"} assistant={group.kind === "assistant"} uri={group.iconUrl} />

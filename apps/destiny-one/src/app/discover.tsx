@@ -16,7 +16,7 @@ import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
-import { useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 const KEY = ["discover"] as const;
 
@@ -90,10 +90,10 @@ export default function Discover() {
                             accessibilityRole="button"
                             accessibilityLabel={`Ask to join ${g.name}`}
                             onPress={() => router.push({ pathname: "/join-request", params: { groupId: g.groupId, name: g.name } })}
-                            style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: t.tint }}
+                            style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: ORANGE }}
                           >
-                            <Icon name="addPerson" size={15} color="#FFFFFF" strokeWidth={2.2} />
-                            <Text style={{ fontSize: 15, fontWeight: "600", color: "#FFFFFF" }}>Ask to join</Text>
+                            <Icon name="addPerson" size={15} color={INK} strokeWidth={2.2} />
+                            <Text style={{ fontSize: 15, fontWeight: "600", color: INK }}>Ask to join</Text>
                           </Pressable>
                         )}
                       </View>

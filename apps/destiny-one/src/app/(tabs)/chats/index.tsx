@@ -300,7 +300,7 @@ function Chats() {
         headerLeft: selecting
           ? () => (
               <Pressable accessibilityRole="button" onPress={endSelecting} hitSlop={8} style={{ paddingHorizontal: 8 }}>
-                <Text style={{ fontSize: 17, fontWeight: "600", color: ORANGE }}>Done</Text>
+                <Text style={{ fontSize: 17, fontWeight: "600", color: t.tint }}>Done</Text>
               </Pressable>
             )
           : undefined,
@@ -316,7 +316,7 @@ function Chats() {
         {selecting ? (
           <GlassSurface interactive style={[{ height: 44, borderRadius: 22, justifyContent: "center" }, t.shadow]}>
             <Pressable accessibilityRole="button" onPress={endSelecting} hitSlop={6} style={({ pressed }) => ({ height: 44, paddingHorizontal: 16, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-              <Text style={{ fontSize: 17, fontWeight: "600", color: ORANGE }}>Done</Text>
+              <Text style={{ fontSize: 17, fontWeight: "600", color: t.tint }}>Done</Text>
             </Pressable>
           </GlassSurface>
         ) : (

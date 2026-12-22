@@ -93,9 +93,7 @@ function GroupChatScreen() {
   const list = useRef<FlatList<Row>>(null);
   const input = useRef<TextInputInstance>(null);
   const [deleting, setDeleting] = useState<LocalMessage | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
-  const [blockBusy, setBlockBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<LocalMessage | null>(null);
   const [editing, setEditing] = useState<LocalMessage | null>(null);
   // What was typed for an edit the server didn't take, put back in the box.
@@ -656,6 +654,7 @@ function GroupChatScreen() {
         {showJump ? (
           <Appear from={{ y: 10, scale: 0.5 }} style={{ position: "absolute", right: 16, top: -52 }}>
             <PressableScale
+              accessibilityRole="button"
               accessibilityLabel="Jump to latest"
               scaleTo={0.88}
               onPress={() => {
@@ -675,13 +674,12 @@ function GroupChatScreen() {
       <ConfirmDialog
         visible={!!blocking}
         title={`Block ${blocking?.name ?? ""}?`}
-        body={`You won't see their messages or get notifications from them, and they won't be told. You both stay in your groups. Leaders can still see the chats, including that you blocked ${blocking?.name.split(" ")[0] ?? "them"}. If they've made you feel unsafe, report the message too.`}
+        body="You won't see their messages, and they won't be told. Leaders can see that you blocked them. If you feel unsafe, report the message too."
         confirmLabel="Block"
-        busy={blockBusy}
+        destructive
         onCancel={() => setBlocking(null)}
         onConfirm={async () => {
           if (!blocking) return;
-          setBlockBusy(true);
           try {
             setMe(await api.block(blocking.id));
             hideSender(blocking.id);
@@ -689,7 +687,6 @@ function GroupChatScreen() {
           } catch (err) {
             setToast(errorMessage(err));
           }
-          setBlockBusy(false);
           setBlocking(null);
         }}
       />
@@ -699,17 +696,15 @@ function GroupChatScreen() {
         title="Delete for everyone?"
         body="It will be removed for everyone. We keep a copy for a while in case we need to look into something."
         confirmLabel="Delete"
-        busy={deleteBusy}
+        destructive
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
-          setDeleteBusy(true);
           try {
             await convo.remove(deleting.id);
           } catch (err) {
             setToast(errorMessage(err));
           }
-          setDeleteBusy(false);
           setDeleting(null);
         }}
       />

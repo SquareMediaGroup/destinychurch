@@ -27,7 +27,7 @@ export default function PrayerRequest() {
       <ScrollView contentContainerStyle={{ gap: 14, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>What would you like prayer for?</FieldLabel>
-          <Field value={text} onChangeText={setText} placeholder="Write your request" background={t.card} multiline maxLength={MAX_PRAYER_LENGTH} autoFocus inputStyle={{ minHeight: 120, textAlignVertical: "top" }} />
+          <Field accessibilityLabel="What would you like prayer for?" value={text} onChangeText={setText} placeholder="Write your request" background={t.card} multiline maxLength={MAX_PRAYER_LENGTH} autoFocus inputStyle={{ minHeight: 120, textAlignVertical: "top" }} />
           <Text style={{ alignSelf: "flex-end", fontSize: 13, color: t.subtle }}>{`${text.length} of ${MAX_PRAYER_LENGTH}`}</Text>
         </View>
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>

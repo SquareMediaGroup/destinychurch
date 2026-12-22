@@ -14,7 +14,7 @@ import { SwipeActions } from "@/components/Swipe";
 import { Card } from "@/components/ui";
 import { useSession } from "@/state/session";
 import { hideWelcome, useWelcomeProgress } from "@/state/welcomeChecklist";
-import { useTheme } from "@/theme/tokens";
+import { INK, useTheme } from "@/theme/tokens";
 
 export function WelcomeChecklist() {
   const t = useTheme();
@@ -82,7 +82,7 @@ export function WelcomeChecklist() {
                     borderColor: t.subtle,
                   }}
                 >
-                  {s.done ? <Icon name="check" size={13} color="#FFFFFF" strokeWidth={2.6} /> : null}
+                  {s.done ? <Icon name="check" size={13} color={INK} strokeWidth={2.6} /> : null}
                 </View>
                 <Text style={{ flex: 1, fontSize: 16, color: s.done ? t.muted : t.text }}>{s.label}</Text>
               </View>

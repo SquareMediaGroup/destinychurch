@@ -12,7 +12,7 @@ import { AddAccountChoices } from "@/components/AddAccountSheet";
 import { liquidGlass } from "@/components/GlassSurface";
 import { confirmOwner, type Account } from "@/lib/accounts";
 import { errorMessage, useSession } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 
 export default function Accounts() {
   const t = useTheme();
@@ -81,7 +81,7 @@ export default function Accounts() {
                 {opening === account.slot ? (
                   <ActivityIndicator color={t.tint} />
                 ) : current ? (
-                  <Icon name="check" size={20} color={ORANGE} strokeWidth={2.4} />
+                  <Icon name="check" size={20} color={t.tint} strokeWidth={2.4} />
                 ) : null}
               </Pressable>
             </View>
@@ -103,7 +103,7 @@ export default function Accounts() {
       {adding ? <AddAccountChoices /> : null}
 
       <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-        Switching asks for Face ID or your passcode. Notifications come to the account you&apos;re using. Hold an account to sign out of it.
+        Switching asks you to unlock your phone. Notifications come to the account you&apos;re using. Hold an account to sign out of it.
       </Text>
     </View>
   );

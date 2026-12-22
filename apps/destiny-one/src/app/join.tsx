@@ -106,15 +106,15 @@ export default function Join() {
       <View style={{ marginTop: 24, gap: 18 }}>
         <View style={{ gap: 8 }}>
           <FieldLabel>First name</FieldLabel>
-          <Field value={firstName} onChangeText={setFirstName} autoCapitalize="words" autoComplete="given-name" textContentType="givenName" />
+          <Field accessibilityLabel="First name" value={firstName} onChangeText={setFirstName} autoCapitalize="words" autoComplete="given-name" textContentType="givenName" />
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel>Last name</FieldLabel>
-          <Field value={lastName} onChangeText={setLastName} autoCapitalize="words" autoComplete="family-name" textContentType="familyName" />
+          <Field accessibilityLabel="Last name" value={lastName} onChangeText={setLastName} autoCapitalize="words" autoComplete="family-name" textContentType="familyName" />
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel>Email</FieldLabel>
-          <Field
+          <Field accessibilityLabel="Email"
             value={email}
             onChangeText={setEmail}
             placeholder="name@example.com"
@@ -127,7 +127,7 @@ export default function Join() {
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel>Date of birth</FieldLabel>
-          <Field value={dob} onChangeText={(v) => setDob(maskDob(v))} placeholder="DD / MM / YYYY" keyboardType="number-pad" inputStyle={{ fontVariant: ["tabular-nums"] }} />
+          <Field accessibilityLabel="Date of birth" value={dob} onChangeText={(v) => setDob(maskDob(v))} placeholder="DD / MM / YYYY" keyboardType="number-pad" inputStyle={{ fontVariant: ["tabular-nums"] }} />
           <Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             You need to be {MIN_AGE} or over. The church uses it to keep under-18s safe.
           </Text>

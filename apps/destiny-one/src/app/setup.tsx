@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import * as SecureStore from "expo-secure-store";
-import { Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { AuthScreen } from "@/components/AuthScreen";
 import { Icon } from "@/components/Icon";
@@ -50,6 +50,12 @@ export default function Setup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Moves on, and tells VoiceOver: nothing else on screen says the page changed. */
+  function go(to: 0 | 1 | 2) {
+    setStep(to);
+    AccessibilityInfo.announceForAccessibilityWithOptions(`Step ${to + 1} of 3. ${TITLES[to]}`, { queue: true });
+  }
+
   /** Remember it's been seen (so it never comes back), then on to the chats. */
   async function finish() {
     if (me) await markSetupSeen(me.id);
@@ -77,11 +83,11 @@ export default function Setup() {
       footer={
         <>
           <FormError message={error} />
-          {step < 2 ? <PrimaryButton label="Next" onPress={() => setStep(step === 0 ? 1 : 2)} /> : <PrimaryButton label="Turn on notifications" onPress={() => void done(true)} busy={busy} />}
+          {step < 2 ? <PrimaryButton label="Next" onPress={() => go(step === 0 ? 1 : 2)} /> : <PrimaryButton label="Turn on notifications" onPress={() => void done(true)} busy={busy} />}
           {step === 0 ? (
             <TextButton label="Skip for now" onPress={() => void finish()} style={{ alignSelf: "center", paddingVertical: 8 }} />
           ) : step === 1 ? (
-            <TextButton label="Back" onPress={() => setStep(0)} style={{ alignSelf: "center", paddingVertical: 8 }} />
+            <TextButton label="Back" onPress={() => go(0)} style={{ alignSelf: "center", paddingVertical: 8 }} />
           ) : (
             <TextButton label="Not now" onPress={() => void done(false)} style={{ alignSelf: "center", paddingVertical: 8 }} />
           )}

@@ -71,15 +71,15 @@ export default function EditGroup() {
         <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 8 }}>
             <FieldLabel>Name</FieldLabel>
-            <Field value={name} onChangeText={setName} background={t.card} />
+            <Field accessibilityLabel="Name" value={name} onChangeText={setName} background={t.card} />
           </View>
           <View style={{ gap: 8 }}>
             <FieldLabel optional>Department</FieldLabel>
-            <Field value={department} onChangeText={setDepartment} placeholder="e.g. Media" background={t.card} />
+            <Field accessibilityLabel="Department" value={department} onChangeText={setDepartment} placeholder="e.g. Media" background={t.card} />
           </View>
           <View style={{ gap: 8 }}>
             <FieldLabel optional>Description</FieldLabel>
-            <Field value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
+            <Field accessibilityLabel="Description" value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
           </View>
           <FormError message={shownError} />
           {group ? <CardButton label="Archive group" onPress={() => setArchiving(true)} /> : null}
@@ -91,7 +91,6 @@ export default function EditGroup() {
         title="Archive this group?"
         body="Hides it for everyone. Messages are kept for a while in case they're needed."
         confirmLabel="Archive"
-        busy={busy}
         onCancel={() => setArchiving(false)}
         onConfirm={() => save(true)}
       />

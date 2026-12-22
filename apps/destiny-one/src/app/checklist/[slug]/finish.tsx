@@ -168,11 +168,11 @@ export default function FinishChecklist() {
         <View style={{ gap: 8 }}>
           <SectionLabel>How did it go?</SectionLabel>
           <FieldLabel>What went well today?</FieldLabel>
-          <Field value={progress.wentWell} onChangeText={(v) => update({ wentWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
+          <Field accessibilityLabel="What went well today?" value={progress.wentWell} onChangeText={(v) => update({ wentWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
           <FieldLabel>What didn&apos;t go so well?</FieldLabel>
-          <Field value={progress.notWell} onChangeText={(v) => update({ notWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
+          <Field accessibilityLabel="What didn't go so well?" value={progress.notWell} onChangeText={(v) => update({ notWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
           <FieldLabel optional>Repairs or checklist changes</FieldLabel>
-          <Field value={progress.improvements} onChangeText={(v) => update({ improvements: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="Anything to fix this week" background={t.card} />
+          <Field accessibilityLabel="Repairs or checklist changes" value={progress.improvements} onChangeText={(v) => update({ improvements: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="Anything to fix this week" background={t.card} />
         </View>
         <FormError message={error} />
       </ScrollView>

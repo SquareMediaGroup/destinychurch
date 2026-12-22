@@ -168,7 +168,7 @@ export default function Schedule() {
         {canEditText ? (
           <View style={{ gap: 8 }}>
             <FieldLabel>Message</FieldLabel>
-            <Field value={body} onChangeText={setText} placeholder={photo || event ? "Add a caption (optional)" : "What would you like to say?"} background={t.card} multiline maxLength={MAX_MESSAGE_LENGTH} />
+            <Field accessibilityLabel="Message" value={body} onChangeText={setText} placeholder={photo || event ? "Add a caption (optional)" : "What would you like to say?"} background={t.card} multiline maxLength={MAX_MESSAGE_LENGTH} />
           </View>
         ) : null}
 
@@ -188,7 +188,7 @@ export default function Schedule() {
         {composing ? (
           photo ? (
             <View style={{ gap: 8 }}>
-              <Image source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 18, backgroundColor: t.fill }} resizeMode="cover" accessibilityLabel="The photo to send" />
+              <Image accessibilityIgnoresInvertColors source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 18, backgroundColor: t.fill }} resizeMode="cover" accessibilityLabel="The photo to send" />
               <TextButton label="Remove photo" onPress={() => setPhoto(null)} color={t.muted} />
             </View>
           ) : event ? (

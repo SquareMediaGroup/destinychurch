@@ -15,7 +15,7 @@ export function EventRow({ event, onPress, onLongPress }: { event: D1EventSummar
     <Card style={{ marginBottom: 10 }}>
       <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? t.fill : "transparent" }]}>
         {event.thumbnailUrl ? (
-          <Image source={{ uri: event.thumbnailUrl }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: t.fill }} resizeMode="cover" />
+          <Image accessibilityIgnoresInvertColors source={{ uri: event.thumbnailUrl }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: t.fill }} resizeMode="cover" />
         ) : (
           <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
             <Icon name="calendar" size={22} color="#FFFFFF" strokeWidth={1.8} />

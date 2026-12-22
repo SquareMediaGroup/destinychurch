@@ -216,14 +216,14 @@ export function SwipeActions({ children, actions, leading = [], background }: { 
 
   return (
     <View style={{ overflow: "hidden" }}>
-      {lead > 0 ? <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: lead, flexDirection: "row" }}>{leading.map(button)}</View> : null}
-      <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: total, flexDirection: "row" }}>
+      {lead > 0 ? <View accessibilityElementsHidden={!open} importantForAccessibility={open ? "auto" : "no-hide-descendants"} style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: lead, flexDirection: "row" }}>{leading.map(button)}</View> : null}
+      <View accessibilityElementsHidden={!open} importantForAccessibility={open ? "auto" : "no-hide-descendants"} style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: total, flexDirection: "row" }}>
         {actions.map(button)}
       </View>
       <View {...responder.panHandlers}>
         <Animated.View style={{ backgroundColor: background, transform: [{ translateX: x }] }}>
           {children}
-          {open ? <Pressable accessibilityLabel="Close actions" onPress={close} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }} /> : null}
+          {open ? <Pressable accessibilityRole="button" accessibilityLabel="Close actions" onPress={close} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }} /> : null}
         </Animated.View>
       </View>
     </View>

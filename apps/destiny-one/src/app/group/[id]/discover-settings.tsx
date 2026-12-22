@@ -56,7 +56,7 @@ export default function DiscoverSettings() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel>One-line description</FieldLabel>
-          <Field value={blurb} onChangeText={setBlurb} placeholder="Dinner, worship and a short study" background={t.card} maxLength={MAX_DISCOVER_BLURB} />
+          <Field accessibilityLabel="One-line description" value={blurb} onChangeText={setBlurb} placeholder="Dinner, worship and a short study" background={t.card} maxLength={MAX_DISCOVER_BLURB} />
         </View>
 
         <View style={{ gap: 8 }}>
@@ -74,7 +74,7 @@ export default function DiscoverSettings() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel>Area</FieldLabel>
-          <Field value={area} onChangeText={setArea} placeholder="Where it meets, e.g. Bearsden" background={t.card} maxLength={MAX_DISCOVER_AREA} />
+          <Field accessibilityLabel="Area" value={area} onChangeText={setArea} placeholder="Where it meets, e.g. Bearsden" background={t.card} maxLength={MAX_DISCOVER_AREA} />
         </View>
         <FormError message={error} />
       </ScrollView>

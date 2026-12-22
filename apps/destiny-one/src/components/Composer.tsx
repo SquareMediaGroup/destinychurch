@@ -23,7 +23,7 @@ import { cleanImage } from "@/lib/cleanImage";
 import { cleanVideo } from "@/lib/cleanVideo";
 import { haptic } from "@/lib/haptics";
 import { dataSettings } from "@/state/dataSettings";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 /** How far (points) the finger slides left to cancel / up to lock, and what counts as a tap. */
 const CANCEL_SLIDE = 110;
@@ -301,7 +301,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
               {replying.text}
             </Text>
           </View>
-          <PressableScale onPress={onCancelReply} accessibilityLabel="Cancel reply" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+          <PressableScale accessibilityRole="button" onPress={onCancelReply} accessibilityLabel="Cancel reply" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
             <Icon name="close" size={12} color={t.muted} strokeWidth={3} />
           </PressableScale>
         </GlassSurface>
@@ -317,7 +317,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
                 {editing.text}
               </Text>
             </View>
-            <PressableScale onPress={onCancelEdit} accessibilityLabel="Cancel editing" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+            <PressableScale accessibilityRole="button" onPress={onCancelEdit} accessibilityLabel="Cancel editing" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
               <Icon name="close" size={12} color={t.muted} strokeWidth={3} />
             </PressableScale>
           </GlassSurface>
@@ -455,7 +455,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
                   }}
                   style={{ width: 33, height: 33, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: recording ? ORANGE : "transparent", transform: [{ scale: recording ? 1.7 : 1 }] }}
                 >
-                  <Icon name="mic" size={21} color={recording ? "#FFFFFF" : t.subtle} strokeWidth={1.9} />
+                  <Icon name="mic" size={21} color={recording ? INK : t.subtle} strokeWidth={1.9} />
                 </View>
               </Appear>
             )}

@@ -1,6 +1,7 @@
 // Line icons from the Destiny One design (24×24 viewBox, stroked). One
 // component so every screen draws them the same way.
 
+import { useWindowDimensions } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 type Shape = { d?: string[]; circles?: [number, number, number][]; rects?: [number, number, number, number, number][] };
@@ -74,8 +75,11 @@ export type IconName = keyof typeof ICONS;
 
 export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const s: Shape = ICONS[name];
+  const { fontScale } = useWindowDimensions();
+  // Small icons grow with the text beside them, but only so far: many sit in round buttons that don't.
+  const px = size <= 24 ? size * Math.min(Math.max(fontScale, 1), 1.35) : size;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={px} height={px} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {s.d?.map((d) => <Path key={d} d={d} />)}
       {s.circles?.map(([cx, cy, r]) => <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)}
       {s.rects?.map(([x, y, w, h, rx]) => <Rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} rx={rx} />)}

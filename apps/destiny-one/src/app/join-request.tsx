@@ -38,7 +38,7 @@ export default function JoinRequest() {
         <Text style={{ fontSize: 22, fontWeight: "700", color: t.text, paddingHorizontal: 4 }}>{name ?? "This group"}</Text>
         <View style={{ gap: 8 }}>
           <FieldLabel>A note for the leaders (optional)</FieldLabel>
-          <Field value={note} onChangeText={setNote} placeholder="Say hello, or what you're looking for" background={t.card} multiline maxLength={MAX_JOIN_NOTE_LENGTH} inputStyle={{ minHeight: 100, textAlignVertical: "top" }} />
+          <Field accessibilityLabel="A note for the leaders (optional)" value={note} onChangeText={setNote} placeholder="Say hello, or what you're looking for" background={t.card} multiline maxLength={MAX_JOIN_NOTE_LENGTH} inputStyle={{ minHeight: 100, textAlignVertical: "top" }} />
         </View>
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>
           A leader sees your name and your note, and answers your request. You can have up to 3 waiting at a time, and you can cancel one whenever you like.

@@ -26,7 +26,6 @@ export default function GroupInfo() {
   const group = groupQuery.data ?? null;
   const error = groupQuery.error ? errorMessage(groupQuery.error) : null;
   const [leaving, setLeaving] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [iconBusy, setIconBusy] = useState(false);
 
   // Also used after a leader changes a member, so the list updates without waiting for the Realtime event.
@@ -240,7 +239,7 @@ export default function GroupInfo() {
           <SectionLabel>{plural(group.members.length, "member")}</SectionLabel>
           <Card>
             {group.members.map((m) => (
-              <Pressable key={m.id} disabled={!group.canManage || m.id === me?.id} onPress={() => manage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
+              <Pressable key={m.id} accessibilityRole={group.canManage && m.id !== me?.id ? "button" : undefined} disabled={!group.canManage || m.id === me?.id} onPress={() => manage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
                 <Avatar name={m.displayName} size={38} />
                 <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.sep }}>
                   <Text numberOfLines={1} style={{ flex: 1, fontSize: 17, color: t.text }}>
@@ -273,10 +272,9 @@ export default function GroupInfo() {
         title={`Leave ${group.name}?`}
         body="You won't get new messages from this group. A leader can add you back. If the group stops meeting the rules, it will pause."
         confirmLabel="Leave"
-        busy={busy}
+        destructive
         onCancel={() => setLeaving(false)}
         onConfirm={async () => {
-          setBusy(true);
           try {
             await api.leaveGroup(group.id);
             setLeaving(false);
@@ -286,7 +284,6 @@ export default function GroupInfo() {
             setLeaving(false);
             Alert.alert("Couldn't leave the group", errorMessage(err));
           } finally {
-            setBusy(false);
           }
         }}
       />

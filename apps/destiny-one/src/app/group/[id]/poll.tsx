@@ -125,7 +125,7 @@ export default function Poll() {
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Question</FieldLabel>
-          <Field value={question} onChangeText={setQuestion} placeholder="What should we ask?" background={t.card} />
+          <Field accessibilityLabel="Question" value={question} onChangeText={setQuestion} placeholder="What should we ask?" background={t.card} />
         </View>
 
         <View style={{ gap: 8 }}>
@@ -135,7 +135,7 @@ export default function Poll() {
               <View key={i}>
                 {i > 0 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.sep, marginLeft: 16 }} /> : null}
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 10 }}>
-                  <Field
+                  <Field accessibilityLabel={`Option ${i + 1}`}
                     value={value}
                     onChangeText={(v) => setOption(i, v)}
                     placeholder={`Option ${i + 1}`}
@@ -143,7 +143,7 @@ export default function Poll() {
                     containerStyle={{ flex: 1 }}
                   />
                   {options.length > MIN_POLL_OPTIONS ? (
-                    <Pressable onPress={() => removeOption(i)} accessibilityLabel={`Remove option ${i + 1}`} hitSlop={8}>
+                    <Pressable accessibilityRole="button" onPress={() => removeOption(i)} accessibilityLabel={`Remove option ${i + 1}`} hitSlop={8}>
                       <Icon name="close" size={14} color={t.subtle} strokeWidth={2.6} />
                     </Pressable>
                   ) : null}

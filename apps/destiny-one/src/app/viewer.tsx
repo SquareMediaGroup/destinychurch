@@ -231,7 +231,7 @@ function PhotoImage({ photo, width, height, onSize }: Pick<ZoomableProps, "photo
   return (
     <>
       {photo.attachment.url ? (
-        <Image
+        <Image accessibilityIgnoresInvertColors
           source={{ uri: photo.attachment.url }}
           style={{ width, height }}
           resizeMode="contain"

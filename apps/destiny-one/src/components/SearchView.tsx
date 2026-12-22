@@ -185,7 +185,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           leading={<Icon name="search" size={17} color={t.subtle} strokeWidth={2.2} />}
           footer={
             query ? (
-              <Pressable onPress={() => setQuery("")} accessibilityLabel="Clear" style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.subtle, alignItems: "center", justifyContent: "center" }}>
+              <Pressable accessibilityRole="button" onPress={() => setQuery("")} accessibilityLabel="Clear search" hitSlop={12} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.subtle, alignItems: "center", justifyContent: "center" }}>
                 <Icon name="close" size={9} color={t.bg} strokeWidth={4} />
               </Pressable>
             ) : null
@@ -261,7 +261,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           if (item.kind === "group") {
             const { g, c } = item.hit;
             return (
-              <Pressable onPressIn={() => prefetchGroup(g.id)} onPress={() => open(g.id)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
+              <Pressable accessibilityRole="button" onPressIn={() => prefetchGroup(g.id)} onPress={() => open(g.id)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
                 <Avatar name={g.name} size={40} announcements={g.kind === "announcements"} uri={g.iconUrl} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{g.name}</Text>
@@ -313,7 +313,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           const who = m.mine ? "You" : m.sender?.displayName ?? "Former member";
           const s = snippet(m.body, q);
           return (
-            <Pressable onPressIn={() => prefetchGroup(m.groupId)} onPress={() => openMessage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingLeft: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
+            <Pressable accessibilityRole="button" onPressIn={() => prefetchGroup(m.groupId)} onPress={() => openMessage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingLeft: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
               <View style={{ marginTop: 10 }}>
                 <Avatar name={m.sender?.displayName ?? "Former member"} size={40} />
               </View>

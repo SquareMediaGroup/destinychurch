@@ -135,7 +135,7 @@ export default function NotificationSettings() {
           <Card>
             {(communities ?? []).flatMap((c) =>
               c.groups.map((g) => (
-                <Pressable key={g.id} onPress={() => setParams({ groupId: g.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
+                <Pressable accessibilityRole="button" key={g.id} onPress={() => setParams({ groupId: g.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
                   <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.sep }}>
                     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                       <Text numberOfLines={1} style={{ fontSize: 17, color: t.text }}>

@@ -147,7 +147,7 @@ export default function Share() {
               {photos.length ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                   {photos.map((p) => (
-                    <Image key={p.uri} source={{ uri: p.uri }} style={{ width: 84, height: 84, borderRadius: 10, backgroundColor: t.fill }} />
+                    <Image accessibilityIgnoresInvertColors key={p.uri} source={{ uri: p.uri }} style={{ width: 84, height: 84, borderRadius: 10, backgroundColor: t.fill }} />
                   ))}
                 </ScrollView>
               ) : null}

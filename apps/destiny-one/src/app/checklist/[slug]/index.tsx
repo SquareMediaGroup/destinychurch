@@ -17,7 +17,7 @@ import { haptic } from "@/lib/haptics";
 import { useChecklist } from "@/lib/queries";
 import { checklistProgress, useChecklistProgress } from "@/state/checklistProgress";
 import { errorMessage } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 /** "Before the service" → "Before", for the switcher; the full name heads the list. */
 const shortName = (name: string) => name.replace(/\s+the service$/i, "").replace(/^Sunday\s+/i, "");
@@ -119,7 +119,7 @@ export default function ChecklistScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  {on ? <Icon name="check" size={18} color="#FFFFFF" strokeWidth={3} /> : null}
+                  {on ? <Icon name="check" size={18} color={INK} strokeWidth={3} /> : null}
                 </View>
                 <Text style={{ flex: 1, fontSize: 17, lineHeight: 22, color: on ? t.muted : t.text }}>{item}</Text>
               </Pressable>

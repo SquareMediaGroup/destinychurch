@@ -153,7 +153,7 @@ function BibleTab() {
                 }}
                 style={{ width: 220, gap: 6 }}
               >
-                {v.thumbnailUrl ? <Image source={{ uri: v.thumbnailUrl }} style={{ width: 220, aspectRatio: 16 / 9, borderRadius: 16, backgroundColor: t.fill }} /> : null}
+                {v.thumbnailUrl ? <Image accessibilityIgnoresInvertColors source={{ uri: v.thumbnailUrl }} style={{ width: 220, aspectRatio: 16 / 9, borderRadius: 16, backgroundColor: t.fill }} /> : null}
                 <Text numberOfLines={2} style={{ fontSize: 14, fontWeight: "600", color: t.text }}>{v.title}</Text>
               </Pressable>
             ))}
@@ -192,7 +192,7 @@ function Photo({ source, row, label, onPress, children }: { source?: ImageSource
     <View style={[{ borderRadius: 26, backgroundColor: "#22262B" }, t.shadow]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessible={false} onPress={onPress} style={({ pressed }) => ({ borderRadius: 26, overflow: "hidden", justifyContent: "flex-end", padding: row ? 16 : 20, ...(row ? { flexDirection: "row" as const, alignItems: "center" as const, gap: 10 } : null), opacity: pressed ? 0.85 : 1 })}>
         {/* The wrapper fills the card, padding and all; a percentage on the image itself would stop at the padding. */}
-        <View style={StyleSheet.absoluteFill}>{source ? <Image source={source} resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : null}</View>
+        <View style={StyleSheet.absoluteFill}>{source ? <Image accessibilityIgnoresInvertColors source={source} resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : null}</View>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
         <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.65)"]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
         {children}

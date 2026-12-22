@@ -131,7 +131,7 @@ export function AttachSheet({ visible, anchor, onClose, onPhotos, onVideo, onPho
       {inCamera ? <StatusBar style="light" /> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.18)", opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: "clamp" }) }]} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#000", opacity: m.interpolate({ inputRange: [0, 1], outputRange: [0, 0.82], extrapolate: "clamp" }) }]} />
-      <Pressable accessibilityLabel={camera === "on" ? "Back to the menu" : "Close menu"} onPress={close} style={StyleSheet.absoluteFill} />
+      <Pressable accessibilityRole="button" accessibilityLabel={camera === "on" ? "Back to the menu" : "Close menu"} onPress={close} style={StyleSheet.absoluteFill} />
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transformOrigin: [menuLeft, originY, 0], transform: [{ scale }] }]}>
         <Animated.View style={[{ position: "absolute", borderRadius: radius }, frame]}>
           <GlassSurface style={[{ flex: 1, borderRadius: inCamera ? CARD_RADIUS : MENU_RADIUS }, t.shadow]}>
@@ -264,7 +264,7 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
   if (shot) {
     return (
       <View style={{ flex: 1 }}>
-        <Image source={{ uri: shot }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+        <Image accessibilityIgnoresInvertColors source={{ uri: shot }} resizeMode="cover" style={StyleSheet.absoluteFill} />
         <Appear from={{ y: 12 }} style={row}>
           <PressableScale
             accessibilityRole="button"

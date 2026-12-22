@@ -88,7 +88,7 @@ export function VerseOfTheDay() {
       <View style={[{ borderRadius: 24, backgroundColor: "#22262B" }, t.shadow]}>
         <Animated.View style={{ height, borderRadius: 24, overflow: "hidden" }}>
           {/* Sized to the open card throughout, so the photo is uncovered rather than rescaled. */}
-          {photo ? <Image source={photo.full} resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: fullHeight || "100%" }} /> : null}
+          {photo ? <Image accessibilityIgnoresInvertColors source={photo.full} resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: fullHeight || "100%" }} /> : null}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.34)" }]} />
           <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
           <Animated.View

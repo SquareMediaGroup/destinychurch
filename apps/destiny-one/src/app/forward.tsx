@@ -17,7 +17,7 @@ import { haptic } from "@/lib/haptics";
 import { keys, useMessages } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useSession } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 const MAX_TARGETS = 5;
 
@@ -99,7 +99,7 @@ export default function Forward() {
                         <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>{community}</Text>
                       </View>
                       <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 0 : 1.5, borderColor: t.subtle, backgroundColor: on ? ORANGE : "transparent", alignItems: "center", justifyContent: "center" }}>
-                        {on ? <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} /> : null}
+                        {on ? <Icon name="check" size={14} color={INK} strokeWidth={3} /> : null}
                       </View>
                     </View>
                   </Pressable>

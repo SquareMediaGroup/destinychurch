@@ -232,7 +232,7 @@ function EventLine({ event, first }: { event: D1EventSummary; first: boolean }) 
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? t.fill : "transparent", borderTopWidth: first ? 0 : 0.5, borderTopColor: t.glassLine })}
     >
       <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, fontWeight: "700", color: ORANGE, textTransform: "uppercase" }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, fontWeight: "700", color: t.tint, textTransform: "uppercase" }}>
           {d.toLocaleDateString("en-GB", { month: "short" })}
         </Text>
         <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22, fontWeight: "700", color: t.text }}>{d.getDate()}</Text>

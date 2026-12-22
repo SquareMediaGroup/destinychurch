@@ -70,7 +70,7 @@ function Thumbnail({ videoId, title, thumbnailUrl }: { videoId: string; title: s
       onPress={() => void WebBrowser.openBrowserAsync(watchUrl(videoId))}
       style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
     >
-      <Image source={{ uri: thumbnailUrl }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
+      <Image accessibilityIgnoresInvertColors source={{ uri: thumbnailUrl }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
       <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
         <Icon name="play" size={26} color="#FFFFFF" strokeWidth={2.2} />
       </View>

@@ -221,5 +221,5 @@ function GridPhoto({ item, size }: { item: LocalMessage; size: number }) {
       </View>
     );
   }
-  return <Image source={{ uri: a.url }} style={{ width: size, height: size, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(a, item.mine)} />;
+  return <Image accessibilityIgnoresInvertColors source={{ uri: a.url }} style={{ width: size, height: size, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(a, item.mine)} />;
 }

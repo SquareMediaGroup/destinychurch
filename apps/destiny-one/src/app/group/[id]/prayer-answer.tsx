@@ -46,7 +46,7 @@ export default function PrayerAnswer() {
       <ScrollView contentContainerStyle={{ gap: 14, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Add an update (optional)</FieldLabel>
-          <Field value={update} onChangeText={setUpdate} placeholder="What happened?" background={t.card} multiline maxLength={MAX_PRAYER_UPDATE_LENGTH} inputStyle={{ minHeight: 80, textAlignVertical: "top" }} />
+          <Field accessibilityLabel="Add an update (optional)" value={update} onChangeText={setUpdate} placeholder="What happened?" background={t.card} multiline maxLength={MAX_PRAYER_UPDATE_LENGTH} inputStyle={{ minHeight: 80, textAlignVertical: "top" }} />
         </View>
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>The group will be told it was answered. This can&apos;t be undone.</Text>
         <FormError message={error} />

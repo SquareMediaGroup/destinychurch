@@ -54,7 +54,7 @@ export default function DeleteAccount() {
       </View>
       <View style={{ marginTop: 24, gap: 8 }}>
         <Text style={{ paddingHorizontal: 4, fontSize: 13, fontWeight: "600", color: t.muted }}>Type DELETE to confirm</Text>
-        <Field value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} background={t.card} />
+        <Field accessibilityLabel="Type DELETE to confirm" value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} background={t.card} />
         <FormError message={error} />
       </View>
     </AuthScreen>

@@ -84,15 +84,15 @@ export default function NewGroup() {
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Name</FieldLabel>
-          <Field value={name} onChangeText={setName} placeholder="e.g. Sound Crew" background={t.card} autoCapitalize="words" />
+          <Field accessibilityLabel="Name" value={name} onChangeText={setName} placeholder="e.g. Sound Crew" background={t.card} autoCapitalize="words" />
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel optional>Description</FieldLabel>
-          <Field value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
+          <Field accessibilityLabel="Description" value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
         </View>
 
         <Card>
-          <Pressable onPress={cycleCommunity} disabled={manageable.length < 2} accessibilityHint={manageable.length > 1 ? "Changes community" : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+          <Pressable accessibilityRole="button" onPress={cycleCommunity} disabled={manageable.length < 2} accessibilityHint={manageable.length > 1 ? "Changes community" : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Community</Text>
             <Text style={{ fontSize: 17, color: t.muted }}>{community?.name ?? "None"}</Text>
             {manageable.length > 1 ? <Icon name="updown" size={14} color={t.subtle} strokeWidth={2.4} /> : null}
@@ -100,7 +100,7 @@ export default function NewGroup() {
           <Separator />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8 }}>
             <Text style={{ fontSize: 17, color: t.text }}>Department</Text>
-            <Field value={department} onChangeText={setDepartment} placeholder="Optional" background={t.card} containerStyle={{ flex: 1 }} inputStyle={{ textAlign: "right", minHeight: 48 }} />
+            <Field accessibilityLabel="Department" value={department} onChangeText={setDepartment} placeholder="Optional" background={t.card} containerStyle={{ flex: 1 }} inputStyle={{ textAlign: "right", minHeight: 48 }} />
           </View>
         </Card>
 
@@ -108,6 +108,7 @@ export default function NewGroup() {
           <FieldLabel>People</FieldLabel>
           <Card>
             <Pressable
+              accessibilityRole="button"
               disabled={!community}
               onPress={() => router.push({ pathname: "/add-people", params: { communityId: community?.id } })}
               style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" })}
@@ -124,7 +125,7 @@ export default function NewGroup() {
                   <Avatar name={p.displayName} size={36} />
                   <Text style={{ flex: 1, fontSize: 17, color: t.text }}>{p.displayName}</Text>
                   <Text style={{ fontSize: 13, color: p.isAdult ? t.subtle : t.tint }}>{p.isAdult ? "Adult" : "Under 18"}</Text>
-                  <Pressable onPress={() => picker.toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+                  <Pressable accessibilityRole="button" onPress={() => picker.toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
                     <Icon name="close" size={11} color={t.muted} strokeWidth={3} />
                   </Pressable>
                 </View>

@@ -28,6 +28,8 @@ export function MiniPlayer({ opensChapter }: { opensChapter?: boolean }) {
     <Card shadow style={{ padding: 12, gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Pressable
+          accessibilityRole={opensChapter ? "button" : undefined}
+          accessibilityHint={opensChapter ? "Opens the chapter" : undefined}
           style={{ flex: 1 }}
           disabled={!opensChapter}
           onPress={() => router.push({ pathname: "/passage", params: { id: now.chapterId, bible: String(now.bibleId), whole: "1" } })}

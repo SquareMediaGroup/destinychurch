@@ -66,7 +66,7 @@ export default function Report() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel optional>Anything else?</FieldLabel>
-          <Field
+          <Field accessibilityLabel="Anything else?"
             value={note}
             onChangeText={(v) => setNote(v.slice(0, MAX))}
             placeholder="Tell us what happened"

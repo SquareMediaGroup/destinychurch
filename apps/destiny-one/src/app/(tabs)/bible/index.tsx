@@ -1,8 +1,8 @@
 // The Bible tab: today's verse over a photo, where you left off, a way in by how you're feeling, and videos.
 
-import { useContext } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
-import { router } from "expo-router";
+import { router, useIsFocused, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,14 +33,32 @@ function BibleScreen() {
   const split = useTwoPane();
   const { passage, books } = usePanes();
   const { version, last } = useBibleReading();
-  if (!split) return <BibleTab />;
+  // Folding with a chapter picked opens it over the tab, so you carry on reading; unfolding puts it back beside.
+  const focused = useIsFocused();
+  const path = usePathname();
+  const was = useRef(split);
+  const carried = useRef(false);
+  useEffect(() => {
+    if (was.current === split) return;
+    was.current = split;
+    if (!split && focused && passage) {
+      carried.current = true;
+      router.push({ pathname: "/passage", params: passage as { id: string } });
+    } else if (split && carried.current) {
+      carried.current = false;
+      if (path !== "/passage") return;
+      setPanes({ passage: { ...passage, id: last ?? passage?.id } });
+      router.back();
+    }
+  }, [split, focused, passage, last, path]);
   const open = (params: Params) => setPanes({ passage: params });
   const shown = passage ?? { id: last ?? "JHN.1", bible: String(version), whole: "1" };
   return (
-    <OpenPassage.Provider value={open}>
+    <OpenPassage.Provider value={split ? open : null}>
       <SplitView
-        left={books ? <BibleBooks /> : <BibleTab />}
-        leftBack={books ? () => setPanes({ books: false }) : undefined}
+        split={split}
+        left={books && split ? <BibleBooks /> : <BibleTab />}
+        leftBack={books && split ? () => setPanes({ books: false }) : undefined}
         right={<Passage />}
         params={shown}
         setParams={(next) => open({ ...shown, ...next })}
@@ -131,7 +149,7 @@ function BibleTab() {
 
       <View style={{ gap: 10 }}>
         <SectionLabel>What&apos;s on your mind?</SectionLabel>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {FEELINGS.map((f) => (
             <Chip key={f} label={f} onPress={() => router.push({ pathname: "/bible-search", params: { q: f.toLowerCase() } })} />
           ))}
@@ -141,14 +159,13 @@ function BibleTab() {
       {rail.length ? (
         <View style={{ gap: 10 }}>
           <SectionLabel>Watch</SectionLabel>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
             {rail.map((v) => (
               <Pressable
                 key={v.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Watch ${v.title}`}
                 onPress={() => {
-                  bibleAudio.stop();
                   router.push({ pathname: "/bible-video", params: { url: v.url, title: v.title } });
                 }}
                 style={{ width: 220, gap: 6 }}
@@ -163,7 +180,8 @@ function BibleTab() {
 
     </ScrollView>
   );
-  const player = playing && !split ? (
+  // On iOS 26 it's in the tab bar instead (TabBarPlayer), on every tab.
+  const player = playing && !split && !liquidGlass ? (
     <View style={{ position: "absolute", left: 12, right: 12, bottom: barPad }}>
       <MiniPlayer opensChapter />
     </View>

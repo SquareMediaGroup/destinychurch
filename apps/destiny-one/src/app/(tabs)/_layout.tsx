@@ -14,12 +14,14 @@ import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { liquidGlass } from "@/components/GlassSurface";
+import { TabBarPlayer } from "@/components/MiniPlayer";
 import { useTwoPane } from "@/components/Pane";
 import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
 import { setBadge } from "@/lib/push";
+import { useIsListening } from "@/state/bibleAudio";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
@@ -76,9 +78,12 @@ export default function TabsLayout() {
   // A selection tick as you move between tabs.
   const tabTick = { tabPress: () => haptic.selection() };
 
+  const listening = useIsListening();
+
   return (
     <>
       <NativeTabs
+        minimizeBehavior="onScrollDown"
         tintColor={t.tint}
         hidden={nudge}
         // Before iOS 26 the system bar turns see-through whenever it thinks nothing is scrolled
@@ -98,6 +103,11 @@ export default function TabsLayout() {
             }
           : null)}
       >
+        {liquidGlass && listening ? (
+          <NativeTabs.BottomAccessory>
+            <TabBarPlayer />
+          </NativeTabs.BottomAccessory>
+        ) : null}
         <NativeTabs.Trigger name="chats" accessibilityLabel="Chats" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} src={CHATS_ICON} renderingMode="template" />

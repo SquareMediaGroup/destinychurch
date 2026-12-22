@@ -63,9 +63,8 @@ export default withTabBarInsets(ProfileTab);
 function ProfileTab() {
   const split = useTwoPane();
   const { page, pageParams } = usePanes();
-  if (!split) return <Profile />;
   const Page = PAGES[page] ?? Appearance;
-  return <SplitView left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
+  return <SplitView split={split} left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
 }
 
 function Profile() {

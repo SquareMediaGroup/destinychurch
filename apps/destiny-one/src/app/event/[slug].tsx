@@ -18,6 +18,7 @@ import { clock, eventWhen } from "@/lib/format";
 import { useEvents, useRsvpPeople } from "@/lib/queries";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 
 /** "14 December, 18:30 to 20:00", or just the start when the end is the same moment or another day. */
 function when(e: D1EventSummary): string {
@@ -32,7 +33,8 @@ export default function EventPage() {
   const insets = useSafeAreaInsets();
   // webUrl: from an event card in a chat, so a finished event can still be opened on the website.
   const { slug, webUrl } = useLocalSearchParams<{ slug: string; webUrl?: string }>();
-  const { data: events, error, refetch, isRefetching } = useEvents();
+  const { data: events, error, refetch } = useEvents();
+  const pull = usePullRefresh(refetch);
   const event = events?.find((e) => e.slug === slug);
 
   let body;
@@ -55,7 +57,7 @@ export default function EventPage() {
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 56, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 40, gap: 20 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={ORANGE} />}
+        refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
       >
         {body}
       </ScrollView>

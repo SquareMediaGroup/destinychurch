@@ -97,7 +97,7 @@ export default function AddPeople() {
       />
 
       {picked.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 16 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 4 }}>
+        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 16 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 4 }}>
           {picked.map((p) => (
             <Pressable accessibilityRole="button" key={p.id} onPress={() => toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 58, alignItems: "center", gap: 5 }}>
               <View>

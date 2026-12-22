@@ -43,8 +43,9 @@ export function CardGroupRow({
   onPress,
   onPressIn,
   selected,
+  current = false,
   ...linkProps
-}: { group: D1GroupSummary; onPress?: () => void; onPressIn?: () => void; selected?: boolean } & Omit<PressableProps, "children" | "style">) {
+}: { group: D1GroupSummary; /** Open beside the list (iPhone Duo unfolded). */ current?: boolean; onPress?: () => void; onPressIn?: () => void; selected?: boolean } & Omit<PressableProps, "children" | "style">) {
   const t = useTheme();
   const prefs = useChatPrefs();
   const pinned = prefs.pinned.includes(group.id);
@@ -75,9 +76,9 @@ export function CardGroupRow({
       onPress={onPress}
       onPressIn={onPressIn}
       accessibilityRole={selected === undefined ? "button" : "checkbox"}
-      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+      accessibilityState={selected === undefined ? { selected: current } : { checked: selected }}
       accessibilityLabel={label}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, backgroundColor: pressed ? t.fill : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, backgroundColor: pressed ? t.fill : current ? t.accentSoft : "transparent" })}
     >
       {selected === undefined ? null : (
         <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: selected ? 0 : 1.5, borderColor: t.subtle, backgroundColor: selected ? ORANGE : "transparent" }}>

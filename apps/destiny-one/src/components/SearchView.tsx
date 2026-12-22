@@ -64,10 +64,13 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const [query, setQuery] = useState("");
   const [allChats, setAllChats] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
-  // Landing on the Search tab brings the keyboard up (the modal does it with autoFocus).
+  // The first time you land on the Search tab, the keyboard comes up (the modal does it with autoFocus).
+  // Coming back from a result it doesn't: it would cover the results you came back to.
+  const landed = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (!isTab) return;
+      if (!isTab || landed.current) return;
+      landed.current = true;
       const id = setTimeout(() => inputRef.current?.focus(), 50);
       return () => clearTimeout(id);
     }, [isTab]),

@@ -33,6 +33,7 @@ import { haptic } from "@/lib/haptics";
 import { useChurch, useEvents, useServing } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 
 const COMING_UP = 4;
 
@@ -46,13 +47,7 @@ function Church() {
   const church = useChurch();
   const events = useEvents();
   const serving = useServing();
-  const refreshing = church.isRefetching || events.isRefetching || serving.isRefetching;
-
-  function refresh() {
-    void church.refetch();
-    void events.refetch();
-    void serving.refetch();
-  }
+  const pull = usePullRefresh(() => Promise.all([church.refetch(), events.refetch(), serving.refetch()]));
 
   const content = (
     <Animated.ScrollView
@@ -62,7 +57,7 @@ function Church() {
       // The system bar and tab bar inset the content themselves; without them we pad for both.
       contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
       contentContainerStyle={{ paddingTop: liquidGlass ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: liquidGlass ? 24 : bottomPad, gap: 26 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ORANGE} />}
+      refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
     >
       {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>}
 
@@ -296,7 +291,7 @@ function Sermons({ church }: { church: D1Church }) {
         </View>
       </Card>
       {earlier.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 4 }} style={{ marginHorizontal: -4, paddingHorizontal: 4 }}>
+        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 4 }} style={{ marginHorizontal: -4, paddingHorizontal: 4 }}>
           {earlier.map((s) => (
             <Pressable
               key={s.id}

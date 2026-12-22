@@ -50,24 +50,27 @@ export function useScreenParams<T extends Params>(): [T, (next: Params) => void]
   return [(pane?.params ?? route) as T, pane?.setParams ?? ((next: Params) => router.setParams(next))];
 }
 
-export function SplitView({ left, right, leftBack, params, setParams, background }: { left: ReactNode; right: ReactNode; leftBack?: () => void; params?: Params; setParams?: (next: Params) => void; background?: string }) {
+/** `split` false (folded) shows only the left half. It's the same view either way, so its filter, ticks and place aren't lost. */
+export function SplitView({ split = true, left, right, leftBack, params, setParams, background }: { split?: boolean; left: ReactNode; right: ReactNode; leftBack?: () => void; params?: Params; setParams?: (next: Params) => void; background?: string }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const leftWidth = useLeftWidth();
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: t.grouped }}>
-      <View style={{ width: leftWidth, borderRightWidth: 1, borderRightColor: t.fill2 }}>
-        <SafeAreaInsetsContext.Provider value={{ ...insets, right: 0 }}>
+      <View style={split ? { width: leftWidth, borderRightWidth: 1, borderRightColor: t.fill2 } : { flex: 1 }}>
+        <SafeAreaInsetsContext.Provider value={split ? { ...insets, right: 0 } : insets}>
           <Pane.Provider value={leftBack ? { back: leftBack, width: leftWidth } : null}>{left}</Pane.Provider>
         </SafeAreaInsetsContext.Provider>
       </View>
-      {/* The side bar floats over this half's outer edge, so the half is padded here, as the root stack does for a full screen. */}
+      {!split ? null : (
+      /* The side bar floats over this half's outer edge, so the half is padded here, as the root stack does for a full screen. */
       <View style={{ flex: 1, paddingRight: insets.right, backgroundColor: background ?? t.grouped }}>
         <SafeAreaInsetsContext.Provider value={{ ...insets, left: 0, right: 0 }}>
           <Pane.Provider value={{ params: params ?? {}, setParams, width: width - leftWidth - insets.right }}>{right}</Pane.Provider>
         </SafeAreaInsetsContext.Provider>
       </View>
+      )}
     </View>
   );
 }

@@ -55,7 +55,7 @@ export default function Discover() {
         </View>
 
         {days.length > 0 || communities.length > 1 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
             {communities.length > 1 ? communities.map(([id, name]) => chip(name, community === id, () => setCommunity(community === id ? null : id))) : null}
             {days.map((d) => chip(`${WEEKDAYS[d - 1]}s`, day === d, () => setDay(day === d ? null : d)))}
           </ScrollView>

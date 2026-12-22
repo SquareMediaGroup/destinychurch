@@ -6,7 +6,6 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Card, ErrorState, FloatingBack, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
-import { bibleAudio } from "@/state/bibleAudio";
 import { errorMessage } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -34,7 +33,6 @@ export default function BibleVideos() {
             accessibilityRole="button"
             accessibilityLabel={`Watch ${v.title}`}
             onPress={() => {
-              bibleAudio.stop();
               router.push({ pathname: "/bible-video", params: { url: v.url, title: v.title } });
             }}
           >

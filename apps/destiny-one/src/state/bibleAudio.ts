@@ -2,10 +2,18 @@
 // around, and into the next chapter. Lock screen controls come from the system.
 
 import { useSyncExternalStore } from "react";
-import { Alert } from "react-native";
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
+import { Alert, Image } from "react-native";
+import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { BIBLE_BOOKS, passageLabel, type D1BibleAudio } from "@destiny/shared";
 import { api } from "@/lib/api";
+import { releaseSound, SOUND, takeSound } from "@/lib/sound";
+
+// What the lock screen shows beside the chapter.
+const ARTWORK = Image.resolveAssetSource(require("../../assets/icon.png"))?.uri;
+/** How far the skip buttons jump, here and on the lock screen. */
+export const SKIP_SECONDS = 10;
+/** Fetch the next chapter this long before the end, so it starts straight away, even with the phone locked. */
+const READY_SECONDS = 25;
 
 export const RATES = [1, 1.25, 1.5, 2, 0.8];
 
@@ -24,6 +32,10 @@ export interface Playing {
 let state: Playing | null = null;
 let player: AudioPlayer | null = null;
 let listening: { remove: () => void } | null = null;
+/** The chapter after this one, fetched before it's needed. */
+let ready: { chapterId: string; bibleId: number; audio: Promise<D1BibleAudio | null> } | null = null;
+/** Who this is, to lib/sound. */
+const OWNER = {};
 const listeners = new Set<() => void>();
 
 function set(next: Playing | null) {
@@ -58,10 +70,13 @@ async function play(chapterId: string, bibleId: number): Promise<void> {
   const starting: Playing = { chapterId, bibleId, audio: null, playing: false, position: 0, duration: 0, rate, verse: null };
   set(starting);
   try {
-    const audio = await api.bibleAudio(chapterId, bibleId || undefined);
+    const early = ready?.chapterId === chapterId && ready.bibleId === bibleId ? await ready.audio : null;
+    ready = null;
+    const audio = early ?? (await api.bibleAudio(chapterId, bibleId || undefined));
     // Stopped, or another chapter chosen, while this one was loading.
     if (state !== starting) return;
-    await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: "doNotMix" }).catch(() => undefined);
+    await takeSound(OWNER, pause, SOUND.bible);
+    if (state !== starting) return;
     const p = createAudioPlayer(audio.url, { updateInterval: 250 });
     player = p;
     set({ ...starting, audio, playing: true });
@@ -73,12 +88,13 @@ async function play(chapterId: string, bibleId: number): Promise<void> {
         else stop();
         return;
       }
+      prepareNext(s.currentTime, s.duration || 0);
       const verse = audio.timings?.find((v) => s.currentTime >= v.start && s.currentTime < v.end)?.passageId ?? state.verse;
       set({ ...state, playing: s.playing, position: s.currentTime, duration: s.duration || 0, verse });
     });
     p.setPlaybackRate(rate);
     p.play();
-    p.setActiveForLockScreen(true, { title: passageLabel(chapterId) ?? chapterId, artist: audio.title }, { showSeekForward: true, showSeekBackward: true });
+    p.setActiveForLockScreen(true, { title: passageLabel(chapterId) ?? chapterId, artist: audio.title, albumTitle: "Destiny One", artworkUrl: ARTWORK }, { showSeekForward: true, showSeekBackward: true });
   } catch (err) {
     if (state !== starting) return;
     set(null);
@@ -86,8 +102,23 @@ async function play(chapterId: string, bibleId: number): Promise<void> {
   }
 }
 
+/** Near the end of a chapter, while the app is certainly still running, get the next one. */
+function prepareNext(position: number, duration: number) {
+  if (!state || duration <= 0 || duration - position > READY_SECONDS) return;
+  const next = neighbourChapter(state.chapterId, 1);
+  if (!next || (ready?.chapterId === next && ready.bibleId === state.bibleId)) return;
+  const { bibleId } = state;
+  ready = { chapterId: next, bibleId, audio: api.bibleAudio(next, bibleId || undefined).catch(() => null) };
+}
+
+function pause() {
+  player?.pause();
+}
+
 function stop() {
   release();
+  releaseSound(OWNER);
+  ready = null;
   set(null);
 }
 
@@ -96,8 +127,15 @@ export const bibleAudio = {
   stop,
   toggle() {
     if (!player || !state) return;
-    if (state.playing) player.pause();
-    else player.play();
+    if (state.playing) {
+      pause();
+      return;
+    }
+    // Something else may have had the sound since.
+    const p = player;
+    void takeSound(OWNER, pause, SOUND.bible).then(() => {
+      if (player === p) p.play();
+    });
   },
   seek(seconds: number) {
     if (player && state) void player.seekTo(Math.max(0, Math.min(seconds, state.duration || seconds)));
@@ -121,4 +159,9 @@ const subscribe = (l: () => void) => {
 
 export function useBibleAudio(): Playing | null {
   return useSyncExternalStore(subscribe, () => state);
+}
+
+/** Whether a chapter is loaded, for things that needn't redraw as it plays. */
+export function useIsListening(): boolean {
+  return useSyncExternalStore(subscribe, () => state !== null);
 }

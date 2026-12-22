@@ -13,9 +13,9 @@
 // a progressive blur (components/ScrollEdgeBlur.tsx). On iOS 26 the title and
 // blur are the system's (_layout.tsx), and select mode's Done sits in its bar.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionSheetIOS, Alert, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Link, Stack, router } from "expo-router";
+import { Link, Stack, router, useIsFocused, usePathname } from "expo-router";
 import GroupChat from "@/app/group/[id]";
 import { SplitView, useTwoPane } from "@/components/Pane";
 import { setPanes, usePanes } from "@/state/panes";
@@ -33,7 +33,7 @@ import { VerseOfTheDay } from "@/components/VerseOfTheDay";
 import { Bone, Card, EmptyState, ErrorState, LargeTitle, Separator, SkeletonGroup } from "@/components/ui";
 import { anyUnread, canPin, isUnread, markChatRead, markChatUnread, readAllChats, toggleChatMute, toggleChatPin, toggleChatRead } from "@/lib/chatActions";
 import { haptic } from "@/lib/haptics";
-import { prefetchGroup, toggleChatArchive } from "@/lib/queries";
+import { currentOpenGroup, prefetchGroup, toggleChatArchive } from "@/lib/queries";
 import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
 import { isDeletedChat, useChatPrefs } from "@/state/chatPrefs";
@@ -104,6 +104,7 @@ function Row({ group: g, selecting, selected, onToggle }: { group: D1GroupSummar
 function ChatRow({ group: g }: { group: D1GroupSummary }) {
   const prefs = useChatPrefs();
   const split = useTwoPane();
+  const { chat: beside } = usePanes();
   const unread = g.unreadCount > 0 || prefs.markedUnread.includes(g.id);
   const pinned = prefs.pinned.includes(g.id);
   // A locked chat shows no peek: its messages stay behind Face ID.
@@ -119,7 +120,7 @@ function ChatRow({ group: g }: { group: D1GroupSummary }) {
       }}
     >
       <Link.Trigger>
-        <CardGroupRow group={g} onPressIn={locked ? undefined : () => prefetchGroup(g.id)} />
+        <CardGroupRow group={g} current={split && beside === g.id} onPressIn={locked ? undefined : () => prefetchGroup(g.id)} />
       </Link.Trigger>
       {locked ? null : <Link.Preview />}
       <Link.Menu>
@@ -150,6 +151,9 @@ function ChatRow({ group: g }: { group: D1GroupSummary }) {
             Group info
           </Link.MenuAction>
         )}
+        <Link.MenuAction icon="ellipsis" onPress={() => router.push({ pathname: "/chat-options", params: { id: g.id } })}>
+          More
+        </Link.MenuAction>
       </Link.Menu>
     </Link>
   );
@@ -163,11 +167,27 @@ function ChatsTab() {
   const split = useTwoPane();
   const { chat } = usePanes();
   const { communities, assistant } = useSession();
-  if (!split) return <Chats />;
   // Not one of yours any more (another account, or you left it): nothing open.
   const open = chat && (assistant?.id === chat || communities?.some((c) => c.groups.some((g) => g.id === chat))) ? chat : null;
+  // Folding with a chat open keeps it open, over the list; unfolding puts it back beside.
+  const focused = useIsFocused();
+  const path = usePathname();
+  const was = useRef(split);
+  useEffect(() => {
+    if (was.current === split) return;
+    was.current = split;
+    if (!split) {
+      if (focused && open) router.push(`/group/${open}`);
+      return;
+    }
+    const full = currentOpenGroup();
+    if (!full || path !== `/group/${full}` || !router.canGoBack()) return;
+    setPanes({ chat: full });
+    router.back();
+  }, [split, focused, open, path]);
   return (
     <SplitView
+      split={split}
       left={<Chats />}
       params={open ? { id: open } : {}}
       background={t.bg}
@@ -246,7 +266,6 @@ function Chats() {
   }
 
   function openMenu() {
-    haptic.selection();
     const startSelecting = () => {
       animateLayout();
       setSelecting(true);
@@ -297,7 +316,7 @@ function Chats() {
     <Stack.Screen
       options={{
         title: !selecting ? "Chats" : selected.size === 0 ? "Select chats" : `${selected.size} selected`,
-        headerLeft: selecting
+        headerRight: selecting
           ? () => (
               <Pressable accessibilityRole="button" onPress={endSelecting} hitSlop={8} style={{ paddingHorizontal: 8 }}>
                 <Text style={{ fontSize: 17, fontWeight: "600", color: t.tint }}>Done</Text>
@@ -313,6 +332,10 @@ function Chats() {
     <>
       <ScrollEdgeBlur background={t.bg} title={selecting ? undefined : "Chats"} scrollY={scrollY} />
       <View style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: HEADER_BAR, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
+        <View style={{ width: selecting ? 80 : 44 }} />
+        {selecting ? (
+          <Text style={{ fontSize: 15, fontWeight: "600", color: t.muted }}>{selected.size === 0 ? "Select chats" : `${selected.size} selected`}</Text>
+        ) : null}
         {selecting ? (
           <GlassSurface interactive style={[{ height: 44, borderRadius: 22, justifyContent: "center" }, t.shadow]}>
             <Pressable accessibilityRole="button" onPress={endSelecting} hitSlop={6} style={({ pressed }) => ({ height: 44, paddingHorizontal: 16, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
@@ -323,10 +346,6 @@ function Chats() {
           // The "..." button is drawn by TopButtons, above the navigator.
           <View style={{ width: 44 }} />
         )}
-        {selecting ? (
-          <Text style={{ fontSize: 15, fontWeight: "600", color: t.muted }}>{selected.size === 0 ? "Select chats" : `${selected.size} selected`}</Text>
-        ) : null}
-        <View style={{ width: selecting ? 80 : 44 }} />
       </View>
     </>
   );
@@ -380,7 +399,7 @@ function Chats() {
         </View>
       ) : null}
       {communities && communities.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6, gap: 8 }}>
+        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6, gap: 8 }}>
           {FILTERS.map((f) => {
             const on = f.key === filter;
             return (

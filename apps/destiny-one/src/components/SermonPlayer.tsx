@@ -11,16 +11,25 @@
 // size back, so the row grew without end (tens of thousands of points) and the
 // chat turned into blank space.
 
-import { Component, type ComponentType, type ReactNode } from "react";
+import { Component, useEffect, useRef, type ComponentType, type ReactNode, type Ref } from "react";
 import { Image, Pressable, TurboModuleRegistry, View, useWindowDimensions } from "react-native";
 import { useIsPreview } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Icon } from "@/components/Icon";
+import { releaseSound, takeSound } from "@/lib/sound";
+
+interface WebPage {
+  injectJavaScript: (script: string) => void;
+}
 
 type WebViewComponent = ComponentType<{
+  ref?: Ref<WebPage>;
   source: { uri: string; headers?: Record<string, string> };
   allowsInlineMediaPlayback?: boolean;
   allowsFullscreenVideo?: boolean;
+  allowsAirPlayForMediaPlayback?: boolean;
+  injectedJavaScript?: string;
+  onMessage?: () => void;
   scrollEnabled?: boolean;
   automaticallyAdjustContentInsets?: boolean;
   style?: object;
@@ -38,6 +47,11 @@ function loadWebView(): WebViewComponent | null {
     return null;
   }
 }
+
+// The page is YouTube's, so it's asked to say when its video starts (to pause the
+// audio Bible and voice messages) and told to pause when one of those does.
+const SAY_WHEN_PLAYING = `document.addEventListener("play", function () { window.ReactNativeWebView.postMessage("play"); }, true); true;`;
+const PAUSE = `document.querySelectorAll("video").forEach(function (v) { v.pause(); }); true;`;
 
 /** Decided once, when this file loads. */
 const WebView = loadWebView();
@@ -93,6 +107,12 @@ export function SermonPlayer({ videoId, title, thumbnailUrl, width }: { videoId:
   // A chat peek (press and hold in the list) only shows the thumbnail: a web
   // view per card, mounted on every peek, piles up and crashes Expo Go.
   const peeking = useIsPreview();
+  const page = useRef<WebPage>(null);
+  const owner = useRef({});
+  useEffect(() => {
+    const me = owner.current;
+    return () => releaseSound(me);
+  }, []);
   return (
     <View style={{ width, height, backgroundColor: "#000", overflow: "hidden" }}>
       {WebView && !peeking ? (
@@ -101,6 +121,10 @@ export function SermonPlayer({ videoId, title, thumbnailUrl, width }: { videoId:
             source={{ uri: `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`, headers: { Referer: "https://destinytees.uk" } }}
             allowsInlineMediaPlayback
             allowsFullscreenVideo
+            allowsAirPlayForMediaPlayback
+            ref={page}
+            injectedJavaScript={SAY_WHEN_PLAYING}
+            onMessage={() => void takeSound(owner.current, () => page.current?.injectJavaScript(PAUSE))}
             scrollEnabled={false}
             automaticallyAdjustContentInsets={false}
             style={{ width, height, backgroundColor: "#000" }}

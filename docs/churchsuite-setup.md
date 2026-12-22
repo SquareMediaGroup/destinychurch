@@ -14,7 +14,7 @@ You need to be a ChurchSuite Administrator.
 4. Save. On the app's page, choose **Add secret**, name it `Vercel`, confirm your password.
 5. Copy the **Client Identifier** and **Client Secret**. The secret is shown once.
 
-If the form asks for scopes or access, allow: Address Book (read and write), Children (read), Calendar (read and write), Small Groups (read and write), and OpenID (openid, profile, email).
+If the form asks for scopes or access, allow: Address Book (read and write), Children (read), Calendar (read and write), Small Groups (read and write), Rotas (read), Planning (read), and OpenID (openid, profile, email).
 
 ## 2. Put them in Vercel
 
@@ -46,6 +46,24 @@ The Church tab's team checklists read the **Rotas** module (read-only) to show e
 
 A person's rota slot opens a checklist when one of the checklist's **ChurchSuite rota names** (Admin > Destiny One > Team checklists > Edit) matches their rota role, the rota's name, or the ministry's name, in that order, ignoring capitals. The app needs the person's account to be linked to ChurchSuite (they signed in with ChurchSuite, or an admin linked them).
 
+## Service plans and songs
+
+The Church tab reads the **Planning** module (read-only):
+
+- People on the rota this week get a **Service plan** row: the running order, times, who's down for each part, notes per team, and each song's key and tempo. Only people on the rota for that day can open it.
+- Everyone gets **Songs from Sunday** once the service is over (two hours after its start time), with Spotify links where the song has one.
+
+It uses its own token with the scope `planning.read`, so without it only these two parts are hidden. Check connection shows whether Rotas and Service plans can be read.
+
+For it to work well in ChurchSuite:
+
+- **Publish** the plan. Drafts never show in the app.
+- Give the plan the right date and start time.
+- Name note categories the same as the rota role, rota or ministry ("Sound", "Lights"): that's how the app marks someone's own team's notes.
+- Link songs to Spotify on the song's arrangement.
+
+Changes to a plan reach the app within about 5 minutes; rota changes within 10. Lyrics, chord charts and surnames are never sent to the app.
+
 ## Optional: new people with no ChurchSuite login
 
 Default: "New to Destiny Church?" opens the church's I'm New form, and the welcome team sends a My ChurchSuite invite as usual.
@@ -66,6 +84,7 @@ Then the app asks for name, email and date of birth, creates the contact (or fin
 | `CHURCHSUITE_OAUTH_CLIENT_ID` / `_SECRET` | the pair above | A separate app just for sign-in, if you ever want one |
 | `CHURCHSUITE_SCOPES` | addressbook.read/write, children.read, calendar.read/write, smallgroups.read/write | API access the server asks for |
 | `CHURCHSUITE_ROTA_SCOPES` | `rotas.read` | Scopes for the separate rota token (team checklists) |
+| `CHURCHSUITE_PLANNING_SCOPES` | `planning.read` | Scopes for the separate Planning token (service plans and songs) |
 | `CHURCHSUITE_SIGNIN_SCOPES` | `openid profile email` | Sign-in scopes |
 | `CHURCHSUITE_ACCOUNT` | `destinytees` | The ChurchSuite account name |
 | `CHURCHSUITE_AUTO_APPROVE` | `all` | `all`, `adults` or `none` |

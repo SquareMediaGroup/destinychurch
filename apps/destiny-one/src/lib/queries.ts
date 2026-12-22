@@ -50,6 +50,8 @@ export const keys = {
   composedLayoutPrefs: ["composedLayoutPrefs"] as const,
   church: ["church"] as const,
   serving: ["serving"] as const,
+  servicePlan: (id: number) => ["servicePlan", id] as const,
+  recentSongs: ["recentSongs"] as const,
   checklist: (slug: string, date: string) => ["checklist", slug, date] as const,
   rsvpPeople: (seriesKey: string, startsAt: string) => ["rsvpPeople", seriesKey, startsAt] as const,
 };
@@ -450,6 +452,16 @@ export function useServing() {
 /** One checklist, with who's on the rota with me that day. */
 export function useChecklist(slug: string, date: string) {
   return useQuery({ queryKey: keys.checklist(slug, date), queryFn: () => api.checklist(slug, date), enabled: !!slug, staleTime: 10 * 60_000 });
+}
+
+/** A service's running order, for people on the rota that day. Refreshes while it's open: plans change up to the last minute. */
+export function useServicePlan(id: number) {
+  return useQuery({ queryKey: keys.servicePlan(id), queryFn: () => api.servicePlan(id), enabled: id > 0, staleTime: 60_000, refetchInterval: 2 * 60_000 });
+}
+
+/** The songs from the last service. */
+export function useRecentSongs() {
+  return useQuery({ queryKey: keys.recentSongs, queryFn: () => api.recentSongs(), staleTime: 30 * 60_000 });
 }
 
 /** Who's going to an event: adult leaders only (the server refuses anyone else). */

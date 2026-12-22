@@ -372,37 +372,46 @@ export async function addSmallGroupMember(
   return idOf(json);
 }
 
-// ── Rotas (read-only; serving-team checklists) ─────────────────────────────
+// ── Rotas and Planning (read-only; the Church tab's serving section) ───────
 //
-// Read with a token of its own, scope `rotas.read` only (CHURCHSUITE_ROTA_SCOPES
-// to change it). Kept apart from the main token on purpose: if the account or
+// Each is read with a token of its own: `rotas.read` (CHURCHSUITE_ROTA_SCOPES)
+// and `planning.read` (CHURCHSUITE_PLANNING_SCOPES). Kept apart from the main token on purpose: if the account or
 // the OAuth App doesn't have the Rotas module, only this token is refused and
 // sign-in and the rest of the API carry on. Checklists then show the team list.
 
-let rotaCached: { token: string; expiresAt: number } | null = null;
+type CsModule = "rotas" | "planning";
 
-async function rotaToken(): Promise<string> {
-  if (rotaCached && rotaCached.expiresAt > Date.now() + 30_000) return rotaCached.token;
+const MODULE_SCOPES: Record<CsModule, { env: string; fallback: string }> = {
+  rotas: { env: "CHURCHSUITE_ROTA_SCOPES", fallback: "rotas.read" },
+  planning: { env: "CHURCHSUITE_PLANNING_SCOPES", fallback: "planning.read" },
+};
+
+const moduleCached = new Map<CsModule, { token: string; expiresAt: number }>();
+
+async function moduleToken(mod: CsModule): Promise<string> {
+  const held = moduleCached.get(mod);
+  if (held && held.expiresAt > Date.now() + 30_000) return held.token;
   const id = env("CHURCHSUITE_CLIENT_ID");
   const secret = env("CHURCHSUITE_CLIENT_SECRET");
   if (!id || !secret) throw new ChurchSuiteUnavailable("ChurchSuite API credentials are not configured.");
+  const scopes = MODULE_SCOPES[mod];
   let json: Record<string, unknown>;
   try {
-    json = await tokenRequest({ id, secret }, { grant_type: "client_credentials", scope: env("CHURCHSUITE_ROTA_SCOPES") ?? "rotas.read" });
+    json = await tokenRequest({ id, secret }, { grant_type: "client_credentials", scope: env(scopes.env) ?? scopes.fallback });
   } catch (err) {
-    // A refused scope is "no rotas for us", which callers treat like an outage.
+    // A refused scope is "no rotas (or plans) for us", which callers treat like an outage.
     throw new ChurchSuiteUnavailable(err instanceof Error ? err.message : String(err));
   }
   const token = typeof json.access_token === "string" ? json.access_token : null;
-  if (!token) throw new ChurchSuiteUnavailable("ChurchSuite returned no access token for rotas.");
+  if (!token) throw new ChurchSuiteUnavailable(`ChurchSuite returned no access token for ${mod}.`);
   const ttl = typeof json.expires_in === "number" ? json.expires_in : 3600;
-  rotaCached = { token, expiresAt: Date.now() + ttl * 1000 };
+  moduleCached.set(mod, { token, expiresAt: Date.now() + ttl * 1000 });
   return token;
 }
 
-/** Every page of a rotas list (250 a page, at most 8 pages). */
-async function rotaList(path: string, params: Record<string, string | string[]>): Promise<unknown[]> {
-  const bearer = await rotaToken();
+/** Every page of a module's list (250 a page, at most 8 pages). */
+async function moduleList(mod: CsModule, path: string, params: Record<string, string | string[]>): Promise<unknown[]> {
+  const bearer = await moduleToken(mod);
   const out: unknown[] = [];
   for (let page = 1; page <= 8; page++) {
     let json: unknown;
@@ -428,24 +437,52 @@ export async function getRotaWeek(from: string, to: string): Promise<{
   roles: unknown[];
 }> {
   const day = (iso: string, by: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
-  const dates = await rotaList("/rotas/dates", { serving_after: day(from, -1), serving_before: day(to, 1) });
+  const dates = await moduleList("rotas", "/rotas/dates", { serving_after: day(from, -1), serving_before: day(to, 1) });
   const ids = (rows: unknown[], key: string) =>
     [...new Set(rows.map((r) => Number((r as Record<string, unknown>)[key])).filter((n) => Number.isSafeInteger(n) && n > 0))].map(String);
   const dateIds = ids(dates, "id");
   if (!dateIds.length) return { dates, servings: [], rotas: [], ministries: [], roles: [] };
   const rotaIds = ids(dates, "rota_id");
   const [servings, rotas] = await Promise.all([
-    rotaList("/rotas/servings", { "date_ids[]": dateIds }),
-    rotaList("/rotas/rotas", { "rota_ids[]": rotaIds }),
+    moduleList("rotas", "/rotas/servings", { "date_ids[]": dateIds }),
+    moduleList("rotas", "/rotas/rotas", { "rota_ids[]": rotaIds }),
   ]);
   const ministryIds = ids(rotas, "ministry_id");
   const [ministries, roles] = ministryIds.length
     ? await Promise.all([
-        rotaList("/rotas/ministries", { "ids[]": ministryIds }),
-        rotaList("/rotas/roles", { "ministry_ids[]": ministryIds }),
+        moduleList("rotas", "/rotas/ministries", { "ids[]": ministryIds }),
+        moduleList("rotas", "/rotas/roles", { "ministry_ids[]": ministryIds }),
       ])
     : [[], []];
   return { dates, servings, rotas, ministries, roles };
+}
+
+/** Published service plans dated between `from` and `to` (YYYY-MM-DD, both included). Mapped in servicePlan.ts. */
+export async function getPlans(from: string, to: string): Promise<unknown[]> {
+  const day = (iso: string, by: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+  // "After" and "before" may or may not include the day itself, so ask a day wide and let servicePlan.ts trim.
+  return moduleList("planning", "/planning/plans", { status: "published", starts_after: day(from, -1), starts_before: day(to, 1) });
+}
+
+/** Every item on one plan, in running order. */
+export async function getPlanItems(planId: number): Promise<unknown[]> {
+  return moduleList("planning", "/planning/plan_items", { "plan_ids[]": String(planId), order_by: "order:asc" });
+}
+
+/** One song arrangement (artist, key, Spotify link), or null if it's gone. */
+export async function getSongArrangement(id: number): Promise<unknown | null> {
+  return dataObject(await request("GET", `/planning/song_arrangements/${id}`, { bearer: await moduleToken("planning") }));
+}
+
+/** Whether a module can be read at all, for the admin connection check. Never throws. */
+async function moduleWorks(mod: CsModule, path: string): Promise<boolean> {
+  try {
+    moduleCached.delete(mod);
+    await request("GET", path, { params: { per_page: "1" }, bearer: await moduleToken(mod) });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ── Connection check (admin) ────────────────────────────────────────────────
@@ -460,6 +497,9 @@ export interface ChurchSuiteHealth {
   /** null when not configured; true when a token was issued and a read worked. */
   apiWorking: boolean | null;
   grantedScopes: string[];
+  /** Rotas and Planning use tokens of their own, so either can be off while the rest works. null when not configured. */
+  rotasWorking: boolean | null;
+  planningWorking: boolean | null;
   problem: string | null;
 }
 
@@ -473,9 +513,12 @@ export async function checkConnection(): Promise<ChurchSuiteHealth> {
     welcomeFlow: welcomeFlow() !== null,
     apiWorking: null,
     grantedScopes: [],
+    rotasWorking: null,
+    planningWorking: null,
     problem: null,
   };
   if (!base.apiConfigured) return base;
+  [base.rotasWorking, base.planningWorking] = await Promise.all([moduleWorks("rotas", "/rotas/rotas"), moduleWorks("planning", "/planning/plans")]);
   try {
     cached = null;
     await appToken();

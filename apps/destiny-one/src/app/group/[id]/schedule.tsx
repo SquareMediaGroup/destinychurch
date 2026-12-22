@@ -121,7 +121,8 @@ export default function Schedule() {
           attachmentId,
           event: event ? { seriesKey: event.seriesKey, slug: event.slug } : null,
         });
-        if (draft) scheduleDraft.done(id);
+        // Only the composer's own text empties the message box. A poll leaves whatever was half typed there.
+        if (draft && draft.body !== null) scheduleDraft.done(id);
         else scheduleDraft.clear();
       }
       void queryClient.invalidateQueries({ queryKey: keys.scheduled(id) });

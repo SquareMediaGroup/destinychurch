@@ -187,7 +187,6 @@ export default function GroupInfo() {
               label={group.archived ? "Unarchive" : "Archive"}
               onPress={() => {
                 toggleChatArchive(group);
-                setGroup({ ...group, archived: !group.archived });
               }}
             />
           )}

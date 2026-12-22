@@ -67,7 +67,8 @@ export function videoLength(ms: number): string {
 /** How long a video has left: "Expires today", "Expires tomorrow", "Expires in 12 days". Null when it has no date. */
 export function expiresIn(expiresAt: string | null | undefined, now = Date.now()): string | null {
   if (!expiresAt) return null;
-  const days = Math.ceil((new Date(expiresAt).getTime() - now) / 86_400_000);
+  // Calendar days, so something that goes this evening says "today".
+  const days = Math.round((startOfDay(new Date(expiresAt)) - startOfDay(new Date(now))) / DAY);
   if (days <= 0) return "Expires today";
   if (days === 1) return "Expires tomorrow";
   return `Expires in ${days} days`;

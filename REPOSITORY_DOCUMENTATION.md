@@ -7352,7 +7352,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   the Unread filter, and clears when opened or marked read.
   **Favourites** get their own filter chip on Chats. **Lock chat** (`src/state/chatLock.ts`,
   `components/ChatLockGate.tsx`): opening a locked chat, from anywhere, asks for Face ID / Touch ID or the
-  passcode, and it stays open until the app goes to the background; its row shows "Locked chat" with no
+  passcode, and it stays open until the app goes to the background (a chat left on screen locks again too, 0.19.2); its row shows "Locked chat" with no
   preview or draft, and it has no peek. Locking and unlocking also ask first. The lock is stored on the
   server (`d1_group_members.locked_at`, `POST groups/[id]/lock`), so it follows the member to another phone,
   and `push.server.ts` still notifies them but with "New message" under the group name instead of the

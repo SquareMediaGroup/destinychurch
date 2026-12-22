@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { fileMeta, formatBytes, messageSummary } from "../../apps/destiny-one/src/lib/format";
+import { expiresIn, fileMeta, formatBytes, messageSummary } from "../../apps/destiny-one/src/lib/format";
 
 /**
  * Destiny One's one-line summary of a message, used for reply quotes and for
@@ -43,5 +43,24 @@ test.describe("formatBytes", () => {
   test("file bubbles keep their kind and size", () => {
     expect(fileMeta("application/pdf", 1.2 * 1024 * 1024)).toBe("PDF · 1.2 MB");
     expect(fileMeta("image/jpeg", null)).toBe("Image");
+  });
+});
+
+test.describe("how long a video has left", () => {
+  // Local times, as the app counts days on the phone's own calendar.
+  const at = (day: number, hour: number) => new Date(2026, 9, day, hour);
+  const left = (expires: Date, now: Date) => expiresIn(expires.toISOString(), now.getTime());
+
+  test("says today for something that goes later today", () => {
+    expect(left(at(10, 21), at(10, 9))).toBe("Expires today");
+  });
+  test("says tomorrow for tomorrow, however few hours away", () => {
+    expect(left(at(11, 1), at(10, 23))).toBe("Expires tomorrow");
+  });
+  test("counts days after that", () => {
+    expect(left(at(22, 9), at(10, 18))).toBe("Expires in 12 days");
+  });
+  test("says nothing without a date", () => {
+    expect(expiresIn(null)).toBeNull();
   });
 });

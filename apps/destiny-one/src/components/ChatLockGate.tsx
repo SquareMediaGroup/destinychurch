@@ -3,7 +3,7 @@
 // an Unlock button rather than showing anything of the chat.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { AppState, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { BackButton, PrimaryButton } from "@/components/ui";
@@ -17,7 +17,15 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
   const summary = useGroupSummary(id)?.group;
   const locked = Boolean(summary?.locked);
   const name = summary?.name ?? "this chat";
-  const [open, setOpen] = useState(() => isUnlocked(id, locked));
+  // Asked as if locked, so it's still right if the chat list (or the lock) turns up after this mounts.
+  const [open, setOpen] = useState(() => isUnlocked(id, true));
+  // Left on screen while the app goes to the background: lock it again, not just the next one opened.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") setOpen(false);
+    });
+    return () => sub.remove();
+  }, []);
 
   async function unlock() {
     if (await unlockChat(id, name)) setOpen(true);

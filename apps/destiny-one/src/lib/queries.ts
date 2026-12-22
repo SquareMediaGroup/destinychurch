@@ -117,11 +117,16 @@ export function updateGroupSummary(groupId: string, fn: (g: D1GroupSummary) => D
 /** Archive or restore one chat for me: applies at once, rolls back if the server says no. */
 export function toggleChatArchive(g: D1GroupSummary) {
   const next = !g.archived;
-  updateGroupSummary(g.id, (x) => ({ ...x, archived: next }));
+  // The chat list and Group info each hold a copy.
+  const show = (archived: typeof g.archived) => {
+    updateGroupSummary(g.id, (x) => ({ ...x, archived }));
+    queryClient.setQueryData<D1GroupDetail>(keys.group(g.id), (d) => (d ? { ...d, archived } : d));
+  };
+  show(next);
   api
     .archive(g.id, next)
     .then(() => queryClient.invalidateQueries({ queryKey: keys.group(g.id) }))
-    .catch(() => updateGroupSummary(g.id, (x) => ({ ...x, archived: g.archived })));
+    .catch(() => show(g.archived));
 }
 
 /** The files in a chat's cached messages (or just one message's). */
@@ -318,14 +323,16 @@ export function applyEvent(e: D1RealtimeEvent, meId: string) {
     }
     case "reaction": {
       const { messageId, groupId, memberId, emoji, added } = e.payload;
-      if (memberId === meId) return; // already applied locally
+      const own = memberId === meId;
       updateMessages(groupId, (list) =>
         list.map((m) => {
           if (m.id !== messageId) return m;
           const existing = m.reactions.find((r) => r.emoji === emoji);
+          // My own, echoed back: already applied if it was done on this phone, not if it was done on another.
+          if (own && (existing?.mine ?? false) === added) return m;
           let reactions = m.reactions;
-          if (existing) reactions = m.reactions.map((r) => (r.emoji === emoji ? { ...r, count: r.count + (added ? 1 : -1) } : r));
-          else if (added) reactions = [...m.reactions, { emoji, count: 1, mine: false }];
+          if (existing) reactions = m.reactions.map((r) => (r.emoji === emoji ? { ...r, count: r.count + (added ? 1 : -1), mine: own ? added : r.mine } : r));
+          else if (added) reactions = [...m.reactions, { emoji, count: 1, mine: own }];
           return { ...m, reactions: reactions.filter((r) => r.count > 0) };
         }),
       );

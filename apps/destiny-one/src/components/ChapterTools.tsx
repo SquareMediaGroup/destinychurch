@@ -1,7 +1,7 @@
 // The extras on a whole chapter: start listening, and, with YouVersion connected,
 // the bar for the verse you tapped (highlight colours and a note) and your notes.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { D1_HIGHLIGHT_COLORS, passageLabel, type D1Highlight, type D1Note } from "@destiny/shared";
@@ -59,9 +59,14 @@ export function VerseBar({ passageId, color, onColor, onNote, onClose }: { passa
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
 
+  // A second tap while the first is saving would add the note twice.
+  const saving = useRef(false);
   async function save() {
-    if (!text.trim() || !(await onNote(text))) return;
-    onClose();
+    if (saving.current || !text.trim()) return;
+    saving.current = true;
+    const saved = await onNote(text);
+    saving.current = false;
+    if (saved) onClose();
   }
 
   return (

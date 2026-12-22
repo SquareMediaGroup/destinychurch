@@ -2,12 +2,13 @@
 // normal message from you, so a reference in it arrives as a verse card, and it
 // is covered by the usual reporting and retention.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
+import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_MESSAGE_LENGTH } from "@destiny/shared";
-import { Avatar, Card, FloatingBack, LargeTitle, Lead, Separator } from "@/components/ui";
+import { Avatar, Card, EmptyState, FloatingBack, LargeTitle, Lead, Separator } from "@/components/ui";
 import { PressableScale } from "@/components/Motion";
 import { api } from "@/lib/api";
 import { noteText } from "@/state/notes";
@@ -20,14 +21,17 @@ export default function ShareVerse() {
   const { label, note } = useLocalSearchParams<{ label?: string; note?: string }>();
   const { communities } = useSession();
   const [busy, setBusy] = useState<string | null>(null);
-  const groups = (communities ?? []).flatMap((c) => c.groups.filter((g) => g.state === "active" && !g.archived).map((g) => ({ g, c })));
+  const clientIds = useRef<Record<string, string>>({});
+  const groups = (communities ?? []).flatMap((c) => c.groups.filter((g) => g.state === "active" && !g.archived && (g.kind !== "announcements" || g.myRole === "admin")).map((g) => ({ g, c })));
 
   async function send(groupId: string, name: string) {
     const body = (note ? noteText(note) : label ?? "").slice(0, MAX_MESSAGE_LENGTH);
     if (!body.trim()) return;
     setBusy(groupId);
     try {
-      await api.send(groupId, { body });
+      // Trying again after a lost reply must not send it twice.
+      const clientId = (clientIds.current[groupId] ??= Crypto.randomUUID());
+      await api.send(groupId, { clientId, body });
       router.back();
       Alert.alert("Shared", `Sent to ${name}.`);
     } catch (err) {
@@ -52,6 +56,7 @@ export default function ShareVerse() {
           <LargeTitle>Share to a chat</LargeTitle>
           <Lead>{note ? "Your note is sent as a message from you." : `${label ?? "The passage"} is sent as a message from you.`}</Lead>
         </View>
+        {groups.length === 0 ? <EmptyState title="No chats to post in" body="You're not in any group you can post in yet." /> : null}
         <Card>
           {groups.map(({ g, c }, i) => (
             <View key={g.id}>

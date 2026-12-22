@@ -71,6 +71,8 @@ export function VoiceRecorder({ onDone, controlRef, locked, slideX }: { onDone: 
         onDone(null);
         return;
       }
+      // Let go while the permission prompt was up: don't switch the phone into recording mode after the fact.
+      if (cancelled || finished.current) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       if (cancelled || finished.current) return;

@@ -64,16 +64,5 @@ struct AppShortcuts: AppShortcutsProvider {
       shortTitle: "Verse of the day",
       systemImageName: "book"
     )
-    AppShortcut(
-      intent: PlayBibleChapterIntent(),
-      phrases: [
-        "Play \(\.$book) in \(.applicationName)",
-        "Listen to \(\.$book) in \(.applicationName)",
-        "Play the Bible in \(.applicationName)",
-        "Listen to the Bible in \(.applicationName)",
-      ],
-      shortTitle: "Play the Bible",
-      systemImageName: "headphones"
-    )
   }
 }

@@ -19,7 +19,7 @@ const tell = () => {
   for (const l of listeners) l();
 };
 
-const loaded = AsyncStorage.getItem(KEY)
+void AsyncStorage.getItem(KEY)
   .then((v) => {
     if (v) reading = { ...reading, ...(JSON.parse(v) as Partial<Reading>) };
     tell();
@@ -33,8 +33,6 @@ function set(next: Partial<Reading>) {
 }
 
 export const bibleReading = {
-  /** The chosen version, once it's been read back from the phone. */
-  version: () => loaded.then(() => reading.version),
   setVersion: (version: number) => set({ version, versions: version ? [version, ...reading.versions.filter((v) => v !== version)].slice(0, 3) : reading.versions }),
   setLast: (last: string) => {
     set({ last, recent: [last, ...reading.recent.filter((c) => c !== last)].slice(0, 8) });

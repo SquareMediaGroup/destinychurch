@@ -81,30 +81,44 @@ struct OpenEventIntent: OpenIntent {
 }
 
 /// The list under Siri's answer. From iOS 17 a tap opens the event in the app.
+///
+/// It draws its own panel, and picks the panel and the words together. Siri can
+/// show a dark card while telling this view it's in light mode (seen on iOS
+/// 27.3), which left black words on Siri's dark glass.
 private struct EventList: View {
   let events: [ChurchEventEntity]
+  @Environment(\.colorScheme) private var scheme
+
+  private var dark: Bool { scheme == .dark }
+  private var panel: Color { dark ? Color(white: 0.14) : Color(white: 0.96) }
+  private var words: Color { dark ? .white : .black }
+  private var quiet: Color { dark ? Color(white: 0.74) : Color(white: 0.36) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      ForEach(events) { event in
-        if #available(iOS 17.0, *) {
-          Button(intent: OpenEventIntent(target: event)) { row(event) }
-            .buttonStyle(.plain)
-        } else {
-          row(event)
+    if !events.isEmpty {
+      VStack(alignment: .leading, spacing: 14) {
+        ForEach(events) { event in
+          if #available(iOS 17.0, *) {
+            Button(intent: OpenEventIntent(target: event)) { row(event) }
+              .buttonStyle(.plain)
+          } else {
+            row(event)
+          }
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(16)
+      .background(panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+      .padding(12)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(events.isEmpty ? 0 : 16)
   }
 
   private func row(_ event: ChurchEventEntity) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(event.name).font(.headline)
+      Text(event.name).font(.headline).foregroundStyle(words)
       Text([event.when, event.place].compactMap { $0 }.joined(separator: " · "))
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(quiet)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(Rectangle())

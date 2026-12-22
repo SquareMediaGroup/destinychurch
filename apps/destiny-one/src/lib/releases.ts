@@ -35,7 +35,6 @@ const ALL: Release[] = [
     features: [
       { icon: "clock", title: "Ask Siri about church", body: "Say \"When's the next service in Destiny One\" or \"What's on in Destiny One\"." },
       { icon: "docLines", title: "Straight to where you need", body: "\"Start sermon notes\", \"Open my serving checklist\" or \"Read today's verse\", then \"in Destiny One\"." },
-      { icon: "play", title: "Play the Bible", body: "Say \"Play John in Destiny One\", then tell Siri which chapter." },
     ],
   },
   {

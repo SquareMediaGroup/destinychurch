@@ -1,5 +1,5 @@
 // Does what a Siri shortcut asked for (app-intents/*.swift): a new sermon note,
-// the serving checklist, the verse of the day, a chapter read aloud, or an event.
+// the serving checklist, the verse of the day, or an event.
 //
 // The Swift side only leaves a request on the phone and opens the app. This is
 // mounted once someone is signed in and past the launch screens
@@ -15,8 +15,6 @@ import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { nextChecklist, readSiriRequest, type SiriRequest } from "@/lib/siriShortcuts";
-import { bibleReading } from "@/state/bible";
-import { bibleAudio } from "@/state/bibleAudio";
 import { createNote } from "@/state/notes";
 import { errorMessage } from "@/state/session";
 
@@ -42,12 +40,6 @@ async function run(request: SiriRequest): Promise<void> {
       } catch (err) {
         Alert.alert("Couldn't open today's verse", errorMessage(err));
       }
-      return;
-    }
-    case "playChapter": {
-      const version = await bibleReading.version();
-      router.push({ pathname: "/passage", params: { id: request.chapterId, bible: String(version), whole: "1" } });
-      await bibleAudio.play(request.chapterId, version);
       return;
     }
     case "openEvent":

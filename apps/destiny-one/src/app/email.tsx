@@ -77,6 +77,7 @@ export default function Email() {
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <Field
+          accessibilityLabel="Email"
           value={email}
           onChangeText={(v) => {
             setEmail(v);

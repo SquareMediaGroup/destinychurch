@@ -84,6 +84,7 @@ export default function SetPassword() {
       <View style={{ marginTop: 28, gap: 10 }}>
         {existing ? (
           <Field
+            accessibilityLabel="Current password"
             value={current}
             onChangeText={(v) => {
               setCurrent(v);
@@ -103,6 +104,7 @@ export default function SetPassword() {
         ) : null}
         <Field
           ref={input}
+          accessibilityLabel="New password"
           value={password}
           onChangeText={(v) => {
             setValue(v);

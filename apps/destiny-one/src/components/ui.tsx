@@ -203,6 +203,8 @@ export function Field({
           ref={ref}
           placeholderTextColor={t.subtle}
           selectionColor={ORANGE}
+          // A placeholder is only a value to VoiceOver, and goes once you type. Pass a label where it isn't the field's name.
+          accessibilityLabel={input.placeholder}
           {...input}
           onFocus={(e) => {
             setFocused(true);

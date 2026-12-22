@@ -139,7 +139,7 @@ export default function FinishChecklist() {
                 ))}
               </View>
             ) : null}
-            <Field value={adding} onChangeText={setAdding} onSubmitEditing={addPerson} placeholder="Add someone" returnKeyType="done" autoCapitalize="words" maxLength={80} />
+            <Field accessibilityLabel="Add something" value={adding} onChangeText={setAdding} onSubmitEditing={addPerson} placeholder="Add someone" returnKeyType="done" autoCapitalize="words" maxLength={80} />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             {data?.servingWith.length ? "Filled in from the rota. Tap a name to take it off." : "Add the people who served with you."}

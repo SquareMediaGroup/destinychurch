@@ -86,7 +86,7 @@ export function VerseBar({ passageId, color, onColor, onNote, onClose }: { passa
       </View>
       {writing ? (
         <View style={{ gap: 8 }}>
-          <Field value={text} onChangeText={setText} placeholder="Your private note" multiline autoFocus maxLength={4000} background={t.fill} inputStyle={{ minHeight: 80 }} />
+          <Field accessibilityLabel="Note" value={text} onChangeText={setText} placeholder="Your private note" multiline autoFocus maxLength={4000} background={t.fill} inputStyle={{ minHeight: 80 }} />
           <TextButton label="Save note" onPress={() => void save()} style={{ alignSelf: "flex-end" }} />
         </View>
       ) : null}
@@ -126,7 +126,7 @@ export function NoteCard({ note, onDelete, onEdit, onOpen }: { note: D1Note; onD
       {draft === null ? (
         <Text selectable style={{ fontSize: 16, lineHeight: 23, color: t.text }}>{note.content}</Text>
       ) : (
-        <Field value={draft} onChangeText={setDraft} multiline autoFocus maxLength={4000} background={t.fill} inputStyle={{ minHeight: 80 }} />
+        <Field accessibilityLabel="Note" value={draft} onChangeText={setDraft} multiline autoFocus maxLength={4000} background={t.fill} inputStyle={{ minHeight: 80 }} />
       )}
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 20 }}>
         {draft === null ? (

@@ -112,6 +112,8 @@ enum ChurchDate {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_GB")
     formatter.timeZone = london
+    formatter.amSymbol = "am"
+    formatter.pmSymbol = "pm"
     formatter.dateFormat = pattern
     return formatter.string(from: date)
   }

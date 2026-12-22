@@ -18,6 +18,8 @@ export interface Feature {
 export interface Release {
   /** "0.9" for a release, "0.9.1" for a patch worth announcing. */
   version: string;
+  /** A release with a name, shown after its number. */
+  name?: string;
   /** Required on a patch entry (X.X.X); a release (X.X) always shows. */
   splash?: boolean;
   /** Only for iPhones (Siri, say): Android never sees the entry or its splash. */
@@ -29,10 +31,10 @@ const ALL: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
-    // Destiny One 0.21 Snow Leopard: a release of refinements.
     version: "0.21",
+    name: "Snow Leopard",
     features: [
-      { icon: "check", title: "Snow Leopard", body: "This one is all about refinement: the whole app has been gone over to look, sound and feel right." },
+      { icon: "check", title: "All about refinement", body: "The whole app has been gone over to look, sound and feel right." },
       { icon: "lock", title: "Locked chats stay locked", body: "Destiny One asks again whenever you come back, and hides what's on screen when you switch apps." },
       { icon: "people", title: "Easier for everyone", body: "Better with VoiceOver, larger text, Increase Contrast and Reduce Motion, with clearer orange text." },
       { icon: "play", title: "Sound that behaves", body: "A voice message stops when you play another or start a video, and recording carries on if your phone locks." },

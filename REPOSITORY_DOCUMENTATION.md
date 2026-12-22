@@ -9193,7 +9193,8 @@ documentation. What to know before changing any of it:
   `ConfirmDialog` is the system alert; pass `destructive` for red. Leaving a group is `lib/leaveGroup.ts`.
 - **Haptics** are for a choice changing, not for ordinary buttons.
 - **Pull to refresh** (`lib/usePullRefresh.ts`): never tie the spinner to React Query's `isRefetching`.
-- **iPhone Duo**: `SplitView` stays mounted when folded (`split={false}`), so the list keeps its filter and place. The open
+- **iPhone Duo**: the Chats filter and ticks live in `ChatsTab`, so they survive a fold. When folded, never wrap a tab in
+  `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. The open
   chat moves to its own page on folding, and back beside the list on unfolding.
 - **Notifications**: grouped by chat (`threadId`), silent for the chat on screen, cleared once read. The icon's number
   comes from `d1_unread_chats` (migration `20261222_01`); until that is applied, notifications are sent without one.

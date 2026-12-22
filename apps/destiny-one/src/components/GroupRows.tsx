@@ -35,6 +35,29 @@ export function previewParts(g: D1GroupSummary): { who: string; line: string; it
   return { who, line: "", italic: false };
 }
 
+/** What VoiceOver reads for a chat's row. */
+export function useRowLabel(group: D1GroupSummary): string {
+  const prefs = useChatPrefs();
+  const pinned = prefs.pinned.includes(group.id);
+  const locked = group.locked;
+  const markedUnread = group.unreadCount === 0 && prefs.markedUnread.includes(group.id);
+  const frozen = group.state === "frozen";
+  const { who, line } = previewParts(group);
+  const fullDraft = useChatDraft(group.id).trim().split("\n", 1)[0];
+  const draft = locked ? "" : fullDraft;
+  return [
+    group.name,
+    group.kind === "announcements" ? "announcements" : null,
+    frozen ? "paused" : null,
+    pinned ? "pinned" : null,
+    group.muted ? "muted" : null,
+    group.unreadCount > 0 ? `${group.unreadCount} unread` : markedUnread ? "marked unread" : null,
+    locked ? "locked" : draft ? `Draft: ${draft}` : `${who}${line}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** 1B "Cards" row: rounded-square avatar, count badge, one-line preview. */
 // onPress is optional: inside a <Link asChild> the link supplies it.
 // `selected` (true or false) shows the Select-mode circle; leave it out otherwise.
@@ -58,17 +81,7 @@ export function CardGroupRow({
   // Something half-written here takes the preview line's place, as in WhatsApp.
   const fullDraft = useChatDraft(group.id).trim().split("\n", 1)[0];
   const draft = locked ? "" : fullDraft;
-  const label = [
-    group.name,
-    group.kind === "announcements" ? "announcements" : null,
-    frozen ? "paused" : null,
-    pinned ? "pinned" : null,
-    group.muted ? "muted" : null,
-    group.unreadCount > 0 ? `${group.unreadCount} unread` : markedUnread ? "marked unread" : null,
-    locked ? "locked" : draft ? `Draft: ${draft}` : `${who}${line}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const label = useRowLabel(group);
 
   return (
     <Pressable

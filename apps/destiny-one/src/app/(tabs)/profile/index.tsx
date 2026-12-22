@@ -65,7 +65,9 @@ function ProfileTab() {
   const split = useTwoPane();
   const { page, pageParams } = usePanes();
   const Page = PAGES[page] ?? Appearance;
-  return <SplitView split={split} left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
+  // Not inside SplitView when folded: iOS's large title only follows a list that is the screen's first view.
+  if (!split) return <Profile />;
+  return <SplitView left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
 }
 
 function Profile() {

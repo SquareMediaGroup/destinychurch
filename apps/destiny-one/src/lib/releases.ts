@@ -36,6 +36,10 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.5",
+    features: [{ icon: "headphones", title: "Remove podcast downloads", body: "See every episode on your phone and how much space it takes, and remove one or all of them. It's in your profile, under Storage and data, Free up storage." }],
+  },
+  {
     version: "0.23.4",
     splash: true,
     features: [{ icon: "apps", title: "Choose your app icon", body: "Fluffy, knitted, covered in sprinkles, or built from bricks. Pick from twelve new icons for your Home Screen in Profile, then App icon." }],

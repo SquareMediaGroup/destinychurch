@@ -19,6 +19,7 @@ import { MAX_VOICE_MS, VOICE_MIME_TYPE, signedUrlNeedsRefresh } from "@destiny/s
 import { Icon } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
+import { releaseSound, SOUND, takeSound } from "@/lib/sound";
 import { useConnection } from "@/lib/network";
 import { autoDownloads, noteLoaded, useDataSettings } from "@/state/dataSettings";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -73,7 +74,7 @@ export function VoiceRecorder({ onDone, controlRef, locked, slideX }: { onDone: 
       }
       // Let go while the permission prompt was up: don't switch the phone into recording mode after the fact.
       if (cancelled || finished.current) return;
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await takeSound(recorder, () => undefined, SOUND.recording);
       await recorder.prepareToRecordAsync();
       if (cancelled || finished.current) return;
       recorder.record();
@@ -85,7 +86,8 @@ export function VoiceRecorder({ onDone, controlRef, locked, slideX }: { onDone: 
     return () => {
       cancelled = true;
       if (!finished.current) void recorder.stop().catch(() => undefined);
-      void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      void setAudioModeAsync(SOUND.resting).catch(() => undefined);
+      releaseSound(recorder);
     };
     // Runs once: it records from the moment it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,7 +98,7 @@ export function VoiceRecorder({ onDone, controlRef, locked, slideX }: { onDone: 
     finished.current = true;
     const durationMs = state.durationMillis;
     await recorder.stop().catch(() => undefined);
-    await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+    await setAudioModeAsync(SOUND.resting).catch(() => undefined);
     const uri = recorder.uri;
     if (!send || !uri || durationMs < MIN_VOICE_MS) {
       haptic.selection();
@@ -210,20 +212,20 @@ function VoiceNotePlayer({ url, durationMs, color, track, fill, attachment, mine
   useEffect(
     () => () => {
       if (playing === player) playing = null;
+      releaseSound(player);
     },
     [player],
   );
 
   async function toggle() {
     if (!url || starting.current) return;
-    haptic.selection();
     if (status.playing) {
       player.pause();
       return;
     }
-    if (playing && playing !== player) playing.pause();
     playing = player;
-    await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+    await takeSound(player, () => player.pause(), SOUND.voice);
+    if (playing !== player) return;
     // Load it, or load it again if it never loaded or its link has run out.
     if (!source.current || !player.isLoaded || signedUrlNeedsRefresh(source.current, Date.now(), 30_000)) {
       starting.current = true;

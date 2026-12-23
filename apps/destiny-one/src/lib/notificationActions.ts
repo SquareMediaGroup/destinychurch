@@ -19,15 +19,22 @@ import { api } from "@/lib/api";
 import { updateGroupSummary } from "@/lib/queries";
 
 export const MESSAGE_CATEGORY = "message";
+/** Anything that isn't a chat message (pushNotice on the server). */
+const NOTICE_CATEGORY = "notice";
 const REPLY = "reply";
 const MARK_READ = "read";
 const TASK = "d1-notification-actions";
 
 let categorySet: Promise<unknown> | null = null;
 
-/** The Reply / Mark as read buttons. Safe to call often; it only registers once per launch. */
+/**
+ * The Reply / Mark as read buttons, and what each kind of notification says when
+ * the phone hides previews. Safe to call often; it only registers once per launch.
+ */
 export function registerMessageCategory(): Promise<unknown> {
-  return (categorySet ??= Notifications.setNotificationCategoryAsync(MESSAGE_CATEGORY, [
+  return (categorySet ??= Promise.all([
+    Notifications.setNotificationCategoryAsync(NOTICE_CATEGORY, [], { previewPlaceholder: "Something from Destiny One" }),
+    Notifications.setNotificationCategoryAsync(MESSAGE_CATEGORY, [
     {
       identifier: REPLY,
       buttonTitle: "Reply",
@@ -39,6 +46,7 @@ export function registerMessageCategory(): Promise<unknown> {
       buttonTitle: "Mark as read",
       options: { opensAppToForeground: false },
     },
+    ], { previewPlaceholder: "New message" }),
   ]).catch(() => {
     categorySet = null; // try again next time
   }));

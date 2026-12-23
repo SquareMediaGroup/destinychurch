@@ -27,15 +27,16 @@ import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets"
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
+import { useTwoPane } from "@/components/Pane";
 import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
 import { ServingCard, TeamList, londonToday, servingDay } from "@/components/Serving";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
 import { Bone, Card, ErrorState, LargeTitle, Separator, SettingsRow, TextButton } from "@/components/ui";
 import { eventWhen } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
 import { useChurch, useEvents, useRecentSongs, useServing } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 
 const COMING_UP = 4;
 
@@ -44,32 +45,28 @@ export default withTabBarInsets(Church);
 function Church() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Unfolded, there is no system bar (NativeHeaderStack), so we draw the title.
+  const split = useTwoPane();
+  const native = liquidGlass && !split;
   const bottomPad = useTabBarClearance(110);
   const edge = useScrollEdge();
   const church = useChurch();
   const events = useEvents();
   const serving = useServing();
   const songs = useRecentSongs();
-  const refreshing = church.isRefetching || events.isRefetching || serving.isRefetching;
-
-  function refresh() {
-    void church.refetch();
-    void events.refetch();
-    void serving.refetch();
-    void songs.refetch();
-  }
+  const pull = usePullRefresh(() => Promise.all([church.refetch(), events.refetch(), serving.refetch(), songs.refetch()]));
 
   const content = (
     <Animated.ScrollView
-      onScroll={liquidGlass ? undefined : edge.onScroll}
+      onScroll={native ? undefined : edge.onScroll}
       scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: t.grouped }}
       // The system bar and tab bar inset the content themselves; without them we pad for both.
-      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
-      contentContainerStyle={{ paddingTop: liquidGlass ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: liquidGlass ? 24 : bottomPad, gap: 26 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ORANGE} />}
+      contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
+      contentContainerStyle={{ paddingTop: native ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: native ? 24 : bottomPad, gap: 26 }}
+      refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
     >
-      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>}
+      {native ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>}
 
       {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
 
@@ -92,7 +89,7 @@ function Church() {
   );
 
   // The scroll view has to be the screen's first view for the system bar to follow it.
-  if (liquidGlass) return content;
+  if (native) return content;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
@@ -189,10 +186,7 @@ function PlanRow({ plan }: { plan: D1ServicePlanSummary }) {
       icon="docLines"
       label="Service plan"
       value={plan.time ? `${day}, ${plan.time}` : day}
-      onPress={() => {
-        haptic.selection();
-        router.push({ pathname: "/service-plan/[id]", params: { id: String(plan.id) } });
-      }}
+      onPress={() => router.push({ pathname: "/service-plan/[id]", params: { id: String(plan.id) } })}
     />
   );
 }
@@ -206,10 +200,7 @@ function Songs({ data }: { data: D1RecentSongs | undefined }) {
       <SettingsRow
         icon="music"
         label={`Songs from ${day}`}
-        onPress={() => {
-          haptic.selection();
-          router.push("/songs");
-        }}
+        onPress={() => router.push("/songs")}
       />
     </Card>
   );
@@ -230,7 +221,6 @@ function LiveOrNext({ church }: { church: D1Church }) {
         body={live.title ?? "Watch the service as it happens."}
         accessibilityLabel={`Live now. ${live.title ?? "Watch the service"}`}
         onPress={() => {
-          haptic.selection();
           void WebBrowser.openBrowserAsync(sermonWatchUrl(videoId));
         }}
       />
@@ -282,7 +272,6 @@ function EventLine({ event, first }: { event: D1EventSummary; first: boolean }) 
   return (
     <Pressable
       onPress={() => {
-        haptic.selection();
         router.push({ pathname: "/event/[slug]", params: { slug: event.slug } });
       }}
       accessibilityRole="button"
@@ -290,7 +279,7 @@ function EventLine({ event, first }: { event: D1EventSummary; first: boolean }) 
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? t.fill : "transparent", borderTopWidth: first ? 0 : 0.5, borderTopColor: t.glassLine })}
     >
       <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, fontWeight: "700", color: ORANGE, textTransform: "uppercase" }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, fontWeight: "700", color: t.tint, textTransform: "uppercase" }}>
           {d.toLocaleDateString("en-GB", { month: "short" })}
         </Text>
         <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22, fontWeight: "700", color: t.text }}>{d.getDate()}</Text>
@@ -354,7 +343,7 @@ function Sermons({ church }: { church: D1Church }) {
         </View>
       </Card>
       {earlier.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 4 }} style={{ marginHorizontal: -4, paddingHorizontal: 4 }}>
+        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 4 }} style={{ marginHorizontal: -4, paddingHorizontal: 4 }}>
           {earlier.map((s) => (
             <Pressable
               key={s.id}
@@ -386,7 +375,6 @@ function Give({ url }: { url: string }) {
         title="Give to Destiny"
         body="Opens our giving page in your browser. Thank you for your generosity."
         onPress={() => {
-          haptic.selection();
           void Linking.openURL(url);
         }}
       />

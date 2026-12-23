@@ -17,7 +17,6 @@ import Notes from "@/app/notes";
 import Notifications from "@/app/notifications";
 import StorageData from "@/app/storage-data";
 import WhatsNew from "@/app/whats-new";
-import YouVersion from "@/app/youversion";
 import { SplitView, useTwoPane } from "@/components/Pane";
 import { setPanes, usePanes } from "@/state/panes";
 import * as ImagePicker from "expo-image-picker";
@@ -35,8 +34,8 @@ import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
 import { useComposedLayoutPrefs } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
-import { useYouVersion } from "@/lib/youversion";
 import { errorMessage, useSession } from "@/state/session";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
 
@@ -49,7 +48,6 @@ const PAGES: Record<string, ComponentType> = {
   appearance: Appearance,
   notifications: Notifications,
   "storage-data": StorageData,
-  youversion: YouVersion,
   notes: Notes,
   blocked: Blocked,
   "chat-safety": ChatSafety,
@@ -63,8 +61,9 @@ export default withTabBarInsets(ProfileTab);
 function ProfileTab() {
   const split = useTwoPane();
   const { page, pageParams } = usePanes();
-  if (!split) return <Profile />;
   const Page = PAGES[page] ?? Appearance;
+  // Not inside SplitView when folded: iOS's large title only follows a list that is the screen's first view.
+  if (!split) return <Profile />;
   return <SplitView left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
 }
 
@@ -87,7 +86,6 @@ function Profile() {
   const taps = useRef(0);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fearfullyMade = useFearfullyMade();
-  const youVersion = useYouVersion();
   // Only offered once the church has switched composed layouts on.
   const { data: layoutPrefs } = useComposedLayoutPrefs();
 
@@ -147,10 +145,9 @@ function Profile() {
       void pickAvatar();
       return;
     }
-    Alert.alert("Profile picture", undefined, [
-      { text: "Choose photo", onPress: () => void pickAvatar() },
-      { text: "Remove picture", style: "destructive", onPress: () => void removeAvatar() },
-      { text: "Cancel", style: "cancel" },
+    choose("Profile picture", [
+      { label: "Choose photo", run: () => void pickAvatar() },
+      { label: "Remove picture", destructive: true, run: () => void removeAvatar() },
     ]);
   }
 
@@ -282,10 +279,6 @@ function Profile() {
 
       <Section title="Notes">
         <SettingsRow icon="docLines" label="Sermon notes" onPress={() => show("notes")} />
-      </Section>
-
-      <Section title="Connected accounts">
-        <SettingsRow icon="docLines" label="YouVersion" value={youVersion.tokens ? "Connected" : undefined} onPress={() => show("youversion")} />
       </Section>
 
       <Section title="Preferences">

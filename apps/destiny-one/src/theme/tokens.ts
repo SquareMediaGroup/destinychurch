@@ -5,6 +5,7 @@
 import { useMemo } from "react";
 import { useColorScheme, type ImageSourcePropType } from "react-native";
 import { colors } from "@destiny/shared";
+import { useIncreaseContrast } from "@/lib/systemSettings";
 import { useAppearance } from "@/state/appearance";
 import { INK, PAGE_BG, sendColour, wallpaper, type LookKey, type Wallpaper, type WallpaperTone } from "@/theme/appearance";
 import { photoSource } from "@/theme/photoWallpapers";
@@ -68,8 +69,8 @@ const light: Theme = {
   sep: "rgba(54,63,72,0.16)",
   text: INK,
   muted: "#5B6570",
-  subtle: "#6B7580",
-  tint: "#C9691B",
+  subtle: "#626C77",
+  tint: "#B04C00",
   accent: ORANGE,
   onAccent: INK,
   accentSoft: "#FEECDE",
@@ -158,6 +159,10 @@ const oledDark: Theme = {
   fill: "#17171A",
 };
 
+/** What changes when Increase Contrast is on: stronger text, dividers and field edges. */
+const strongLight: Partial<Theme> = { tint: "#8A3B00", muted: "#3D4650", subtle: "#48525C", sep: "rgba(54,63,72,0.45)", glassLine: "rgba(54,63,72,0.45)", glass: "rgba(255,255,255,0.95)" };
+const strongDark: Partial<Theme> = { tint: "#FFA45C", muted: "rgba(255,255,255,0.94)", subtle: "rgba(255,255,255,0.88)", sep: "rgba(255,255,255,0.42)", glassLine: "rgba(255,255,255,0.42)", glass: "rgba(20,14,9,0.95)" };
+
 /** The theme for the current light/dark setting, with this person's send colour and wallpaper applied. */
 export function useTheme(): Theme {
   const isDark = useColorScheme() === "dark";
@@ -165,11 +170,13 @@ export function useTheme(): Theme {
   const look: LookKey = !isDark ? "light" : mode === "black" ? "black" : "dark";
   const base = look === "light" ? light : look === "black" ? (oled ? oledDark : trueDark) : dark;
   const tone = sendColour(sendId)[look];
+  const strong = useIncreaseContrast();
   return useMemo(() => {
     const wall = wallpaper(wallId);
     const source = photoSource(wallId, customFile);
     return {
       ...base,
+      ...(strong ? (isDark ? strongDark : strongLight) : null),
       // Over a light wallpaper an incoming bubble is white, so it stays visible.
       bubbleIn: (wall.pattern !== "none" || source) && !isDark ? "#FFFFFF" : base.bubbleIn,
       send: tone.bg,
@@ -178,7 +185,7 @@ export function useTheme(): Theme {
       wall: source || wall.pattern === "none" ? null : { def: wall, tone: wall[look] },
       photo: source ? { source, dim, blur } : null,
     };
-  }, [base, tone, wallId, dim, blur, customFile, isDark, look]);
+  }, [base, tone, wallId, dim, blur, customFile, isDark, look, strong]);
 }
 
 /** iOS large-title and body sizes used throughout the design. */

@@ -11,6 +11,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import type { D1ChecklistSubmitResult } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { londonToday } from "@/components/Serving";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, Lead, ModalForm, ModalHeader, PrimaryButton, SecondaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -90,7 +91,9 @@ export default function FinishChecklist() {
           </Lead>
           <Text style={{ fontSize: 15, color: t.muted }}>{`${sent.done} of ${sent.total} done`}</Text>
         </View>
-        <SecondaryButton label="Done" onPress={() => router.dismissTo("/church")} />
+        <PageSheetButtons>
+          <SecondaryButton label="Done" onPress={() => router.dismissTo("/church")} style={{ backgroundColor: t.card }} />
+        </PageSheetButtons>
       </ModalForm>
     );
   }
@@ -139,7 +142,7 @@ export default function FinishChecklist() {
                 ))}
               </View>
             ) : null}
-            <Field value={adding} onChangeText={setAdding} onSubmitEditing={addPerson} placeholder="Add someone" returnKeyType="done" autoCapitalize="words" maxLength={80} />
+            <Field accessibilityLabel="Add someone" value={adding} onChangeText={setAdding} onSubmitEditing={addPerson} placeholder="Add someone" returnKeyType="done" autoCapitalize="words" maxLength={80} />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             {data?.servingWith.length ? "Filled in from the rota. Tap a name to take it off." : "Add the people who served with you."}
@@ -168,21 +171,17 @@ export default function FinishChecklist() {
         <View style={{ gap: 8 }}>
           <SectionLabel>How did it go?</SectionLabel>
           <FieldLabel>What went well today?</FieldLabel>
-          <Field value={progress.wentWell} onChangeText={(v) => update({ wentWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
+          <Field accessibilityLabel="What went well today?" value={progress.wentWell} onChangeText={(v) => update({ wentWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
           <FieldLabel>What didn&apos;t go so well?</FieldLabel>
-          <Field value={progress.notWell} onChangeText={(v) => update({ notWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
+          <Field accessibilityLabel="What didn't go so well?" value={progress.notWell} onChangeText={(v) => update({ notWell: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="A sentence or two" background={t.card} />
           <FieldLabel optional>Repairs or checklist changes</FieldLabel>
-          <Field value={progress.improvements} onChangeText={(v) => update({ improvements: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="Anything to fix this week" background={t.card} />
+          <Field accessibilityLabel="Repairs or checklist changes" value={progress.improvements} onChangeText={(v) => update({ improvements: v.slice(0, MAX_ANSWER) })} multiline maxLength={MAX_ANSWER} placeholder="Anything to fix this week" background={t.card} />
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton
-        label={data ? `Send to ${data.teamName} leaders` : "Send"}
-        onPress={send}
-        busy={busy}
-        disabled={!data || countsMissing}
-        style={{ marginTop: 12 }}
-      />
+      <PageSheetButtons>
+        <PrimaryButton label={data ? `Send to ${data.teamName} leaders` : "Send"} onPress={send} busy={busy} disabled={!data || countsMissing} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

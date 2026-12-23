@@ -10,6 +10,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { D1DirectoryEntry } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Avatar, Card, EmptyState, Field, ModalHeader, ModalForm, PrimaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys, useGroup } from "@/lib/queries";
@@ -97,9 +98,9 @@ export default function AddPeople() {
       />
 
       {picked.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 16 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 4 }}>
+        <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 16 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 4 }}>
           {picked.map((p) => (
-            <Pressable key={p.id} onPress={() => toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 58, alignItems: "center", gap: 5 }}>
+            <Pressable accessibilityRole="button" key={p.id} onPress={() => toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 58, alignItems: "center", gap: 5 }}>
               <View>
                 <Avatar name={p.displayName} size={52} />
                 <View style={{ position: "absolute", top: -2, right: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: t.fill2, borderWidth: 2, borderColor: t.grouped, alignItems: "center", justifyContent: "center" }}>
@@ -174,7 +175,9 @@ export default function AddPeople() {
         )}
       </View>
 
-      <PrimaryButton label={label} onPress={done} busy={busy} disabled={forGroup && picked.length === 0} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label={label} onPress={done} busy={busy} disabled={forGroup && picked.length === 0} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

@@ -4,12 +4,15 @@ import { ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Avatar, Card, ErrorState, FloatingBack, LargeTitle, Separator } from "@/components/ui";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
-export default function Prayed() {
+export default withChatLock(Prayed);
+
+function Prayed() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { messageId } = useLocalSearchParams<{ id: string; messageId: string }>();

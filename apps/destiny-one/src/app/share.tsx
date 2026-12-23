@@ -15,7 +15,8 @@ import { useIncomingShare, type ResolvedSharePayload } from "expo-sharing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_LENGTH, type D1GroupSummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
-import { Avatar, Card, EmptyState, FormError, SectionLabel } from "@/components/ui";
+import { usePageSheetPadding } from "@/components/Sheet";
+import { Avatar, Card, EmptyState, FormError, ModalHeader, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
 import { haptic } from "@/lib/haptics";
@@ -67,6 +68,7 @@ function postable(groups: D1GroupSummary[]): D1GroupSummary[] {
 
 export default function Share() {
   const t = useTheme();
+  const padding = usePageSheetPadding();
   const insets = useSafeAreaInsets();
   const { me, communities } = useSession();
   const { resolvedSharedPayloads, isResolving, clearSharedPayloads, error: resolveError } = useIncomingShare();
@@ -127,14 +129,9 @@ export default function Share() {
   const text = items.find((i): i is Extract<Outgoing, { kind: "text" }> => i.kind === "text");
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16 }}>
-      <View style={{ height: 56, flexDirection: "row", alignItems: "center" }}>
-        <Pressable onPress={close} accessibilityRole="button" hitSlop={10}>
-          <Text style={{ fontSize: 17, color: t.tint }}>Cancel</Text>
-        </Pressable>
-        <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text, marginRight: 50 }}>Share to a group</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 30, gap: 20 }}>
+    <View style={{ flex: 1, backgroundColor: t.grouped, ...padding, paddingBottom: 0 }}>
+      <ModalHeader title="Share to a group" onClose={close} />
+      <ScrollView contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 20 }}>
         {isResolving ? (
           <ActivityIndicator color={ORANGE} style={{ marginTop: 30 }} />
         ) : !signedIn ? (
@@ -145,9 +142,9 @@ export default function Share() {
           <>
             <Card style={{ padding: 12, gap: 10 }}>
               {photos.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                   {photos.map((p) => (
-                    <Image key={p.uri} source={{ uri: p.uri }} style={{ width: 84, height: 84, borderRadius: 10, backgroundColor: t.fill }} />
+                    <Image accessibilityIgnoresInvertColors key={p.uri} source={{ uri: p.uri }} style={{ width: 84, height: 84, borderRadius: 10, backgroundColor: t.fill }} />
                   ))}
                 </ScrollView>
               ) : null}

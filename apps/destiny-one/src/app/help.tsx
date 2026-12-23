@@ -13,7 +13,6 @@ import { Icon } from "@/components/Icon";
 import { reduceMotion } from "@/components/Motion";
 import { Card, FloatingBack, LargeTitle, Lead, SectionLabel, Separator, SettingsRow } from "@/components/ui";
 import { useDestinyAIEnabled } from "@/lib/appGate";
-import { haptic } from "@/lib/haptics";
 import { useTheme } from "@/theme/tokens";
 
 interface Question {
@@ -124,7 +123,6 @@ export default function Help() {
   const topics = TOPICS.map((topic) => ({ ...topic, questions: topic.questions.filter((item) => destinyAI || !item.destinyAI) }));
 
   function toggle(q: string) {
-    haptic.selection();
     if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpen((cur) => (cur === q ? null : q));
   }

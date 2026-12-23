@@ -9,17 +9,19 @@ import { ErrorState, FloatingBack, LargeTitle, SkeletonRows } from "@/components
 import { useServing } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 
 export default function Checklists() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { data, error, refetch, isRefetching } = useServing();
+  const { data, error, refetch } = useServing();
+  const pull = usePullRefresh(refetch);
   return (
     <>
       <ScrollView
         style={{ flex: 1, backgroundColor: t.grouped }}
         contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={ORANGE} />}
+        refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
       >
         <LargeTitle style={{ paddingHorizontal: 4 }}>Team checklists</LargeTitle>
         <Text style={{ paddingHorizontal: 4, fontSize: 15, lineHeight: 21, color: t.muted }}>Pick your team, then your role. Ticks are kept on your phone until you send.</Text>

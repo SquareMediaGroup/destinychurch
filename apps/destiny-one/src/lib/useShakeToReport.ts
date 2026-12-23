@@ -4,7 +4,7 @@
 // the Report a problem screen is already showing.
 
 import { useEffect, useRef } from "react";
-import { Alert } from "react-native";
+import { Alert, Keyboard } from "react-native";
 import { router, usePathname } from "expo-router";
 import { Accelerometer } from "expo-sensors";
 import { createShakeDetector } from "@/lib/shake";
@@ -33,7 +33,8 @@ export function useShakeToReportListener(signedIn: boolean) {
     let cancelled = false;
 
     const detect = createShakeDetector(() => {
-      if (asking.current || onFeedback.current) return;
+      // While typing, a shake means Undo.
+      if (asking.current || onFeedback.current || Keyboard.isVisible()) return;
       asking.current = true;
       const done = () => {
         asking.current = false;

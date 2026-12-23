@@ -77,6 +77,7 @@ export default function Email() {
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <Field
+          accessibilityLabel="Email"
           value={email}
           onChangeText={(v) => {
             setEmail(v);
@@ -86,8 +87,9 @@ export default function Email() {
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="email"
-          textContentType="emailAddress"
+          // The name the password on the next page is saved under, so Passwords can offer both.
+          autoComplete="username"
+          textContentType="username"
           returnKeyType="go"
           onSubmitEditing={usePassword}
           autoFocus

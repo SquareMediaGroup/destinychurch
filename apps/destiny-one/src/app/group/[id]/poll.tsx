@@ -7,12 +7,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { MAX_POLL_DEADLINE_DAYS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, validatePoll, validatePollDeadline, type D1GroupDetail, type D1PollDraft } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { WhenPicker } from "@/components/WhenPicker";
-import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel, TextButton } from "@/components/ui";
+import { PageSheetButtons } from "@/components/Sheet";
+import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel, SwitchRow, TextButton } from "@/components/ui";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { pollDraft } from "@/state/pollDraft";
 import { scheduleDraft } from "@/state/scheduleDraft";
 import { useSession } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 type Closes = "never" | "hour" | "today" | "tomorrow" | "pick";
@@ -107,6 +109,7 @@ export default function Poll() {
     const built = build(new Date());
     if (!built) return;
     pollDraft.set(id, built);
+    doneWithForm();
     router.back();
   }
 
@@ -116,16 +119,18 @@ export default function Poll() {
     const built = build(new Date());
     if (!built) return;
     scheduleDraft.set({ groupId: id, body: null, mentions: null, poll: built });
-    router.replace(`/group/${id}/schedule`);
+    doneWithForm();
+    router.back();
+    router.push(`/group/${id}/schedule`);
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!question.trim() || options.some((o) => o.trim())}>
       <ModalHeader title="Poll" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Question</FieldLabel>
-          <Field value={question} onChangeText={setQuestion} placeholder="What should we ask?" background={t.card} />
+          <Field accessibilityLabel="Question" value={question} onChangeText={setQuestion} placeholder="What should we ask?" background={t.card} />
         </View>
 
         <View style={{ gap: 8 }}>
@@ -135,7 +140,7 @@ export default function Poll() {
               <View key={i}>
                 {i > 0 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.sep, marginLeft: 16 }} /> : null}
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 10 }}>
-                  <Field
+                  <Field accessibilityLabel={`Option ${i + 1}`}
                     value={value}
                     onChangeText={(v) => setOption(i, v)}
                     placeholder={`Option ${i + 1}`}
@@ -143,7 +148,7 @@ export default function Poll() {
                     containerStyle={{ flex: 1 }}
                   />
                   {options.length > MIN_POLL_OPTIONS ? (
-                    <Pressable onPress={() => removeOption(i)} accessibilityLabel={`Remove option ${i + 1}`} hitSlop={8}>
+                    <Pressable accessibilityRole="button" onPress={() => removeOption(i)} accessibilityLabel={`Remove option ${i + 1}`} hitSlop={8}>
                       <Icon name="close" size={14} color={t.subtle} strokeWidth={2.6} />
                     </Pressable>
                   ) : null}
@@ -156,7 +161,7 @@ export default function Poll() {
 
         <View style={{ gap: 8 }}>
           <Card>
-            <PickRow label="Allow selecting more than one option" on={allowMultiple} onPress={() => setAllowMultiple((v) => !v)} />
+            <SwitchRow label="Allow selecting more than one option" on={allowMultiple} onChange={setAllowMultiple} />
           </Card>
         </View>
 
@@ -178,14 +183,16 @@ export default function Poll() {
           </Card>
           {closes !== "never" && canManage ? (
             <Card>
-              <PickRow label="Pin the result when it closes" on={pinResult} onPress={() => setPinResult((v) => !v)} />
+              <SwitchRow label="Pin the result when it closes" on={pinResult} onChange={setPinResult} />
             </Card>
           ) : null}
         </View>
 
         <FormError live message={deadlineError ?? (!check.ok && (question || options.some(Boolean)) ? check.reason : null)} />
       </ScrollView>
-      <PrimaryButton label="Send" onPress={send} disabled={!check.ok} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Send" onPress={send} disabled={!check.ok} />
+      </PageSheetButtons>
       {canSchedule ? <TextButton label="Schedule for later" onPress={schedule} style={{ alignSelf: "center", marginTop: 12 }} /> : null}
     </ModalForm>
   );

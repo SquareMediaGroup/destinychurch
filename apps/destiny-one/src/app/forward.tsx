@@ -8,22 +8,22 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
-import { Avatar, Card, EmptyState, FormError, PrimaryButton, SectionLabel } from "@/components/ui";
+import { PageSheetButtons, usePageSheetPadding } from "@/components/Sheet";
+import { Avatar, Card, EmptyState, FormError, ModalHeader, PrimaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { messageSummary } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { keys, useMessages } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useSession } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 const MAX_TARGETS = 5;
 
 export default function Forward() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
   const { communities } = useSession();
   const message = useMessages(groupId).data?.messages.find((m) => m.id === Number(messageId)) ?? null;
@@ -60,14 +60,9 @@ export default function Forward() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16 }}>
-      <View style={{ height: 56, flexDirection: "row", alignItems: "center" }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={10}>
-          <Text style={{ fontSize: 17, color: t.tint }}>Cancel</Text>
-        </Pressable>
-        <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text, marginRight: 50 }}>Forward</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120, gap: 20 }}>
+    <View style={{ flex: 1, backgroundColor: t.grouped, ...padding, paddingBottom: 0 }}>
+      <ModalHeader title="Forward" />
+      <ScrollView contentContainerStyle={{ paddingTop: 8, paddingBottom: 120, gap: 20 }}>
         {message ? (
           <Card style={{ padding: 14 }}>
             <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 20, color: t.text }}>
@@ -99,7 +94,7 @@ export default function Forward() {
                         <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>{community}</Text>
                       </View>
                       <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 0 : 1.5, borderColor: t.subtle, backgroundColor: on ? ORANGE : "transparent", alignItems: "center", justifyContent: "center" }}>
-                        {on ? <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} /> : null}
+                        {on ? <Icon name="check" size={14} color={INK} strokeWidth={3} /> : null}
                       </View>
                     </View>
                   </Pressable>
@@ -109,10 +104,10 @@ export default function Forward() {
           </View>
         )}
       </ScrollView>
-      <View style={{ position: "absolute", left: 16, right: 16, bottom: Math.max(insets.bottom, 16), gap: 8 }}>
+      <PageSheetButtons style={{ position: "absolute", left: 16, right: 16, bottom: padding.paddingBottom }}>
         <FormError message={error} live />
         {busy ? <ActivityIndicator color={ORANGE} /> : <PrimaryButton label={picked.length > 1 ? `Send to ${picked.length} chats` : "Send"} onPress={() => void send()} disabled={!picked.length} />}
-      </View>
+      </PageSheetButtons>
     </View>
   );
 }

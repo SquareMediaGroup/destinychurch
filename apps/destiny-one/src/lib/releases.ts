@@ -6,6 +6,7 @@
 // with no entry never shows anything. Bump app.json's version and add the
 // entry at the top when you ship.
 
+import { Platform } from "react-native";
 import type { IconName } from "@/components/Icon";
 
 export interface Feature {
@@ -17,25 +18,67 @@ export interface Feature {
 export interface Release {
   /** "0.9" for a release, "0.9.1" for a patch worth announcing. */
   version: string;
+  /** A release with a name, shown after its number. */
+  name?: string;
   /** Required on a patch entry (X.X.X); a release (X.X) always shows. */
   splash?: boolean;
+  /** Only for iPhones (Siri, say): Android never sees the entry or its splash. */
+  iosOnly?: boolean;
   features: Feature[];
 }
 
-export const RELEASES: Release[] = [
+const ALL: Release[] = [
+  {
+    version: "0.22.3",
+    features: [
+      { icon: "docLines", title: "The Bible tab has gone", body: "Verse of the day, verses in chats and sermon notes are all still here. Highlights and notes you made with YouVersion are safe in your YouVersion account." },
+    ],
+  },
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
-    version: "0.20.1",
-    features: [{ icon: "check", title: "Fixes", body: "Locked chats lock again when you leave the app, a failed edit keeps what you typed, and scheduling a poll keeps your message." }],
+    version: "0.22.4",
+    features: [{ icon: "check", title: "Fixes", body: "A failed edit keeps what you typed, read receipts catch up when you come back to a chat, and a double tap no longer saves a note twice." }],
   },
   {
-    version: "0.20",
-    // The new Church tab. Add its other parts here as they land.
+    version: "0.22.2",
+    features: [{ icon: "check", title: "Neater pop-ups", body: "Cards and buttons in sheets now sit evenly inside the corners of your phone's screen. The keyboard no longer hides the button on a prayer request. On iPhone Duo they're centred, and the buttons at the top have more room." }],
+  },
+  {
+    version: "0.22.1",
+    name: "Snow Leopard",
+    // 0.20 (the service plan and songs) and 0.21 (Snow Leopard) never went out on their own: they ship together here.
+    splash: true,
     features: [
       { icon: "docLines", title: "The service plan", body: "Serving this week? See the running order, your team's notes, and each song's key and tempo." },
       { icon: "music", title: "Songs from Sunday", body: "Find the songs we sang at the last service, and open them in Spotify." },
+      { icon: "check", title: "All about refinement", body: "The whole app has been gone over to look, sound and feel right." },
+      { icon: "lock", title: "Locked chats stay locked", body: "Destiny One asks again whenever you come back, and hides what's on screen when you switch apps." },
+      { icon: "people", title: "Easier for everyone", body: "Better with VoiceOver, larger text, Increase Contrast and Reduce Motion, with clearer orange text." },
+      { icon: "play", title: "Sound that behaves", body: "A voice message stops when you play another or start a video, and recording carries on if your phone locks." },
+      { icon: "bell", title: "Tidier notifications", body: "Grouped by chat, and cleared once you've read them." },
+      { icon: "photo", title: "Lots of small things", body: "Send up to five photos at once, tap phone numbers and emails, select part of a message, and forms ask before throwing away what you've written." },
     ],
+  },
+  {
+    version: "0.19.4",
+    splash: true,
+    iosOnly: true,
+    features: [
+      { icon: "clock", title: "Ask Siri about church", body: "Say \"When's the next service in Destiny One\" or \"What's on in Destiny One\"." },
+      { icon: "docLines", title: "Straight to where you need", body: "\"Start sermon notes\", \"Open my serving checklist\" or \"Read today's verse\", then \"in Destiny One\"." },
+    ],
+  },
+  {
+    version: "0.19.3",
+    features: [
+      { icon: "photo", title: "Attaching works on older iPhones", body: "Photos, videos and documents open from the + menu again, and the menu is now Apple's own." },
+      { icon: "check", title: "Tidier on iOS 17", body: "The tab bar has its background back, and pop-up pages no longer start with a gap." },
+    ],
+  },
+  {
+    version: "0.19.2",
+    features: [{ icon: "check", title: "Fixes", body: "Locked chats lock again when you leave the app, and scheduling a poll keeps the message you were typing." }],
   },
   {
     version: "0.19.1",
@@ -277,3 +320,4 @@ export const RELEASES: Release[] = [
   },
 ];
 
+export const RELEASES = ALL.filter((r) => !r.iosOnly || Platform.OS === "ios");

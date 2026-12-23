@@ -9,6 +9,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { findReference, pickedReference } from "@destiny/shared";
 import { VerseCard } from "@/components/VerseCard";
 import { BookList, VerseGrid, type Picked } from "@/components/VersePicker";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Field, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { appendToNote } from "@/state/notes";
 import { useSettled } from "@/lib/useSettled";
@@ -76,7 +77,11 @@ export default function VerseScreen() {
           )}
         </>
       )}
-      {ref ? <PrimaryButton label={`${groupId ? "Send" : "Add"} ${ref.label}`} onPress={add} style={{ marginTop: 14 }} /> : null}
+      {ref ? (
+        <PageSheetButtons>
+          <PrimaryButton label={`${groupId ? "Send" : "Add"} ${ref.label}`} onPress={add} />
+        </PageSheetButtons>
+      ) : null}
     </ModalForm>
   );
 }

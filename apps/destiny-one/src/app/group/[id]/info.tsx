@@ -2,17 +2,19 @@
 // (canManage): the rules panel, Add people, manage members (C3), Edit (C4).
 
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { checkComposition, type D1GroupMember } from "@destiny/shared";
 import { Icon, type IconName } from "@/components/Icon";
-import { MemberTag, Avatar, Bone, Card, CardButton, ConfirmDialog, ErrorState, FloatingBack, SectionLabel, Separator, SettingsRow, SkeletonGroup, SkeletonRows } from "@/components/ui";
+import { MemberTag, Avatar, Bone, Card, CardButton, ErrorState, FloatingBack, SectionLabel, Separator, SettingsRow, SkeletonGroup, SkeletonRows } from "@/components/ui";
+import { choose } from "@/lib/choose";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
+import { confirmLeaveGroup } from "@/lib/leaveGroup";
 import { plural } from "@/lib/format";
-import { keys, removeGroupLocally, setGroup, toggleChatArchive, updateGroupSummary, useGroup } from "@/lib/queries";
+import { keys, setGroup, toggleChatArchive, updateGroupSummary, useGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useSession } from "@/state/session";
 import { INK, ORANGE, useTheme } from "@/theme/tokens";
@@ -25,8 +27,6 @@ export default function GroupInfo() {
   const groupQuery = useGroup(id);
   const group = groupQuery.data ?? null;
   const error = groupQuery.error ? errorMessage(groupQuery.error) : null;
-  const [leaving, setLeaving] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [iconBusy, setIconBusy] = useState(false);
 
   // Also used after a leader changes a member, so the list updates without waiting for the Realtime event.
@@ -69,28 +69,21 @@ export default function GroupInfo() {
   // Anyone in the group can change it. The first alert is where we ask people
   // not to use the church logo, so a chat list isn't a wall of identical icons.
   function changeIcon() {
-    Alert.alert("Change group icon", "Please avoid using the Destiny Church logo, so groups are easy to tell apart.", [
-      { text: "Cancel", style: "cancel" },
-      ...(group?.iconUrl
-        ? [
-            {
-              text: "Remove icon",
-              style: "destructive" as const,
-              onPress: async () => {
-                setIconBusy(true);
-                try {
-                  applyIcon(await api.removeGroupIcon(id));
-                } catch (err) {
-                  Alert.alert("Couldn't remove the icon", errorMessage(err));
-                } finally {
-                  setIconBusy(false);
-                }
-              },
-            },
-          ]
-        : []),
-      { text: "Choose photo", onPress: () => void pickIcon() },
-    ]);
+    const remove = async () => {
+      setIconBusy(true);
+      try {
+        applyIcon(await api.removeGroupIcon(id));
+      } catch (err) {
+        Alert.alert("Couldn't remove the icon", errorMessage(err));
+      } finally {
+        setIconBusy(false);
+      }
+    };
+    choose(
+      "Change group icon",
+      [{ label: "Choose photo", run: () => void pickIcon() }, ...(group?.iconUrl ? [{ label: "Remove icon", destructive: true, run: () => void remove() }] : [])],
+      "Please avoid using the Destiny Church logo, so groups are easy to tell apart.",
+    );
   }
 
   async function pickIcon() {
@@ -143,14 +136,7 @@ export default function GroupInfo() {
         Alert.alert("Couldn't update the group", errorMessage(err));
       }
     };
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { title: m.displayName, options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length, destructiveButtonIndex: options.findIndex((o) => o.destructive) },
-        (i) => i < options.length && void run(i),
-      );
-    } else {
-      Alert.alert(m.displayName, undefined, [...options.map((o, i) => ({ text: o.label, style: o.destructive ? ("destructive" as const) : ("default" as const), onPress: () => void run(i) })), { text: "Cancel", style: "cancel" as const }]);
-    }
+    choose(m.displayName, options.map((o, i) => ({ label: o.label, destructive: o.destructive, run: () => void run(i) })));
   }
 
   return (
@@ -178,7 +164,7 @@ export default function GroupInfo() {
           {group.description ? <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted, maxWidth: 300, textAlign: "center" }}>{group.description}</Text> : null}
         </View>
 
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           <Tile icon="search" label="Search" onPress={() => router.push({ pathname: "/search", params: { groupId: group.id } })} />
           <Tile icon="bell" label={group.muted ? "Muted" : "Mute"} onPress={() => router.push({ pathname: "/notifications", params: { groupId: group.id } })} />
           {group.kind === "announcements" ? null : (
@@ -240,7 +226,7 @@ export default function GroupInfo() {
           <SectionLabel>{plural(group.members.length, "member")}</SectionLabel>
           <Card>
             {group.members.map((m) => (
-              <Pressable key={m.id} disabled={!group.canManage || m.id === me?.id} onPress={() => manage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
+              <Pressable key={m.id} accessibilityRole={group.canManage && m.id !== me?.id ? "button" : undefined} disabled={!group.canManage || m.id === me?.id} onPress={() => manage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
                 <Avatar name={m.displayName} size={38} />
                 <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.sep }}>
                   <Text numberOfLines={1} style={{ flex: 1, fontSize: 17, color: t.text }}>
@@ -264,42 +250,21 @@ export default function GroupInfo() {
         </View>
 
         {group.canManage && !isAnnouncements ? <CardButton label="Edit group" onPress={() => router.push(`/group/${group.id}/edit`)} /> : null}
-        {!isAnnouncements ? <CardButton label="Leave group" onPress={() => setLeaving(true)} /> : null}
+        {!isAnnouncements ? <CardButton label="Leave group" onPress={() => confirmLeaveGroup(group, () => router.dismissTo("/chats"))} /> : null}
       </ScrollView>
       <FloatingBack background={t.grouped} />
-
-      <ConfirmDialog
-        visible={leaving}
-        title={`Leave ${group.name}?`}
-        body="You won't get new messages from this group. A leader can add you back. If the group stops meeting the rules, it will pause."
-        confirmLabel="Leave"
-        busy={busy}
-        onCancel={() => setLeaving(false)}
-        onConfirm={async () => {
-          setBusy(true);
-          try {
-            await api.leaveGroup(group.id);
-            setLeaving(false);
-            router.dismissTo("/chats");
-            removeGroupLocally(group.id);
-          } catch (err) {
-            setLeaving(false);
-            Alert.alert("Couldn't leave the group", errorMessage(err));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
     </View>
   );
 }
 
 function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const t = useTheme();
+  // Large text: two tiles to a row, as tall as their words need.
+  const large = useWindowDimensions().fontScale > 1.3;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, height: 64, borderRadius: 18, backgroundColor: pressed ? t.fill : t.card, borderWidth: 0.5, borderColor: t.glassLine, alignItems: "center", justifyContent: "center", gap: 4 })}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flexGrow: 1, flexShrink: 1, flexBasis: large ? "40%" : 0, minHeight: 64, paddingVertical: large ? 10 : 0, paddingHorizontal: 2, borderRadius: 18, backgroundColor: pressed ? t.fill : t.card, borderWidth: 0.5, borderColor: t.glassLine, alignItems: "center", justifyContent: "center", gap: 4 })}>
       <Icon name={icon} size={21} color={t.tint} />
-      <Text style={{ fontSize: 12, fontWeight: "600", color: t.text }}>{label}</Text>
+      <Text style={{ fontSize: 12, fontWeight: "600", color: t.text, textAlign: "center" }}>{label}</Text>
     </Pressable>
   );
 }

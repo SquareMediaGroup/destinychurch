@@ -23,7 +23,6 @@ export default function Community() {
   const c = community.data;
   const error = community.error ? errorMessage(community.error) : null;
   const [leaving, setLeaving] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const load = () => void community.refetch();
 
@@ -44,7 +43,7 @@ export default function Community() {
 
           <Card>
             {orderedGroups(c).map((g) => (
-              <Pressable key={g.id} onPressIn={() => prefetchGroup(g.id)} onPress={() => router.push(`/group/${g.id}`)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
+              <Pressable accessibilityRole="button" key={g.id} onPressIn={() => prefetchGroup(g.id)} onPress={() => router.push(`/group/${g.id}`)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
                 <Avatar name={g.name} size={40} announcements={g.kind === "announcements"} uri={g.iconUrl} />
                 <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.sep }}>
                   <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -81,10 +80,9 @@ export default function Community() {
         title={`Leave ${c?.name ?? "community"}?`}
         body="You'll leave every group in this community."
         confirmLabel="Leave"
-        busy={busy}
+        destructive
         onCancel={() => setLeaving(false)}
         onConfirm={async () => {
-          setBusy(true);
           try {
             await api.leaveCommunity(id);
             setLeaving(false);
@@ -95,7 +93,6 @@ export default function Community() {
             setLeaving(false);
             Alert.alert("Couldn't leave the community", errorMessage(err));
           } finally {
-            setBusy(false);
           }
         }}
       />

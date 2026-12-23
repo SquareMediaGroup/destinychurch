@@ -18,17 +18,20 @@ import { Animated, Platform, View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { NativeTopButton } from "@/components/NativeTopButton";
 import { Icon } from "@/components/Icon";
 import { PressableScale, reduceMotion, springs } from "@/components/Motion";
 import { useLeftWidth, useTwoPane } from "@/components/Pane";
+import { useUnlockedChats } from "@/state/chatLock";
+import { useGroupSummary } from "@/state/session";
 import { useChatButtons, useListButtons } from "@/state/topButtons";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type Mode = "list" | "chat";
 
 /** Sheets that open over Chats or a chat and leave its buttons where they are. */
-const SHEETS = new Set(["/chat-options", "/accounts", "/add-account", "/update-available"]);
+const SHEETS = new Set(["/chat-options", "/accounts", "/add-account", "/update-available", "/turn-on-notifications"]);
 
 function modeFor(path: string): Mode | null {
   if (path === "/chats") return "list";
@@ -72,7 +75,11 @@ function Buttons({ mode }: { mode: Mode }) {
   const leftAction = inChat ? () => (router.canGoBack() ? router.back() : router.replace("/")) : list.menu;
   // A chat that hasn't registered yet keeps the button, so the + can morph into
   // Search. Taking it away for that moment would draw a new one, with no morph.
-  const rightAction = inChat ? (chat ? chat.search : () => {}) : list.add;
+  // There is nothing to search behind a lock.
+  const id = /^\/group\/([^/]+)$/.exec(usePathname())?.[1] ?? "";
+  const locked = Boolean(useGroupSummary(id)?.group.locked);
+  const shut = !useUnlockedChats().has(id) && locked;
+  const rightAction = inChat ? (shut ? null : chat ? chat.search : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
   const fade = (from: number, to: number) => p.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
@@ -85,7 +92,7 @@ function Buttons({ mode }: { mode: Mode }) {
   // iPhone Duo moves the status bar to the side, so the large "Chats" title starts
   // at the very top: both buttons go to the right of it instead of across it.
   const sideBar = Platform.OS === "ios" && !inChat && !split && (insets.left > 0 || insets.right > 0) && insets.top < 30;
-  const bar = { position: "absolute" as const, gap: 10, top: insets.top, left: insets.left, right: split ? width - leftWidth : insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: sideBar ? ("flex-end" as const) : ("space-between" as const), paddingHorizontal: 16 };
+  const bar = { position: "absolute" as const, gap: 10, top: insets.top - HEADER_LIFT, left: insets.left, right: split ? width - leftWidth : insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: sideBar ? ("flex-end" as const) : ("space-between" as const), paddingHorizontal: 16 };
   const size = { width: SIZE, height: SIZE };
 
   if (liquidGlass && NativeTopButton) {

@@ -5,18 +5,16 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Avatar, Card, Separator } from "@/components/ui";
 import { AddAccountChoices } from "@/components/AddAccountSheet";
-import { liquidGlass } from "@/components/GlassSurface";
+import { SHEET_CARD_RADIUS, SheetBody } from "@/components/Sheet";
 import { confirmOwner, type Account } from "@/lib/accounts";
 import { errorMessage, useSession } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 
 export default function Accounts() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const { accounts, activeSlot, session, switchTo, removeAccount } = useSession();
   const [opening, setOpening] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -49,23 +47,23 @@ export default function Accounts() {
   }
 
   return (
-    <View style={{ backgroundColor: liquidGlass ? "transparent" : t.grouped, paddingTop: 22, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 10 }}>
+    <SheetBody>
       <Text style={{ textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text, marginBottom: 6 }}>Accounts</Text>
 
-      <Card>
+      <Card style={{ borderRadius: SHEET_CARD_RADIUS }}>
         {accounts.map((account, i) => {
           const current = account.slot === activeSlot && !!session;
           return (
             <View key={account.slot}>
               {i > 0 ? <Separator inset={74} /> : null}
+              <View style={{ flexDirection: "row" }}>
               <Pressable
                 onPress={() => void open(account)}
                 onLongPress={current ? undefined : () => remove(account)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: current }}
                 accessibilityLabel={current ? `${account.displayName}, current account` : `Switch to ${account.displayName}`}
-                accessibilityHint={current ? undefined : "Hold to sign out of this account"}
-                style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" }]}
+                style={({ pressed }) => [{ flex: 1, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" }]}
               >
                 <Avatar name={account.displayName} uri={account.avatarUrl} size={44} />
                 <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -81,9 +79,15 @@ export default function Accounts() {
                 {opening === account.slot ? (
                   <ActivityIndicator color={t.tint} />
                 ) : current ? (
-                  <Icon name="check" size={20} color={ORANGE} strokeWidth={2.4} />
+                  <Icon name="check" size={20} color={t.tint} strokeWidth={2.4} />
                 ) : null}
               </Pressable>
+              {current ? null : (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Sign out of ${account.displayName}`} onPress={() => remove(account)} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16 }}>
+                  <Text style={{ fontSize: 15, color: t.tint }}>Sign out</Text>
+                </Pressable>
+              )}
+              </View>
             </View>
           );
         })}
@@ -102,9 +106,9 @@ export default function Accounts() {
 
       {adding ? <AddAccountChoices /> : null}
 
-      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-        Switching asks for Face ID or your passcode. Notifications come to the account you&apos;re using. Hold an account to sign out of it.
+      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.muted }}>
+        Switching asks you to unlock your phone. Notifications come to the account you&apos;re using.
       </Text>
-    </View>
+    </SheetBody>
   );
 }

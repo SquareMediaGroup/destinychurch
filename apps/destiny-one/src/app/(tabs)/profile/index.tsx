@@ -8,6 +8,7 @@ import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Switch, Text, View } from "react-native";
 import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { router, type Href } from "expo-router";
+import AppIcon from "@/app/app-icon";
 import Appearance from "@/app/appearance";
 import BibleCopyright from "@/app/bible-copyright";
 import Blocked from "@/app/blocked";
@@ -35,6 +36,7 @@ import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
 import { useComposedLayoutPrefs } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
+import { canChangeAppIcon, useAppIcon } from "@/state/appIcon";
 import { errorMessage, useSession } from "@/state/session";
 import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
@@ -46,6 +48,7 @@ const TAP_WINDOW_MS = 2000;
 // The pages that can sit beside the list. The rest are short tasks that close
 // themselves when done, so they still open over everything.
 const PAGES: Record<string, ComponentType> = {
+  "app-icon": AppIcon,
   appearance: Appearance,
   notifications: Notifications,
   "storage-data": StorageData,
@@ -87,6 +90,7 @@ function Profile() {
   const taps = useRef(0);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fearfullyMade = useFearfullyMade();
+  const icon = useAppIcon();
   // Only offered once the church has switched composed layouts on.
   const { data: layoutPrefs } = useComposedLayoutPrefs();
 
@@ -286,6 +290,12 @@ function Profile() {
         <SettingsRow icon="bell" iconBg={ORANGE} iconColor={INK} label="Notifications" onPress={() => show("notifications")} />
         <Separator inset={62} />
         <SettingsRow icon="sliders" label="Appearance" onPress={() => show("appearance")} />
+        {canChangeAppIcon ? (
+          <>
+            <Separator inset={62} />
+            <SettingsRow icon="apps" label="App icon" value={icon.label} onPress={() => show("app-icon")} />
+          </>
+        ) : null}
         <Separator inset={62} />
         <SettingsRow icon="storage" label="Storage and data" onPress={() => show("storage-data")} />
         {layoutPrefs?.available ? (

@@ -108,6 +108,9 @@ Generated from `public/img/brand/destiny-icon.svg` by `node scripts/make-icons.m
 from the repo root's `node_modules`). Re-run it when the mark changes, or replace
 `assets/icon.png` by hand with a designed 1024px icon (no transparency).
 
+The icons members can switch to (Profile → App icon) come from the SVGs in `assets/app-icons/source`
+by `node scripts/make-app-icons.mjs`. They're built into the app, so a new one needs a store build.
+
 ## Releasing (iOS, TestFlight)
 
 Builds run on EAS in the cloud, so no local Xcode is needed.

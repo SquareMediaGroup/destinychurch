@@ -36,7 +36,7 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
-    version: "0.23.3",
+    version: "0.23.5",
     splash: true,
     features: [
       { icon: "sparkle", title: "DestinyAI, one tap away", body: "It's now a round button at the bottom right. To mute or lock the chat, open it and tap the dots at the top." },
@@ -44,6 +44,11 @@ const ALL: Release[] = [
       { icon: "chats", title: "Easier answers", body: "DestinyAI's replies fill the screen, and it suggests what to ask next. Ask how to get to church and you'll see a map." },
       { icon: "people", title: "Discover groups", body: "Now shows every Connect Group, just like the Church tab." },
     ],
+  },
+  {
+    version: "0.23.4",
+    splash: true,
+    features: [{ icon: "apps", title: "Choose your app icon", body: "Fluffy, knitted, covered in sprinkles, or built from bricks. Pick from twelve new icons for your Home Screen in Profile, then App icon." }],
   },
   {
     version: "0.23.2",

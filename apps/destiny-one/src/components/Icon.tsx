@@ -10,6 +10,7 @@ const ICONS = {
   // Corner brackets round a T: Select text.
   selectText: { d: ["M4 8V5a1 1 0 0 1 1-1h3", "M16 4h3a1 1 0 0 1 1 1v3", "M20 16v3a1 1 0 0 1-1 1h-3", "M8 20H5a1 1 0 0 1-1-1v-3", "M8.5 9h7", "M12 9v6.5"] },
   back: { d: ["M15 5l-7 7 7 7"] },
+  apps: { rects: [[4, 4, 6.5, 6.5, 2], [13.5, 4, 6.5, 6.5, 2], [4, 13.5, 6.5, 6.5, 2], [13.5, 13.5, 6.5, 6.5, 2]] },
   close: { d: ["M6 6l12 12M18 6L6 18"] },
   chevronRight: { d: ["M9 5l7 7-7 7"] },
   chevronDown: { d: ["M6 9l6 6 6-6"] },

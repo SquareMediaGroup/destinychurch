@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MAX_DISCOVER_AREA, MAX_DISCOVER_BLURB, WEEKDAYS } from "@destiny/shared";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, ModalForm, ModalHeader, PickRow, PrimaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
@@ -80,7 +81,9 @@ export default function DiscoverSettings() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label="Save" busy={busy} onPress={() => void save()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Save" busy={busy} onPress={() => void save()} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

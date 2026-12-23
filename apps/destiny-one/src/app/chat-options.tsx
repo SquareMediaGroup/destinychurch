@@ -8,10 +8,10 @@
 
 import { Alert, Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1GroupSummary } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
+import { SHEET_CARD_RADIUS, SheetBody } from "@/components/Sheet";
 import { Avatar, Card, Separator } from "@/components/ui";
 import { canPin, deleteChat, markChatRead, markChatUnread, toggleChatFavourite, toggleChatMute, toggleChatPin } from "@/lib/chatActions";
 import { haptic } from "@/lib/haptics";
@@ -23,7 +23,6 @@ import { useTheme } from "@/theme/tokens";
 
 export default function ChatOptions() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { communities, assistant } = useSession();
   const prefs = useChatPrefs();
@@ -73,18 +72,18 @@ export default function ChatOptions() {
   }
 
   return (
-    <View style={{ backgroundColor: liquidGlass ? "transparent" : t.grouped, paddingTop: 22, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 14 }}>
+    <SheetBody gap={14}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 4 }}>
         <Avatar name={g.name} size={48} radius={15} uri={g.iconUrl} announcements={g.kind === "announcements"} assistant={g.kind === "assistant"} />
         <Text numberOfLines={1} style={{ flex: 1, fontSize: 19, fontWeight: "700", color: t.text }}>
           {g.name}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} hitSlop={8} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, backgroundColor: t.fill, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} hitSlop={8} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, backgroundColor: liquidGlass ? t.fill : t.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
           <Icon name="close" size={16} color={t.text} strokeWidth={2.4} />
         </Pressable>
       </View>
 
-      <Card>
+      <Card style={{ borderRadius: SHEET_CARD_RADIUS }}>
         <Option icon={g.muted ? "bell" : "bellOff"} label={g.muted ? "Unmute" : "Mute"} onPress={act(() => toggleChatMute(g))} />
         {g.kind === "assistant" ? null : (
           <>
@@ -107,13 +106,13 @@ export default function ChatOptions() {
       </Card>
 
       {g.kind === "group" ? (
-        <Card>
+        <Card style={{ borderRadius: SHEET_CARD_RADIUS }}>
           <Option icon="leave" label="Leave group" color={danger} onPress={leave} />
           <Separator inset={56} />
           <Option icon="trash" label="Delete chat" color={danger} onPress={remove} />
         </Card>
       ) : null}
-    </View>
+    </SheetBody>
   );
 }
 

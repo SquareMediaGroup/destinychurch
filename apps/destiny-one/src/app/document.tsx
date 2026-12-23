@@ -8,10 +8,10 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { withChatLock } from "@/components/ChatLockGate";
 import { Icon } from "@/components/Icon";
+import { usePageSheetPadding } from "@/components/Sheet";
 import { ErrorState, ModalHeader } from "@/components/ui";
 import { downloadAttachment, shareFile } from "@/lib/media";
 import { useGroupMedia, useMessages } from "@/lib/queries";
@@ -23,7 +23,7 @@ export default withChatLock(Document);
 
 function Document() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
   const inChat = useMessages(groupId).data?.messages.find((m) => m.id === Number(messageId));
   const inMedia = useGroupMedia(groupId, { fetch: false }).data?.messages.find((m) => m.id === Number(messageId));
@@ -57,7 +57,7 @@ function Document() {
   }, [groupId, attachmentId, attempt]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: padding.paddingTop }}>
       <View style={{ paddingHorizontal: 16 }}>
         <ModalHeader title="Document" />
         {file && attachment ? (

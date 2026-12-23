@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MAX_JOIN_NOTE_LENGTH } from "@destiny/shared";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Field, FieldLabel, FormError, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
@@ -47,7 +48,9 @@ export default function JoinRequest() {
         </Text>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label="Send request" busy={busy} onPress={() => void send()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Send request" busy={busy} onPress={() => void send()} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

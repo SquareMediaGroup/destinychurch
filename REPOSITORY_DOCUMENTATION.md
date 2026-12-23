@@ -8994,6 +8994,15 @@ same database as the data rather than in a separate Synapse module.
   `expo-web-browser` auth session + app-side PKCE), `realtime.ts` (the app-wide hub over private
   `d1-group:*` / `d1-member:*` channels), `queryClient.ts` + `queries.ts` (the saved data cache, see
   above), `push.ts` (ask contextually, never on launch).
+- `src/components/Sheet.tsx` — what goes inside a sheet. The sheets are the system's (`UISheetPresentationController`,
+  through react-native-screens): `sheetOptions()` in `app/_layout.tsx` for the ones sized to fit (`accounts`,
+  `add-account`, `chat-options`, `update-available`, `turn-on-notifications`), `presentation: "modal"` for full-height
+  ones. Never draw one with React Native's `Modal`. Shapes near a corner are concentric with it (inner radius = outer
+  radius - gap), so the numbers come from the screen's radius, worked out from the status bar height because iOS has no
+  public API for it; add new iPhone shapes to `SCREEN_RADIUS`, unknown ones get plain even spacing. Use `SheetBody`
+  (`ends="buttons"` if buttons are lowest) and `SHEET_CARD_RADIUS` in a fitted sheet, `ModalForm` or
+  `usePageSheetPadding()` plus `PageSheetButtons` in a full-height one. iOS already adds the home indicator's space under
+  a fitted sheet, so don't pad for it again.
 - `src/components/GlassSurface.tsx` — Liquid Glass (`expo-glass-effect` `GlassView`) on iOS 26+, a
   translucent solid fallback on Android / older iOS. The one surface primitive for app chrome.
   On real glass it drops any drop shadow in `style` (the glass draws its own depth), and interactive

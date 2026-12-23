@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { MAX_POLL_DEADLINE_DAYS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, validatePoll, validatePollDeadline, type D1GroupDetail, type D1PollDraft } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { WhenPicker } from "@/components/WhenPicker";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel, SwitchRow, TextButton } from "@/components/ui";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
@@ -189,7 +190,9 @@ export default function Poll() {
 
         <FormError live message={deadlineError ?? (!check.ok && (question || options.some(Boolean)) ? check.reason : null)} />
       </ScrollView>
-      <PrimaryButton label="Send" onPress={send} disabled={!check.ok} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Send" onPress={send} disabled={!check.ok} />
+      </PageSheetButtons>
       {canSchedule ? <TextButton label="Schedule for later" onPress={schedule} style={{ alignSelf: "center", marginTop: 12 }} /> : null}
     </ModalForm>
   );

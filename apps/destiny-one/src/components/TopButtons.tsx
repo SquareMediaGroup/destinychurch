@@ -28,7 +28,7 @@ import { ORANGE, useTheme } from "@/theme/tokens";
 type Mode = "list" | "chat";
 
 /** Sheets that open over Chats or a chat and leave its buttons where they are. */
-const SHEETS = new Set(["/chat-options", "/accounts", "/add-account", "/update-available"]);
+const SHEETS = new Set(["/chat-options", "/accounts", "/add-account", "/update-available", "/turn-on-notifications"]);
 
 function modeFor(path: string): Mode | null {
   if (path === "/chats") return "list";

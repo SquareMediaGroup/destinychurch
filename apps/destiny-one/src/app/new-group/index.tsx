@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { checkComposition, MIN_GROUP_ADULTS, MIN_GROUP_MEMBERS, type D1CommunitySummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Avatar, Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, Separator } from "@/components/ui";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
@@ -159,7 +160,9 @@ export default function NewGroup() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label={rule.ok ? "Create group" : "Create paused group"} onPress={create} busy={busy} disabled={!community || !name.trim()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label={rule.ok ? "Create group" : "Create paused group"} onPress={create} busy={busy} disabled={!community || !name.trim()} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

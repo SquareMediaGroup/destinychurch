@@ -5,8 +5,8 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
+import { PageSheetButtons, usePageSheetPadding } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { errorMessage, useGroupSummary } from "@/state/session";
@@ -17,7 +17,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Invite() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const summary = useGroupSummary(groupId);
   const [name, setName] = useState("");
@@ -46,7 +46,7 @@ export default function Invite() {
 
   if (sent) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) }}>
+      <View style={{ flex: 1, backgroundColor: t.grouped, ...padding }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18 }}>
           <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
             <Icon name="mail" size={34} color={t.tint} strokeWidth={1.8} />
@@ -56,7 +56,9 @@ export default function Invite() {
             {name.trim().split(" ")[0]} will get an email. Once they sign in, the church office will confirm them and add them to {summary?.group.name ?? "the group"}.
           </Text>
         </View>
-        <PrimaryButton label="Done" onPress={() => router.back()} />
+        <PageSheetButtons>
+          <PrimaryButton label="Done" onPress={() => router.back()} />
+        </PageSheetButtons>
       </View>
     );
   }
@@ -86,7 +88,9 @@ export default function Invite() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label="Send invite" onPress={send} busy={busy} disabled={!ready} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Send invite" onPress={send} busy={busy} disabled={!ready} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

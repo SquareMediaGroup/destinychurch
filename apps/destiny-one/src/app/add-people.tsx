@@ -10,6 +10,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { D1DirectoryEntry } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Avatar, Card, EmptyState, Field, ModalHeader, ModalForm, PrimaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys, useGroup } from "@/lib/queries";
@@ -174,7 +175,9 @@ export default function AddPeople() {
         )}
       </View>
 
-      <PrimaryButton label={label} onPress={done} busy={busy} disabled={forGroup && picked.length === 0} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label={label} onPress={done} busy={busy} disabled={forGroup && picked.length === 0} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

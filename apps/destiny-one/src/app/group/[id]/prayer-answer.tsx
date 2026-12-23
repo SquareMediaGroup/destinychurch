@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MAX_PRAYER_UPDATE_LENGTH } from "@destiny/shared";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Field, FieldLabel, FormError, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys, updateMessages } from "@/lib/queries";
@@ -53,7 +54,9 @@ export default function PrayerAnswer() {
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>The group will be told it was answered. This can&apos;t be undone.</Text>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label="Mark as answered" busy={busy} onPress={() => void save()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Mark as answered" busy={busy} onPress={() => void save()} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

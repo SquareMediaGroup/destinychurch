@@ -288,6 +288,10 @@ function App() {
           options={sheetOptions(content(t.grouped))}
         />
         <Stack.Screen
+          name="turn-on-notifications"
+          options={sheetOptions(content(t.grouped))}
+        />
+        <Stack.Screen
           name="chat-options"
           options={sheetOptions(content(t.grouped))}
         />

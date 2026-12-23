@@ -5,18 +5,16 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Avatar, Card, Separator } from "@/components/ui";
 import { AddAccountChoices } from "@/components/AddAccountSheet";
-import { liquidGlass } from "@/components/GlassSurface";
+import { SHEET_CARD_RADIUS, SheetBody } from "@/components/Sheet";
 import { confirmOwner, type Account } from "@/lib/accounts";
 import { errorMessage, useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
 export default function Accounts() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const { accounts, activeSlot, session, switchTo, removeAccount } = useSession();
   const [opening, setOpening] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -49,10 +47,10 @@ export default function Accounts() {
   }
 
   return (
-    <View style={{ backgroundColor: liquidGlass ? "transparent" : t.grouped, paddingTop: 22, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 10 }}>
+    <SheetBody>
       <Text style={{ textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text, marginBottom: 6 }}>Accounts</Text>
 
-      <Card>
+      <Card style={{ borderRadius: SHEET_CARD_RADIUS }}>
         {accounts.map((account, i) => {
           const current = account.slot === activeSlot && !!session;
           return (
@@ -108,9 +106,9 @@ export default function Accounts() {
 
       {adding ? <AddAccountChoices /> : null}
 
-      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
+      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.muted }}>
         Switching asks you to unlock your phone. Notifications come to the account you&apos;re using.
       </Text>
-    </View>
+    </SheetBody>
   );
 }

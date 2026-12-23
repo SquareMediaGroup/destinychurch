@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MAX_PRAYER_LENGTH } from "@destiny/shared";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Field, FieldLabel, ModalForm, ModalHeader, PrimaryButton } from "@/components/ui";
 import { prayerDraft } from "@/state/prayerDraft";
 import { doneWithForm } from "@/lib/unsaved";
@@ -36,7 +37,9 @@ export default function PrayerRequest() {
           Everyone in this group will see it and can tap &quot;I prayed&quot;. Share only what you&apos;re comfortable with the group knowing, especially about someone else. You can delete it at any time, and mark it answered later.
         </Text>
       </ScrollView>
-      <PrimaryButton label="Share with the group" onPress={send} disabled={!trimmed} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Share with the group" onPress={send} disabled={!trimmed} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

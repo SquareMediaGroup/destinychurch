@@ -34,6 +34,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePane } from "@/components/Pane";
+import { usePageSheetPadding } from "@/components/Sheet";
 import { GlassSurface } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { Appear, Pop, PressableScale, Shake } from "@/components/Motion";
@@ -386,11 +387,11 @@ export function Lead({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 /** The floating header used by modal-style screens: close/back, centred title. */
-export function ModalHeader({ title, icon = "close" }: { title: string; icon?: "back" | "close" }) {
+export function ModalHeader({ title, icon = "close", onClose }: { title: string; icon?: "back" | "close"; /** Instead of going back. */ onClose?: () => void }) {
   const t = useTheme();
   return (
     <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <BackButton icon={icon} />
+      <BackButton icon={icon} onPress={onClose} />
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, marginHorizontal: 8, textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text }}>
         {title}
       </Text>
@@ -408,7 +409,7 @@ export function ModalHeader({ title, icon = "close" }: { title: string; icon?: "
 export function ModalForm({ children, unsaved = false }: { children: ReactNode; /** Closing now would lose something: ask first (call doneWithForm() before leaving once it's sent). */ unsaved?: boolean }) {
   useKeepUnsaved(unsaved);
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const keyboard = useKeyboardShown();
   const { height: windowHeight } = useWindowDimensions();
   const [sheetHeight, setSheetHeight] = useState(windowHeight);
@@ -419,7 +420,7 @@ export function ModalForm({ children, unsaved = false }: { children: ReactNode; 
       onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
       style={{ flex: 1, backgroundColor: t.grouped }}
     >
-      <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: 16, paddingBottom: keyboard ? 16 : Math.max(insets.bottom, 16) }}>{children}</View>
+      <View style={{ flex: 1, ...padding, ...(keyboard ? { paddingBottom: 16 } : null) }}>{children}</View>
     </KeyboardAvoidingView>
   );
 }

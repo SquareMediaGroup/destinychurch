@@ -427,9 +427,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [runSwitch]);
 
   const removeAccount = useCallback(async (slot: string) => {
-    if (slot === accounts.activeSlot()) return;
     const memberId = accounts.accounts().find((a) => a.slot === slot)?.memberId;
-    await accounts.removeAccount(slot, { signOut: true });
+    if (slot === accounts.activeSlot()) {
+      // The account in use goes through signOut. One that's listed but has no
+      // session (a phone restored from a backup: sign-ins stay on the old
+      // phone, the list doesn't) has nothing to end, only what's saved here.
+      if (session) return;
+      await clearCache();
+      await accounts.removeAccount(slot, { signOut: false });
+    } else await accounts.removeAccount(slot, { signOut: true });
     if (memberId) {
       chatDrafts.forget(memberId);
       forgetWelcome(memberId);
@@ -439,7 +445,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       chatPrefs.forget(memberId);
       void releasePushOf(memberId).catch(() => undefined);
     }
-  }, []);
+  }, [session]);
 
   // Ready once the cache is back from disk and we know who's signed in. With
   // a saved `me` that's immediate; the first ever launch waits for the server.

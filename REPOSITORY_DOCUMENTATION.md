@@ -8867,6 +8867,10 @@ same database as the data rather than in a separate Synapse module.
     false; admin needs `D1Me.isStaff`, computed server-side from `admin_roles`). A wrong kind is
     dropped from this phone only (no global sign-out) and the current account is untouched. The kind
     is a label on the saved account (`Account.kind`), never a permission.
+  - **Listed but signed out** (0.23.2): the active slot can have a saved account and no session. The
+    session lives in the Keychain for this device only and the list doesn't, so a phone restored from
+    a backup starts this way. Accounts then shows "Signed out. Tap to sign in" with **Remove**;
+    `removeAccount` only refuses the active slot while someone is signed in to it.
   - **Send as** (`Composer` hold-Send, `SendAsMenu`, `useConversation.sendAs`): holding Send (350 ms,
     with a haptic) offers your other signed-in accounts that are in this group, and the message is
     posted with that account's own token (`accounts.apiFor(slot)`), so authorship, membership,

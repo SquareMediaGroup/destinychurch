@@ -36,6 +36,11 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.8",
+    iosOnly: true,
+    features: [{ icon: "chats", title: "Chats on iPhone Duo", body: "Open your phone while reading a chat and it stays in front of you, beside your list. The message box no longer gets stuck halfway up." }],
+  },
+  {
     version: "0.23.7",
     features: [{ icon: "sparkle", title: "What to ask next", body: "DestinyAI's suggestions now show as soon as it answers, even with the keyboard open." }],
   },

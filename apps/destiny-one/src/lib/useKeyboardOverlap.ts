@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { Dimensions, Keyboard, Platform, type KeyboardEvent } from "react-native";
+import { keyboardCover } from "@/lib/keyboardCover";
 
 /** 0 while the keyboard is away, and always 0 on Android (use KeyboardAvoidingView there). */
 export function useKeyboardOverlap(): number {
@@ -13,10 +14,8 @@ export function useKeyboardOverlap(): number {
   useEffect(() => {
     if (Platform.OS !== "ios") return;
     const change = (e: KeyboardEvent) => {
-      const { screenY, height } = e.endCoordinates;
       Keyboard.scheduleLayoutAnimation(e);
-      // With Prefer Cross-Fade Transitions on, iOS reports the top as 0.
-      setOverlap(screenY === 0 ? height : Math.max(Dimensions.get("window").height - screenY, 0));
+      setOverlap(keyboardCover(e.endCoordinates, Dimensions.get("window").height));
     };
     const moved = Keyboard.addListener("keyboardWillChangeFrame", change);
     const hidden = Keyboard.addListener("keyboardWillHide", (e) => {

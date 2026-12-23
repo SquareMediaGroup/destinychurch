@@ -2,16 +2,18 @@
 // avoidance, optional back button, and a footer pinned to the bottom.
 
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackButton } from "@/components/ui";
+import { useKeyboardOverlap } from "@/lib/useKeyboardOverlap";
 import { useTheme } from "@/theme/tokens";
 
 export function AuthScreen({ children, footer, back, grouped }: { children: ReactNode; footer?: ReactNode; back?: boolean; grouped?: boolean }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const overlap = useKeyboardOverlap();
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: grouped ? t.grouped : t.bg }}>
+    <View style={{ flex: 1, paddingBottom: overlap, backgroundColor: grouped ? t.grouped : t.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: 20 }}>
         {back ? (
           <View style={{ height: 52, justifyContent: "center" }}>
@@ -23,6 +25,6 @@ export function AuthScreen({ children, footer, back, grouped }: { children: Reac
         </ScrollView>
         {footer ? <View style={{ paddingTop: 16, gap: 8 }}>{footer}</View> : null}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

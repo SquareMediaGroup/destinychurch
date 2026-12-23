@@ -282,7 +282,7 @@ function App() {
         <Stack.Screen name="send-event" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="forward" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="share" options={{ presentation: "modal", gestureEnabled: false, contentStyle: sheet }} />
-        <Stack.Screen name="release" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="release" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false, contentStyle: content(t.grouped) }} />
         <Stack.Screen name="search" options={{ animation: "fade" }} />
         <Stack.Screen name="viewer" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
         <Stack.Screen name="video" options={{ presentation: "fullScreenModal", animation: "fade", contentStyle: { backgroundColor: "#000" } }} />

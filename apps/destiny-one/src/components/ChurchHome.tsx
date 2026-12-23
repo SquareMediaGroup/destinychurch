@@ -67,8 +67,8 @@ export function NextService({ church, info }: { church: D1Church; info: D1Church
           <Text style={{ fontSize: 17, fontWeight: "700", color: "#FFFFFF" }}>{`Main service, ${clock12(starts)}`}</Text>
         )}
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <Pill tone="white" icon="location" label="Directions" onPress={() => openMaps(info?.address ?? VENUE.place)} style={{ flex: 1 }} />
-          <Pill tone="clear" icon="calendar" label="Add to calendar" onPress={() => openIcs("/api/app/v1/sunday/ics")} style={{ flex: 1.2 }} />
+          <Pill snug tone="white" icon="location" label="Directions" onPress={() => openMaps(info?.address ?? VENUE.place)} />
+          <Pill snug tone="clear" icon="calendar" label="Add to calendar" onPress={() => openIcs("/api/app/v1/sunday/ics")} />
         </View>
       </View>
     </View>

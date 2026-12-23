@@ -52,6 +52,12 @@ export const keys = {
   serving: ["serving"] as const,
   servicePlan: (id: number) => ["servicePlan", id] as const,
   recentSongs: ["recentSongs"] as const,
+  library: ["library"] as const,
+  myServing: ["myServing"] as const,
+  connectGroups: ["connectGroups"] as const,
+  connectGroup: (id: number) => ["connectGroup", id] as const,
+  eventTickets: (slug: string) => ["eventTickets", slug] as const,
+  churchInfo: ["churchInfo"] as const,
   checklist: (slug: string, date: string) => ["checklist", slug, date] as const,
   rsvpPeople: (seriesKey: string, startsAt: string) => ["rsvpPeople", seriesKey, startsAt] as const,
 };
@@ -469,6 +475,33 @@ export function useServicePlan(id: number) {
 /** The songs from the last service. */
 export function useRecentSongs() {
   return useQuery({ queryKey: keys.recentSongs, queryFn: () => api.recentSongs(), staleTime: 30 * 60_000 });
+}
+
+/** Sermon videos and podcast episodes. */
+export function useLibrary() {
+  return useQuery({ queryKey: keys.library, queryFn: () => api.library(), staleTime: 30 * 60_000 });
+}
+
+/** My rota for the next six months, and my dates away. */
+export function useMyServing() {
+  return useQuery({ queryKey: keys.myServing, queryFn: () => api.myServing(), staleTime: 5 * 60_000 });
+}
+
+export function useConnectGroups() {
+  return useQuery({ queryKey: keys.connectGroups, queryFn: () => api.connectGroups(), staleTime: 10 * 60_000 });
+}
+
+export function useConnectGroup(id: number) {
+  return useQuery({ queryKey: keys.connectGroup(id), queryFn: () => api.connectGroup(id), enabled: id > 0, staleTime: 5 * 60_000 });
+}
+
+/** Tickets on sale for an event, and whether I'm signed up. Asked again after a visit to ChurchSuite's page. */
+export function useEventTickets(slug: string, enabled = true) {
+  return useQuery({ queryKey: keys.eventTickets(slug), queryFn: () => api.eventTickets(slug), enabled: enabled && !!slug, staleTime: 5 * 60_000 });
+}
+
+export function useChurchInfo() {
+  return useQuery({ queryKey: keys.churchInfo, queryFn: () => api.churchInfo(), staleTime: 60 * 60_000 });
 }
 
 /** Who's going to an event: adult leaders only (the server refuses anyone else). */

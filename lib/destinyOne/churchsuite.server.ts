@@ -305,9 +305,11 @@ export async function getChild(id: number): Promise<CsPerson | null> {
 
 // ── Writes ──────────────────────────────────────────────────────────────────
 //
-// What API v2 lets us change (researched 2026-12-05). Rotas, attendance,
-// giving and children's groups are read-only; there are no check-in
-// endpoints; and the API cannot send a My ChurchSuite invite (login.invited is
+// What API v2 lets us change (researched 2026-12-05, again 2026-12-23).
+// Attendance, giving and children's groups are read-only. On rotas we can add
+// and remove dates someone is away (`rotas.write`), but not who is serving.
+// There are no check-in endpoints, and nothing that takes a payment: a paid
+// ticket is always bought on ChurchSuite's own page; and the API cannot send a My ChurchSuite invite (login.invited is
 // read-only), which is why newcomers go through a flow whose stage sends it.
 
 export type CsPersonRef = { type: "addressbook_contact" | "children_child"; id: number };
@@ -379,10 +381,12 @@ export async function addSmallGroupMember(
 // the OAuth App doesn't have the Rotas module, only this token is refused and
 // sign-in and the rest of the API carry on. Checklists then show the team list.
 
-type CsModule = "rotas" | "planning";
+type CsModule = "rotas" | "rotasWrite" | "planning";
 
 const MODULE_SCOPES: Record<CsModule, { env: string; fallback: string }> = {
   rotas: { env: "CHURCHSUITE_ROTA_SCOPES", fallback: "rotas.read" },
+  // On its own, so an OAuth App without it only loses "Save dates away".
+  rotasWrite: { env: "CHURCHSUITE_ROTA_WRITE_SCOPES", fallback: "rotas.write" },
   planning: { env: "CHURCHSUITE_PLANNING_SCOPES", fallback: "planning.read" },
 };
 
@@ -457,6 +461,90 @@ export async function getRotaWeek(from: string, to: string): Promise<{
   return { dates, servings, rotas, ministries, roles };
 }
 
+type PersonIds = { contactId: number | null; childId: number | null };
+
+function personFilters(me: PersonIds): Record<string, string>[] {
+  return [
+    ...(me.contactId ? [{ "contact_ids[]": String(me.contactId) }] : []),
+    ...(me.childId ? [{ "child_ids[]": String(me.childId) }] : []),
+  ];
+}
+
+/** Every rota date between `from` and `to` (YYYY-MM-DD, both included), with its rota and ministry, but not who's on. */
+export async function getRotaDates(from: string, to: string): Promise<{ dates: unknown[]; rotas: unknown[]; ministries: unknown[]; roles: unknown[] }> {
+  const day = (iso: string, by: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+  const [dates, rotas, ministries, roles] = await Promise.all([
+    moduleList("rotas", "/rotas/dates", { serving_after: day(from, -1), serving_before: day(to, 1) }),
+    moduleList("rotas", "/rotas/rotas", {}),
+    moduleList("rotas", "/rotas/ministries", {}),
+    moduleList("rotas", "/rotas/roles", {}),
+  ]);
+  return { dates, rotas, ministries, roles };
+}
+
+/** One person's rota servings, whatever the date. */
+export async function getMyServings(me: PersonIds): Promise<unknown[]> {
+  return (await Promise.all(personFilters(me).map((f) => moduleList("rotas", "/rotas/servings", f)))).flat();
+}
+
+/** One person's dates away that end after `after` (YYYY-MM-DD, not included). */
+export async function getUnavailability(me: PersonIds, after: string): Promise<unknown[]> {
+  return (await Promise.all(personFilters(me).map((f) => moduleList("rotas", "/rotas/unavailability", { ...f, starts_after: after })))).flat();
+}
+
+/** Whether ChurchSuite lets us save dates away: the OAuth App has to allow `rotas.write`. */
+export async function canWriteRotas(): Promise<boolean> {
+  try {
+    await moduleToken("rotasWrite");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Saves a date away. `startsAt` and `endsAt` are UTC instants. */
+export async function addUnavailability(person: CsPersonRef, startsAt: string, endsAt: string, description: string | null): Promise<unknown> {
+  const json = await request("POST", "/rotas/unavailability", {
+    body: { person, starts_at: startsAt, ends_at: endsAt, ...(description ? { description } : {}) },
+    bearer: await moduleToken("rotasWrite"),
+  });
+  return dataObject(json);
+}
+
+export async function deleteUnavailability(id: number): Promise<void> {
+  await request("DELETE", `/rotas/unavailability/${id}`, { bearer: await moduleToken("rotasWrite") });
+}
+
+// ── Small groups and event tickets (reads) ──────────────────────────────────
+
+/** Small group memberships: one person's, or one group's. */
+export async function getGroupMembers(filter: PersonIds | { groupId: number }): Promise<unknown[]> {
+  const filters = "groupId" in filter ? [{ "group_ids[]": String(filter.groupId) }] : personFilters(filter);
+  return (await Promise.all(filters.map(async (f) => dataArray(await get("/smallgroups/members", { ...f, per_page: "250" }))))).flat();
+}
+
+export async function getGroupRoles(): Promise<unknown[]> {
+  return dataArray(await get("/smallgroups/roles", { per_page: "250" }));
+}
+
+export async function deleteSmallGroupMember(membershipId: number): Promise<void> {
+  await request("DELETE", `/smallgroups/members/${membershipId}`);
+}
+
+export async function getEventTickets(eventId: number): Promise<unknown[]> {
+  return dataArray(await get("/calendar/tickets", { event_id: String(eventId), per_page: "100" }));
+}
+
+export async function getEventSignups(eventId: number): Promise<unknown[]> {
+  const out: unknown[] = [];
+  for (let page = 1; page <= 4; page++) {
+    const rows = dataArray(await get("/calendar/signups", { event_id: String(eventId), status: "active", per_page: "250", page: String(page) }));
+    out.push(...rows);
+    if (rows.length < 250) break;
+  }
+  return out;
+}
+
 /** Published service plans dated between `from` and `to` (YYYY-MM-DD, both included). Mapped in servicePlan.ts. */
 export async function getPlans(from: string, to: string): Promise<unknown[]> {
   const day = (iso: string, by: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
@@ -500,6 +588,8 @@ export interface ChurchSuiteHealth {
   /** Rotas and Planning use tokens of their own, so either can be off while the rest works. null when not configured. */
   rotasWorking: boolean | null;
   planningWorking: boolean | null;
+  /** Whether dates away can be saved (`rotas.write`). */
+  datesAwayWorking: boolean | null;
   problem: string | null;
 }
 
@@ -515,10 +605,12 @@ export async function checkConnection(): Promise<ChurchSuiteHealth> {
     grantedScopes: [],
     rotasWorking: null,
     planningWorking: null,
+    datesAwayWorking: null,
     problem: null,
   };
   if (!base.apiConfigured) return base;
-  [base.rotasWorking, base.planningWorking] = await Promise.all([moduleWorks("rotas", "/rotas/rotas"), moduleWorks("planning", "/planning/plans")]);
+  moduleCached.delete("rotasWrite");
+  [base.rotasWorking, base.planningWorking, base.datesAwayWorking] = await Promise.all([moduleWorks("rotas", "/rotas/rotas"), moduleWorks("planning", "/planning/plans"), canWriteRotas()]);
   try {
     cached = null;
     await appToken();

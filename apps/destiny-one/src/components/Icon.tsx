@@ -72,6 +72,16 @@ const ICONS = {
   checkCircle: { d: ["M8 12.3l2.8 2.8L16 9.8"], circles: [[12, 12, 9]] },
   // A speech bubble with a dot: Mark as unread.
   unread: { d: ["M20 12.5a7.5 7.5 0 01-11 6.6L4 20l1-4.2A7.5 7.5 0 0113.5 5.1"], circles: [[18.5, 5.5, 2.2]] },
+  // A drop of water: baptism.
+  drop: { d: ["M12 3.5s6 6.3 6 10.7a6 6 0 01-12 0C6 9.8 12 3.5 12 3.5z"] },
+  // Arrows round a circle, back and forward: the player's skip buttons (the seconds are written inside).
+  skipBack: { d: ["M8 4.5L4.5 8 8 11.5", "M4.5 8H13a6.5 6.5 0 11-6.5 6.5"] },
+  skipForward: { d: ["M16 4.5L19.5 8 16 11.5", "M19.5 8H11a6.5 6.5 0 106.5 6.5"] },
+  moon: { d: ["M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z"] },
+  bookmark: { d: ["M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z"] },
+  external: { d: ["M9 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-3M13 4h7v7M20 4l-9 9"] },
+  phone: { d: ["M6.5 4h3l1.5 4-2 1.5a11 11 0 005.5 5.5l1.5-2 4 1.5v3a2 2 0 01-2 2A15.5 15.5 0 014.5 6a2 2 0 012-2z"] },
+  headphones: { d: ["M4.5 15v-2.5a7.5 7.5 0 0115 0V15"], rects: [[3.5, 14, 4, 6, 1.5], [16.5, 14, 4, 6, 1.5]] },
 } satisfies Record<string, Shape>;
 
 export type IconName = keyof typeof ICONS;

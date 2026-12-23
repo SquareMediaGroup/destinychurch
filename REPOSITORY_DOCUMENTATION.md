@@ -5170,6 +5170,14 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `church` | GET | The Church tab: `live`, `nextService`, the latest 12 sermons, `giveUrl` (the website's `/give`, opened in the phone's browser for App Store Guideline 3.2.2), `channelUrl`, `degraded`. Reuses the website's live status and YouTube feed |
 | `checklists` | GET | Team checklists for the Church tab: `upcoming` (my ChurchSuite rota slots in the next 7 days that match a checklist, with first names and roles of who else is on; **null when the rota can't be read**, and the app shows the team list) and `teams` (every shown checklist with its task count). Rota read with its own `rotas.read` token, cached 10 minutes for everyone (`lib/destinyOne/checklists.server.ts`, matching in `lib/destinyOne/rota.ts`) |
 | `checklists/[slug]` | GET, POST | GET `?date=` one checklist (`phases`, `counts`, `servingWith` first names from the rota). POST `{ serviceDate, done[], counts, wentWell?, notWell?, improvements?, servedWith[] }` sends it: saved to `d1_checklist_submissions`, then emailed to the team's `email_to` in `after()`. Every number in `counts` is required; dates within a week either side. 10 a minute |
+| `library` | GET | Watch and listen: `videos` (latest 50, the same YouTube call as `/sermons`, so no extra quota) and `episodes` (latest 150 podcast episodes), paired by `lib/sermonPairing` and grouped into series worked out from the titles (`lib/destinyOne/library.ts`: only a name two or more sermons share). Either half can be empty |
+| `serving` | GET | My serving: `dates` (my rota for six months, with or without a checklist, not ones I declined), `away` (my ChurchSuite unavailability) and `canSaveAway`. `null` parts mean ChurchSuite couldn't be read (`lib/destinyOne/serving.server.ts`) |
+| `serving/away`, `serving/away/[id]` | POST, DELETE | Save a day or range away (`{ from, to, note? }`, up to 18 months ahead) as ChurchSuite rota unavailability, or remove one of mine. Saving returns `clashes`, the days I'm already on the rota: it never takes anyone off. Whole UK days, sent as UTC. Needs `rotas.write` |
+| `connect-groups`, `connect-groups/[id]` | GET | ChurchSuite small groups from its public feed, with `mine` (`active`, `pending` or null). One group adds leaders' first names, and its address **only for people in it** (`lib/destinyOne/connectGroups.server.ts`) |
+| `connect-groups/[id]/join` | POST, DELETE | Ask to join (a `pending` member in ChurchSuite until the leader accepts), or take back my own pending request. Adults only, and only groups with sign-up on that aren't full |
+| `events/tickets?slug=` | GET | An event's tickets on sale (pence, how many left) and whether I'm signed up. Hidden and closed tickets are left out |
+| `church-info` | GET | Ministries, team, Sunday times, courses (with the next date's ChurchSuite sign-up from `alpha_events`) and `forms`, the ChurchSuite form each button opens (`D1_FORMS` in `packages/shared`). All from the website's own sources |
+| `requests` | POST | Messages with no ChurchSuite form: contact the office, or interest in a course with no date open (`{ kind: "contact" \| "course", about?, message? }`). Emailed to `D1_REQUESTS_EMAIL` or the church office. Nothing is stored; an email that doesn't go is an error to the sender |
 | `service-plans/[id]` | GET | A service's running order from ChurchSuite Planning (`D1ServicePlan`): items with time, length, first names, comment, team notes (`mine` when the note category matches my rota role, rota or ministry) and song key, tempo and Spotify link. **Only for people on the rota that day**; anyone else, drafts and unknown ids get the same not found. This week only. `checklists` lists mine as `plans`. Own `planning.read` token, cached 5 minutes (`lib/destinyOne/servicePlans.server.ts`, mapping in `lib/destinyOne/servicePlan.ts`). Lyrics, chord charts and surnames are never sent |
 | `songs` | GET | The songs from the last service in the past week, for everyone, once it's over (2 hours after its start): name, artist, Spotify link. Empty when Planning can't be read |
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
@@ -8646,11 +8654,8 @@ same database as the data rather than in a separate Synapse module.
   then every chat you can post in (active, and Announcements only where you're an admin). Pick one and
   it's sent, then that chat opens. Photos go through `cleanImage` like any other; anything else is
   refused with a reason. Signed out: "Sign in first".
-- **Church tab** (`(tabs)/church/index.tsx`, V1, decided 2026-11-30; on iOS 26 it sits in a one-screen stack, `components/NativeHeaderStack.tsx` (as Search and Profile do), for the system large title and scroll edge effect): Live now (or the next service), Coming up
-  (the next 4 events with your answer or the counts; See all → `events`), Sermons (the latest plays
-  inline with `SermonPlayer`, earlier ones scroll sideways), and Give (the website's `/give` in the
-  phone's browser, outside the app, for App Store Guideline 3.2.2). Data: `useChurch()` (`/one/church`)
-  and `useEvents()`. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
+- **Church tab** (`(tabs)/church/index.tsx`, sections in `components/ChurchHome.tsx`, shared pieces in `components/ChurchParts.tsx`; redesigned in 0.23, see "Destiny One 0.23: the Church tab" below; on iOS 26 it sits in a one-screen stack, `components/NativeHeaderStack.tsx` (as Search and Profile do), for the system large title and scroll edge effect).
+  Giving opens the website's `/give` in the phone's browser, outside the app, for App Store Guideline 3.2.2. The tab bar is Chats, Church, Search, Profile; Search no longer lists events.
 - **Team checklists** (0.15.0, design B "Today's shift", picked by Kai 2026-12-17; `components/Serving.tsx`,
   `checklists.tsx`, `checklist/[slug]/index.tsx` and `finish.tsx`): on the ChurchSuite rota this week, the
   Church tab shows a dark "You're serving today: Sound" card (progress ring, who else is on, Start /
@@ -9211,6 +9216,8 @@ documentation. What to know before changing any of it:
   (`ORANGE` is too pale on white) and `INK` for anything drawn on orange.
 - **Forms** (`lib/unsaved.ts`): `<ModalForm unsaved={...}>` asks before closing. Call `doneWithForm()` before leaving a
   form that was saved.
+  Leaving a blocked screen goes through `usePreventRemove`'s `repeat()`: dispatching the action again is blocked
+  again for ever on Expo Router 58, which closed the app (fixed in 0.23.0).
 - **Choices** (`lib/choose.ts`): "which one?" is an action sheet. Alerts are for problems and "are you sure".
   `ConfirmDialog` is the system alert; pass `destructive` for red. Leaving a group is `lib/leaveGroup.ts`.
 - **Haptics** are for a choice changing, not for ordinary buttons.
@@ -9261,3 +9268,35 @@ one is enough to take every App Shortcut away from Siri, and they do nothing in 
 developer preview. Nothing from chats is given to Siri or Spotlight. Before that changes (opening a chat by name,
 say): only the active account's groups, cleared on sign-out and account switch, never locked chats, and an entry in
 the DPIA first.
+
+## Destiny One 0.23: the Church tab
+
+Design: Kai's "Destiny One: the new Church tab" canvas (December 2026), built as drawn with the changes below.
+
+**Top to bottom**: this Sunday (or the live service), For you, Coming up, Watch and listen, songs, Get involved, Our
+church, Give. Every section loads and fails on its own, and an older server only leaves gaps.
+
+- **During the service** the top card leads with Take notes, then the service plan (people on the rota) and Ask for
+  prayer. Video is last and only loads when tapped: most people looking are in the room. The serving card says "today".
+- **Connect Groups**: "Your Connect Group" in For you opens your own group. Once you're in one, the big "Find a Connect
+  Group" picture is replaced by a small "Other Connect Groups" row.
+- **My serving** (`my-serving.tsx`, `away.tsx`, `lib/away.ts`): Sundays to tap (8, then 26), or a first and last day for a
+  holiday. Days you're already on the rota are marked and warned about before saving.
+- **Podcast player** (`state/player.ts`, `player.tsx`, `components/MiniPlayer.tsx`): one player for the whole app with
+  lock screen controls. The mini-player is the tab bar's accessory on iOS 26 and floats on the Church tab elsewhere.
+  Position per episode and speed are kept per member (`state/memberStore.ts`), wiped on sign-out. Downloads
+  (`lib/podcastDownloads.ts`) are public recordings, so every account on the phone shares them.
+- **Event reminders** (`state/eventReminders.ts`): notifications scheduled on the phone, never sent to the server.
+
+**What ChurchSuite allows** (API v2, checked December 2026), and why some things aren't as first drawn:
+
+| Wanted | Possible? |
+|---|---|
+| Paying for tickets inside the app | No payment endpoint. The app lists tickets, then opens ChurchSuite's page in the in-app browser. That page asks how many and who, so the app doesn't |
+| Saving dates away | Yes, `/rotas/unavailability`, with ranges. Needs `rotas.write` on the OAuth App |
+| Group spaces | Only for groups with a sign-up limit set in ChurchSuite. None has one yet, so no number shows |
+| A group's next date | Not known. The app shows "Mondays, 7:30pm" |
+| Filling in a ChurchSuite form | No endpoint, so baptism, dedication, serving, prayer, the Connect Card and Connect Groups open the church's own ChurchSuite form over the app (`lib/churchForms.ts`). If a form's link changes, change it in `D1_FORMS` and on the website |
+
+The feed marks most groups "online" only because no address is set, so a group counts as online only with a link, or a
+place named online, Zoom or Teams.

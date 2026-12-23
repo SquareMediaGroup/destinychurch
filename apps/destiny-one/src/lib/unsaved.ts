@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 import { Alert } from "react-native";
-import { useNavigation, usePreventRemove } from "expo-router";
+import { usePreventRemove } from "expo-router";
 
 let leaving = false;
 
@@ -14,21 +14,22 @@ export function doneWithForm() {
 
 /** `unsaved`: something here would be lost. */
 export function useKeepUnsaved(unsaved: boolean) {
-  const navigation = useNavigation();
   useEffect(() => {
     leaving = false;
     return () => {
       leaving = false;
     };
   }, []);
-  usePreventRemove(unsaved, ({ data }) => {
+  // `repeat` lifts the block and leaves. Dispatching the action again instead is
+  // blocked again, for ever, which closed the app.
+  usePreventRemove(unsaved, ({ repeat }) => {
     if (leaving) {
-      navigation.dispatch(data.action);
+      repeat();
       return;
     }
     Alert.alert("Discard what you've written?", undefined, [
       { text: "Keep editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: () => navigation.dispatch(data.action) },
+      { text: "Discard", style: "destructive", onPress: repeat },
     ]);
   });
 }

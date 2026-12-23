@@ -10,6 +10,8 @@ export const SOUND = {
   voice: { playsInSilentMode: true, allowsRecording: false, shouldPlayInBackground: false, interruptionMode: "doNotMix" },
   /** Stops other apps' music, and keeps going if the phone locks part-way through (iPhone). */
   recording: { playsInSilentMode: true, allowsRecording: true, shouldPlayInBackground: false, interruptionMode: "doNotMix", ...(Platform.OS === "ios" ? { allowsBackgroundRecording: true } : {}) },
+  /** A podcast episode: carries on with the phone locked, or in another app. */
+  podcast: { playsInSilentMode: true, allowsRecording: false, shouldPlayInBackground: true, interruptionMode: "doNotMix" },
   /** After a recording. */
   resting: { playsInSilentMode: true, allowsRecording: false, shouldPlayInBackground: false, interruptionMode: "mixWithOthers" },
 } satisfies Record<string, Partial<AudioMode>>;

@@ -36,6 +36,18 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23",
+    features: [
+      { icon: "calendar", title: "A new Church tab", body: "This Sunday's times and directions, what's coming up, and what's yours, all in one place. During the service, your notes are one tap away." },
+      { icon: "headphones", title: "Listen to the podcast", body: "Play sermons with your phone locked, pick up where you left off, change the speed, set a sleep timer, or download them for later." },
+      { icon: "search", title: "Find any sermon", body: "Search by title, speaker or series, and save the ones you want to come back to." },
+      { icon: "clock", title: "My serving", body: "See every date you're on the rota, and tell your team leader when you're away." },
+      { icon: "people", title: "Connect Groups", body: "Find a small group that meets when you're free, and ask to join." },
+      { icon: "bell", title: "Event reminders and tickets", body: "Get a reminder the day before and an hour before, and see ticket prices before you book." },
+      { icon: "heart", title: "Take a next step", body: "Ask for prayer, get baptised, join a team or a course, or say you're new." },
+    ],
+  },
+  {
     version: "0.22.5",
     features: [{ icon: "check", title: "Fixes", body: "The buttons behind a swiped chat (Read, Pin, More and Archive) work again. On iPhone, the ... on Chats opens Apple's own menu, and the menu when you hold a message is glass to match." }],
   },

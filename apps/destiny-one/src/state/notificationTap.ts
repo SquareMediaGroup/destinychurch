@@ -5,10 +5,7 @@
 import { useSyncExternalStore } from "react";
 
 /** `prayers`: the group's Prayer page rather than the chat. */
-export interface Tapped {
-  groupId: string;
-  prayers: boolean;
-}
+export type Tapped = { groupId: string; prayers: boolean; event?: undefined } | { /** An event reminder: its page. */ event: string };
 
 let pending: Tapped | null = null;
 const listeners = new Set<() => void>();
@@ -20,6 +17,10 @@ function emit() {
 export const notificationTap = {
   set(groupId: string, prayers = false) {
     pending = { groupId, prayers };
+    emit();
+  },
+  setEvent(slug: string) {
+    pending = { event: slug };
     emit();
   },
   clear() {

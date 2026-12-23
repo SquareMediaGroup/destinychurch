@@ -14,6 +14,7 @@ import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { liquidGlass } from "@/components/GlassSurface";
+import { MiniPlayer } from "@/components/MiniPlayer";
 import { useTwoPane } from "@/components/Pane";
 import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
@@ -23,6 +24,7 @@ import { setBadge } from "@/lib/push";
 import { useSegments } from "expo-router";
 import { rememberTab } from "@/state/lastTab";
 import { useChatPrefs } from "@/state/chatPrefs";
+import { usePlayer } from "@/state/player";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -31,6 +33,11 @@ const CHURCH_ICON = { default: require("../../../assets/tabs/church.png"), selec
 const CHATS_ICON = require("../../../assets/tabs/chats.png");
 const SEARCH_ICON = require("../../../assets/tabs/search.png");
 const PERSON_ICON = require("../../../assets/tabs/person.png");
+
+/** The podcast playing now, in the tab bar's own accessory. Inline is when the bar has shrunk. */
+function NowPlaying() {
+  return <MiniPlayer compact={NativeTabs.BottomAccessory.usePlacement() === "inline"} />;
+}
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -74,6 +81,8 @@ export default function TabsLayout() {
     };
   }, [wideAtLaunch]);
 
+  const listening = usePlayer().episode !== null;
+
   // A selection tick as you move between tabs.
   const tabTick = { tabPress: () => haptic.selection() };
 
@@ -103,6 +112,11 @@ export default function TabsLayout() {
             }
           : null)}
       >
+        {liquidGlass && listening ? (
+          <NativeTabs.BottomAccessory>
+            <NowPlaying />
+          </NativeTabs.BottomAccessory>
+        ) : null}
         <NativeTabs.Trigger name="chats" accessibilityLabel="Chats" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} src={CHATS_ICON} renderingMode="template" />

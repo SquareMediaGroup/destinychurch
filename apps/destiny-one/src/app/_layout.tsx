@@ -30,6 +30,7 @@ import { SheetInsets, TopFloor } from "@/components/ScreenInsets";
 import { TopButtons } from "@/components/TopButtons";
 import { appearance } from "@/state/appearance";
 import { dataSettings } from "@/state/dataSettings";
+import { reminderSlug } from "@/state/eventReminders";
 import { networkUsage } from "@/state/networkUsage";
 import { useShakeToReportListener } from "@/lib/useShakeToReport";
 import { notificationTap, usePendingNotification } from "@/state/notificationTap";
@@ -68,7 +69,9 @@ function useNotificationTaps() {
       if (handled.has(key)) return;
       handled.add(key);
       const id = groupIdFrom(r);
+      const event = reminderSlug(r);
       if (id) notificationTap.set(id, isPrayerSummary(r));
+      else if (event) notificationTap.setEvent(event);
       try {
         Notifications.clearLastNotificationResponse();
       } catch {
@@ -170,7 +173,8 @@ function OpenFromNotification() {
     }
     if (!active || !inApp) return;
     notificationTap.clear();
-    if (pending.prayers) router.push(`/group/${pending.groupId}/prayers`);
+    if (pending.event !== undefined) router.push({ pathname: "/event/[slug]", params: { slug: pending.event } });
+    else if (pending.prayers) router.push(`/group/${pending.groupId}/prayers`);
     else if (currentOpenGroup() !== pending.groupId) router.push(`/group/${pending.groupId}`);
   }, [pending, ready, session, active, inApp]);
 
@@ -269,6 +273,9 @@ function App() {
         />
         <Stack.Screen name="report" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="report-sent" options={{ presentation: "modal", gestureEnabled: false, contentStyle: { backgroundColor: t.bg } }} />
+        <Stack.Screen name="player" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="away" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="church-form" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="feedback" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="beta" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="message-info" options={{ presentation: "modal", contentStyle: sheet }} />
@@ -319,7 +326,7 @@ function sheetInsets({ route, options, children }: { route: { name: string }; op
 }
 
 /** Screens drawn on the grey page colour. */
-const GROUPED = ["add-people", "appearance", "bible-copyright", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "whats-new"];
+const GROUPED = ["add-people", "appearance", "bible-copyright", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "connect-groups/[id]", "connect-groups/index", "courses", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "library", "ministries", "my-serving", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "sermon/[id]", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "team", "tickets", "visit", "whats-new"];
 
 /**
  * Bottom sheets. On iOS 26 the system draws the glass sheet with corners that

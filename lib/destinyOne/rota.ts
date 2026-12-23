@@ -11,7 +11,7 @@
 // maps each person to their own checklist, while a ministry called "Tots"
 // with no roles maps everyone on it to the Tots checklist.
 
-import type { D1ServingSlot, D1ServingWith } from "@destiny/shared";
+import type { D1Away, D1ServingDate, D1ServingSlot, D1ServingWith } from "@destiny/shared";
 
 export interface RotaWeekRaw {
   dates: unknown[];
@@ -214,4 +214,57 @@ export function servingWithFor(raw: RotaWeekRaw, me: RotaPerson, checklist: Chec
     if (checklistFor(s, l, all)?.slug === checklist.slug) names.add(s.firstName);
   }
   return [...names].sort((a, b) => a.localeCompare(b)).slice(0, MAX_WITH);
+}
+
+// ── My serving: every date I'm on, and dates away ───────────────────────────
+
+/** Every date I'm on the rota from `today`, soonest first, one per team per day. With or without a checklist. */
+export function datesFor(raw: RotaWeekRaw, me: RotaPerson, today: string): D1ServingDate[] {
+  if (!me.contactId && !me.childId) return [];
+  const l = lookups(raw);
+  const out = new Map<string, D1ServingDate>();
+  for (const s of servingsOf(raw)) {
+    const startsAt = l.dates.get(s.dateId);
+    if (!startsAt || !isMe(s, me)) continue;
+    const date = londonDate(startsAt);
+    if (date < today) continue;
+    const rota = l.rotas.get(s.rotaId);
+    const team = (rota?.ministryId ? l.ministries.get(rota.ministryId) : "") || rota?.name || "Serving";
+    const role = roleNames(s, l)[0] ?? null;
+    const key = `${date}:${team}:${role ?? ""}`;
+    if (!out.has(key)) out.set(key, { date, startsAt, team, role });
+  }
+  return [...out.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.team.localeCompare(b.team));
+}
+
+const LONDON_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+
+/** The UTC instant when UK clocks read this day and time (HH:MM:SS), summer time included. */
+export function londonInstant(day: string, time: string): string {
+  const naive = Date.parse(`${day}T${time}Z`);
+  for (const ahead of [3_600_000, 0]) {
+    const at = naive - ahead;
+    if (londonDate(at) === day && LONDON_TIME.format(at) === time) return new Date(at).toISOString().replace(".000Z", "Z");
+  }
+  return new Date(naive).toISOString().replace(".000Z", "Z");
+}
+
+/** Dates away that aren't over, soonest first. Part days count as the whole day. */
+export function awayFrom(raw: unknown[], today: string): D1Away[] {
+  const out: D1Away[] = [];
+  for (const r of raw.map(obj)) {
+    const id = num(r.id);
+    const starts = str(r.starts_at);
+    const ends = str(r.ends_at) || starts;
+    if (!id || Number.isNaN(Date.parse(starts)) || Number.isNaN(Date.parse(ends))) continue;
+    const to = londonDate(ends);
+    if (to < today) continue;
+    out.push({ id, from: londonDate(starts), to, note: str(r.description) || null });
+  }
+  return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}
+
+/** The dates I'm already on the rota inside a stretch away. */
+export function clashesWith<T extends { date: string }>(dates: T[], away: { from: string; to: string }): T[] {
+  return dates.filter((d) => d.date >= away.from && d.date <= away.to);
 }

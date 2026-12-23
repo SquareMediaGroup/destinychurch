@@ -105,3 +105,49 @@ export function messageSummary(m: Pick<D1Message, "body" | "content" | "attachme
 export function formatUkTime(when: Date | string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(when));
 }
+
+const LONDON_PARTS = (iso: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", ...options }).format(new Date(iso));
+
+/** "7:00pm", UK time, as the Church tab writes times. */
+export function clock12(iso: string): string {
+  return LONDON_PARTS(iso, { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s/g, "").toLowerCase();
+}
+
+/** "Thursday 31 December, 9:00pm", or "Thu 31 Dec, 9:00pm" when short. */
+export function eventDay(iso: string, short = false): string {
+  const day = LONDON_PARTS(iso, { weekday: short ? "short" : "long", day: "numeric", month: short ? "short" : "long" }).replace(",", "");
+  return `${day}, ${clock12(iso)}`;
+}
+
+/** "29 November", with the year when it isn't this one. */
+export function shortDay(iso: string): string {
+  const year = LONDON_PARTS(iso, { year: "numeric" }) !== LONDON_PARTS(new Date().toISOString(), { year: "numeric" });
+  return LONDON_PARTS(iso, { day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) });
+}
+
+/** "1 hr 18 min", from seconds. */
+export function longLength(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const h = Math.floor(minutes / 60);
+  // Joined with no-break spaces, so a line never ends "1 hr 18".
+  return [h ? `${h}\u00a0hr` : null, minutes % 60 || !h ? `${minutes % 60}\u00a0min` : null].filter(Boolean).join("\u00a0");
+}
+
+/** "18:07" or "1:02:03", from seconds. */
+export function playClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}:${String(mm).padStart(2, "0")}` : mm}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** YYYY-MM-DD as "Sunday 3 January", with the year when it isn't this one. */
+export function dayName(date: string, weekday: "long" | "short" = "long"): string {
+  const year = date.slice(0, 4) !== String(new Date().getFullYear());
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday, day: "numeric", month: weekday, ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }).replace(",", "");
+}
+
+/** Pence as "£5" or "£7.50"; 0 is "Free". */
+export function price(pence: number): string {
+  return pence ? `£${pence % 100 ? (pence / 100).toFixed(2) : pence / 100}` : "Free";
+}

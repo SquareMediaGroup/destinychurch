@@ -11,6 +11,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import type { D1ChecklistSubmitResult } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { londonToday } from "@/components/Serving";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, Lead, ModalForm, ModalHeader, PrimaryButton, SecondaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -90,7 +91,9 @@ export default function FinishChecklist() {
           </Lead>
           <Text style={{ fontSize: 15, color: t.muted }}>{`${sent.done} of ${sent.total} done`}</Text>
         </View>
-        <SecondaryButton label="Done" onPress={() => router.dismissTo("/church")} />
+        <PageSheetButtons>
+          <SecondaryButton label="Done" onPress={() => router.dismissTo("/church")} style={{ backgroundColor: t.card }} />
+        </PageSheetButtons>
       </ModalForm>
     );
   }
@@ -176,13 +179,9 @@ export default function FinishChecklist() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton
-        label={data ? `Send to ${data.teamName} leaders` : "Send"}
-        onPress={send}
-        busy={busy}
-        disabled={!data || countsMissing}
-        style={{ marginTop: 12 }}
-      />
+      <PageSheetButtons>
+        <PrimaryButton label={data ? `Send to ${data.teamName} leaders` : "Send"} onPress={send} busy={busy} disabled={!data || countsMissing} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

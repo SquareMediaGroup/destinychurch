@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Bone, CardButton, ConfirmDialog, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, SkeletonGroup } from "@/components/ui";
 import { api } from "@/lib/api";
 import { removeGroupLocally, setGroup, updateGroupSummary, useGroup } from "@/lib/queries";
@@ -88,7 +89,9 @@ export default function EditGroup() {
           {group ? <CardButton label="Archive group" onPress={() => setArchiving(true)} /> : null}
         </ScrollView>
       )}
-      <PrimaryButton label="Save" onPress={() => save()} busy={busy && !archiving} disabled={!group || !name.trim()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Save" onPress={() => save()} busy={busy && !archiving} disabled={!group || !name.trim()} />
+      </PageSheetButtons>
       <ConfirmDialog
         visible={archiving}
         title="Archive this group?"

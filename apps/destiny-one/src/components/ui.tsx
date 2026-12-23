@@ -16,6 +16,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Switch,
@@ -33,13 +34,16 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { usePane } from "@/components/Pane";
+import { usePageSheetPadding } from "@/components/Sheet";
 import { GlassSurface } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { Appear, Pop, PressableScale, Shake } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/systemSettings";
 import { useKeepUnsaved } from "@/lib/unsaved";
+import { useKeyboardOverlap } from "@/lib/useKeyboardOverlap";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
@@ -386,11 +390,11 @@ export function Lead({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 /** The floating header used by modal-style screens: close/back, centred title. */
-export function ModalHeader({ title, icon = "close" }: { title: string; icon?: "back" | "close" }) {
+export function ModalHeader({ title, icon = "close", onClose }: { title: string; icon?: "back" | "close"; /** Instead of going back. */ onClose?: () => void }) {
   const t = useTheme();
   return (
     <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <BackButton icon={icon} />
+      <BackButton icon={icon} onPress={onClose} />
       <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, marginHorizontal: 8, textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text }}>
         {title}
       </Text>
@@ -401,25 +405,17 @@ export function ModalHeader({ title, icon = "close" }: { title: string; icon?: "
 
 /**
  * The frame for a modal form: header, scrolling fields, and a button pinned at
- * the bottom that rises above the keyboard. A page sheet starts below the top
- * of the screen, and KeyboardAvoidingView measures from the sheet, not the
- * screen, so the gap is passed as the keyboard offset.
+ * the bottom that rises above the keyboard.
  */
 export function ModalForm({ children, unsaved = false }: { children: ReactNode; /** Closing now would lose something: ask first (call doneWithForm() before leaving once it's sent). */ unsaved?: boolean }) {
   useKeepUnsaved(unsaved);
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const keyboard = useKeyboardShown();
-  const { height: windowHeight } = useWindowDimensions();
-  const [sheetHeight, setSheetHeight] = useState(windowHeight);
+  const overlap = useKeyboardOverlap();
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      keyboardVerticalOffset={Math.max(windowHeight - sheetHeight, 0)}
-      onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
-      style={{ flex: 1, backgroundColor: t.grouped }}
-    >
-      <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: 16, paddingBottom: keyboard ? 16 : Math.max(insets.bottom, 16) }}>{children}</View>
+    <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== "ios"} style={{ flex: 1, backgroundColor: t.grouped }}>
+      <View style={{ flex: 1, ...padding, ...(keyboard ? { paddingBottom: overlap + 16 } : null) }}>{children}</View>
     </KeyboardAvoidingView>
   );
 }
@@ -430,7 +426,7 @@ export function FloatingBack({ background }: { background: string }) {
   return (
     <>
       <LinearGradient pointerEvents="none" colors={[background, background, withAlpha(background, 0)]} locations={[0, 0.5, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 66 }} />
-      <View style={{ position: "absolute", top: insets.top + 6, left: 16 }}>
+      <View style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, left: 16 }}>
         <BackButton />
       </View>
     </>

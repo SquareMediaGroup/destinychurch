@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PickRow, PrimaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { clock } from "@/lib/format";
@@ -81,7 +82,9 @@ export default function Report() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label="Send report" onPress={send} busy={busy} disabled={!reason} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Send report" onPress={send} busy={busy} disabled={!reason} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

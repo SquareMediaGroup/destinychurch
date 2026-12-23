@@ -10,7 +10,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
-import { Avatar, Card, EmptyState, FormError, SectionLabel } from "@/components/ui";
+import { usePageSheetPadding } from "@/components/Sheet";
+import { Avatar, Card, EmptyState, FormError, ModalHeader, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { keys } from "@/lib/queries";
@@ -20,6 +21,7 @@ import { ORANGE, useTheme } from "@/theme/tokens";
 
 export default function SendEvent() {
   const t = useTheme();
+  const padding = usePageSheetPadding();
   const insets = useSafeAreaInsets();
   const { seriesKey, slug, name } = useLocalSearchParams<{ seriesKey: string; slug: string; name: string }>();
   const { communities } = useSession();
@@ -51,15 +53,8 @@ export default function SendEvent() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16 }}>
-      <View style={{ height: 56, flexDirection: "row", alignItems: "center" }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={10}>
-          <Text style={{ fontSize: 17, color: t.tint }}>Cancel</Text>
-        </Pressable>
-        <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text, marginRight: 50 }}>
-          Share {name ?? "event"}
-        </Text>
-      </View>
+    <View style={{ flex: 1, backgroundColor: t.grouped, ...padding, paddingBottom: 0 }}>
+      <ModalHeader title={`Share ${name ?? "event"}`} />
       <ScrollView contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 30, gap: 12 }}>
         <FormError message={error} live />
         {targets.length === 0 ? (

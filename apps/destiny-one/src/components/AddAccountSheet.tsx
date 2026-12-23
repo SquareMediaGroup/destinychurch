@@ -5,13 +5,12 @@
 
 import { Alert, Text, View } from "react-native";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AccountKind } from "@destiny/shared";
 import { Card, Separator, SettingsRow } from "@/components/ui";
 import { MAX_ACCOUNTS, beginAdd } from "@/lib/accounts";
 import { useSession } from "@/state/session";
 import { useChurchSuiteSignIn, useSignInOptions } from "@/lib/signInOptions";
-import { liquidGlass } from "@/components/GlassSurface";
+import { SHEET_CARD_RADIUS, SheetBody } from "@/components/Sheet";
 import { useTheme } from "@/theme/tokens";
 
 /** The two choices. Used inside the accounts sheet and on its own (below). */
@@ -39,12 +38,12 @@ export function AddAccountChoices() {
 
   return (
     <View style={{ gap: 10 }}>
-      <Card>
+      <Card style={{ borderRadius: SHEET_CARD_RADIUS }}>
         <SettingsRow icon="people" label="Add child" onPress={() => void add("child")} />
         <Separator inset={62} />
         <SettingsRow icon="shield" label="Add admin account" onPress={() => void add("admin")} />
       </Card>
-      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
+      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.muted }}>
         Sign in with the account&apos;s own details. Nothing is shared between accounts.
       </Text>
     </View>
@@ -54,11 +53,10 @@ export function AddAccountChoices() {
 /** Opened from Profile, under the name. */
 export function AddAccountSheet() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   return (
-    <View style={{ backgroundColor: liquidGlass ? "transparent" : t.grouped, paddingTop: 22, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 10 }}>
+    <SheetBody>
       <Text style={{ textAlign: "center", fontSize: 17, fontWeight: "600", color: t.text, marginBottom: 6 }}>Add account</Text>
       <AddAccountChoices />
-    </View>
+    </SheetBody>
   );
 }

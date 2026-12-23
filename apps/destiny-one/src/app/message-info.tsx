@@ -11,6 +11,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1ReadReceipts } from "@destiny/shared";
 import { withChatLock } from "@/components/ChatLockGate";
+import { usePageSheetPadding } from "@/components/Sheet";
 import { Avatar, Card, ModalHeader, SectionLabel, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { clock, dayLabel, messageSummary, plural } from "@/lib/format";
@@ -22,6 +23,7 @@ export default withChatLock(MessageInfo);
 
 function MessageInfo() {
   const t = useTheme();
+  const padding = usePageSheetPadding();
   const insets = useSafeAreaInsets();
   const { me } = useSession();
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
@@ -42,7 +44,7 @@ function MessageInfo() {
   }, [messageId, me?.readReceipts]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16 }}>
+    <View style={{ flex: 1, backgroundColor: t.grouped, ...padding, paddingBottom: 0 }}>
       <ModalHeader title="Message info" />
       <ScrollView contentContainerStyle={{ paddingTop: 14, paddingBottom: insets.bottom + 30, gap: 20 }}>
         {message ? (

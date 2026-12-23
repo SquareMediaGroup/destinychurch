@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { Icon } from "@/components/Icon";
 import { Segmented } from "@/components/Segmented";
 import { londonToday, servingDay } from "@/components/Serving";
@@ -46,7 +47,7 @@ export default function ChecklistScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
-      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, gap: 10, paddingBottom: 10 }}>
+      <View style={{ paddingTop: insets.top + 6 - HEADER_LIFT, paddingHorizontal: 16, gap: 10, paddingBottom: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <BackButton />
           {data ? (

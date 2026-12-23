@@ -20,7 +20,7 @@ import GroupChat from "@/app/group/[id]";
 import { SplitView, useTwoPane } from "@/components/Pane";
 import { setPanes, usePanes } from "@/state/panes";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
+import { HEADER_LIFT, useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { CardGroupRow, useRowLabel, orderedGroups } from "@/components/GroupRows";
 import { SwipeActions, type SwipeAction } from "@/components/Swipe";
@@ -375,7 +375,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
   const topBar = native ? null : (
     <>
       <ScrollEdgeBlur background={t.bg} title={selecting ? undefined : "Chats"} scrollY={scrollY} />
-      <View style={{ position: "absolute", top: insets.top, left: insets.left, right: insets.right, height: HEADER_BAR, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
+      <View style={{ position: "absolute", top: insets.top - HEADER_LIFT, left: insets.left, right: insets.right, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 }}>
         <View style={{ width: selecting ? 80 : 44 }} />
         {selecting ? (
           <Text style={{ fontSize: 15, fontWeight: "600", color: t.muted }}>{selected.size === 0 ? "Select chats" : `${selected.size} selected`}</Text>

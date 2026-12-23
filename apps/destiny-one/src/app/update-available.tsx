@@ -5,8 +5,9 @@ import { useEffect } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
+import { SheetBody } from "@/components/Sheet";
 import { LargeTitle, Lead, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
@@ -15,7 +16,6 @@ import { useTheme } from "@/theme/tokens";
 
 export default function UpdateAvailable() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const { data: config } = useQuery({ queryKey: keys.appConfig, queryFn: () => api.appConfig() });
   const version = offeredVersion(config);
   const notes = config?.latestVersionNotes ?? [];
@@ -34,7 +34,7 @@ export default function UpdateAvailable() {
 
   if (!version) return null;
   return (
-    <View style={{ paddingTop: 28, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 20 }}>
+    <SheetBody ends="buttons" gap={20} style={{ paddingTop: 28 }}>
       <View style={{ gap: 6 }}>
         <LargeTitle>Update available</LargeTitle>
         <Lead>{`Destiny One ${version} is ready. You're on ${INSTALLED_VERSION}.`}</Lead>
@@ -53,8 +53,8 @@ export default function UpdateAvailable() {
       ) : null}
       <View style={{ gap: 10 }}>
         {storeUrl ? <PrimaryButton label="Update" onPress={update} /> : null}
-        <SecondaryButton label="Not now" onPress={() => router.back()} />
+        <SecondaryButton label="Not now" onPress={() => router.back()} style={liquidGlass ? undefined : { backgroundColor: t.card }} />
       </View>
-    </View>
+    </SheetBody>
   );
 }

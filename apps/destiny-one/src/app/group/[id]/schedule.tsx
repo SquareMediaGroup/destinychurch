@@ -14,6 +14,7 @@ import { MAX_MESSAGE_LENGTH, MAX_SCHEDULE_DAYS, MIN_SCHEDULE_LEAD_MS, validatePo
 import { EventRow } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
 import { WhenPicker } from "@/components/WhenPicker";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, ModalForm, ModalHeader, PrimaryButton, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
@@ -215,7 +216,9 @@ export default function Schedule() {
         </Text>
         <FormError live message={error ?? (hasContent ? problem : null)} />
       </ScrollView>
-      <PrimaryButton label={editing !== null ? "Save" : "Schedule"} busy={busy} disabled={!!problem || (editing !== null && !existing)} onPress={() => void save()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label={editing !== null ? "Save" : "Schedule"} busy={busy} disabled={!!problem || (editing !== null && !existing)} onPress={() => void save()} />
+      </PageSheetButtons>
       {existing ? (
         <View style={{ alignItems: "center", paddingTop: 12 }}>
           <Text accessibilityRole="button" onPress={() => void remove(existing)} style={{ fontSize: 17, color: t.tint }}>Delete</Text>

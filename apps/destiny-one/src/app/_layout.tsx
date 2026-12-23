@@ -26,6 +26,7 @@ import { markUpdatePromptSeen, pendingUpdatePrompt } from "@/lib/updatePrompt";
 import { persistOptions, queryClient } from "@/lib/queryClient";
 import { SiriShortcuts } from "@/components/SiriShortcuts";
 import { SwitchBanner } from "@/components/SwitchBanner";
+import { SheetInsets, TopFloor } from "@/components/ScreenInsets";
 import { TopButtons } from "@/components/TopButtons";
 import { appearance } from "@/state/appearance";
 import { dataSettings } from "@/state/dataSettings";
@@ -229,6 +230,7 @@ function App() {
   // top themselves. See components/ScreenInsets.tsx.
   const insets = useSafeAreaInsets();
   const content = (backgroundColor: string) => ({ backgroundColor, paddingLeft: insets.left, paddingRight: insets.right });
+  const sheet = { backgroundColor: t.grouped };
   return (
     <SessionProvider>
       <StatusBar style="auto" />
@@ -241,7 +243,7 @@ function App() {
       <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }} screenLayout={sheetInsets}>
         {/* Grey pages: the strips beside them (iPhone Duo's side bars) are grey too. */}
         {GROUPED.map((name) => (
-          <Stack.Screen key={name} name={name} options={{ contentStyle: content(t.grouped) }} />
+          <Stack.Screen key={name} name={name} options={{ contentStyle: OVER_SHEETS.includes(name) ? sheet : content(t.grouped) }} />
         ))}
         <Stack.Screen name="(tabs)" options={{ animation: "fade", contentStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="group/[id]/index" options={{ contentStyle: { backgroundColor: t.bg } }} />
@@ -249,47 +251,53 @@ function App() {
         <Stack.Screen name="waiting" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="setup" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="notices" options={{ animation: "fade", gestureEnabled: false }} />
-        <Stack.Screen name="new-group" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="group/[id]/poll" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="group/[id]/prayer" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="group/[id]/prayer-answer" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="group/[id]/discover-settings" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="join-request" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="verse" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="document" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="select-text" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="new-group" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="group/[id]/poll" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="group/[id]/prayer" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="group/[id]/prayer-answer" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="group/[id]/discover-settings" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="join-request" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="verse" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="document" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="select-text" options={{ presentation: "modal", contentStyle: sheet }} />
         {/* Over a chat it's a sheet; from Schedule, a page, so it isn't a sheet on top of a page. */}
         <Stack.Screen
           name="group/[id]/event-picker"
-          options={({ route }) => ({ contentStyle: content(t.grouped), presentation: (route.params as { for?: string } | undefined)?.for === "schedule" ? "card" : "modal" })}
+          options={({ route }) =>
+            (route.params as { for?: string } | undefined)?.for === "schedule" ? { presentation: "card", contentStyle: content(t.grouped) } : { presentation: "modal", contentStyle: sheet }
+          }
         />
-        <Stack.Screen name="report" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="report-sent" options={{ presentation: "modal", gestureEnabled: false }} />
-        <Stack.Screen name="feedback" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="beta" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="message-info" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="send-event" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="forward" options={{ presentation: "modal", contentStyle: content(t.grouped) }} />
-        <Stack.Screen name="share" options={{ presentation: "modal", gestureEnabled: false, contentStyle: content(t.grouped) }} />
+        <Stack.Screen name="report" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="report-sent" options={{ presentation: "modal", gestureEnabled: false, contentStyle: { backgroundColor: t.bg } }} />
+        <Stack.Screen name="feedback" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="beta" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="message-info" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="send-event" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="forward" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="share" options={{ presentation: "modal", gestureEnabled: false, contentStyle: sheet }} />
         <Stack.Screen name="release" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="search" options={{ animation: "fade" }} />
         <Stack.Screen name="viewer" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
         <Stack.Screen name="video" options={{ presentation: "fullScreenModal", animation: "fade", contentStyle: { backgroundColor: "#000" } }} />
         <Stack.Screen
           name="add-account"
-          options={sheetOptions(content(t.grouped))}
+          options={sheetOptions(t.grouped)}
         />
         <Stack.Screen
           name="accounts"
-          options={sheetOptions(content(t.grouped))}
+          options={sheetOptions(t.grouped)}
         />
         <Stack.Screen
           name="update-available"
-          options={sheetOptions(content(t.grouped))}
+          options={sheetOptions(t.grouped)}
+        />
+        <Stack.Screen
+          name="turn-on-notifications"
+          options={sheetOptions(t.grouped)}
         />
         <Stack.Screen
           name="chat-options"
-          options={sheetOptions(content(t.grouped))}
+          options={sheetOptions(t.grouped)}
         />
       </Stack>
       <TopButtons />
@@ -302,28 +310,28 @@ function App() {
 const OVER_SHEETS = ["add-people", "invite"];
 
 /**
- * A page sheet starts below the status bar, but the insets above it are the whole
- * screen's, which left an empty band at the top. Its own provider asks the system
- * for the sheet's real insets.
+ * Sheets sit inside the window, so they get their own insets, top and sides
+ * (SheetInsets). Their contentStyle must not pad for the window's as well.
  */
 function sheetInsets({ route, options, children }: { route: { name: string }; options: { presentation?: string }; children: ReactElement }) {
-  return options.presentation === "modal" || OVER_SHEETS.includes(route.name) ? <SafeAreaProvider>{children}</SafeAreaProvider> : children;
+  if (options.presentation === "formSheet") return <SheetInsets fitted>{children}</SheetInsets>;
+  return options.presentation === "modal" || OVER_SHEETS.includes(route.name) ? <SheetInsets>{children}</SheetInsets> : children;
 }
 
 /** Screens drawn on the grey page colour. */
-const GROUPED = ["appearance", "bible-books", "bible-copyright", "bible-notes", "bible-search", "bible-version", "bible-videos", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "whats-new", "youversion"];
+const GROUPED = ["add-people", "appearance", "bible-books", "bible-copyright", "bible-notes", "bible-search", "bible-version", "bible-videos", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "whats-new", "youversion"];
 
 /**
  * Bottom sheets. On iOS 26 the system draws the glass sheet with corners that
  * follow the device's own screen radius, so we leave both to it (no fixed
  * radius, transparent content background). Older iOS keeps a solid sheet.
  */
-function sheetOptions(solid: { backgroundColor: string; paddingLeft: number; paddingRight: number }) {
+function sheetOptions(solid: string) {
   return {
     presentation: "formSheet" as const,
     sheetAllowedDetents: "fitToContents" as const,
     sheetGrabberVisible: true,
-    ...(liquidGlass ? { contentStyle: { ...solid, backgroundColor: "transparent" } } : { sheetCornerRadius: 28, contentStyle: solid }),
+    ...(liquidGlass ? { contentStyle: { backgroundColor: "transparent" } } : { sheetCornerRadius: 28, contentStyle: { backgroundColor: solid } }),
   };
 }
 
@@ -354,7 +362,9 @@ function RootLayout() {
           marked stale, so whatever's on screen quietly checks for anything
           missed while the app was closed. */}
       <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={() => void queryClient.invalidateQueries()}>
-        <Gated />
+        <TopFloor>
+          <Gated />
+        </TopFloor>
       </PersistQueryClientProvider>
     </SafeAreaProvider>
   );

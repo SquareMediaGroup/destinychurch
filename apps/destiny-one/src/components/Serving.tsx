@@ -15,10 +15,11 @@ import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import type { D1ServingSlot, D1ServingTeam } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
-import { PressableScale } from "@/components/Motion";
+import { Pill } from "@/components/ChurchParts";
 import { Card } from "@/components/ui";
+import { clock12 } from "@/lib/format";
 import { useChecklistProgress } from "@/state/checklistProgress";
-import { INK, ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
+import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
 const LONDON_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -36,9 +37,6 @@ export function servingDay(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
 }
 
-const startTime = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
-
 export function openChecklist(slug: string, date: string) {
   router.push({ pathname: "/checklist/[slug]", params: { slug, date } });
 }
@@ -52,7 +50,7 @@ function withLine(slot: D1ServingSlot): string | null {
 }
 
 function Ring({ done, total, track, label }: { done: number; total: number; track: string; label: string }) {
-  const size = 64;
+  const size = 60;
   const stroke = 7;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -71,41 +69,41 @@ function Ring({ done, total, track, label }: { done: number; total: number; trac
 }
 
 /** The dark "You're serving today" card. */
-export function ServingCard({ slot, taskCount }: { slot: D1ServingSlot; taskCount: number }) {
+export function ServingCard({ slot, taskCount, planId, onMyServing }: { slot: D1ServingSlot; taskCount: number; /** That day's service plan, when there is one. */ planId?: number | null; onMyServing?: () => void }) {
   const t = useTheme();
   const progress = useChecklistProgress(slot.checklistSlug, slot.serviceDate);
   const done = progress.done.length;
-  const when = servingDay(slot.serviceDate);
+  const day = servingDay(slot.serviceDate);
   const people = withLine(slot);
   const fg = t.onBtn;
-  const soft = "rgba(255,255,255,0.74)";
+  const soft = "rgba(255,255,255,0.78)";
   return (
-    <View style={[{ backgroundColor: t.btn, borderRadius: 26, padding: 20, gap: 14 }, t.shadow]}>
+    <View style={[{ backgroundColor: t.dark ? t.btn : t.avatar, borderRadius: 26, padding: 20, gap: 14 }, t.shadow]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-        <Ring done={done} total={taskCount} track="rgba(255,255,255,0.16)" label={fg} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 13, fontWeight: "700", letterSpacing: 0.6, color: ORANGE_LIGHT }}>
-            {`YOU'RE SERVING ${when.toUpperCase()}`}
+          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 15, fontWeight: "600", color: ORANGE_LIGHT }}>
+            {`You're serving ${day === "today" || day === "tomorrow" ? day : `on ${day}`}`}
           </Text>
-          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 24, fontWeight: "800", color: fg }}>
+          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 26, fontWeight: "700", color: fg }}>
             {slot.checklistName}
           </Text>
-          <Text style={{ fontSize: 14, color: soft }}>{`${slot.teamName}, from ${startTime(slot.startsAt)}`}</Text>
+          <Text style={{ fontSize: 15, color: soft }}>{`${slot.teamName}, from ${clock12(slot.startsAt)}`}</Text>
         </View>
+        <Ring done={done} total={taskCount} track="rgba(255,255,255,0.16)" label={fg} />
       </View>
       {people ? <Text style={{ fontSize: 14, lineHeight: 20, color: soft }}>{people}</Text> : null}
-      <PressableScale
+      <Pill
+        tone="orange"
+        label={done ? "Carry on with checklist" : "Open checklist"}
+        accessibilityLabel={`${done ? "Carry on with" : "Open"} the ${slot.checklistName} checklist. ${done} of ${taskCount} done.`}
         onPress={() => openChecklist(slot.checklistSlug, slot.serviceDate)}
-        accessibilityRole="button"
-        accessibilityLabel={`${done ? "Carry on with" : "Start"} the ${slot.checklistName} checklist. ${done} of ${taskCount} done.`}
-        scaleTo={0.98}
-      >
-        <View style={{ minHeight: 50, borderRadius: 25, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 17, fontWeight: "700", color: INK }}>
-            {done ? "Carry on" : "Start checklist"}
-          </Text>
+      />
+      {planId || onMyServing ? (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          {planId ? <Pill tone="clear" label="Service plan" onPress={() => router.push({ pathname: "/service-plan/[id]", params: { id: String(planId) } })} style={{ flex: 1 }} /> : null}
+          {onMyServing ? <Pill tone="clear" label="My serving" onPress={onMyServing} style={{ flex: 1 }} /> : null}
         </View>
-      </PressableScale>
+      ) : null}
     </View>
   );
 }

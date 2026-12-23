@@ -39,6 +39,9 @@ import { setReportingMember } from "@/lib/sentry";
 import { chatDrafts } from "@/state/drafts";
 import { forgetWelcome } from "@/state/welcomeChecklist";
 import { forgetNotes } from "@/state/notes";
+import { forgetReminders } from "@/state/eventReminders";
+import { forgetListening, player } from "@/state/player";
+import { forgetSavedSermons } from "@/state/savedSermons";
 import { forgetYouVersion } from "@/lib/youversion";
 import { chatPrefs } from "@/state/chatPrefs";
 import { hasSeenSetup } from "@/state/setupSeen";
@@ -121,6 +124,14 @@ export function isInApp(segment: string | undefined): boolean {
 function forgetChats() {
   for (const key of ["communities", "community", "assistant", "group", "messages", "media"]) queryClient.removeQueries({ queryKey: [key] });
   forgetAllDownloads();
+}
+
+/** What the Church tab keeps on the phone for a member. */
+function forgetChurchTab(memberId: string) {
+  player.stop();
+  forgetListening(memberId);
+  forgetSavedSermons(memberId);
+  forgetReminders(memberId);
 }
 
 /** Every cached entry goes stale; whatever is on screen re-fetches in the background. */
@@ -209,6 +220,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           chatDrafts.forget(meRef.current.id);
           forgetWelcome(meRef.current.id);
           forgetNotes(meRef.current.id);
+          forgetChurchTab(meRef.current.id);
           void forgetYouVersion(meRef.current.id);
           chatPrefs.forget(meRef.current.id);
         }
@@ -319,6 +331,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // cancelled rather than landing in the new account's cache.
   const runSwitch = useCallback(async (slot: string, knownMe?: D1Me, announce = false) => {
     setSwitching(true);
+    player.stop(); // saves how far they'd got, while it's still their account
     try {
       await saveCacheNow();
       await accounts.activate(slot, { announce });
@@ -400,6 +413,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         chatDrafts.forget(memberId);
         forgetWelcome(memberId);
         forgetNotes(memberId);
+        forgetChurchTab(memberId);
         void forgetYouVersion(memberId);
         chatPrefs.forget(memberId);
       }
@@ -420,6 +434,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       chatDrafts.forget(memberId);
       forgetWelcome(memberId);
       forgetNotes(memberId);
+      forgetChurchTab(memberId);
       void forgetYouVersion(memberId);
       chatPrefs.forget(memberId);
       void releasePushOf(memberId).catch(() => undefined);

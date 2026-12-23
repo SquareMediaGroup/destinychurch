@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const DELETE = oneRoute<IdParams>(async (request, { params }) => {
   const caller = await requireMember(request);
-  await limit("away", caller.member.id, 10);
+  await limit("away", caller.member.id, 30);
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) throw new OneError("not_found", "That date away has already gone.");
   await removeAway(caller, id);

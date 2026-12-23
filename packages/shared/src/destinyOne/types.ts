@@ -1017,6 +1017,8 @@ export interface D1ChurchInfo {
   team: D1TeamPerson[];
   courses: D1Course[];
   serveTeams: string[];
+  /** Pictures for the Church tab's cards. */
+  photos: { sunday: string; groups: string };
 }
 
 /** The short forms on the Church tab. Each goes to the church office by email. */

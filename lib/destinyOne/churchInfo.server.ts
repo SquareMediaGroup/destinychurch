@@ -54,5 +54,6 @@ export function churchInfo(): D1ChurchInfo {
     team: TEAM.map((p) => ({ id: p.id, name: p.name, role: p.role, photoUrl: p.photo ? absolute(p.photo) : null, bio: p.bio ?? null })),
     courses: COURSES.map(({ path, ...c }) => ({ ...c, webUrl: absolute(path) })),
     serveTeams: SERVE_TEAMS,
+    photos: { sunday: absolute("/img/photos/WorshipMoment1.webp"), groups: absolute("/img/photos/ConnectGroups.webp") },
   };
 }

@@ -9,6 +9,6 @@ export const dynamic = "force-dynamic";
 
 export const POST = oneRoute(async (request) => {
   const caller = await requireMember(request);
-  await limit("away", caller.member.id, 10);
+  await limit("away", caller.member.id, 30);
   return oneJson(await addAway(caller, await readBody(request, awaySchema)), 201);
 });

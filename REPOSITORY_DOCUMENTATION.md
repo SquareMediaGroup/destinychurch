@@ -7303,7 +7303,10 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   - *Free up storage* (`src/app/storage.tsx`, `src/lib/storage.ts`): size of the app's cache
     folder (downloaded photos, voice messages, opened files, photos prepared for sending) and of
     the saved-messages cache, free space on the phone, and **Clear downloaded media**. Files
-    written in the last 10 minutes are kept, in case one is still uploading.
+    written in the last 10 minutes are kept, in case one is still uploading. Downloaded podcast
+    episodes (`src/lib/podcastDownloads.ts`, in the documents folder, so clearing media leaves them)
+    are listed with their sizes, to remove one by one or all at once. Each has a small `.json` beside
+    it holding its title, so the list has names offline.
   - *Network usage* (`src/app/network-usage.tsx`, `src/state/networkUsage.ts`, `d1.usage.v1`):
     media sent and received per kind (photos, voice messages, documents) and Wi-Fi vs mobile
     data, since the last reset. Counted by the app from attachment sizes (uploads in
@@ -8798,7 +8801,7 @@ same database as the data rather than in a separate Synapse module.
   card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
   "Take notes" waits for the Church tab (V1).
 - **Discover groups (app).** The Search tab has a **Discover groups** row above the results
-  (`app/discover.tsx`). Since 0.23.5 it shows the Church tab's Connect Groups in the same cards
+  (`app/discover.tsx`). Since 0.23.6 it shows the Church tab's Connect Groups in the same cards
   (`components/ConnectGroupList.tsx`, shared with `connect-groups/index.tsx`). Chats open to new people come first,
   under "Chats you can join", only when there are any: **Ask to join** opens `app/join-request.tsx` with an optional
   note; a waiting request shows Request sent with Undo, a declined one when they can ask again. Leaders get, on Group info,
@@ -9261,7 +9264,7 @@ shows it again after mount (0.19.1).
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
 events, and messages. Search opened from a chat stays on messages and chats.
 
-**Getting to DestinyAI** (0.23.5, `components/AskDestinyAI.tsx`), after WhatsApp's Meta AI: easy to find, never in the way.
+**Getting to DestinyAI** (0.23.6, `components/AskDestinyAI.tsx`), after WhatsApp's Meta AI: easy to find, never in the way.
 
 - **The round button beside the tab bar** (iOS 26, `(tabs)/_layout.tsx`) replaces the row that was pinned above the
   communities. The system draws one tab apart from the rest, keeps it bottom right and moves it itself, level with the
@@ -9270,7 +9273,7 @@ events, and messages. Search opened from a chat stays on messages and chats.
   opens the chat. `(tabs)/ask.tsx` only exists because every item needs a route. A badge means an unread answer.
 - **Android and before iOS 26** have no such slot, so `AskButton` floats over Chats there.
 - **"..." in the DestinyAI chat** (where other chats have search) opens its options: mute, lock, favourite. Someone who
-  archived the chat before 0.23.5 has no button; it's under Archived.
+  archived the chat before 0.23.6 has no button; it's under Archived.
 - **Ask in the Search tab's box** appears once you type. `state/askAI.ts` hands the question to the chat, which sends it
   once loaded; `take()` gives it out once, so it can't go twice when the chat is also open beside the list. Search text goes to
   DestinyAI only on that tap. A question that never went (Face ID cancelled, offline) is dropped on returning to Search.

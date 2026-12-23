@@ -79,6 +79,8 @@ function Buttons({ mode }: { mode: Mode }) {
   const id = /^\/group\/([^/]+)$/.exec(usePathname())?.[1] ?? "";
   const locked = Boolean(useGroupSummary(id)?.group.locked);
   const shut = !useUnlockedChats().has(id) && locked;
+  // On Chats the "..." opens Apple's menu; in a chat it is Back, with no items.
+  const menuItems = inChat ? [] : (list.menuActions ?? []).map(({ id, title, symbol, disabled }) => ({ id, title, symbol, disabled }));
   const rightAction = inChat ? (shut ? null : chat ? chat.search : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
@@ -99,7 +101,16 @@ function Buttons({ mode }: { mode: Mode }) {
     return (
       <View pointerEvents="box-none" style={bar}>
         {leftAction ? (
-          <NativeTopButton size={SIZE} symbol={inChat ? "chevron.left" : "ellipsis"} tint={null} dark={t.dark} label={inChat ? "Back" : "More"} onButtonPress={leftAction} />
+          <NativeTopButton
+            size={SIZE}
+            symbol={inChat ? "chevron.left" : "ellipsis"}
+            tint={null}
+            dark={t.dark}
+            label={inChat ? "Back" : "More"}
+            onButtonPress={leftAction}
+            items={menuItems}
+            onItemPress={(e) => list.menuActions?.find((a) => a.id === e.nativeEvent.id)?.run()}
+          />
         ) : (
           <View style={size} />
         )}

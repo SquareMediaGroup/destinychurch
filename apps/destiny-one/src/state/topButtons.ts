@@ -6,9 +6,20 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
+export interface MenuAction {
+  id: string;
+  title: string;
+  /** SF Symbol. */
+  symbol: string;
+  disabled?: boolean;
+  run: () => void;
+}
+
 export interface ListButtons {
   /** The "..." on Chats. Undefined hides it (nothing to act on yet, or selecting). */
   menu?: () => void;
+  /** The same choices as a list. On iOS 26 the button opens Apple's pull-down menu with these; `menu` is for everywhere else. */
+  menuActions?: MenuAction[];
   /** The + on Chats. Undefined hides it (only leaders can start a group). */
   add?: () => void;
 }
@@ -34,11 +45,11 @@ const subscribe = (l: () => void) => {
 
 /** Chats registers its actions while it is mounted. */
 export function useRegisterListButtons(next: ListButtons) {
-  const { menu, add } = next;
+  const { menu, menuActions, add } = next;
   useEffect(() => {
-    list = { menu, add };
+    list = { menu, menuActions, add };
     emit();
-  }, [menu, add]);
+  }, [menu, menuActions, add]);
   useEffect(
     () => () => {
       list = {};

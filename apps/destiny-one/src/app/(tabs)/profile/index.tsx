@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets";
 import { D1_ROLE_LABELS, topRole } from "@destiny/shared";
 import Constants from "expo-constants";
+import { namedVersion } from "@/lib/releases";
 import { openDocument } from "@/components/SafetyNotice";
 import { useFearfullyMade } from "@/components/EasterEggs";
 import { liquidGlass } from "@/components/GlassSurface";
@@ -335,8 +336,8 @@ function Profile() {
       </Section>
 
       <CardButton label="Sign out" busy={signingOut} onPress={confirmSignOut} />
-      <Pressable onPress={tapVersion} accessibilityRole="button" accessibilityLabel={`Destiny One ${Constants.expoConfig?.version ?? ""}. What's new`} hitSlop={8}>
-        <Text style={{ textAlign: "center", fontSize: 13, color: t.subtle }}>Destiny One {Constants.expoConfig?.version ?? ""}</Text>
+      <Pressable onPress={tapVersion} accessibilityRole="button" accessibilityLabel={`Destiny One ${namedVersion(Constants.expoConfig?.version ?? "")}. What's new`} hitSlop={8}>
+        <Text style={{ textAlign: "center", fontSize: 13, color: t.subtle }}>Destiny One {namedVersion(Constants.expoConfig?.version ?? "")}</Text>
       </Pressable>
     </Animated.ScrollView>
     {native ? null : <ScrollEdgeBlur background={t.grouped} title="Profile" scrollY={edge.scrollY} />}

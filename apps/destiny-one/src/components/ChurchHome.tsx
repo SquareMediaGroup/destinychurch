@@ -3,7 +3,7 @@
 // and leaves the rest of the tab working.
 
 import { useState } from "react";
-import { Image, Linking, Pressable, ScrollView, Text, View, type DimensionValue } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import type { D1Church, D1ChurchInfo, D1ConnectGroup, D1Episode, D1EventSummary, D1RecentSongs, D1Sermon, D1Serving, D1ServingDate } from "@destiny/shared";
@@ -165,14 +165,15 @@ export function ForYou({ serving, dates, events, group, live }: { serving: D1Ser
 
 const openEvent = (e: D1EventSummary) => router.push({ pathname: "/event/[slug]", params: { slug: e.slug } });
 
-/** "£5", "From £3", "Free" or "Sold out", once the tickets are known. */
+/** "£5", "From £3", "Free", "Free to £5" or "Sold out", once the tickets are known. */
 export function ticketLabel(tickets: { price: number; remaining: number | null }[] | undefined): string | null {
   if (!tickets?.length) return null;
   const left = tickets.filter((x) => x.remaining !== 0);
   if (!left.length) return "Sold out";
   const prices = left.map((x) => x.price);
   const low = Math.min(...prices);
-  return low === Math.max(...prices) ? price(low) : low ? `From ${price(low)}` : "Tickets";
+  const high = Math.max(...prices);
+  return low === high ? price(low) : low ? `From ${price(low)}` : `Free to ${price(high)}`;
 }
 
 function Featured({ event }: { event: D1EventSummary }) {
@@ -349,7 +350,7 @@ export function GetInvolved({ info, inGroup }: { info: D1ChurchInfo | undefined;
         <IconRow icon="drop" title="Get baptised" onPress={() => openForm("baptism")} />
         <IconRow icon="heart" title="Child dedication" onPress={() => openForm("dedication")} />
         <IconRow icon="docLines" title="Courses" body="Alpha, Bible Course, CAP Money, 12:2" onPress={() => router.push("/courses")} />
-        <IconRow icon="unread" title="Ask for prayer" onPress={() => openForm("prayer")} />
+        <IconRow icon="chats" title="Ask for prayer" onPress={() => openForm("prayer")} />
         <IconRow icon="person" title="I'm new here" onPress={() => openForm("new")} />
         {inGroup ? <IconRow icon="people" title="Other Connect Groups" onPress={find} /> : null}
       </RowCard>
@@ -357,11 +358,11 @@ export function GetInvolved({ info, inGroup }: { info: D1ChurchInfo | undefined;
   );
 }
 
-function Tile({ icon, title, body, onPress, width }: { icon: IconName; title: string; body: string; onPress: () => void; width: DimensionValue }) {
+function Tile({ icon, title, body, onPress }: { icon: IconName; title: string; body: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${body}`} scaleTo={0.97} wrapStyle={{ width, flexGrow: 1 }}>
-      <Card style={{ minHeight: 128, padding: 16, gap: 10, justifyContent: "space-between" }}>
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${body}`} scaleTo={0.97} wrapStyle={{ width: "47%", flexGrow: 1 }} style={{ flexGrow: 1 }}>
+      <Card style={{ flexGrow: 1, minHeight: 136, padding: 16, gap: 10, justifyContent: "space-between" }}>
         <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
           <Icon name={icon} size={19} color="#FFFFFF" />
         </View>
@@ -379,10 +380,10 @@ export function OurChurch() {
     <View style={{ gap: 10 }}>
       <Heading title="Our church" />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <Tile width="47%" icon="people" title="Ministries" body="Kids, Youth, Young Adults" onPress={() => router.push("/ministries")} />
-        <Tile width="47%" icon="person" title="Meet the team" body="Pastors and leaders" onPress={() => router.push("/team")} />
-        <Tile width="47%" icon="location" title="Plan a visit" body="Parking, access, what to expect" onPress={() => router.push("/visit")} />
-        <Tile width="47%" icon="mail" title="Contact us" body="The church office" onPress={() => openForm("contact")} />
+        <Tile icon="people" title="Ministries" body="Kids, Youth, Young Adults" onPress={() => router.push("/ministries")} />
+        <Tile icon="person" title="Meet the team" body="Pastors and leaders" onPress={() => router.push("/team")} />
+        <Tile icon="location" title="Plan a visit" body="Parking, access, what to expect" onPress={() => router.push("/visit")} />
+        <Tile icon="mail" title="Contact us" body="The church office" onPress={() => openForm("contact")} />
       </View>
     </View>
   );

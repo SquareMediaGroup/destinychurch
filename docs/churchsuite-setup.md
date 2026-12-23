@@ -46,6 +46,21 @@ The Church tab's team checklists read the **Rotas** module (read-only) to show e
 
 A person's rota slot opens a checklist when one of the checklist's **ChurchSuite rota names** (Admin > Destiny One > Team checklists > Edit) matches their rota role, the rota's name, or the ministry's name, in that order, ignoring capitals. The app needs the person's account to be linked to ChurchSuite (they signed in with ChurchSuite, or an admin linked them).
 
+## Dates away
+
+In **My serving**, people can say when they're away (a day, or a range for a holiday). It's saved in ChurchSuite as rota unavailability, where rota leaders see it when they plan.
+
+- Allow the scope **`rotas.write`** on the OAuth App. It's asked for with a token of its own, so until it's allowed only this stops: the app shows the dates and asks people to tell their team leader.
+- Saving never takes someone off a rota. The app warns them if they're already on it that day.
+
+## Connect Groups
+
+The app lists the groups in Small Groups that are visible on your ChurchSuite embed. For each one, what's filled in is what shows:
+
+- **Sign-up switched on**: people can ask to join in the app. The request is a pending member until the leader accepts it. Without it, the app sends them to the church office.
+- **Sign-up limit**: shows how many spaces are left, and closes the group when it's full.
+- **Day, time and location name**: used for the Daytime and Evening buttons, and shown on the card. The address only shows to people in the group.
+
 ## Service plans and songs
 
 The Church tab reads the **Planning** module (read-only):
@@ -53,7 +68,7 @@ The Church tab reads the **Planning** module (read-only):
 - People on the rota this week get a **Service plan** row: the running order, times, who's down for each part, notes per team, and each song's key and tempo. Only people on the rota for that day can open it.
 - Everyone gets **Songs from Sunday** once the service is over (two hours after its start time), with Spotify links where the song has one.
 
-It uses its own token with the scope `planning.read`, so without it only these two parts are hidden. Check connection shows whether Rotas and Service plans can be read.
+It uses its own token with the scope `planning.read`, so without it only these two parts are hidden. Check connection shows whether Rotas and Service plans can be read, and whether dates away can be saved.
 
 For it to work well in ChurchSuite:
 
@@ -84,6 +99,7 @@ Then the app asks for name, email and date of birth, creates the contact (or fin
 | `CHURCHSUITE_OAUTH_CLIENT_ID` / `_SECRET` | the pair above | A separate app just for sign-in, if you ever want one |
 | `CHURCHSUITE_SCOPES` | addressbook.read/write, children.read, calendar.read/write, smallgroups.read/write | API access the server asks for |
 | `CHURCHSUITE_ROTA_SCOPES` | `rotas.read` | Scopes for the separate rota token (team checklists) |
+| `CHURCHSUITE_ROTA_WRITE_SCOPES` | `rotas.write` | Scopes for the separate token that saves dates away |
 | `CHURCHSUITE_PLANNING_SCOPES` | `planning.read` | Scopes for the separate Planning token (service plans and songs) |
 | `CHURCHSUITE_SIGNIN_SCOPES` | `openid profile email` | Sign-in scopes |
 | `CHURCHSUITE_ACCOUNT` | `destinytees` | The ChurchSuite account name |
@@ -92,4 +108,5 @@ Then the app asks for name, email and date of birth, creates the contact (or fin
 | `CHURCHSUITE_WELCOME_FLOW_ID` / `_STAGE_ID` | none | Newcomer flow (above) |
 | `CHURCHSUITE_NEW_CONTACT_SITE_IDS` | all sites | Comma list of site ids for new contacts |
 | `CHURCHSUITE_LOGIN_EMAIL_DOMAIN` | `members.destinytees.uk` | Placeholder emails for accounts that only sign in through ChurchSuite |
+| `D1_REQUESTS_EMAIL` | the church office address | Who gets the Church tab's forms (baptism, prayer, serving and so on). Comma list |
 | `D1_JOIN_URL` | the I'm New form | Where "New to Destiny Church?" goes without a flow |

@@ -129,7 +129,8 @@ export function shortDay(iso: string): string {
 export function longLength(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));
   const h = Math.floor(minutes / 60);
-  return [h ? `${h} hr` : null, minutes % 60 || !h ? `${minutes % 60} min` : null].filter(Boolean).join(" ");
+  // Joined with no-break spaces, so a line never ends "1 hr 18".
+  return [h ? `${h}\u00a0hr` : null, minutes % 60 || !h ? `${minutes % 60}\u00a0min` : null].filter(Boolean).join("\u00a0");
 }
 
 /** "18:07" or "1:02:03", from seconds. */

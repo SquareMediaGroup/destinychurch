@@ -25,10 +25,12 @@ const WHEN = [
 export default function ConnectGroups() {
   const { data, error, refetch } = useConnectGroups();
   const [when, setWhen] = useState<When>("any");
+  // Online only shows when a group meets online: none may.
+  const options = WHEN.filter((o) => o.value !== "online" || data?.groups.some((g) => g.online));
   const groups = data?.groups.filter((g) => when === "any" || (when === "online" ? g.online : g.timeOfDay === when));
   return (
     <ChurchPage title="Connect Groups" lead="Small groups meeting through the week, to make friends and grow in faith together." refresh={() => refetch()}>
-      <Chips label="When" options={WHEN} value={when} onChange={setWhen} />
+      <Chips label="When" options={options} value={when} onChange={setWhen} />
       {groups ? (
         groups.length ? (
           <View style={{ gap: 10 }}>

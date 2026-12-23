@@ -75,7 +75,7 @@ function SignUp({ event, url }: { event: D1EventSummary; url: string }) {
   }
   if (label === "Sold out") return <Text style={{ paddingVertical: 14, textAlign: "center", fontSize: 17, fontWeight: "600", color: t.muted }}>Sold out</Text>;
   if (!label) return <Pill tone="orange" label="Sign up" onPress={open} />;
-  return <Pill tone="orange" label={label === "Tickets" ? "Get tickets" : `Get tickets · ${label}`} onPress={() => router.push({ pathname: "/tickets", params: { slug: event.slug } })} />;
+  return <Pill tone="orange" label={`Get tickets · ${label}`} onPress={() => router.push({ pathname: "/tickets", params: { slug: event.slug } })} />;
 }
 
 function Fact({ icon, title, body }: { icon: IconName; title: string; body?: string | null }) {
@@ -116,7 +116,7 @@ function Details({ event }: { event: D1EventSummary }) {
       <Card>
         <Fact icon="calendar" title={day} body={endsSameDay(event) ? `${time} to ${clock12(event.endsAt!)}` : time} />
         {event.location ? <Separator inset={52} /> : null}
-        {event.location ? <Fact icon="location" title={event.location} body={home?.address} /> : null}
+        {event.location ? <Fact icon="location" title={event.location} body={home?.address.replace(`${event.location}, `, "")} /> : null}
       </Card>
 
       <View style={{ flexDirection: "row", gap: 10 }}>

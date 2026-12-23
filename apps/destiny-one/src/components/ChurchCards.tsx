@@ -53,6 +53,8 @@ function ActionButton({ action, primary, tone, onPress }: { action: CardAction; 
 
 function PersonCard({ person, tone, wide }: { person: PersonCardData; tone: CardTone; wide?: boolean }) {
   const t = useTheme();
+  // A photo that won't load shows the person icon, not an empty space.
+  const [photoFailed, setPhotoFailed] = useState(false);
   const actions: CardAction[] = [
     ...(person.email ? [{ label: "Email", href: `mailto:${person.email}` }] : []),
     ...(person.href ? [{ label: "Learn more", href: person.href }] : []),
@@ -60,8 +62,8 @@ function PersonCard({ person, tone, wide }: { person: PersonCardData; tone: Card
   return (
     <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, ...(wide ? { width: "auto", alignSelf: "stretch" } : { maxWidth: 300 }) }}>
       <View style={{ flexDirection: "row", gap: 10, padding: 10 }}>
-        {person.photo ? (
-          <Image accessibilityIgnoresInvertColors source={{ uri: person.photo }} accessibilityLabel={person.name} style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill }} resizeMode="contain" />
+        {person.photo && !photoFailed ? (
+          <Image accessibilityIgnoresInvertColors source={{ uri: person.photo }} onError={() => setPhotoFailed(true)} accessibilityLabel={person.name} style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill }} resizeMode="contain" />
         ) : (
           <View style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
             <Icon name="person" size={26} color={tone.soft} />

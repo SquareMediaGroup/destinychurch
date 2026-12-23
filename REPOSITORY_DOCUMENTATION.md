@@ -9281,6 +9281,7 @@ events, and messages. Search opened from a chat stays on messages and chats.
   answer, chips above the message box say what to ask next: `GET /one/assistant/follow-ups` (`lib/destinyOne/followUps.server.ts`,
   rules and tests in `followUps.ts`) writes up to 3 from the last 6 messages. Asked for once the answer has landed, so it
   never slows it, and nothing is stored. There are none after a safeguarding reply, or if the request fails.
+  They show with the keyboard up (it stays up after sending) and go once something is typed.
 - **Replies are plain text** in DestinyAI's own chat, the width of the screen, with no bubble or picture (`plain` in
   `MessageBubble.tsx`, matched by `AssistantStreaming.tsx`). Over a photo wallpaper, and in groups, they keep the bubble.
 - **A map** tops the directions and visit cards on iPhone: Apple's own, from the local Expo module `modules/address-map`

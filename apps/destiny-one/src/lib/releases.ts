@@ -36,6 +36,10 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.1",
+    features: [{ icon: "check", title: "Fixes", body: "If you've been signed out, you can sign in again or remove the account from the list of accounts on your phone." }],
+  },
+  {
     version: "0.23",
     features: [
       { icon: "calendar", title: "A new Church tab", body: "This Sunday's times and directions, what's coming up, and what's yours, all in one place. During the service, your notes are one tap away." },

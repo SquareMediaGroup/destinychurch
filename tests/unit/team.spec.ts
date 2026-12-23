@@ -30,6 +30,25 @@ test("role and ministry lookups work", () => {
   expect(findTeamMembers("who leads prayer")[0].id).toBe("debo-awojide");
 });
 
+test("a role nobody has finds nobody, not everyone with a similar title", () => {
+  for (const q of ["youth", "youth pastor", "youth leader", "who leads the youth?", "worship leader", "young adults pastor"]) expect(findTeamMembers(q), q).toEqual([]);
+});
+
+test("only the person asked about is returned", () => {
+  const ids = (q: string) => findTeamMembers(q).map((m) => m.id);
+  expect(ids("kids pastor")).toEqual(["funke-awojide"]);
+  expect(ids("recovery pastor")).toEqual(["louise-sheekey"]);
+  expect(ids("senior pastor")).toEqual(["jonathan-harris"]);
+  expect(ids("associate pastor")).toEqual(["faith-moradi"]);
+  expect(ids("Faith, the associate pastor")).toEqual(["faith-moradi"]);
+  expect(ids("connect groups")).toEqual(["tracy-reddy"]);
+});
+
+test("asking for the pastors still lists them", () => {
+  expect(findTeamMembers("pastor").length).toBe(3);
+  expect(findTeamMembers("who are the pastors?").length).toBe(3);
+});
+
 test("no match and empty queries return nothing, and results are capped", () => {
   expect(findTeamMembers("")).toEqual([]);
   expect(findTeamMembers("zzzz qqqq")).toEqual([]);

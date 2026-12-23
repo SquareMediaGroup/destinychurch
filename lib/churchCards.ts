@@ -8,6 +8,7 @@
 
 import type { ChurchCardSet, InfoCardData, PersonCardData } from "@destiny/shared";
 import { MAX_CARDS } from "@destiny/shared";
+import { absolute, SITE_ORIGIN } from "@/lib/appApi";
 import { ADDRESS, ADDRESS_ONE_LINE, BUS_NOTE, DIRECTIONS_URL, PARKING_NOTE, PHONE, SCHEDULE, VISIT_FACTS } from "@/lib/churchInfo";
 import { COURSE_EVENT_META, type CourseEventType } from "@/lib/courseEvents";
 import { COURSES } from "@/lib/courses";
@@ -15,7 +16,8 @@ import { formatPrice } from "@/lib/shop";
 import { findTeamMembers, type TeamMember } from "@/lib/team";
 import type { DirectionsToolResult, ProductResult, ToolResult, WeatherToolResult } from "@/lib/smartSearch/tools";
 
-export const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL || "https://destinytees.uk";
+// Not destinytees.uk: that is still the old website, without these photos and pages.
+export { SITE_ORIGIN };
 
 export const londonLong = (d: Date) =>
   d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -200,7 +202,8 @@ export function cardsFromToolResult(result: ToolResult): ChurchCardSet | null {
 
 // ── Absolute URLs for the app ───────────────────────────────────────────────
 
-const abs = (href: string): string => (href.startsWith("/") ? `${SITE_ORIGIN}${href}` : href);
+// Only site paths: mailto: and tel: links stay as they are.
+const abs = (href: string): string => (href.startsWith("/") ? absolute(href) : href);
 
 /** The app has no site origin of its own, so every link and photo is made absolute here. */
 export function absolutizeCards(set: ChurchCardSet): ChurchCardSet {

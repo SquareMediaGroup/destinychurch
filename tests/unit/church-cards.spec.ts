@@ -107,6 +107,10 @@ test("the model summary has the facts but no photo paths or links", () => {
   expect(text).not.toContain("http");
 });
 
+test("app cards point at the site that serves the photos, not the old website", () => {
+  expect(new URL(SITE_ORIGIN).hostname).not.toBe("destinytees.uk");
+});
+
 test("a person without a bio is flagged so the model does not invent one", () => {
   expect(summarizeCards({ people: personCards("Faith") })).toContain("No bio is published.");
 });

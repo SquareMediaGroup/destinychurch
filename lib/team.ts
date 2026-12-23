@@ -146,15 +146,25 @@ export const DEPARTMENT_HEADS = TEAM.filter((m) => m.group === "department-head"
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
+// Words that fit nearly everyone here, so they can't say who is meant.
+const GENERIC = new Set(["pastor", "pastors", "leader", "leaders", "lead", "leads", "leading", "led", "team", "head", "heads", "staff"]);
+const FILLER = new Set(["the", "and", "for", "are", "was", "who", "whos", "what", "which", "does", "our", "your", "here", "there", "all", "any", "tell", "about", "show", "list", "find", "run", "runs", "running", "charge", "person", "people", "church", "destiny", "ministry"]);
+
 /**
  * Find people by name, alias, role or what they lead. Ranked: exact name or
  * alias, then name/alias contained in the query, then role or ministry words.
+ * Someone named is the only answer. Otherwise the words that say which area
+ * decide: "youth pastor" finds nobody when nobody leads youth, rather than
+ * every pastor. "pastor" alone still lists the pastors.
  * Returns at most `limit` members. An empty or no-match query returns [].
  */
 export function findTeamMembers(query: string, limit = 3): TeamMember[] {
   const q = norm(query);
   if (!q) return [];
-  const words = q.split(" ").filter((w) => w.length > 2);
+  const asked = q.split(" ").filter((w) => w.length > 2 && !FILLER.has(w));
+  const specific = asked.filter((w) => !GENERIC.has(w));
+  // From the start of a word, and without a plural s: "kids" finds "Kids", "groups" finds "Group".
+  const words = (specific.length ? specific : asked).map((w) => new RegExp(`\\b${w.replace(/s$/, "")}`));
 
   const scored: { m: TeamMember; score: number }[] = [];
   for (const m of TEAM) {
@@ -164,13 +174,14 @@ export function findTeamMembers(query: string, limit = 3): TeamMember[] {
     else if (names.some((n) => n.length > 1 && new RegExp(`\\b${n}\\b`).test(q))) score = 80;
     else {
       const text = norm([m.role, ...m.leads].join(" "));
-      const hits = words.filter((w) => text.includes(w)).length;
+      const hits = words.filter((w) => w.test(text)).length;
       if (hits > 0) score = 10 * hits;
     }
     if (score > 0) scored.push({ m, score });
   }
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((s) => s.m);
+  const named = scored.filter((s) => s.score >= 80);
+  return (named.length ? named : scored).slice(0, limit).map((s) => s.m);
 }
 
 /** One line per person, for the AI knowledge prompt. */

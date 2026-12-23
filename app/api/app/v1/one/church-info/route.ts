@@ -8,5 +8,5 @@ export const dynamic = "force-dynamic";
 
 export const GET = oneRoute(async (request) => {
   await requireMember(request);
-  return oneJson(churchInfo());
+  return oneJson(await churchInfo());
 });

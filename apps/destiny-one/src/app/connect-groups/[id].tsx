@@ -4,13 +4,14 @@
 
 import { useState } from "react";
 import { Alert, Image, Text, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { D1ConnectGroupDetail } from "@destiny/shared";
 import { ChurchPage, Pill, RowCard, Tag, openMaps } from "@/components/ChurchParts";
 import { Icon, type IconName } from "@/components/Icon";
 import { ErrorState, SkeletonRows, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useChurchForm } from "@/lib/churchForms";
 import { plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { keys, useConnectGroup } from "@/lib/queries";
@@ -61,6 +62,7 @@ function Fact({ icon, title, body }: { icon: IconName; title: string; body?: str
 }
 
 function Join({ group: g }: { group: D1ConnectGroupDetail }) {
+  const openForm = useChurchForm();
   const t = useTheme();
   const client = useQueryClient();
   const { me } = useSession();
@@ -97,8 +99,8 @@ function Join({ group: g }: { group: D1ConnectGroupDetail }) {
   if (g.open) return <Pill tone="orange" label="Ask to join" busy={busy} onPress={() => void change(() => api.askToJoinConnectGroup(g.id), "Couldn't send your request")} />;
   return (
     <View style={{ gap: 10 }}>
-      {note(g.full ? "This group is full at the moment." : "This group doesn't take requests in the app. The church office can help.")}
-      <Pill tone="orange" label="Ask the church office" onPress={() => router.push({ pathname: "/church-form", params: { kind: "connect", about: g.name } })} />
+      {note(g.full ? "This group is full at the moment." : "This group doesn't take requests in the app. Tell us about you and we'll match you with a group.")}
+      <Pill tone="orange" label="Find me a group" onPress={() => openForm("connect")} />
     </View>
   );
 }

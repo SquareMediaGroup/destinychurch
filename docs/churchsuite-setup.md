@@ -57,7 +57,7 @@ In **My serving**, people can say when they're away (a day, or a range for a hol
 
 The app lists the groups in Small Groups that are visible on your ChurchSuite embed. For each one, what's filled in is what shows:
 
-- **Sign-up switched on**: people can ask to join in the app. The request is a pending member until the leader accepts it. Without it, the app sends them to the church office.
+- **Sign-up switched on**: people can ask to join in the app. The request is a pending member until the leader accepts it. Without it, the app opens the Connect Group sign up form.
 - **Sign-up limit**: shows how many spaces are left, and closes the group when it's full.
 - **Day, time and location name**: used for the Daytime and Evening buttons, and shown on the card. The address only shows to people in the group.
 
@@ -108,5 +108,5 @@ Then the app asks for name, email and date of birth, creates the contact (or fin
 | `CHURCHSUITE_WELCOME_FLOW_ID` / `_STAGE_ID` | none | Newcomer flow (above) |
 | `CHURCHSUITE_NEW_CONTACT_SITE_IDS` | all sites | Comma list of site ids for new contacts |
 | `CHURCHSUITE_LOGIN_EMAIL_DOMAIN` | `members.destinytees.uk` | Placeholder emails for accounts that only sign in through ChurchSuite |
-| `D1_REQUESTS_EMAIL` | the church office address | Who gets the Church tab's forms (baptism, prayer, serving and so on). Comma list |
+| `D1_REQUESTS_EMAIL` | the church office address | Who gets messages from the Church tab's Contact us, and interest in a course with no date open. Comma list. Baptism, prayer, serving and so on open their own ChurchSuite forms |
 | `D1_JOIN_URL` | the I'm New form | Where "New to Destiny Church?" goes without a flow |

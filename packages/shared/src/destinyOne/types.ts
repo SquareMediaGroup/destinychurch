@@ -1001,6 +1001,8 @@ export interface D1Course {
   summary: string;
   /** The website's page about it. */
   webUrl: string;
+  /** ChurchSuite's sign-up for the next date, or null when none is open. */
+  signupUrl: string | null;
 }
 
 /** Things about the church that rarely change. */
@@ -1016,19 +1018,36 @@ export interface D1ChurchInfo {
   ministries: D1Ministry[];
   team: D1TeamPerson[];
   courses: D1Course[];
-  serveTeams: string[];
+  /** Which ChurchSuite form each button opens. */
+  forms: Record<D1FormKind, string>;
   /** Pictures for the Church tab's cards. */
   photos: { sunday: string; groups: string };
 }
 
-/** The short forms on the Church tab. Each goes to the church office by email. */
-export const D1_REQUEST_KINDS = ["baptism", "dedication", "serve", "course", "prayer", "new", "contact", "connect"] as const;
+/**
+ * The church's own ChurchSuite forms, the same ones the website uses. The server
+ * sends these in church-info, so a form can be swapped without an app release;
+ * the app falls back to this copy when it hasn't loaded.
+ */
+export const D1_FORMS = {
+  baptism: "https://destinytees.churchsuite.com/forms/sdxbpkle",
+  dedication: "https://destinytees.churchsuite.com/forms/tb7deesr",
+  serve: "https://destinytees.churchsuite.com/forms/cdgkeqkm",
+  prayer: "https://destinytees.churchsuite.com/forms/1yctuibm",
+  /** The Connect Card: the address book form would add members a second time. */
+  new: "https://destinytees.churchsuite.com/forms/kw3c1oly",
+  connect: "https://destinytees.churchsuite.com/forms/twuneiil",
+};
+export type D1FormKind = keyof typeof D1_FORMS;
+
+/** Messages with no ChurchSuite form of their own. Each goes to the church office by email. */
+export const D1_REQUEST_KINDS = ["course", "contact"] as const;
 export type D1RequestKind = (typeof D1_REQUEST_KINDS)[number];
 export const MAX_REQUEST_LENGTH = 1500;
 
 export interface D1RequestInput {
   kind: D1RequestKind;
-  /** What it's about: the course, team or group picked. */
+  /** What it's about: the course picked. */
   about?: string;
   message?: string;
 }

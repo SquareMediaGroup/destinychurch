@@ -1,13 +1,14 @@
 // Plan a visit, from the Church tab: Sunday morning in order, and good to know.
 
 import { Image, Text, View } from "react-native";
-import { router } from "expo-router";
 import { ChurchInfoPage } from "@/components/ChurchInfoPage";
 import { Heading, IconRow, Pill, RowCard, openMaps } from "@/components/ChurchParts";
 import { Icon } from "@/components/Icon";
+import { useChurchForm } from "@/lib/churchForms";
 import { useTheme } from "@/theme/tokens";
 
 export default function Visit() {
+  const openForm = useChurchForm();
   const t = useTheme();
   return (
     <ChurchInfoPage title="Plan a visit">
@@ -42,7 +43,7 @@ export default function Visit() {
             </RowCard>
           </View>
           <RowCard>
-            <IconRow icon="person" title="I'm new here" body="Tell us you're coming" onPress={() => router.push({ pathname: "/church-form", params: { kind: "new" } })} />
+            <IconRow icon="person" title="I'm new here" body="Tell us you're coming" onPress={() => openForm("new")} />
           </RowCard>
         </>
       )}

@@ -49,7 +49,8 @@ export default function TurnOnNotifications() {
           </Text>
         </View>
       </View>
-      <View style={{ gap: 10 }}>
+      {/* Kept to a sensible width on an unfolded iPhone Duo. */}
+      <View style={{ width: "100%", maxWidth: 480, alignSelf: "center", gap: 10 }}>
         <PrimaryButton label="Turn on" busy={busy} onPress={() => void turnOn()} />
         <SecondaryButton label="Not now" onPress={() => router.back()} style={liquidGlass ? undefined : { backgroundColor: t.card }} />
       </View>

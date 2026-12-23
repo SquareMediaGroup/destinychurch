@@ -27,6 +27,7 @@ import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets"
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
+import { useTwoPane } from "@/components/Pane";
 import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
 import { ServingCard, TeamList, londonToday, servingDay } from "@/components/Serving";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
@@ -44,6 +45,9 @@ export default withTabBarInsets(Church);
 function Church() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Unfolded, there is no system bar (NativeHeaderStack), so we draw the title.
+  const split = useTwoPane();
+  const native = liquidGlass && !split;
   const bottomPad = useTabBarClearance(110);
   const edge = useScrollEdge();
   const church = useChurch();
@@ -54,15 +58,15 @@ function Church() {
 
   const content = (
     <Animated.ScrollView
-      onScroll={liquidGlass ? undefined : edge.onScroll}
+      onScroll={native ? undefined : edge.onScroll}
       scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: t.grouped }}
       // The system bar and tab bar inset the content themselves; without them we pad for both.
-      contentInsetAdjustmentBehavior={liquidGlass ? "automatic" : "never"}
-      contentContainerStyle={{ paddingTop: liquidGlass ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: liquidGlass ? 24 : bottomPad, gap: 26 }}
+      contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
+      contentContainerStyle={{ paddingTop: native ? 8 : insets.top + 52, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: native ? 24 : bottomPad, gap: 26 }}
       refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
     >
-      {liquidGlass ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>}
+      {native ? null : <LargeTitle style={{ paddingHorizontal: 4 }}>Church</LargeTitle>}
 
       {church.data ? <LiveOrNext church={church.data} /> : church.error ? null : <Bone height={92} radius={22} />}
 
@@ -85,7 +89,7 @@ function Church() {
   );
 
   // The scroll view has to be the screen's first view for the system bar to follow it.
-  if (liquidGlass) return content;
+  if (native) return content;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>

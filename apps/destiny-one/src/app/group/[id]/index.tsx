@@ -64,7 +64,7 @@ export default function GroupChat() {
   const locked = Boolean(useGroupSummary(id)?.group.locked);
   if (useIsPreview()) return locked ? <LockedPeek /> : <GroupPeek id={id} />;
   return (
-    <ChatLockGate id={id}>
+    <ChatLockGate id={id} edgeToEdge>
       <GroupChatScreen />
     </ChatLockGate>
   );

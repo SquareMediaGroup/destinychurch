@@ -32,7 +32,7 @@ const DOUBLE_TAP_ZOOM = 2.5;
 const DOUBLE_TAP_MS = 260;
 const DISMISS_DISTANCE = 120;
 
-export default withChatLock(Viewer);
+export default withChatLock(Viewer, { edgeToEdge: true });
 
 function Viewer() {
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();

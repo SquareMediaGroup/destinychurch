@@ -9002,7 +9002,8 @@ same database as the data rather than in a separate Synapse module.
   public API for it; add new iPhone shapes to `SCREEN_RADIUS`, unknown ones get plain even spacing. Use `SheetBody`
   (`ends="buttons"` if buttons are lowest) and `SHEET_CARD_RADIUS` in a fitted sheet, `ModalForm` or
   `usePageSheetPadding()` plus `PageSheetButtons` in a full-height one. iOS already adds the home indicator's space under
-  a fitted sheet, so don't pad for it again.
+  a fitted sheet, so don't pad for it again. `ModalForm` keeps its button above the keyboard with `lib/useKeyboardOverlap.ts` on iPhone
+  (`KeyboardAvoidingView` missed it when a field focused as the sheet opened).
 - `src/components/GlassSurface.tsx` — Liquid Glass (`expo-glass-effect` `GlassView`) on iOS 26+, a
   translucent solid fallback on Android / older iOS. The one surface primitive for app chrome.
   On real glass it drops any drop shadow in `style` (the glass draws its own depth), and interactive
@@ -9209,7 +9210,8 @@ documentation. What to know before changing any of it:
 - **Haptics** are for a choice changing, not for ordinary buttons.
 - **Pull to refresh** (`lib/usePullRefresh.ts`): never tie the spinner to React Query's `isRefetching`.
 - **iPhone Duo**: the Chats filter and ticks live in `ChatsTab`, so they survive a fold. When folded, never wrap a tab in
-  `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. The open
+  `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. Unfolded there is no
+  system bar, so Chats, Church, Search and Profile draw their own titles (`liquidGlass && !split`). The open
   chat moves to its own page on folding, and back beside the list on unfolding.
 - **Notifications**: grouped by chat (`threadId`), silent for the chat on screen, cleared once read. The icon's number
   comes from `d1_unread_chats` (migration `20261222_01`); until that is applied, notifications are sent without one.

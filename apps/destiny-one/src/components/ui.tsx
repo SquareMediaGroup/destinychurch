@@ -16,6 +16,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Switch,
@@ -41,6 +42,7 @@ import { Appear, Pop, PressableScale, Shake } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/systemSettings";
 import { useKeepUnsaved } from "@/lib/unsaved";
+import { useKeyboardOverlap } from "@/lib/useKeyboardOverlap";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
@@ -402,25 +404,17 @@ export function ModalHeader({ title, icon = "close", onClose }: { title: string;
 
 /**
  * The frame for a modal form: header, scrolling fields, and a button pinned at
- * the bottom that rises above the keyboard. A page sheet starts below the top
- * of the screen, and KeyboardAvoidingView measures from the sheet, not the
- * screen, so the gap is passed as the keyboard offset.
+ * the bottom that rises above the keyboard.
  */
 export function ModalForm({ children, unsaved = false }: { children: ReactNode; /** Closing now would lose something: ask first (call doneWithForm() before leaving once it's sent). */ unsaved?: boolean }) {
   useKeepUnsaved(unsaved);
   const t = useTheme();
   const padding = usePageSheetPadding();
   const keyboard = useKeyboardShown();
-  const { height: windowHeight } = useWindowDimensions();
-  const [sheetHeight, setSheetHeight] = useState(windowHeight);
+  const overlap = useKeyboardOverlap();
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      keyboardVerticalOffset={Math.max(windowHeight - sheetHeight, 0)}
-      onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
-      style={{ flex: 1, backgroundColor: t.grouped }}
-    >
-      <View style={{ flex: 1, ...padding, ...(keyboard ? { paddingBottom: 16 } : null) }}>{children}</View>
+    <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== "ios"} style={{ flex: 1, backgroundColor: t.grouped }}>
+      <View style={{ flex: 1, ...padding, ...(keyboard ? { paddingBottom: overlap + 16 } : null) }}>{children}</View>
     </KeyboardAvoidingView>
   );
 }

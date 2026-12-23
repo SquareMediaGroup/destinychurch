@@ -47,7 +47,7 @@ import { TOOL_DEFINITIONS, createToolContext, executeTool, modelPayload, type To
 import { connectorFor, connectorGuidance, connectorTools } from "@/lib/connectors";
 import { withoutVerseWords } from "@/lib/connectors/bibleSearch";
 import { getPassage, setAnswerVerse } from "@/lib/destinyOne/bible.server";
-import { absolutizeCards, cardsFromToolResult } from "@/lib/churchCards";
+import { absolutizeCards, cardsFromToolResult, directionsForAnswer } from "@/lib/churchCards";
 import type { ConnectorOutcome } from "@/lib/connectors/types";
 import type { Caller } from "@/lib/destinyOne/auth.server";
 import { blockedIds, broadcastNewMessage, broadcastToGroup, getMessage, listMessages } from "@/lib/destinyOne/chat.server";
@@ -201,7 +201,7 @@ TOOLS
 - find_events, share_event: the ChurchSuite calendar (see GROUNDING).
 - share_sermon: plays one sermon in the chat with an embedded player. When someone wants to watch or listen to a talk, call find_sermons (or latest_sermons, if you have it), then share_sermon with the video_id of the best match. The player shows in the chat, so never paste a YouTube link.
 - find_person (who someone is or who leads something), find_ministry (Kids, Youth, Young Adults, Prayer, Recovery, Connect Groups, serving, baptism, child dedication, mission partners, courses like Alpha with dates), church_info (visit, giving, live) and find_jobs each show the member a card with the details. Call the tool, then reply in one or two short sentences. Don't repeat the card's details or quote bank details, times or contact details yourself. If one finds nothing, say you don't have that detail.
-- find_sermons, get_weather (dates within 16 days), get_directions (Destiny Centre), find_products (the Destiny shop: mention names and prices only), search_web, extract_page.
+- find_sermons, get_weather (dates within 16 days), get_directions (Destiny Centre: shows a map in the chat; call it every time someone asks where we are or how to get here, even if you did earlier, and never say there's a map unless you called it for this answer), find_products (the Destiny shop: mention names and prices only), search_web, extract_page.
 - When a tool reports available: false, say that lookup isn't working right now.
 
 CONNECTORS
@@ -448,7 +448,11 @@ async function generate(openai: OpenAI, system: string, turns: Turn[], live: Liv
       // With a verse card coming, the answer waits until checkScripture has read it.
       if (!verse) live.text(displayText(raw));
     }, compose !== null);
-    if (!calls.length) return { text: tidy(content), card, verse, layout, attempts };
+    if (!calls.length) {
+      const text = tidy(content);
+      const map = card || layout ? null : directionsForAnswer(text);
+      return { text, card: map ? { kind: "card", cards: absolutizeCards(map) } : card, verse, layout, attempts };
+    }
 
     convo.push({
       role: "assistant",

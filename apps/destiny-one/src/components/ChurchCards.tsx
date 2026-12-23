@@ -5,11 +5,12 @@
 // Every link and photo arrives absolute; see lib/churchCards.server.ts.
 
 import { useState } from "react";
-import { Image, Linking, Pressable, Text, View } from "react-native";
+import { Image, Linking, Platform, Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import { MAX_CARDS, type CardAction, type D1CardContent, type InfoCardData, type PersonCardData } from "@destiny/shared";
 import { AddressMap } from "@/components/AddressMap";
+import { openMaps } from "@/components/ChurchParts";
 import { Icon } from "@/components/Icon";
 import { haptic } from "@/lib/haptics";
 import { useTheme } from "@/theme/tokens";
@@ -28,12 +29,12 @@ function open(href: string) {
   else void Linking.openURL(href);
 }
 
-function ActionButton({ action, primary, tone }: { action: CardAction; primary: boolean; tone: CardTone }) {
+function ActionButton({ action, primary, tone, onPress }: { action: CardAction; primary: boolean; tone: CardTone; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={action.label}
-      onPress={() => open(action.href)}
+      onPress={onPress ?? (() => open(action.href))}
       hitSlop={4}
       style={({ pressed }) => ({
         paddingVertical: 7,
@@ -50,14 +51,14 @@ function ActionButton({ action, primary, tone }: { action: CardAction; primary: 
   );
 }
 
-function PersonCard({ person, tone }: { person: PersonCardData; tone: CardTone }) {
+function PersonCard({ person, tone, wide }: { person: PersonCardData; tone: CardTone; wide?: boolean }) {
   const t = useTheme();
   const actions: CardAction[] = [
     ...(person.email ? [{ label: "Email", href: `mailto:${person.email}` }] : []),
     ...(person.href ? [{ label: "Learn more", href: person.href }] : []),
   ];
   return (
-    <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, maxWidth: 300 }}>
+    <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, ...(wide ? { width: "auto", alignSelf: "stretch" } : { maxWidth: 300 }) }}>
       <View style={{ flexDirection: "row", gap: 10, padding: 10 }}>
         {person.photo ? (
           <Image accessibilityIgnoresInvertColors source={{ uri: person.photo }} accessibilityLabel={person.name} style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill }} resizeMode="contain" />
@@ -112,12 +113,12 @@ function mapAddress(card: InfoCardData): string | null {
   return where?.replace(/^Destiny Centre,\s*/, "") ?? null;
 }
 
-function InfoCard({ card, tone }: { card: InfoCardData; tone: CardTone }) {
+function InfoCard({ card, tone, wide }: { card: InfoCardData; tone: CardTone; wide?: boolean }) {
   const t = useTheme();
   const address = mapAddress(card);
   return (
-    <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, maxWidth: 300 }}>
-      {address && AddressMap ? <AddressMap address={address} label="Destiny Centre" height={180} /> : null}
+    <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, ...(wide ? { width: "auto", alignSelf: "stretch" } : { maxWidth: 300 }) }}>
+      {address && AddressMap ? <AddressMap address={address} label="Destiny Centre" height={wide ? 240 : 180} /> : null}
       {card.image ? <Image accessibilityIgnoresInvertColors source={{ uri: card.image }} style={{ width: "100%", height: 110, backgroundColor: t.fill }} resizeMode="cover" /> : null}
       <View style={{ padding: 10, gap: 3 }}>
         {card.eyebrow ? <Text style={{ fontSize: 12, fontWeight: "600", color: tone.name }}>{card.eyebrow}</Text> : null}
@@ -141,7 +142,7 @@ function InfoCard({ card, tone }: { card: InfoCardData; tone: CardTone }) {
         {card.actions.length ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
             {card.actions.map((a, i) => (
-              <ActionButton key={a.href + a.label} action={a} primary={i === 0} tone={tone} />
+              <ActionButton key={a.href + a.label} action={a} primary={i === 0} tone={tone} onPress={address && Platform.OS === "ios" && /\bmaps?\b/.test(a.href) ? () => openMaps(address) : undefined} />
             ))}
           </View>
         ) : null}
@@ -150,15 +151,16 @@ function InfoCard({ card, tone }: { card: InfoCardData; tone: CardTone }) {
   );
 }
 
-export function ChurchCards({ content, tone }: { content: D1CardContent; tone: CardTone }) {
+/** `wide` fills the row, for DestinyAI's own chat, where answers have no bubble. */
+export function ChurchCards({ content, tone, wide }: { content: D1CardContent; tone: CardTone; wide?: boolean }) {
   const { people, info } = content.cards;
   return (
     <>
       {(people ?? []).slice(0, MAX_CARDS).map((p) => (
-        <PersonCard key={p.id} person={p} tone={tone} />
+        <PersonCard key={p.id} person={p} tone={tone} wide={wide} />
       ))}
       {(info ?? []).slice(0, MAX_CARDS).map((c) => (
-        <InfoCard key={c.id} card={c} tone={tone} />
+        <InfoCard key={c.id} card={c} tone={tone} wide={wide} />
       ))}
     </>
   );

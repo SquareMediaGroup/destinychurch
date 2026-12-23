@@ -9268,7 +9268,8 @@ events, and messages. Search opened from a chat stays on messages and chats.
   `MessageBubble.tsx`, matched by `AssistantStreaming.tsx`). Over a photo wallpaper, and in groups, they keep the bubble.
 - **A map** tops the directions and visit cards on iPhone: Apple's own, from the local Expo module `modules/address-map`
   (MapKit, no key). It looks up only the church's address, never where the person is. A tap opens Maps. Android keeps the
-  card without a map.
+  card without a map. Any answer that gives the church's postcode gets the card (`directionsForAnswer` in
+  `lib/churchCards.ts`), because the model sometimes says there's a map without asking for one.
 - All of it goes when DestinyAI is switched off, because `GET /one/assistant` is then null.
 
 ## Destiny One 0.22 "Snow Leopard"

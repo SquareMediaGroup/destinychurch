@@ -47,7 +47,7 @@ A **community** has an **Announcements** group everyone in it is in (only admins
 
 A group can be **linked** to a ministry (Production, Worship) or to a **Connect Group**, or to nothing. Leaders choose under **Linked to** when they make or edit it.
 
-- **Ministry**: a label, so people can see what the chat is for. The list is at **Admin > Destiny One > Ministries**.
+- **Ministry**: a label, so people can see what the chat is for. To add or rename one, ask the site administrator.
 - **Connect Group**: anyone who is a confirmed member of that group in ChurchSuite sees **Join the chat** on its page in the app, and gets in without a leader approving it. Under-18s can only if Safeguarding has marked the chat suitable for them. Someone a leader took out has to be added back by a leader. Taking someone out of the group in ChurchSuite doesn't take them out of the chat.
 
 **A paused group** shows in `Paused groups`. Usually someone left and it needs another adult. Add an adult to the group and it reopens automatically. If Safeguarding paused it by hand, only Safeguarding can lift it.

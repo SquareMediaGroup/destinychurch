@@ -8,7 +8,7 @@
 
 import type { ChurchCardSet, InfoCardData, PersonCardData } from "@destiny/shared";
 import { MAX_CARDS } from "@destiny/shared";
-import { ADDRESS_ONE_LINE, BUS_NOTE, DIRECTIONS_URL, PARKING_NOTE, PHONE, SCHEDULE, VISIT_FACTS } from "@/lib/churchInfo";
+import { ADDRESS, ADDRESS_ONE_LINE, BUS_NOTE, DIRECTIONS_URL, PARKING_NOTE, PHONE, SCHEDULE, VISIT_FACTS } from "@/lib/churchInfo";
 import { COURSE_EVENT_META, type CourseEventType } from "@/lib/courseEvents";
 import { COURSES } from "@/lib/courses";
 import { formatPrice } from "@/lib/shop";
@@ -141,7 +141,7 @@ function weatherAsInfo(w: WeatherToolResult): InfoCardData | null {
   };
 }
 
-function directionsAsInfo(d: DirectionsToolResult): InfoCardData {
+function directionsAsInfo(d: Pick<DirectionsToolResult, "address" | "mapsUrl">): InfoCardData {
   return {
     id: "directions",
     variant: "directions",
@@ -152,6 +152,16 @@ function directionsAsInfo(d: DirectionsToolResult): InfoCardData {
     actions: [{ label: "Open in Maps", href: d.mapsUrl }],
     image: null,
   };
+}
+
+/**
+ * The map card for an answer that gives the church's address, whether or not
+ * the model looked directions up: it sometimes says there's a map when it
+ * never asked for one.
+ */
+export function directionsForAnswer(text: string): ChurchCardSet | null {
+  if (!text.toUpperCase().replace(/\s+/g, "").includes(ADDRESS.postcode.replace(/\s+/g, ""))) return null;
+  return { info: [directionsAsInfo({ mapsUrl: DIRECTIONS_URL, address: ADDRESS_ONE_LINE })] };
 }
 
 function productsAsInfo(products: ProductResult[]): InfoCardData[] {

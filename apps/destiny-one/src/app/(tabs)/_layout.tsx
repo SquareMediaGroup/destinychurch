@@ -1,5 +1,11 @@
 // Chats / Church / Search / Profile, on the system tab bar (UITabBarController).
 //
+// DestinyAI is the round button at the end, from iOS 26. One tab can be drawn apart
+// from the others, and the system keeps it bottom right, level with the mini-player,
+// when the bar shrinks. On iOS 27 that's the "prominent" tab, which has to be asked
+// for; on iOS 26 it's whichever has the search role. `disabled` makes it a button: the press reaches us, no tab is selected.
+// Elsewhere it floats over Chats instead (components/AskDestinyAI.tsx).
+//
 // On iOS 26 this is Apple's real Liquid Glass tab bar: it floats, shrinks as
 // you scroll and follows Reduce Transparency / Reduce Motion by itself. Screens
 // manage their own insets (automatic content insets are off) and pad the
@@ -13,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { openDestinyAI, useAskUnread } from "@/components/AskDestinyAI";
 import { liquidGlass } from "@/components/GlassSurface";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { useTwoPane } from "@/components/Pane";
@@ -34,6 +41,10 @@ const CHATS_ICON = require("../../../assets/tabs/chats.png");
 const SEARCH_ICON = require("../../../assets/tabs/search.png");
 const PERSON_ICON = require("../../../assets/tabs/person.png");
 
+// Neither is passed on by Expo Router itself yet. "ask" is the route's name.
+const SEARCH_SLOT = { ios: { role: "search" as const } };
+const ASK_APART = { ios: { prominentScreenKey: "ask" } };
+
 /** The podcast playing now, in the tab bar's own accessory. Inline is when the bar has shrunk. */
 function NowPlaying() {
   return <MiniPlayer compact={NativeTabs.BottomAccessory.usePlacement() === "inline"} />;
@@ -41,8 +52,9 @@ function NowPlaying() {
 
 export default function TabsLayout() {
   const t = useTheme();
-  const { switchTo, accounts, me, communities } = useSession();
+  const { switchTo, accounts, me, communities, assistant } = useSession();
   const { markedUnread } = useChatPrefs();
+  const askUnread = useAskUnread(assistant);
   // How many chats have something unread, or are marked unread (muted and archived ones don't count), on the Chats tab.
   const unreadChats = (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => (g.unreadCount > 0 || markedUnread.includes(g.id)) && !g.muted && !g.archived).length, 0);
   // The same number on the app icon, once the list has loaded (0 before then would wipe it).
@@ -82,6 +94,7 @@ export default function TabsLayout() {
   }, [wideAtLaunch]);
 
   const listening = usePlayer().episode !== null;
+  const askInBar = liquidGlass && !!assistant && !assistant.archived;
 
   // A selection tick as you move between tabs.
   const tabTick = { tabPress: () => haptic.selection() };
@@ -95,6 +108,7 @@ export default function TabsLayout() {
         minimizeBehavior="onScrollDown"
         tintColor={t.tint}
         hidden={nudge}
+        unstable_nativeProps={askInBar ? ASK_APART : undefined}
         // Before iOS 26 the system bar turns see-through whenever it thinks nothing is scrolled
         // under it. It can't tell here (the screens manage their own insets), so list text
         // showed through the labels: keep its normal blurred background instead.
@@ -155,6 +169,21 @@ export default function TabsLayout() {
           ) : (
             <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} src={PERSON_ICON} renderingMode="template" />
           )}
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
+          name="ask"
+          role="search"
+          // iOS 26.1 goes by this rather than `role`.
+          unstable_nativeProps={SEARCH_SLOT}
+          disabled
+          hidden={!askInBar}
+          accessibilityLabel={askUnread ? "DestinyAI, new answer" : "DestinyAI"}
+          disableAutomaticContentInsets
+          listeners={{ tabPress: () => assistant && openDestinyAI(assistant.id, wide) }}
+        >
+          <NativeTabs.Trigger.Label>DestinyAI</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf="sparkles" src={SEARCH_ICON} renderingMode="template" />
+          {askUnread ? <NativeTabs.Trigger.Badge>1</NativeTabs.Trigger.Badge> : null}
         </NativeTabs.Trigger>
       </NativeTabs>
       {avatarRenderer}

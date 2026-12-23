@@ -5203,7 +5203,8 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `requests` | POST | Messages with no ChurchSuite form: contact the office, or interest in a course with no date open (`{ kind: "contact" \| "course", about?, message? }`). Emailed to `D1_REQUESTS_EMAIL` or the church office. Nothing is stored; an email that doesn't go is an error to the sender |
 | `service-plans/[id]` | GET | A service's running order from ChurchSuite Planning (`D1ServicePlan`): items with time, length, first names, comment, team notes (`mine` when the note category matches my rota role, rota or ministry) and song key, tempo and Spotify link. **Only for people on the rota that day**; anyone else, drafts and unknown ids get the same not found. This week only. `checklists` lists mine as `plans`. Own `planning.read` token, cached 5 minutes (`lib/destinyOne/servicePlans.server.ts`, mapping in `lib/destinyOne/servicePlan.ts`). Lyrics, chord charts and surnames are never sent |
 | `songs` | GET | The songs from the last service in the past week, for everyone, once it's over (2 hours after its start): name, artist, Spotify link. Empty when Planning can't be read |
-| `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
+| `assistant/follow-ups` | GET | Up to 3 questions to ask next in my DestinyAI chat, from its last few messages (`{ questions }`). Empty after a safeguarding reply, or when nothing fits |
+| `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app opens it from the round button by the tab bar and from Ask in Search |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
 | `groups/[id]/read`, `/mute`, `/archive`, `/lock`, `/attachments` | POST | Read marker (also tells senders whose messages everyone has now read: `d1_mark_read`), mute, archive/unarchive for the caller only (`{ archived }`), lock/unlock for the caller only (`{ locked }`; `D1GroupSummary.locked`), signed upload URL |
@@ -8800,9 +8801,10 @@ same database as the data rather than in a separate Synapse module.
   card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
   "Take notes" waits for the Church tab (V1).
 - **Discover groups (app).** The Search tab has a **Discover groups** row above the results
-  (`app/discover.tsx`: cards with the blurb, day, area and size; filter chips by day and, with several
-  communities, by community; **Ask to join** opens `app/join-request.tsx` with an optional note; a waiting
-  request shows Requested with Cancel, a declined one when they can ask again). Leaders get, on Group info,
+  (`app/discover.tsx`). Since 0.23.6 it shows the Church tab's Connect Groups in the same cards
+  (`components/ConnectGroupList.tsx`, shared with `connect-groups/index.tsx`). Chats open to new people come first,
+  under "Chats you can join", only when there are any: **Ask to join** opens `app/join-request.tsx` with an optional
+  note; a waiting request shows Request sent with Undo, a declined one when they can ask again. Leaders get, on Group info,
   **Discover groups** (`group/[id]/discover-settings.tsx`: on/off, one-line description, meeting day, area;
   it says whether a safeguarding admin has marked the group suitable for under-18s) and **Requests to
   join** with a count (`group/[id]/join-requests.tsx`: name, note, Add to group or Decline). The Welcome
@@ -9261,6 +9263,31 @@ shows it again after mount (0.19.1).
 
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
 events, and messages. Search opened from a chat stays on messages and chats.
+
+**Getting to DestinyAI** (0.23.6, `components/AskDestinyAI.tsx`), after WhatsApp's Meta AI: easy to find, never in the way.
+
+- **The round button beside the tab bar** (iOS 26, `(tabs)/_layout.tsx`) replaces the row that was pinned above the
+  communities. The system draws one tab apart from the rest, keeps it bottom right and moves it itself, level with the
+  mini-player, when the bar shrinks. iOS 27 picks it by `prominentScreenKey`, iOS 26 by the search role; both go through
+  `unstable_nativeProps`, so check them after an Expo Router or react-native-screens upgrade. `disabled` stops it being selected; the press still arrives and
+  opens the chat. `(tabs)/ask.tsx` only exists because every item needs a route. A badge means an unread answer.
+- **Android and before iOS 26** have no such slot, so `AskButton` floats over Chats there.
+- **"..." in the DestinyAI chat** (where other chats have search) opens its options: mute, lock, favourite. Someone who
+  archived the chat before 0.23.6 has no button; it's under Archived.
+- **Ask in the Search tab's box** appears once you type. `state/askAI.ts` hands the question to the chat, which sends it
+  once loaded; `take()` gives it out once, so it can't go twice when the chat is also open beside the list. Search text goes to
+  DestinyAI only on that tap. A question that never went (Face ID cancelled, offline) is dropped on returning to Search.
+- **Suggestions**: fixed cards in the empty chat (each must be something `lib/smartSearch/tools.ts` can answer). After an
+  answer, chips above the message box say what to ask next: `GET /one/assistant/follow-ups` (`lib/destinyOne/followUps.server.ts`,
+  rules and tests in `followUps.ts`) writes up to 3 from the last 6 messages. Asked for once the answer has landed, so it
+  never slows it, and nothing is stored. There are none after a safeguarding reply, or if the request fails.
+- **Replies are plain text** in DestinyAI's own chat, the width of the screen, with no bubble or picture (`plain` in
+  `MessageBubble.tsx`, matched by `AssistantStreaming.tsx`). Over a photo wallpaper, and in groups, they keep the bubble.
+- **A map** tops the directions and visit cards on iPhone: Apple's own, from the local Expo module `modules/address-map`
+  (MapKit, no key). It looks up only the church's address, never where the person is. A tap opens Maps. Android keeps the
+  card without a map. Any answer that gives the church's postcode gets the card (`directionsForAnswer` in
+  `lib/churchCards.ts`), because the model sometimes says there's a map without asking for one.
+- All of it goes when DestinyAI is switched off, because `GET /one/assistant` is then null.
 
 ## Destiny One 0.22 "Snow Leopard"
 

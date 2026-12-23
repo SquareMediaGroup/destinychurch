@@ -36,6 +36,16 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.6",
+    splash: true,
+    features: [
+      { icon: "sparkle", title: "DestinyAI, one tap away", body: "It's now a round button at the bottom right. To mute or lock the chat, open it and tap the dots at the top." },
+      { icon: "search", title: "Ask from Search", body: "Type a question in Search and tap Ask. DestinyAI opens and starts answering." },
+      { icon: "chats", title: "Easier answers", body: "DestinyAI's replies fill the screen, and it suggests what to ask next. Ask how to get to church and you'll see a map." },
+      { icon: "people", title: "Discover groups", body: "Now shows every Connect Group, just like the Church tab." },
+    ],
+  },
+  {
     version: "0.23.5",
     features: [{ icon: "headphones", title: "Remove podcast downloads", body: "See every episode on your phone and how much space it takes, and remove one or all of them. It's in your profile, under Storage and data, Free up storage." }],
   },

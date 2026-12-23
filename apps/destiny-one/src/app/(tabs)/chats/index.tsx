@@ -9,6 +9,9 @@
 // Read/Unread and Pin. The "..." button top left offers Select chats (pick
 // several, then Read or Archive them together) and Read all.
 //
+// DestinyAI isn't a row in the list: it's the round button in the tab bar on iOS 26
+// ((tabs)/_layout.tsx), and floats bottom right elsewhere (components/AskDestinyAI.tsx).
+//
 // The buttons along the top stay put while the list scrolls under them, over
 // a progressive blur (components/ScrollEdgeBlur.tsx). On iOS 26 the title and
 // blur are the system's (_layout.tsx), and select mode's Done sits in its bar.
@@ -25,6 +28,7 @@ import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { CardGroupRow, useRowLabel, orderedGroups } from "@/components/GroupRows";
 import { SwipeActions, type SwipeAction } from "@/components/Swipe";
 import { HEADER_BAR, ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
+import { AskButton } from "@/components/AskDestinyAI";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale, animateLayout } from "@/components/Motion";
 import { SeasonalGreeting } from "@/components/EasterEggs";
@@ -299,9 +303,9 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
   );
 
   const chosen = useMemo(() => {
-    const all = [...(communities ?? []).flatMap((c) => c.groups), ...(assistant ? [assistant] : [])];
+    const all = (communities ?? []).flatMap((c) => c.groups);
     return all.filter((g) => selected.has(g.id));
-  }, [communities, assistant, selected]);
+  }, [communities, selected]);
   const chosenUnread = chosen.some((g) => g.unreadCount > 0 || prefs.markedUnread.includes(g.id));
   const chosenArchivable = chosen.filter((g) => g.kind !== "announcements");
 
@@ -438,6 +442,10 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
     </View>
   ) : null;
 
+  // Where the tab bar has no place for DestinyAI. If it was archived there's no button: it's under Archived.
+  const askButton =
+    !liquidGlass && assistant && !assistant.archived && !selecting ? <AskButton assistant={assistant} right={insets.right + 16} bottom={insets.bottom + 14} /> : null;
+
   const header = (
     <View style={{ paddingTop: native ? 0 : insets.top + HEADER_BAR }}>
       {native ? null : <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 }}>Chats</LargeTitle>}
@@ -445,18 +453,6 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
       <WelcomeChecklist />
       <VerseOfTheDay />
       {communitiesError && communities ? <OfflineBanner outage={outage} /> : null}
-      {assistant &&
-      !assistant.archived &&
-      filter !== "announcements" &&
-      (filter !== "unread" || assistant.unreadCount > 0 || prefs.markedUnread.includes(assistant.id)) &&
-      (filter !== "favourites" || prefs.favourites.includes(assistant.id)) ? (
-        // DestinyAI: the only one-to-one chat, pinned above the communities.
-        <View style={{ paddingTop: 16, paddingHorizontal: 16, paddingBottom: 6 }}>
-          <Card shadow>
-            <Row group={assistant} selecting={selecting} selected={selected.has(assistant.id)} onToggle={toggleSelected} />
-          </Card>
-        </View>
-      ) : null}
       {communities && communities.length > 0 ? (
         <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6, gap: 8 }}>
           {FILTERS.map((f) => {
@@ -526,7 +522,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
       contentInsetAdjustmentBehavior={native ? "automatic" : "never"}
       style={{ flex: 1, backgroundColor: t.bg }}
       extraData={[selecting, selected, prefs]}
-      contentContainerStyle={{ paddingBottom: (native ? 24 : bottomPad) + (selecting ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
+      contentContainerStyle={{ paddingBottom: (native ? 24 : bottomPad) + (selecting || askButton ? 64 : 0), paddingLeft: insets.left, paddingRight: insets.right }}
       data={cards}
       keyExtractor={(x) => x.community.id}
       ListHeaderComponent={header}
@@ -570,6 +566,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
       {list}
       {topBar}
       {selectBar}
+      {askButton}
     </View>
   );
 }

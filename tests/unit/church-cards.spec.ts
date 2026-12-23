@@ -11,6 +11,7 @@ import {
   personCards,
   summarizeCards,
   visitCard,
+  directionsForAnswer,
 } from "../../lib/churchCards";
 import { SCHEDULE } from "../../lib/churchInfo";
 
@@ -129,4 +130,9 @@ test("older tool results become app cards only when they have something to show"
   expect(cardsFromToolResult({ name: "find_products", data: { available: true, products: [] } })).toBeNull();
   expect(cardsFromToolResult({ name: "find_person", data: { available: false, reason: "none" } })).toBeNull();
   expect(cardsFromToolResult({ name: "search_web", data: { available: true, results: [] } })).toBeNull();
+});
+
+test("an answer that gives the church's address gets the map card", () => {
+  expect(directionsForAnswer("We're at 395 Norton Road, Stockton-on-Tees, ts20 2qq.")?.info?.[0].variant).toBe("directions");
+  expect(directionsForAnswer("Youth is every Wednesday at Destiny Centre.")).toBeNull();
 });

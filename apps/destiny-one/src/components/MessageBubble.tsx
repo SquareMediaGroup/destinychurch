@@ -211,7 +211,10 @@ function tones(t: Theme, mine: boolean) {
 export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, canReply, roomy, arriving, menu, onReply, onOpenAttachment, onToggleReaction, onVotePoll, onPray, onShowPrayed, onAnswerPrayer, onRetry, read, people, meId }: BubbleProps) {
   const t = useTheme();
   const { m } = row;
-  const k = tones(t, m.mine);
+  // In its own chat DestinyAI's answers are plain text on the page, the width of the screen. Over a photo they keep the bubble, to stay readable.
+  const plain = !!roomy && !m.mine && !t.photo;
+  const base = tones(t, m.mine);
+  const k = plain ? { ...base, panel: t.bubbleIn } : base;
   // Press and hold: where the bubble is on screen while its menu is open.
   const anchor = useRef<ViewInstance>(null);
   const [menuAt, setMenuAt] = useState<Rect | null>(null);
@@ -227,7 +230,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
   const replyText = replyTo ? messageSummary(replyTo) : "";
 
   // Joined runs flatten the corner facing the sender; the last bubble gets a tail instead.
-  const tail = !m.deleted && !row.joinBelow && (m.mine || row.showAvatar);
+  const tail = !plain && !m.deleted && !row.joinBelow && (m.mine || row.showAvatar);
   const side = m.mine ? "Right" : "Left";
   const corners = {
     borderRadius: RADIUS,
@@ -268,9 +271,9 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
       holdMs={hasMenu ? 320 : undefined}
       scaleTo={0.94}
       {...(controls ? { accessible: false } : say)}
-      wrapStyle={{ maxWidth: "100%" }}
+      wrapStyle={plain ? { width: "100%" } : { maxWidth: "100%" }}
     >
-      <View style={{ ...corners, backgroundColor: m.mine ? t.send : t.bubbleIn, paddingTop: 8, paddingBottom: 9, paddingHorizontal: 14, gap: 6 }}>
+      <View style={{ ...corners, backgroundColor: plain ? "transparent" : m.mine ? t.send : t.bubbleIn, paddingTop: 8, paddingBottom: 9, paddingHorizontal: plain ? 6 : 14, gap: plain ? 10 : 6 }}>
         {controls ? <View {...say} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
         {m.forwarded ? (
           <View accessibilityElementsHidden={controls} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -289,7 +292,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
         <Attachment m={m} onOpen={onOpenAttachment} />
         {m.content?.kind === "event" ? <EventCard content={m.content} mine={m.mine} /> : null}
         {m.content?.kind === "sermon" ? <SermonCard content={m.content} mine={m.mine} /> : null}
-        {m.content?.kind === "card" ? <ChurchCards content={m.content} tone={k} /> : null}
+        {m.content?.kind === "card" ? <ChurchCards content={m.content} tone={k} wide={plain} /> : null}
         {m.content?.kind === "poll" ? <PollCard content={m.content} mine={m.mine} sending={m.id < 0} onVote={onVotePoll} /> : null}
         {m.content?.kind === "prayer" ? <PrayerCard content={m.content} mine={m.mine} sending={m.id < 0} canAct={canReply} onPray={onPray} onShowPrayed={onShowPrayed} onAnswer={onAnswerPrayer} /> : null}
         {m.body ? (
@@ -305,7 +308,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
             renderCard={(card) => (card.kind === "event" ? <EventCard content={card} mine={m.mine} /> : <SermonCard content={card} mine={m.mine} />)}
           />
         ) : null}
-        {m.verse ? <VerseCard verse={m.verse} tones={tones(t, m.mine)} style={{ marginHorizontal: -6 }} /> : null}
+        {m.verse ? <VerseCard verse={m.verse} tones={k} style={{ marginHorizontal: -6 }} /> : null}
         {/* Edited messages say so, inside the bubble, so it shows whether or not the time does. */}
         {m.editedAt ? (
           <Text accessibilityElementsHidden accessibilityLabel="Edited" style={{ marginTop: -4, alignSelf: "flex-end", fontSize: 11, color: k.soft, opacity: 0.8 }}>
@@ -321,7 +324,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
   // Sent messages get the press-and-hold menu; unsent and deleted ones have nothing to act on.
   // While it's open the bubble is drawn in the menu instead, lifted, so it's hidden here.
   const shown = hasMenu ? (
-    <View ref={anchor} collapsable={false} style={{ maxWidth: "100%" }}>
+    <View ref={anchor} collapsable={false} style={plain ? { width: "100%" } : { maxWidth: "100%" }}>
       <View style={{ opacity: menuAt ? 0 : 1 }}>{body}</View>
       {menuAt ? (
         <MessageMenu message={m} actions={menu} anchor={menuAt} onClose={() => setMenuAt(null)}>
@@ -386,9 +389,9 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
 
   return enter(
     <SwipeToReply enabled={swipeable} onReply={onReply}>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, paddingTop: roomy ? row.gapTop + 6 : row.gapTop, paddingRight: roomy ? 44 : 56, paddingLeft: roomy ? 18 : 12 }}>
-        <View style={{ width: 30, marginBottom: 2 }}>{row.showAvatar ? <Avatar name={name} size={30} assistant={m.sender?.id === DESTINY_AI_ID} /> : null}</View>
-        <View style={{ flexShrink: 1, alignItems: "flex-start", gap: 3, minWidth: 0 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, paddingTop: roomy ? row.gapTop + 6 : row.gapTop, paddingRight: plain ? 14 : roomy ? 44 : 56, paddingLeft: plain ? 14 : roomy ? 18 : 12 }}>
+        {plain ? null : <View style={{ width: 30, marginBottom: 2 }}>{row.showAvatar ? <Avatar name={name} size={30} assistant={m.sender?.id === DESTINY_AI_ID} /> : null}</View>}
+        <View style={{ flexShrink: 1, flexGrow: plain ? 1 : 0, alignItems: "flex-start", gap: 3, minWidth: 0 }}>
           {row.showName && !roomy ? (
             <View style={[{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12 }, photoChip(t)]}>
               <Text style={{ fontSize: 12, fontWeight: "600", color: t.muted }}>{name}</Text>

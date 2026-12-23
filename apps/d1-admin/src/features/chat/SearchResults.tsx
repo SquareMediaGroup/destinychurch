@@ -13,7 +13,7 @@ export function SearchResults({ query }: { query: string }) {
   const locks = useChatLocks();
   const shown = (hits.data ?? []).filter((h) => !locks.hidden(h.groupId));
   const held = (hits.data?.length ?? 0) - shown.length;
-  const groups = allGroups(communities.data).filter((g) => g.name.toLowerCase().includes(q) || (g.department ?? "").toLowerCase().includes(q));
+  const groups = allGroups(communities.data).filter((g) => g.name.toLowerCase().includes(q) || (g.link?.name ?? g.department ?? "").toLowerCase().includes(q));
 
   return (
     <>

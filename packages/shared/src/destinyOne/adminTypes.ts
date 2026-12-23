@@ -7,6 +7,7 @@
 // of types; lib/destinyOne/adminTypes.ts re-exports it for the website.
 
 import type { LayoutTranscriptEntry } from "./composedLayout";
+import type { D1GroupLink } from "./types";
 
 export type MemberStatus = "pending" | "active" | "suspended";
 export type LeaderRole = "admin" | "cg_leader" | "senior_leader";
@@ -54,6 +55,8 @@ export interface AdminGroup {
   kind: "announcements" | "group";
   name: string;
   department: string | null;
+  /** The ministry or Connect Group it's for. */
+  link: D1GroupLink | null;
   description: string | null;
   state: "active" | "frozen" | "archived";
   freezeKind: "auto" | "manual" | null;
@@ -61,6 +64,22 @@ export interface AdminGroup {
   memberCount: number;
   adultCount: number;
   createdAt: string;
+}
+
+/** A ministry chats can be linked to. Hidden ones can't be picked any more. */
+export interface AdminMinistry {
+  id: string;
+  name: string;
+  active: boolean;
+  /** Chats linked to it, archived ones left out. */
+  chatCount: number;
+}
+
+/** What a chat can be linked to. */
+export interface AdminLinkOptions {
+  ministries: { id: string; name: string }[];
+  /** null when ChurchSuite couldn't be read. */
+  connectGroups: { id: number; name: string }[] | null;
 }
 
 export interface AdminCommunity {

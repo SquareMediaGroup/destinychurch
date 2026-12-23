@@ -25,6 +25,7 @@ import {
   type D1CommunitySummary,
   type D1GroupDetail,
   type D1GroupKind,
+  type D1GroupLink,
   type D1GroupState,
   type D1GroupSummary,
   type D1LinkPreview,
@@ -38,6 +39,7 @@ import {
 import { createServiceClient } from "@/utils/supabase/service";
 import { openVerseRef } from "@/lib/destinyOne/verseRef";
 import { layoutsForApp } from "@/lib/destinyOne/composedLayout.server";
+import { linksFor } from "@/lib/destinyOne/groupLinks.server";
 import { OneError, fromDbError } from "@/lib/destinyOne/http";
 import { avatarUrl, type Caller } from "@/lib/destinyOne/auth.server";
 import { openBody, openContent, UNREADABLE } from "@/lib/destinyOne/crypto.server";
@@ -69,6 +71,8 @@ interface OverviewRow {
   last_has_attachment: boolean | null;
   last_deleted: boolean | null;
   last_created_at: string | null;
+  /** Not from the SQL: filled in by overview(). */
+  link?: D1GroupLink | null;
   /** Not from the SQL: filled in by overview() for a last message that is only a poll or an event. */
   last_content?: D1MessageContent | null;
 }
@@ -86,6 +90,7 @@ function toSummary(row: OverviewRow): D1GroupSummary {
     kind: row.kind,
     name: row.name,
     department: row.department,
+    link: row.link ?? null,
     iconUrl: null,
     state: row.state,
     frozenReason: row.state === "frozen" ? row.frozen_reason : null,
@@ -133,16 +138,16 @@ async function overview(memberId: string, groupId?: string): Promise<OverviewRow
 
   // Which of these chats this person has archived or locked (kept off the RPC so its return type is unchanged).
   if (rows.length) {
-    const { data: mine } = await supabase
-      .from("d1_group_members")
-      .select("group_id, archived_at, locked_at")
-      .eq("member_id", memberId)
-      .is("left_at", null)
-      .in("group_id", rows.map((r) => r.group_id));
+    const ids = rows.map((r) => r.group_id);
+    const [{ data: mine }, links] = await Promise.all([
+      supabase.from("d1_group_members").select("group_id, archived_at, locked_at").eq("member_id", memberId).is("left_at", null).in("group_id", ids),
+      linksFor(ids),
+    ]);
     const byGroup = new Map((mine ?? []).map((m) => [m.group_id as string, m]));
     for (const r of rows) {
       r.archived_at = (byGroup.get(r.group_id)?.archived_at as string | null | undefined) ?? null;
       r.locked_at = (byGroup.get(r.group_id)?.locked_at as string | null | undefined) ?? null;
+      r.link = links.get(r.group_id) ?? null;
     }
   }
 

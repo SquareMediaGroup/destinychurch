@@ -15,6 +15,8 @@ import type {
   D1AwayResult,
   D1ChurchInfo,
   D1ConnectGroupDetail,
+  D1GroupLinkInput,
+  D1MinistryOption,
   D1ConnectGroups,
   D1EventTickets,
   D1Library,
@@ -276,7 +278,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     leaveCommunity: (id: string) => call<{ ok: true }>("DELETE", `/communities/${id}/members`, {}),
     createGroup: (
       communityId: string,
-      input: { name: string; department?: string; description?: string; memberIds: string[] },
+      input: { name: string; link?: D1GroupLinkInput; description?: string; memberIds: string[] },
     ) => call<D1GroupDetail>("POST", `/communities/${communityId}/groups`, input),
 
     // ── Groups ──
@@ -284,7 +286,7 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     /** Set/replace a group's icon. Any member can; `file` is a multipart form part like `uploadAvatar`. */
     uploadGroupIcon: (id: string, file: Blob) => callForm<D1GroupDetail>("POST", `/groups/${id}/icon`, file),
     removeGroupIcon: (id: string) => call<D1GroupDetail>("DELETE", `/groups/${id}/icon`),
-    updateGroup: (id: string, input: { name?: string; department?: string | null; description?: string | null; archived?: boolean }) =>
+    updateGroup: (id: string, input: { name?: string; link?: D1GroupLinkInput; description?: string | null; archived?: boolean }) =>
       call<D1GroupDetail>("PATCH", `/groups/${id}`, input),
     addGroupMembers: (id: string, memberIds: string[], role: D1MembershipRole = "member") =>
       call<{ ok: true }>("POST", `/groups/${id}/members`, { memberIds, role }),
@@ -437,6 +439,10 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     askToJoinConnectGroup: (id: number) => call<{ ok: true }>("POST", `/connect-groups/${id}/join`),
     /** Takes back a request that hasn't been answered. */
     undoConnectGroupRequest: (id: number) => call<{ ok: true }>("DELETE", `/connect-groups/${id}/join`),
+    /** Join the chat of a Connect Group I'm in. Returns the chat's id. */
+    joinConnectGroupChat: (id: number) => call<{ groupId: string }>("POST", `/connect-groups/${id}/chat`),
+    /** The ministries a chat can be linked to. */
+    ministries: () => call<D1MinistryOption[]>("GET", "/ministries"),
     eventTickets: (slug: string) => call<D1EventTickets>("GET", `/events/tickets${q({ slug })}`),
     churchInfo: () => call<D1ChurchInfo>("GET", "/church-info"),
     /** Get baptised, ask for prayer and so on: emailed to the church office. */

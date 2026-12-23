@@ -18,6 +18,7 @@ import type {
   AdminFeedback,
   AdminGroupDetail,
   AdminInvite,
+  AdminLinkOptions,
   AdminMember,
   AdminMemberDetail,
   AdminOverview,
@@ -29,6 +30,7 @@ import type {
   AdminWhoami,
   LeaderRole,
 } from "./adminTypes";
+import type { D1GroupLinkInput } from "./types";
 
 export class D1AdminApiError extends Error {
   constructor(
@@ -139,10 +141,12 @@ export function createDestinyOneAdminClient({ baseUrl, getAccessToken, fetchImpl
       call<{ ok: true }>("PATCH", `/communities/${id}/members`, { memberId, role }),
     removeCommunityMember: (id: string, memberId: string) =>
       call<{ ok: true }>("DELETE", `/communities/${id}/members`, { memberId }),
-    createGroup: (communityId: string, input: { name: string; department?: string; description?: string; memberIds?: string[]; adminIds?: string[] }) =>
+    createGroup: (communityId: string, input: { name: string; link?: D1GroupLinkInput; description?: string; memberIds?: string[]; adminIds?: string[] }) =>
       call<{ id: string }>("POST", `/communities/${communityId}/groups`, input),
+    /** The ministries and Connect Groups a chat can be linked to. */
+    linkOptions: () => call<AdminLinkOptions>("GET", "/link-options"),
     group: (id: string) => call<AdminGroupDetail>("GET", `/groups/${id}`),
-    updateGroup: (id: string, input: { name?: string; department?: string; description?: string; archived?: boolean }) =>
+    updateGroup: (id: string, input: { name?: string; link?: D1GroupLinkInput; description?: string; archived?: boolean }) =>
       call<{ ok: true }>("PATCH", `/groups/${id}`, input),
     addGroupMembers: (id: string, memberIds: string[], role: AdminMembershipRole = "member") =>
       call<{ ok: true }>("POST", `/groups/${id}/members`, { memberIds, role }),

@@ -36,8 +36,16 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
-    version: "0.23.1",
+    version: "0.23.2",
     features: [{ icon: "check", title: "Fixes", body: "If you've been signed out, you can sign in again or remove the account from the list of accounts on your phone." }],
+  },
+  {
+    version: "0.23.1",
+    splash: true,
+    features: [
+      { icon: "people", title: "Your Connect Group's chat", body: "In a Connect Group that has a chat? Open the group from the Church tab and join its chat with one tap." },
+      { icon: "chats", title: "See what a chat is for", body: "Leaders can link a chat to a Connect Group, or to a ministry like Production or Worship." },
+    ],
   },
   {
     version: "0.23",

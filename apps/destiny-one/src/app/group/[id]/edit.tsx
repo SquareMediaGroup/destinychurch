@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { PageSheetButtons } from "@/components/Sheet";
-import { Bone, CardButton, ConfirmDialog, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, SkeletonGroup } from "@/components/ui";
+import { Bone, Card, CardButton, ConfirmDialog, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, SettingsRow, SkeletonGroup } from "@/components/ui";
 import { api } from "@/lib/api";
 import { removeGroupLocally, setGroup, updateGroupSummary, useGroup } from "@/lib/queries";
+import { linkPick, sameLink, useLinkPick } from "@/state/linkPick";
 import { errorMessage } from "@/state/session";
+import { queryClient } from "@/lib/queryClient";
 import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
@@ -17,7 +19,7 @@ export default function EditGroup() {
   const groupQuery = useGroup(id);
   const group = groupQuery.data ?? null;
   const [name, setName] = useState("");
-  const [department, setDepartment] = useState("");
+  const link = useLinkPick();
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -29,7 +31,7 @@ export default function EditGroup() {
     if (group && !filled.current) {
       filled.current = true;
       setName(group.name);
-      setDepartment(group.department ?? "");
+      linkPick.set(group.link ?? null);
       setDescription(group.description ?? "");
     }
   }, [group]);
@@ -40,7 +42,7 @@ export default function EditGroup() {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api.updateGroup(id, archived ? { archived: true } : { name: name.trim(), department: department.trim() || null, description: description.trim() || null });
+      const updated = await api.updateGroup(id, archived ? { archived: true } : { name: name.trim(), ...(sameLink(link, group?.link) ? null : { link }), description: description.trim() || null });
       if (archived) {
         doneWithForm();
         router.dismissTo("/chats");
@@ -48,7 +50,8 @@ export default function EditGroup() {
         return;
       }
       setGroup(updated);
-      updateGroupSummary(id, (g) => ({ ...g, name: updated.name, department: updated.department }));
+      updateGroupSummary(id, (g) => ({ ...g, name: updated.name, department: updated.department, link: updated.link }));
+      void queryClient.invalidateQueries({ queryKey: ["connectGroup"] });
       doneWithForm();
       router.back();
     } catch (err) {
@@ -60,7 +63,7 @@ export default function EditGroup() {
   }
 
   return (
-    <ModalForm unsaved={!!group && (name !== group.name || department !== (group.department ?? "") || description !== (group.description ?? ""))}>
+    <ModalForm unsaved={!!group && (name !== group.name || !sameLink(link, group.link) || description !== (group.description ?? ""))}>
       <ModalHeader title="Edit group" icon="back" />
       {!group && !shownError ? (
         <SkeletonGroup label="Loading group" style={{ gap: 20, paddingTop: 14, flex: 1 }}>
@@ -78,8 +81,10 @@ export default function EditGroup() {
             <Field accessibilityLabel="Name" value={name} onChangeText={setName} background={t.card} />
           </View>
           <View style={{ gap: 8 }}>
-            <FieldLabel optional>Department</FieldLabel>
-            <Field accessibilityLabel="Department" value={department} onChangeText={setDepartment} placeholder="e.g. Media" background={t.card} />
+            <FieldLabel optional>Linked to</FieldLabel>
+            <Card>
+              <SettingsRow label={link?.kind === "connect" ? "Connect Group" : link ? "Ministry" : "Ministry or Connect Group"} value={link?.name ?? "Nothing"} onPress={() => router.push(`/group/${id}/link`)} />
+            </Card>
           </View>
           <View style={{ gap: 8 }}>
             <FieldLabel optional>Description</FieldLabel>

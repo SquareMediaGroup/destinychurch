@@ -73,3 +73,8 @@ export function useSettings(enabled = true) {
 export function invalidateAdmin(...parts: string[]) {
   void queryClient.invalidateQueries({ queryKey: ["admin", ...parts] });
 }
+
+/** The ministries and Connect Groups a chat can be linked to. */
+export function useLinkOptions() {
+  return useQuery({ queryKey: ["admin", "link-options"], queryFn: () => admin.linkOptions(), staleTime: 5 * MINUTE });
+}

@@ -2203,6 +2203,7 @@ department **sub-groups**. Migration: `supabase/migrations/20260926_01_destiny_o
 | `d1_consents` | Which version of `privacy` / `terms` / `chat_review_notice` a member accepted, when |
 | `d1_communities`, `d1_community_members` | Communities and who is in them (`admin`/`member`) |
 | `d1_groups` | `kind` (`announcements`/`group`/`assistant`, see part 18), `owner_id` (assistant chats only), `department`, `state` (`active`/`frozen`/`archived`), `freeze_kind` (`auto`/`manual`), `frozen_reason` |
+| `d1_ministries` | The ministries a chat can be linked to (Production, Worship...), kept at `/admin/destiny-one/ministries`. `active = false` hides one from the picker; never deleted |
 | `d1_group_members` | Membership incl. history (`left_at` kept, so a review can see who was present when), `last_read_message_id`, `muted_until`, `archived_at` (per-person chat archive: hides + silences the chat for that member only), `locked_at` (per-person Lock chat: Face ID to open in the app, and that member's pushes for it say "New message" with no sender or text) |
 | `d1_messages` | `body` (sealed ciphertext, see part 10; 4000 characters before sealing), `reply_to`, `attachment_id`, `content` (jsonb: a poll, whose question and option labels are sealed, or an event snapshot taken at send time), soft-delete `deleted_at`/`deleted_by`. Immutable except the delete stamp |
 | `d1_message_terms` | The blind search index (part 10): keyed hashes of every prefix of every word in a body, per group. No plaintext |
@@ -2273,6 +2274,16 @@ minimal reliance on ChurchSuite, so identity now comes from Destiny's own staff:
   `series_key` + the occurrence's `starts_at` + `member_id`; `event_name` is a copy for the leader view and
   export. "Not going" is no row. Service role only. Removed when the member is erased (trigger on
   `d1_members.status` → `deleted`) and 30 days after the event (`d1_purge_past_rsvps`, run by the API).
+- **Chat links** (`20261223_01`, 0.23.1): a chat is linked to one ministry (`d1_groups.ministry_id`), or one
+  ChurchSuite Connect Group (`connect_group_id`, with its name kept in `connect_group_name`), or nothing, never both
+  (`d1_groups_one_link`). A Connect Group has at most one chat that isn't archived. A ministry is only a label.
+  People who are `active` in the Connect Group on ChurchSuite can join its chat themselves: the API checks
+  ChurchSuite, then `d1_join_linked_chat` checks the rest. `d1_linked_chat_state` answers `in`, `join`, `ask` (a
+  leader must add them: not in the community, under 18 and the group isn't marked suitable, or taken out by a
+  leader) or null (no chat, or paused by Safeguarding). A chat paused only for too few people can be joined, since
+  that's what reopens it. `d1_group_members.removed` records being taken out rather than leaving; being added back
+  clears it. Nobody is ever added or removed by a sync. `department` stays as the ministry's name, kept in step by
+  triggers, because apps before 0.23.1 read and write it.
 - **Team checklists** (`20261217_01`) — `d1_serving_teams` (Tech Team, Kids Church, Host Team; `email_to`
   = who gets each sent checklist), `d1_checklists` (per role: `phases` jsonb `[{ name, items[] }]`,
   `counts` jsonb of numbers to ask for, `rota_match` = ChurchSuite rota role / rota / ministry names,
@@ -3089,6 +3100,7 @@ Each section requires a specific access-level role (see
 | `/admin/destiny-one/communities` (+ `/[id]`) | `app/admin/destiny-one/communities/**` | Communities, their Announcements and department groups with live people/adult counts and pause reasons; add/remove people, roles, create/archive groups with a live rule check. No message content (Destiny One Admin) |
 | `/admin/destiny-one/safeguarding` | `app/admin/destiny-one/safeguarding/page.tsx` | Queue, reports, all groups, manual pause, and the reason-gated, audited transcript viewer (Safeguarding Admin) |
 | `/admin/destiny-one/feedback` | `app/admin/destiny-one/feedback/page.tsx` | "Report a problem" and "Send feedback" from the app: New / Done / All, the text, who sent it, phone and app version, crash-report id; mark done or reopen (Destiny One Admin) |
+| `/admin/destiny-one/ministries` | `app/admin/destiny-one/ministries/page.tsx` | The ministries a chat can be linked to: add, rename (renames it on its chats), hide. API: `/api/admin/destiny-one/ministries`, and `/link-options` for the pickers (`components/admin/destinyOne/LinkSelect.tsx`) |
 | `/admin/destiny-one/checklists` | `app/admin/destiny-one/checklists/page.tsx` | Team checklists for the app's Church tab: per team, who gets sent checklists by email, and each checklist (edit parts and tasks, numbers to ask for, ChurchSuite rota names, show or hide); Sent tab with every checklist sent, what wasn't done, numbers and answers (Destiny One Admin). Also in D1 Admin (Mac) under Destiny One |
 | `/admin/destiny-one/settings` | `app/admin/destiny-one/settings/page.tsx` | Invite-only vs open to requests, invite expiry, minimum app builds per platform + update message, maintenance switch, DestinyAI on/off; retention and ChurchSuite status read-only (Destiny One Admin) |
 | `/admin/sermons` | `app/admin/sermons/page.tsx` | Publish sermon audio to Buzzsprout (video keeps going to YouTube separately); add/remove YouTube playlists as sermon series; run the AI speaker review or manually search-and-correct any sermon's speaker; a read-only recent-episodes list showing pairing status (Sermon Admin) |
@@ -5175,6 +5187,8 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `serving/away`, `serving/away/[id]` | POST, DELETE | Save a day or range away (`{ from, to, note? }`, up to 18 months ahead) as ChurchSuite rota unavailability, or remove one of mine. Saving returns `clashes`, the days I'm already on the rota: it never takes anyone off. Whole UK days, sent as UTC. Needs `rotas.write` |
 | `connect-groups`, `connect-groups/[id]` | GET | ChurchSuite small groups from its public feed, with `mine` (`active`, `pending` or null). One group adds leaders' first names, and its address **only for people in it** (`lib/destinyOne/connectGroups.server.ts`) |
 | `connect-groups/[id]/join` | POST, DELETE | Ask to join (a `pending` member in ChurchSuite until the leader accepts), or take back my own pending request. Adults only, and only groups with sign-up on that aren't full |
+| `connect-groups/[id]/chat` | POST | Join the chat linked to a Connect Group I'm an active member of. Returns `{ groupId }`; the chat's admins get a notification. `connect-groups/[id]` carries `chat` (`in`, `join` or `ask`) for people in the group |
+| `ministries` | GET | The ministries a chat can be linked to. Creating a group and `PATCH groups/[id]` take `link`: `{ kind: "ministry", id }`, `{ kind: "connect", id }` or null to unlink (`lib/destinyOne/groupLinks.server.ts`) |
 | `events/tickets?slug=` | GET | An event's tickets on sale (pence, how many left) and whether I'm signed up. Hidden and closed tickets are left out |
 | `church-info` | GET | Ministries, team, Sunday times, courses (with the next date's ChurchSuite sign-up from `alpha_events`) and `forms`, the ChurchSuite form each button opens (`D1_FORMS` in `packages/shared`). All from the website's own sources |
 | `requests` | POST | Messages with no ChurchSuite form: contact the office, or interest in a course with no date open (`{ kind: "contact" \| "course", about?, message? }`). Emailed to `D1_REQUESTS_EMAIL` or the church office. Nothing is stored; an email that doesn't go is an error to the sender |
@@ -8853,7 +8867,7 @@ same database as the data rather than in a separate Synapse module.
     false; admin needs `D1Me.isStaff`, computed server-side from `admin_roles`). A wrong kind is
     dropped from this phone only (no global sign-out) and the current account is untouched. The kind
     is a label on the saved account (`Account.kind`), never a permission.
-  - **Listed but signed out** (0.23.1): the active slot can have a saved account and no session. The
+  - **Listed but signed out** (0.23.2): the active slot can have a saved account and no session. The
     session lives in the Keychain for this device only and the list doesn't, so a phone restored from
     a backup starts this way. Accounts then shows "Signed out. Tap to sign in" with **Remove**;
     `removeAccount` only refuses the active slot while someone is signed in to it.
@@ -9282,6 +9296,9 @@ church, Give. Every section loads and fails on its own, and an older server only
 
 - **During the service** the top card leads with Take notes, then the service plan (people on the rota) and Ask for
   prayer. Video is last and only loads when tapped: most people looking are in the room. The serving card says "today".
+- **Linked chats** (0.23.1): New group and Edit group have a **Linked to** row (`components/LinkPicker.tsx`, choice held in
+  `state/linkPick.ts`). A Connect Group's page has **Join the chat** or **Open the chat** for people in the group, and Group
+  info links back to it. `chatPurpose` (`lib/format.ts`) is the word under a chat's name.
 - **Connect Groups**: "Your Connect Group" in For you opens your own group. Once you're in one, the big "Find a Connect
   Group" picture is replaced by a small "Other Connect Groups" row.
 - **My serving** (`my-serving.tsx`, `away.tsx`, `lib/away.ts`): Sundays to tap (8, then 26), or a first and last day for a

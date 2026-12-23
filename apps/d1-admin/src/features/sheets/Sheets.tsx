@@ -1,8 +1,10 @@
 // Every sheet the app opens (nav.openSheet). One host so only one is ever up.
 
 import { useEffect, useState } from "react";
-import { MAX_POLL_OPTIONS, MAX_POLL_OPTION_LENGTH, MAX_POLL_QUESTION_LENGTH, MIN_POLL_OPTIONS, checkComposition, validatePoll, type D1DirectoryEntry } from "@destiny/shared";
+import { MAX_POLL_OPTIONS, MAX_POLL_OPTION_LENGTH, MAX_POLL_QUESTION_LENGTH, MIN_POLL_OPTIONS, checkComposition, validatePoll, type D1DirectoryEntry, type D1GroupLinkInput } from "@destiny/shared";
+import { useQuery } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
+import { LinkSelect } from "@/components/LinkSelect";
 import { Avatar, RuleBox, Seg, Sheet, Switch } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { invalidateCommunities, keys, orderedGroups, updateMessages, useCommunities, useGroup } from "@/lib/chat";
@@ -129,7 +131,14 @@ function NewGroupSheet({ communityId: initial }: { communityId?: string }) {
   const options = (communities.data ?? []).filter((c) => c.canManage || c.myRole === "admin");
   const [communityId, setCommunityId] = useState(initial ?? "");
   const [name, setName] = useState("");
-  const [department, setDepartment] = useState("");
+  const [link, setLink] = useState<D1GroupLinkInput>(null);
+  const linkOptions = useQuery({
+    queryKey: ["link-options"],
+    queryFn: async () => {
+      const [ministries, connect] = await Promise.all([api.ministries(), api.connectGroups().catch(() => null)]);
+      return { ministries, connectGroups: connect?.groups ?? null };
+    },
+  });
   const [people, setPeople] = useState<D1DirectoryEntry[]>([]);
   const { busy, error, run } = useAction();
 
@@ -148,7 +157,7 @@ function NewGroupSheet({ communityId: initial }: { communityId?: string }) {
         <h2 style={{ fontSize: 15, fontWeight: 700 }}>New group</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
           <label className="field"><span>Name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="field"><span>Department <span style={{ fontWeight: 400, color: "var(--subtle)" }}>Optional</span></span><input className="input" value={department} onChange={(e) => setDepartment(e.target.value)} /></label>
+          <LinkSelect options={linkOptions.data} value={link} onChange={setLink} />
         </div>
         <label className="field">
           <span>Community</span>
@@ -167,7 +176,7 @@ function NewGroupSheet({ communityId: initial }: { communityId?: string }) {
             disabled={!ready || busy}
             onClick={() =>
               void run(async () => {
-                const g = await api.createGroup(communityId, { name: name.trim(), department: department.trim() || undefined, memberIds: people.map((p) => p.id) });
+                const g = await api.createGroup(communityId, { name: name.trim(), link: link ?? undefined, memberIds: people.map((p) => p.id) });
                 invalidateCommunities();
                 nav.closeSheet();
                 nav.openGroup(g.id);

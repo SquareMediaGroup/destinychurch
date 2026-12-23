@@ -119,9 +119,8 @@ export default function Poll() {
     const built = build(new Date());
     if (!built) return;
     scheduleDraft.set({ groupId: id, body: null, mentions: null, poll: built });
-    doneWithForm();
+    doneWithForm(() => router.push(`/group/${id}/schedule`));
     router.back();
-    router.push(`/group/${id}/schedule`);
   }
 
   return (

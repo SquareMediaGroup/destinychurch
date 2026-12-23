@@ -2443,8 +2443,11 @@ the text field when the box is empty. It works like WhatsApp: hold to record and
 cancel, slide up to lock it hands-free (then the bin and Send appear); a quick tap just shows a hint. The gesture
 is a `PanResponder` in `Composer.tsx`; the field shows a recording readout (time, "Slide to cancel") and it stops
 by itself at 5 minutes, recording mono AAC at 64 kbps (`expo-audio`). The camera is no longer in the text field;
-it is under the + menu (`src/components/AttachSheet.tsx`: a Liquid Glass panel that grows out of the
-+ button, with Camera, Photos, Document, Poll and Event rows; the + turns to a × while it's open). Under a second is
+it is under the + menu. On iPhone that is Apple's own menu (`src/components/AttachMenu.ios.tsx`, SwiftUI `Menu`
+from `@expo/ui`) and Camera opens Apple's own camera (`launchCameraAsync`). The drawn panel it replaced was a
+React Native `Modal`, and iOS won't open a picker while one is still closing, so on iOS 17 Photos, Video and
+Document did nothing. Android has no SwiftUI and keeps the drawn panel and its camera card
+(`src/components/AttachSheet.tsx`). Under a second is
 dropped. In a bubble, nothing loads until Play, and only one voice note plays at a time. Voice notes can't
 be searched (there's no text).
 
@@ -7278,7 +7281,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   The screen (redesigned 2026-10-29) leads with a live preview drawn like a real chat (Liquid Glass
   header and message box over the wallpaper; a new wallpaper cross-fades in and settles, a new send
   colour pops the sent bubbles), then Theme (four little phones drawn in code,
-  `ThemeModePicker` in `src/components/AppearancePicker.tsx`, shared with first-run Setup), the
+  `ThemeModePicker` in `src/components/AppearancePicker.tsx`), the
   send colours, and the wallpapers as a Photos / Patterns segmented control over a phone-shaped
   grid (3 across, 5 on a wide screen). Selection is a ring that springs onto the choice plus a tick
   (`SelectRing`, `Tick`). Removing your photo and Reset ask first.
@@ -7354,7 +7357,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   the Unread filter, and clears when opened or marked read.
   **Favourites** get their own filter chip on Chats. **Lock chat** (`src/state/chatLock.ts`,
   `components/ChatLockGate.tsx`): opening a locked chat, from anywhere, asks for Face ID / Touch ID or the
-  passcode, and it stays open until the app goes to the background; its row shows "Locked chat" with no
+  passcode, and it stays open until the app goes to the background (a chat left on screen locks again too, 0.19.2). Every screen that shows a chat's content is wrapped in `withChatLock`, so a new one must be too (0.21); its row shows "Locked chat" with no
   preview or draft, and it has no peek. Locking and unlocking also ask first. The lock is stored on the
   server (`d1_group_members.locked_at`, `POST groups/[id]/lock`), so it follows the member to another phone,
   and `push.server.ts` still notifies them but with "New message" under the group name instead of the
@@ -8617,7 +8620,7 @@ same database as the data rather than in a separate Synapse module.
   `(tabs)/{chats,find,profile}` with a floating glass tab bar (Chats / Search / Profile; there's no
   Groups tab, since Chats already shows every community and "See all" opens `community/[id]`), `group/[id]` (B3 conversation),
   `group/[id]/info` (B6; leaders: rules panel, make admin / remove), `group/[id]/media` (Photos and files: a photo grid that opens the viewer and a file list, where voice messages play in place and videos open in the app's player, newest first, older pages on scroll; cached as `["media", groupId]`, kept current by the same Realtime events as the chat), `group/[id]/edit` (C4),
-  `community/[id]` (B2), `new-group` (C1, modal), `add-people` (C2; `?groupId` adds to a group,
+  `community/[id]` (B2), `new-group` (C1, modal, with its own stack: `new-group/people` is Add people), `add-people` (C2; `?groupId` adds to a group,
   `?communityId` picks for New group), `notifications` (D2 + per-group mute), `search` (full-screen search opened from a chat; the
   Search tab `(tabs)/find` uses the same `SearchView` component), `report` + `report-sent` (B5), `feedback` (D5, Profile → Report a problem /
   Send feedback, `?kind=problem|idea`; also reached by shaking the phone, see below), `chat-safety`,
@@ -8660,7 +8663,7 @@ same database as the data rather than in a separate Synapse module.
   church symbol. The Profile icon is your photo, drawn by `TabAvatar.tsx` once per photo and tint.
   iOS returns no image if that happens as the app leaves the screen, so an empty snapshot is never
   used: it's retried, and the person symbol shows until a real one arrives.
-- **Service plan and songs** (0.20.0; `service-plan/[id].tsx`, `songs.tsx`): from ChurchSuite Planning. On the
+- **Service plan and songs** (built as 0.20.0, shipped in 0.22.1; `service-plan/[id].tsx`, `songs.tsx`): from ChurchSuite Planning. On the
   rota this week, the Church tab's serving section has a "Service plan" row (with or without a checklist) that
   opens the running order, with my own team's notes picked out; it refreshes every 2 minutes while open.
   Everyone gets "Songs from Sunday" above Give after the service. Both are hidden when Planning can't be read.
@@ -9007,6 +9010,10 @@ same database as the data rather than in a separate Synapse module.
   whichever edge it is. `useTabBarClearance` keeps the old fixed bottom padding while the bar is at the
   bottom, and drops to the home-indicator inset when the bar is on a side. The custom popups
   (`MessageMenu` via `lib/menuLayout.ts`, `AttachSheet`, `SwitchBanner`) stay inside the side insets.
+  Page sheets (`presentation: "modal"`) also get their own `SafeAreaProvider`, from `sheetInsets` in
+  `app/_layout.tsx` (the root stack's `screenLayout`): a sheet starts below the status bar, so the window's
+  top inset left an empty band above its header. Before iOS 26 the tab bar sets
+  `disableTransparentOnScrollEdge`, or it goes see-through over the lists.
   Photo grids use an even column count on wide screens (Group media 6/8, Appearance 4), so a partly
   folded display splits them cleanly at the fold. On every other iPhone in portrait the side insets
   are 0, so none of this changes the layout there. Not done yet: a list + chat split view on the
@@ -9174,3 +9181,67 @@ shows it again after mount (0.19.1).
 
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
 events, Bible references and verses, and messages. Search opened from a chat stays on messages and chats.
+
+## Destiny One 0.22.1 "Snow Leopard"
+
+A release of refinements after checking the app against Apple's Human Interface Guidelines and developer
+documentation. What to know before changing any of it:
+
+- **Sound** (`lib/sound.ts`): one thing plays at a time. Anything that makes sound calls `takeSound(owner, pause, mode)`,
+  which pauses whatever had it. Always pass a whole mode from `SOUND`: `setAudioModeAsync` resets every setting you leave
+  out. Recording carries on with the phone locked.
+- **Accessibility**: `lib/systemSettings.ts` has Reduce Motion and Increase Contrast; `theme/tokens.ts` has the stronger
+  colours. Give every `Field` an `accessibilityLabel` and every `Pressable` a role. Use `t.tint` for orange text
+  (`ORANGE` is too pale on white) and `INK` for anything drawn on orange.
+- **Forms** (`lib/unsaved.ts`): `<ModalForm unsaved={...}>` asks before closing. Call `doneWithForm()` before leaving a
+  form that was saved.
+- **Choices** (`lib/choose.ts`): "which one?" is an action sheet. Alerts are for problems and "are you sure".
+  `ConfirmDialog` is the system alert; pass `destructive` for red. Leaving a group is `lib/leaveGroup.ts`.
+- **Haptics** are for a choice changing, not for ordinary buttons.
+- **Pull to refresh** (`lib/usePullRefresh.ts`): never tie the spinner to React Query's `isRefetching`.
+- **iPhone Duo**: the Chats filter and ticks live in `ChatsTab`, so they survive a fold. When folded, never wrap a tab in
+  `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. Unfolded there is no
+  system bar, so Chats, Church, Search and Profile draw their own titles (`liquidGlass && !split`). The open
+  chat moves to its own page on folding, and back beside the list on unfolding.
+- **Notifications**: grouped by chat (`threadId`), silent for the chat on screen, cleared once read. The icon's number
+  comes from `d1_unread_chats` (migration `20261222_01`); until that is applied, notifications are sent without one.
+- **Documents**: PDFs download, then show in `app/document.tsx` (iPhone). Android still opens the browser.
+- **Links** (`lib/links.ts`): web addresses, emails and UK phone numbers in messages. "Select text" is
+  `app/select-text.tsx`.
+- **Launch**: opens on the last tab used (`state/lastTab.ts`), except Search and Bible. Setup no longer asks about appearance.
+- **Privacy manifest**: `ios.privacyManifests` in `app.json` lists what the app collects. Keep it matching App Store
+  Connect's privacy answers.
+
+## Destiny One: Siri shortcuts (0.19.4)
+
+iPhone only. Built with Apple's App Intents through `expo-app-intents` (alpha, **pinned to 0.5.9**: later 0.5.x
+versions want a newer `@expo/ui` than the app has, so raise the two together). The Swift is in
+`apps/destiny-one/app-intents/`, an Expo inline-modules folder that compiles into the app itself, which is where
+Apple's build step looks for intents. Adding or changing one needs a new native build; an `eas update` won't carry it.
+
+| Say (always with "in Destiny One") | Intent | Opens the app? |
+|---|---|---|
+| "When's the next service", "Is church live" | `ChurchServiceIntent` | No |
+| "What's on" | `UpcomingEventsIntent` (a tap on an event runs `OpenEventIntent`, iOS 17+) | No |
+| "Start sermon notes" | `StartSermonNotesIntent` | Yes |
+| "Open my serving checklist" | `OpenServingChecklistIntent` | Yes |
+| "Read today's verse" | `OpenVerseOfTheDayIntent` | Yes |
+
+**Answers without opening the app** are pure Swift (`ChurchFeed.swift`), because JavaScript may not be running. They
+only read the website's public feeds, `/api/app/v1/live` and `/events`, so they never touch an account or its session.
+The API address comes from `D1ApiBaseUrl` in Info.plist, set by `app.config.js` from the same place as `config.ts`.
+Changing the shape of those two feeds changes what Siri says. The list under "What's on" draws its own panel: Siri can
+show a dark card while telling the view it's in light mode, so never rely on the card behind it for contrast.
+
+**Everything else** leaves a request on the phone and opens the app, so the phone has to be unlocked.
+`components/SiriShortcuts.tsx` is mounted by `app/_layout.tsx` once someone is signed in and past the launch screens;
+it checks each request (`lib/siriShortcuts.ts`, tested in `tests/unit/destiny-one-siri.spec.ts`) and drops any older
+than two minutes, so signing in later doesn't open a screen out of nowhere. The checklist is the one for your next
+service, or the team list when there isn't exactly one.
+
+**Rules for adding more.** Phrases, and intent and parameter names, are kept by people's saved shortcuts: add, never
+rename. Apple allows 10 shortcuts (5 used). There is no "play the Bible": the audio Bible is due to go with the Bible tab. Don't add an `@AppIntent(.tool)` intent: Apple says
+one is enough to take every App Shortcut away from Siri, and they do nothing in App Store builds while Siri AI is a
+developer preview. Nothing from chats is given to Siri or Spotlight. Before that changes (opening a chat by name,
+say): only the active account's groups, cleared on sign-out and account switch, never locked chats, and an entry in
+the DPIA first.

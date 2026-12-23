@@ -68,6 +68,7 @@ export default function Password() {
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <Field
+          accessibilityLabel="Password"
           value={password}
           onChangeText={(v) => {
             setPassword(v);

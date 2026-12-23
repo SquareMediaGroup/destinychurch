@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { ORANGE, useTheme } from "@/theme/tokens";
 import type { D1GroupDetail } from "@destiny/shared";
 
@@ -31,6 +32,7 @@ export default function DiscoverSettings() {
     try {
       await api.setDiscover(id, { on, blurb: blurb.trim() || null, meetingDay: day, meetingArea: area.trim() || null });
       void queryClient.invalidateQueries({ queryKey: keys.group(id) });
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save that. Try again."));
@@ -40,7 +42,7 @@ export default function DiscoverSettings() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={on !== (current?.on ?? false) || blurb !== (current?.blurb ?? "") || day !== (current?.meetingDay ?? null) || area !== (current?.meetingArea ?? "")}>
       <ModalHeader title="Discover groups" />
       <ScrollView contentContainerStyle={{ gap: 18, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
@@ -56,7 +58,7 @@ export default function DiscoverSettings() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel>One-line description</FieldLabel>
-          <Field value={blurb} onChangeText={setBlurb} placeholder="Dinner, worship and a short study" background={t.card} maxLength={MAX_DISCOVER_BLURB} />
+          <Field accessibilityLabel="One-line description" value={blurb} onChangeText={setBlurb} placeholder="Dinner, worship and a short study" background={t.card} maxLength={MAX_DISCOVER_BLURB} />
         </View>
 
         <View style={{ gap: 8 }}>
@@ -74,7 +76,7 @@ export default function DiscoverSettings() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel>Area</FieldLabel>
-          <Field value={area} onChangeText={setArea} placeholder="Where it meets, e.g. Bearsden" background={t.card} maxLength={MAX_DISCOVER_AREA} />
+          <Field accessibilityLabel="Area" value={area} onChangeText={setArea} placeholder="Where it meets, e.g. Bearsden" background={t.card} maxLength={MAX_DISCOVER_AREA} />
         </View>
         <FormError message={error} />
       </ScrollView>

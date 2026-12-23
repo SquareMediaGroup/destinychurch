@@ -3,7 +3,7 @@
 // can post here" (announcements), or the paused card (frozen group).
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View, type TextInputInstance } from "react-native";
+import { ActivityIndicator, Alert, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View, type TextInputInstance } from "react-native";
 import { GroupPeek } from "@/components/GroupPeek";
 import { router, useFocusEffect, useIsPreview } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +29,9 @@ import type { Account } from "@/lib/accounts";
 import { messageSummary, plural } from "@/lib/format";
 import { api } from "@/lib/api";
 import { downloadAttachment, isPhoto, shareFile } from "@/lib/media";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
+import { clearChatNotifications } from "@/lib/push";
 import { hideSender, keys, setOpenGroup, updateMessages } from "@/lib/queries";
 import { answeredMark, isReadByAll } from "@/lib/sendStatus";
 import { uploadAttachment } from "@/lib/upload";
@@ -62,7 +64,7 @@ export default function GroupChat() {
   const locked = Boolean(useGroupSummary(id)?.group.locked);
   if (useIsPreview()) return locked ? <LockedPeek /> : <GroupPeek id={id} />;
   return (
-    <ChatLockGate id={id}>
+    <ChatLockGate id={id} edgeToEdge>
       <GroupChatScreen />
     </ChatLockGate>
   );
@@ -93,11 +95,11 @@ function GroupChatScreen() {
   const list = useRef<FlatList<Row>>(null);
   const input = useRef<TextInputInstance>(null);
   const [deleting, setDeleting] = useState<LocalMessage | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
-  const [blockBusy, setBlockBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<LocalMessage | null>(null);
   const [editing, setEditing] = useState<LocalMessage | null>(null);
+  // What was typed for an edit the server didn't take, put back in the box.
+  const [unsavedEdit, setUnsavedEdit] = useState<{ id: number; text: string } | null>(null);
   const [showJump, setShowJump] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // Good news in the same place as `toast`, which is for things that went wrong.
@@ -160,7 +162,15 @@ function GroupChatScreen() {
     useCallback(() => {
       if (preview) return;
       markRead();
+      void clearChatNotifications(id);
       chatPrefs.clearUnread(id); // opening it answers "Mark as unread"
+      // And again on coming back: markRead does nothing while the app is away.
+      const sub = AppState.addEventListener("change", (state) => {
+        if (state !== "active") return;
+        markRead();
+        void clearChatNotifications(id);
+      });
+      return () => sub.remove();
     }, [id, markRead, preview]),
   );
 
@@ -307,6 +317,7 @@ function GroupChatScreen() {
 
   function startEdit(m: LocalMessage) {
     setReplyTo(null);
+    setUnsavedEdit(null);
     setEditing(m);
     // The composer remounts holding the message's text; focus it once it has.
     requestAnimationFrame(() => input.current?.focus());
@@ -316,7 +327,12 @@ function GroupChatScreen() {
     if (editing) {
       const target = editing;
       setEditing(null);
-      await convo.edit(target.id, text, findMentions(text, mentionables)).catch((err) => setToast(errorMessage(err, "Couldn't save the edit. Try again.")));
+      await convo.edit(target.id, text, findMentions(text, mentionables)).catch((err) => {
+        setToast(errorMessage(err, "Couldn't save the edit. Try again."));
+        // Back into editing with the new text, unless another edit has started.
+        setUnsavedEdit({ id: target.id, text });
+        setEditing((current) => current ?? target);
+      });
       return;
     }
     const reply = replyTo;
@@ -381,10 +397,9 @@ function GroupChatScreen() {
           { text: "Close poll", onPress: () => void api.closePoll(m.id).catch((err) => setToast(errorMessage(err, "Couldn't close the poll. Try again."))) },
         ]),
       retry: (m) =>
-        Alert.alert("Message not sent", undefined, [
-          { text: "Try again", onPress: () => void convo.retry(m.id) },
-          { text: "Delete", style: "destructive", onPress: () => convo.discard(m.id) },
-          { text: "Cancel", style: "cancel" },
+        choose("Message not sent", [
+          { label: "Try again", run: () => void convo.retry(m.id) },
+          { label: "Delete", destructive: true, run: () => convo.discard(m.id) },
         ]),
       openAttachment: (m, url) => {
         // An event card carries its own web address; only files need a signed link.
@@ -404,6 +419,10 @@ function GroupChatScreen() {
           return;
         }
         // Files (PDFs): the cached link may have expired; attachmentUrl fetches a fresh one if so.
+        if (Platform.OS === "ios") {
+          router.push({ pathname: "/document", params: { groupId: id, messageId: String(m.id) } });
+          return;
+        }
         void convo.attachmentUrl(m).then((fresh) => {
           if (fresh) void WebBrowser.openBrowserAsync(fresh);
           else setToast("Couldn't open that file. Try again.");
@@ -438,7 +457,10 @@ function GroupChatScreen() {
       key={editing ? `edit-${editing.id}` : `compose-${scheduledDone}`}
       ref={input}
       editing={editing?.body ? { text: editing.body } : null}
-      onCancelEdit={() => setEditing(null)}
+      onCancelEdit={() => {
+        setUnsavedEdit(null);
+        setEditing(null);
+      }}
       replying={replyTo ? { name: replyTo.mine ? "yourself" : replyTo.sender?.displayName ?? "Former member", text: messageSummary(replyTo) } : null}
       onCancelReply={() => setReplyTo(null)}
       onSend={sendText}
@@ -451,7 +473,7 @@ function GroupChatScreen() {
       onAttachPrayer={isAssistant ? undefined : () => router.push(`/group/${id}/prayer`)}
       onAttachVerse={isAssistant ? undefined : () => router.push({ pathname: "/verse", params: { groupId: id } })}
       onError={setToast}
-      initialText={editing?.body ?? chatDrafts.get(id)}
+      initialText={editing ? (unsavedEdit?.id === editing.id ? unsavedEdit.text : (editing.body ?? "")) : chatDrafts.get(id)}
       onTextChange={
         editing
           ? undefined
@@ -503,7 +525,8 @@ function GroupChatScreen() {
             setTimeout(() => list.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 }), 120);
           }}
           contentContainerStyle={{ paddingTop: 24, paddingBottom: insets.top + 70 + (shownPin ? 58 : 0) + (scheduledCount > 0 ? 54 : 0) }}
-          keyboardDismissMode="interactive"
+          // Not "interactive": the message box can't follow the keyboard down, so it was left floating.
+          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           onEndReached={() => void convo.loadOlder()}
           onEndReachedThreshold={0.4}
@@ -589,7 +612,6 @@ function GroupChatScreen() {
             accessibilityLabel={`Pinned message${pinned.length > 1 ? ` ${(pinIndex % pinned.length) + 1} of ${pinned.length}` : ""}: ${messageSummary(shownPin)}. Shows it in the chat.`}
             scaleTo={0.98}
             onPress={() => {
-              haptic.selection();
               jumpTo.set(id, shownPin.id);
               setPinIndex((i) => i + 1);
             }}
@@ -640,6 +662,7 @@ function GroupChatScreen() {
         {showJump ? (
           <Appear from={{ y: 10, scale: 0.5 }} style={{ position: "absolute", right: 16, top: -52 }}>
             <PressableScale
+              accessibilityRole="button"
               accessibilityLabel="Jump to latest"
               scaleTo={0.88}
               onPress={() => {
@@ -659,13 +682,12 @@ function GroupChatScreen() {
       <ConfirmDialog
         visible={!!blocking}
         title={`Block ${blocking?.name ?? ""}?`}
-        body={`You won't see their messages or get notifications from them, and they won't be told. You both stay in your groups. Leaders can still see the chats, including that you blocked ${blocking?.name.split(" ")[0] ?? "them"}. If they've made you feel unsafe, report the message too.`}
+        body="You won't see their messages, and they won't be told. Leaders can see that you blocked them. If you feel unsafe, report the message too."
         confirmLabel="Block"
-        busy={blockBusy}
+        destructive
         onCancel={() => setBlocking(null)}
         onConfirm={async () => {
           if (!blocking) return;
-          setBlockBusy(true);
           try {
             setMe(await api.block(blocking.id));
             hideSender(blocking.id);
@@ -673,7 +695,6 @@ function GroupChatScreen() {
           } catch (err) {
             setToast(errorMessage(err));
           }
-          setBlockBusy(false);
           setBlocking(null);
         }}
       />
@@ -683,17 +704,15 @@ function GroupChatScreen() {
         title="Delete for everyone?"
         body="It will be removed for everyone. We keep a copy for a while in case we need to look into something."
         confirmLabel="Delete"
-        busy={deleteBusy}
+        destructive
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
-          setDeleteBusy(true);
           try {
             await convo.remove(deleting.id);
           } catch (err) {
             setToast(errorMessage(err));
           }
-          setDeleteBusy(false);
           setDeleting(null);
         }}
       />
@@ -758,6 +777,7 @@ const ChatRow = memo(function ChatRow({ row, groupId, group, highlighted, replyT
     onCopy: () => {
       if (m.body) void Clipboard.setStringAsync(m.body);
     },
+    onSelectText: () => router.push({ pathname: "/select-text", params: { groupId, messageId: String(m.id) } }),
     onEdit: canPost && canEditMessage(m) ? () => run().edit(m) : null,
     onShare: m.attachment ? () => run().share(m) : null,
     onForward: m.content?.kind === "poll" || m.content?.kind === "prayer" ? null : () => router.push({ pathname: "/forward", params: { groupId, messageId: String(m.id) } }),

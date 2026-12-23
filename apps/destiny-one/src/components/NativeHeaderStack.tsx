@@ -23,7 +23,6 @@ export function NativeHeaderStack({ title, background }: { title: string; backgr
         headerLargeTitleShadowVisible: false,
         headerTitleStyle: { color: t.text },
         headerLargeTitleStyle: { color: t.text },
-        scrollEdgeEffects: { top: "soft" },
         contentStyle: { backgroundColor: t[background] },
       }}
     />

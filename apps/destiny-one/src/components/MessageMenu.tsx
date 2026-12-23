@@ -48,6 +48,8 @@ export interface MessageMenuActions {
   onReact: (emoji: string) => void;
   onReply: (() => void) | null;
   onCopy: () => void;
+  /** Opens the text on its own page, to copy or look up part of it. */
+  onSelectText: () => void;
   /** Copy it into other chats I can post in (never polls). */
   onForward: (() => void) | null;
   /** "Seen by": my own messages, or any in a group I manage. */
@@ -80,6 +82,7 @@ function items(m: LocalMessage, a: MessageMenuActions): Item[][] {
   const everyday: Item[] = [];
   if (a.onReply) everyday.push({ label: "Reply", icon: "reply", run: a.onReply });
   if (m.body) everyday.push({ label: "Copy", icon: "copy", run: a.onCopy });
+  if (m.body && m.id > 0) everyday.push({ label: "Select text", icon: "selectText", run: a.onSelectText });
   if (a.onEdit) everyday.push({ label: "Edit", icon: "pencil", run: a.onEdit });
   if (a.onForward) everyday.push({ label: "Forward", icon: "forward", run: a.onForward });
   if (a.onShare && m.attachment) everyday.push({ label: "Share", icon: "share", run: a.onShare });
@@ -214,7 +217,6 @@ export function MessageMenu({
           ))}
           <Pressable
             onPress={() => {
-              haptic.selection();
               setPicking((v) => !v);
             }}
             accessibilityRole="button"

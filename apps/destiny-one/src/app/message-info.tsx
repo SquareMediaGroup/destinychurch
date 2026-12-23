@@ -10,6 +10,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1ReadReceipts } from "@destiny/shared";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Avatar, Card, ModalHeader, SectionLabel, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { clock, dayLabel, messageSummary, plural } from "@/lib/format";
@@ -17,7 +18,9 @@ import { useMessages } from "@/lib/queries";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
-export default function MessageInfo() {
+export default withChatLock(MessageInfo);
+
+function MessageInfo() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { me } = useSession();

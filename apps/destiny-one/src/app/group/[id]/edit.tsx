@@ -7,6 +7,7 @@ import { Bone, CardButton, ConfirmDialog, Field, FieldLabel, FormError, ModalHea
 import { api } from "@/lib/api";
 import { removeGroupLocally, setGroup, updateGroupSummary, useGroup } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 export default function EditGroup() {
@@ -40,12 +41,14 @@ export default function EditGroup() {
     try {
       const updated = await api.updateGroup(id, archived ? { archived: true } : { name: name.trim(), department: department.trim() || null, description: description.trim() || null });
       if (archived) {
+        doneWithForm();
         router.dismissTo("/chats");
         removeGroupLocally(id);
         return;
       }
       setGroup(updated);
       updateGroupSummary(id, (g) => ({ ...g, name: updated.name, department: updated.department }));
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err));
@@ -56,7 +59,7 @@ export default function EditGroup() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!group && (name !== group.name || department !== (group.department ?? "") || description !== (group.description ?? ""))}>
       <ModalHeader title="Edit group" icon="back" />
       {!group && !shownError ? (
         <SkeletonGroup label="Loading group" style={{ gap: 20, paddingTop: 14, flex: 1 }}>
@@ -71,15 +74,15 @@ export default function EditGroup() {
         <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 8 }}>
             <FieldLabel>Name</FieldLabel>
-            <Field value={name} onChangeText={setName} background={t.card} />
+            <Field accessibilityLabel="Name" value={name} onChangeText={setName} background={t.card} />
           </View>
           <View style={{ gap: 8 }}>
             <FieldLabel optional>Department</FieldLabel>
-            <Field value={department} onChangeText={setDepartment} placeholder="e.g. Media" background={t.card} />
+            <Field accessibilityLabel="Department" value={department} onChangeText={setDepartment} placeholder="e.g. Media" background={t.card} />
           </View>
           <View style={{ gap: 8 }}>
             <FieldLabel optional>Description</FieldLabel>
-            <Field value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
+            <Field accessibilityLabel="Description" value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
           </View>
           <FormError message={shownError} />
           {group ? <CardButton label="Archive group" onPress={() => setArchiving(true)} /> : null}
@@ -91,7 +94,6 @@ export default function EditGroup() {
         title="Archive this group?"
         body="Hides it for everyone. Messages are kept for a while in case they're needed."
         confirmLabel="Archive"
-        busy={busy}
         onCancel={() => setArchiving(false)}
         onConfirm={() => save(true)}
       />

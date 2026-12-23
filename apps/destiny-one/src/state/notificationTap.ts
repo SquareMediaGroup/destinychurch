@@ -4,7 +4,13 @@
 
 import { useSyncExternalStore } from "react";
 
-let pending: string | null = null;
+/** `prayers`: the group's Prayer page rather than the chat. */
+export interface Tapped {
+  groupId: string;
+  prayers: boolean;
+}
+
+let pending: Tapped | null = null;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -12,8 +18,8 @@ function emit() {
 }
 
 export const notificationTap = {
-  set(groupId: string) {
-    pending = groupId;
+  set(groupId: string, prayers = false) {
+    pending = { groupId, prayers };
     emit();
   },
   clear() {
@@ -23,7 +29,7 @@ export const notificationTap = {
   },
 };
 
-export function usePendingNotificationGroup(): string | null {
+export function usePendingNotification(): Tapped | null {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);

@@ -8,8 +8,8 @@
 // Messages. Swipe a message right to reply; press and hold for the menu.
 
 import { router } from "expo-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, Text, View, type ViewInstance } from "react-native";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, Image, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type ViewInstance } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import Svg, { Path } from "react-native-svg";
 import { DESTINY_AI_ID, mentionSegments, type D1EventContent, type D1LinkPreview, type D1LeaderRole, type D1Message, type D1PollContent, type D1PrayerContent, type D1SermonContent, type Mentionable } from "@destiny/shared";
@@ -27,12 +27,13 @@ import { VoiceNote } from "@/components/VoiceNote";
 import { Avatar, MemberTag, withAlpha } from "@/components/ui";
 import { clock, dayLabel, eventWhen, expiresIn, fileMeta, formatBytes, formatUkTime, messageSummary, plural, sameDay, videoLength } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { hasLink, linkParts } from "@/lib/links";
 import { noteLoaded, useAutoDownload } from "@/state/dataSettings";
 import type { Rect } from "@/lib/menuLayout";
 import { clockDelay } from "@/lib/sendStatus";
 import { refreshAttachmentUrls, type LocalMessage } from "@/lib/useConversation";
 import { PHOTO_CHIP_ALPHA } from "@/theme/appearance";
-import { ORANGE, useTheme, type Theme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme, type Theme } from "@/theme/tokens";
 
 const RADIUS = 20;
 const JOINED = 6;
@@ -145,7 +146,7 @@ function useSlowToSend(m: LocalMessage): boolean {
 }
 
 /**
- * Under my messages: the time, then a clock (slow to send), two grey ticks
+ * Under my messages: the time, then a clock (slow to send), one grey tick
  * (our server has it) or two orange ticks (read by everyone). Only under the
  * last bubble of a run, like Messages, unless one is slow or didn't send.
  */
@@ -171,7 +172,7 @@ function SentLine({ m, last, read, onRetry }: { m: LocalMessage; last: boolean; 
       {m.deleted ? null : (
         <View style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
           {m.status !== "sending" ? (
-            <Icon name="checks" size={16} color={read ? t.tint : t.muted} strokeWidth={2.4} />
+            <Icon name={read ? "checks" : "check"} size={read ? 16 : 13} color={read ? t.tint : t.muted} strokeWidth={2.4} />
           ) : slow ? (
             <Icon name="clock" size={12} color={t.muted} strokeWidth={2.4} />
           ) : null}
@@ -234,6 +235,24 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
     [`borderBottom${side}Radius`]: tail ? 0 : row.joinBelow ? JOINED : RADIUS,
   };
 
+  // For VoiceOver and Voice Control. A plain message is one element. One with
+  // something to press in it (a poll, a photo, a link) can't be, or iOS hides
+  // what's inside: then a layer behind the bubble says who and what, and opens
+  // the menu, and each control is reached by itself.
+  const spoken = [`${name}.`, replyTo ? `Replying to ${replyName}: ${replyText}.` : null, m.forwarded ? "Forwarded." : null, m.body || messageSummary(m), m.editedAt ? "Edited." : null, m.mine ? null : clock(m.createdAt)].filter(Boolean).join(" ");
+  const linked = hasLink(m.body ?? "");
+  const controls = linked || Boolean(m.attachment || m.localAttachment || m.content || m.linkPreview || m.layout || m.verse);
+  const say = {
+    accessible: true,
+    accessibilityLabel: spoken,
+    accessibilityHint: hasMenu ? "Opens reply, react, copy and report" : m.status === "failed" ? "Tries again" : undefined,
+    accessibilityActions: hasMenu ? [{ name: "longpress", label: "Reply, react, copy and report" }] : undefined,
+    onAccessibilityAction: (e: AccessibilityActionEvent) => {
+      if (e.nativeEvent.actionName === "longpress") openMenu();
+    },
+    onAccessibilityTap: hasMenu ? openMenu : m.status === "failed" ? onRetry : undefined,
+  };
+
   const body = m.deleted ? (
     <View style={{ borderRadius: 20, borderWidth: 1, borderStyle: "dashed", borderColor: t.sep, paddingVertical: 7, paddingHorizontal: 14, backgroundColor: t.photo ? withAlpha(t.bg, PHOTO_CHIP_ALPHA) : t.wall ? t.glass : "transparent" }}>
       <Text style={{ fontSize: 15, fontStyle: "italic", color: t.muted }}>This message was deleted</Text>
@@ -241,28 +260,26 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
   ) : (
     // Holding squeezes the bubble over the long-press delay, so it visibly
     // builds towards the menu opening; letting go springs it back.
+    <HoldMenu value={hasMenu ? openMenu : undefined}>
     <PressableScale
       onPress={m.status === "failed" ? onRetry : undefined}
       onLongPress={hasMenu ? openMenu : undefined}
       delayLongPress={300}
       holdMs={hasMenu ? 320 : undefined}
       scaleTo={0.94}
-      accessibilityHint={hasMenu ? "Long press for reply, react, copy and report" : undefined}
-      accessibilityActions={hasMenu ? [{ name: "longpress", label: "Reply, react, copy and report" }] : undefined}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === "longpress") openMenu();
-      }}
+      {...(controls ? { accessible: false } : say)}
       wrapStyle={{ maxWidth: "100%" }}
     >
       <View style={{ ...corners, backgroundColor: m.mine ? t.send : t.bubbleIn, paddingTop: 8, paddingBottom: 9, paddingHorizontal: 14, gap: 6 }}>
+        {controls ? <View {...say} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
         {m.forwarded ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <View accessibilityElementsHidden={controls} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <Icon name="forward" size={12} color={k.soft} strokeWidth={2.2} />
             <Text style={{ fontSize: 12, fontStyle: "italic", color: k.soft }}>Forwarded</Text>
           </View>
         ) : null}
         {replyTo ? (
-          <View style={{ marginTop: 2, marginHorizontal: -6, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 13, backgroundColor: k.panel, gap: 1 }}>
+          <View accessibilityElementsHidden={controls} style={{ marginTop: 2, marginHorizontal: -6, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 13, backgroundColor: k.panel, gap: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: "600", color: k.name }}>{replyName}</Text>
             <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 18, color: k.soft }}>
               {replyText}
@@ -276,7 +293,7 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
         {m.content?.kind === "poll" ? <PollCard content={m.content} mine={m.mine} sending={m.id < 0} onVote={onVotePoll} /> : null}
         {m.content?.kind === "prayer" ? <PrayerCard content={m.content} mine={m.mine} sending={m.id < 0} canAct={canReply} onPray={onPray} onShowPrayed={onShowPrayed} onAnswer={onAnswerPrayer} /> : null}
         {m.body ? (
-          <Text style={{ fontSize: 17, lineHeight: 22, letterSpacing: -0.2, color: k.text }}>
+          <Text accessible={linked} style={{ fontSize: 17, lineHeight: 22, letterSpacing: -0.2, color: k.text }}>
             <Mentions text={m.body} ids={m.mentions ?? []} people={people ?? []} meId={meId} mine={m.mine} />
           </Text>
         ) : null}
@@ -291,13 +308,14 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
         {m.verse ? <VerseCard verse={m.verse} tones={tones(t, m.mine)} style={{ marginHorizontal: -6 }} /> : null}
         {/* Edited messages say so, inside the bubble, so it shows whether or not the time does. */}
         {m.editedAt ? (
-          <Text accessibilityLabel="Edited" style={{ marginTop: -4, alignSelf: "flex-end", fontSize: 11, color: k.soft, opacity: 0.8 }}>
+          <Text accessibilityElementsHidden accessibilityLabel="Edited" style={{ marginTop: -4, alignSelf: "flex-end", fontSize: 11, color: k.soft, opacity: 0.8 }}>
             Edited
           </Text>
         ) : null}
       </View>
       {tail ? <Tail color={m.mine ? t.send : t.bubbleIn} mine={m.mine} /> : null}
     </PressableScale>
+    </HoldMenu>
   );
 
   // Sent messages get the press-and-hold menu; unsent and deleted ones have nothing to act on.
@@ -327,6 +345,9 @@ export function MessageBubble({ row, replyTo, senderTag, senderIsGroupAdmin, can
                   onToggleReaction(r.emoji);
                 }}
                 scaleTo={0.85}
+                hitSlop={{ top: 9, bottom: 9, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: r.mine }}
                 accessibilityLabel={`${r.emoji} ${r.count}${r.mine ? ", including you" : ""}`}
                 style={{ minHeight: 26, borderRadius: 13, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, backgroundColor: r.mine ? t.accentSoft : t.card, borderWidth: 1, borderColor: r.mine ? ORANGE : t.glassLine }}
               >
@@ -407,25 +428,25 @@ function Mentions({ text, ids, people, meId, mine }: { text: string; ids: string
   );
 }
 
-const LINK_RE = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+/** Opens the message's menu. A photo, file, card or link takes the touch itself, so each passes a hold on. */
+const HoldMenu = createContext<(() => void) | undefined>(undefined);
+const useHold = () => ({ onLongPress: use(HoldMenu), delayLongPress: 300 });
 
-/** Plain text with its http(s) links underlined; tapping one opens it in the in-app browser. */
+/** A web page opens in the in-app browser; an email or a number goes to Mail or Phone. */
+function openLink(url: string) {
+  if (/^https?:/i.test(url)) void WebBrowser.openBrowserAsync(url);
+  else void Linking.openURL(url).catch(() => undefined);
+}
+
+/** Plain text with its links, emails and phone numbers underlined and tappable. */
 function Links({ text, color }: { text: string; color: string }) {
-  const parts: { text: string; url: string | null }[] = [];
-  let at = 0;
-  for (const m of text.matchAll(LINK_RE)) {
-    const url = m[0].replace(/[.,;:!?)\]}'"]+$/, "");
-    const start = m.index ?? 0;
-    if (start > at) parts.push({ text: text.slice(at, start), url: null });
-    parts.push({ text: url, url });
-    at = start + url.length;
-  }
-  if (at < text.length) parts.push({ text: text.slice(at), url: null });
+  const hold = useHold();
+  const parts = linkParts(text);
   return (
     <>
       {parts.map((p, i) =>
         p.url ? (
-          <Text key={i} accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(p.url!)} style={{ color, textDecorationLine: "underline" }}>
+          <Text key={i} accessibilityRole="link" onLongPress={hold.onLongPress} onPress={() => openLink(p.url!)} style={{ color, textDecorationLine: "underline" }}>
             {p.text}
           </Text>
         ) : (
@@ -438,16 +459,18 @@ function Links({ text, color }: { text: string; color: string }) {
 
 /** The preview the server made for the message's first link: picture, site, title, a line of description. */
 function LinkCard({ preview, mine }: { preview: D1LinkPreview; mine: boolean }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, mine);
   return (
     <Pressable
+      {...hold}
       onPress={() => void WebBrowser.openBrowserAsync(preview.url)}
       accessibilityRole="link"
       accessibilityLabel={`${preview.title}${preview.siteName ? `, ${preview.siteName}` : ""}. Opens the link.`}
       style={({ pressed }) => ({ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: k.panel, minWidth: 220, maxWidth: 280, opacity: pressed ? 0.8 : 1 })}
     >
-      {preview.imageUrl ? <Image source={{ uri: preview.imageUrl }} style={{ width: "100%", height: 130, backgroundColor: t.fill }} resizeMode="cover" /> : null}
+      {preview.imageUrl ? <Image accessibilityIgnoresInvertColors source={{ uri: preview.imageUrl }} style={{ width: "100%", height: 130, backgroundColor: t.fill }} resizeMode="cover" /> : null}
       <View style={{ padding: 10, gap: 2 }}>
         {preview.siteName ? (
           <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: k.name }}>
@@ -468,6 +491,7 @@ function LinkCard({ preview, mine }: { preview: D1LinkPreview; mine: boolean }) 
 }
 
 function Attachment({ m, onOpen }: { m: LocalMessage; onOpen: (url: string) => void }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, m.mine);
   const a = m.attachment;
@@ -502,6 +526,7 @@ function Attachment({ m, onOpen }: { m: LocalMessage; onOpen: (url: string) => v
   const fileName = local?.name ?? (mime === "application/pdf" ? "PDF document" : mime.startsWith("image/") ? "Photo" : "File");
   return (
     <Pressable
+      {...hold}
       disabled={!url}
       onPress={() => url && onOpen(url)}
       accessibilityRole="button"
@@ -539,6 +564,7 @@ function VideoAttachment({
   mine: boolean;
   onOpen: () => void;
 }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, mine);
   const durationMs = attachment?.durationMs ?? localMeta?.durationMs ?? null;
@@ -555,6 +581,7 @@ function VideoAttachment({
   const label = ["Video", durationMs != null ? videoLength(durationMs) : null, size != null ? formatBytes(size) : null].filter(Boolean).join(", ");
   return (
     <Pressable
+      {...hold}
       disabled={sending || !attachment?.url}
       onPress={onOpen}
       accessibilityRole="button"
@@ -578,6 +605,7 @@ function VideoAttachment({
  * the size) instead, and loads on a tap.
  */
 function PhotoAttachment({ attachment, url, mine, onOpen }: { attachment: NonNullable<LocalMessage["attachment"]>; url: string; mine: boolean; onOpen: (url: string) => void }) {
+  const hold = useHold();
   const t = useTheme();
   const auto = useAutoDownload("photos", attachment.id, mine);
   const [tapped, setTapped] = useState(false);
@@ -602,8 +630,8 @@ function PhotoAttachment({ attachment, url, mine, onOpen }: { attachment: NonNul
   }
 
   return (
-    <PressableScale onPress={() => onOpen(url)} accessibilityRole="imagebutton" accessibilityLabel="Photo. Opens full screen." scaleTo={0.97} wrapStyle={{ marginTop: 2, marginHorizontal: -8 }}>
-      <Image source={{ uri: url }} style={{ width: 220, height: 220, borderRadius: 14, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(attachment, mine)} />
+    <PressableScale {...hold} onPress={() => onOpen(url)} accessibilityRole="imagebutton" accessibilityLabel="Photo. Opens full screen." scaleTo={0.97} wrapStyle={{ marginTop: 2, marginHorizontal: -8 }}>
+      <Image accessibilityIgnoresInvertColors source={{ uri: url }} style={{ width: 220, height: 220, borderRadius: 14, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(attachment, mine)} />
     </PressableScale>
   );
 }
@@ -651,18 +679,20 @@ function SermonCard({ content, mine }: { content: D1SermonContent; mine: boolean
 }
 
 function EventCard({ content, mine }: { content: D1EventContent; mine: boolean }) {
+  const hold = useHold();
   const t = useTheme();
   const k = tones(t, mine);
   const { event } = content;
   return (
     <Pressable
+      {...hold}
       // Its page in the app (Going / Maybe); the page offers the website if the event has finished.
       onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: event.slug, webUrl: event.webUrl ?? "" } })}
       accessibilityRole="button"
       accessibilityHint="Opens the event, where you can say if you're going"
       style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: k.panel, minWidth: 220 }}
     >
-      {event.imageUrl ? <Image source={{ uri: event.imageUrl }} style={{ width: "100%", height: 120 }} resizeMode="cover" /> : null}
+      {event.imageUrl ? <Image accessibilityIgnoresInvertColors source={{ uri: event.imageUrl }} style={{ width: "100%", height: 120 }} resizeMode="cover" /> : null}
       <View style={{ padding: 10, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Icon name="calendar" size={13} color={k.name} strokeWidth={2.2} />
@@ -796,8 +826,8 @@ export function PrayerCard({
             scaleTo={0.94}
             style={{ minHeight: 34, borderRadius: 17, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: prayer.iPrayed ? k.barMine : k.track }}
           >
-            {prayer.iPrayed ? <Icon name="check" size={13} color={mine ? k.text : "#FFFFFF"} strokeWidth={2.8} /> : null}
-            <Text style={{ fontSize: 14, fontWeight: "600", color: prayer.iPrayed && !mine ? "#FFFFFF" : k.text }}>{prayer.iPrayed ? "Prayed" : "I prayed"}</Text>
+            {prayer.iPrayed ? <Icon name="check" size={13} color={mine ? k.text : INK} strokeWidth={2.8} /> : null}
+            <Text style={{ fontSize: 14, fontWeight: "600", color: prayer.iPrayed && !mine ? INK : k.text }}>{prayer.iPrayed ? "Prayed" : "I prayed"}</Text>
           </PressableScale>
         ) : null}
         <Pressable onPress={count > 0 ? onShowPrayed : undefined} disabled={count === 0 || !onShowPrayed} hitSlop={8} accessibilityRole={count > 0 ? "button" : undefined} accessibilityLabel={count > 0 ? `${countText}. Shows who.` : countText}>

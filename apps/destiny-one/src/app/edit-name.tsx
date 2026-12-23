@@ -69,7 +69,7 @@ export default function EditName() {
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <FieldLabel>First name</FieldLabel>
-        <Field
+        <Field accessibilityLabel="First name"
           value={firstName}
           onChangeText={(v) => {
             setFirstName(v);
@@ -86,7 +86,7 @@ export default function EditName() {
           inputStyle={{ minHeight: 56 }}
         />
         <FieldLabel>Last name</FieldLabel>
-        <Field
+        <Field accessibilityLabel="Last name"
           value={lastName}
           onChangeText={(v) => {
             setLastName(v);

@@ -37,6 +37,7 @@ import { useComposedLayoutPrefs } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { useYouVersion } from "@/lib/youversion";
 import { errorMessage, useSession } from "@/state/session";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
 import { ORANGE, INK, useTheme } from "@/theme/tokens";
 
@@ -63,8 +64,9 @@ export default withTabBarInsets(ProfileTab);
 function ProfileTab() {
   const split = useTwoPane();
   const { page, pageParams } = usePanes();
-  if (!split) return <Profile />;
   const Page = PAGES[page] ?? Appearance;
+  // Not inside SplitView when folded: iOS's large title only follows a list that is the screen's first view.
+  if (!split) return <Profile />;
   return <SplitView left={<Profile />} right={<Page key={page} />} params={pageParams} setParams={(next) => setPanes({ pageParams: { ...pageParams, ...next } })} />;
 }
 
@@ -147,10 +149,9 @@ function Profile() {
       void pickAvatar();
       return;
     }
-    Alert.alert("Profile picture", undefined, [
-      { text: "Choose photo", onPress: () => void pickAvatar() },
-      { text: "Remove picture", style: "destructive", onPress: () => void removeAvatar() },
-      { text: "Cancel", style: "cancel" },
+    choose("Profile picture", [
+      { label: "Choose photo", run: () => void pickAvatar() },
+      { label: "Remove picture", destructive: true, run: () => void removeAvatar() },
     ]);
   }
 

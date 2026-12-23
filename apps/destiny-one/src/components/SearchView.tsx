@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "@/components/ScreenInsets";
 import { MIN_SEARCH_CHARS, findReference, type D1CommunitySummary, type D1DiscoverGroup, type D1EventSummary, type D1GroupSummary, type D1MessageHit, type D1Passage } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
+import { useTwoPane } from "@/components/Pane";
 import { EventRow } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
@@ -25,6 +26,7 @@ import { eventActions } from "@/lib/events";
 import { listTime, plural } from "@/lib/format";
 import { prefetchGroup, useEvents } from "@/lib/queries";
 import { useBibleReading } from "@/state/bible";
+import { useUnlockedChats } from "@/state/chatLock";
 import { jumpTo } from "@/state/jump";
 import { errorMessage, useSession } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
@@ -55,6 +57,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const isTab = mode === "tab";
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const split = useTwoPane();
   // As a tab, the tab bar can be on the side (iPhone Duo), so clear it on every
   // edge. As a full-screen modal, the root stack already pads the sides.
   const tabBottom = useTabBarClearance(120);
@@ -63,10 +66,13 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const [query, setQuery] = useState("");
   const [allChats, setAllChats] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
-  // Landing on the Search tab brings the keyboard up (the modal does it with autoFocus).
+  // The first time you land on the Search tab, the keyboard comes up (the modal does it with autoFocus).
+  // Coming back from a result it doesn't: it would cover the results you came back to.
+  const landed = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (!isTab) return;
+      if (!isTab || landed.current) return;
+      landed.current = true;
       const id = setTimeout(() => inputRef.current?.focus(), 50);
       return () => clearTimeout(id);
     }, [isTab]),
@@ -80,7 +86,10 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const q = query.trim();
   // The last results stay on screen while the next search runs.
   const searching = q.length >= MIN_SEARCH_CHARS;
-  const messages = searching ? (result?.messages ?? []) : [];
+  // Nothing said in a locked chat, unless it's open to me right now.
+  const unlocked = useUnlockedChats();
+  const hidden = new Set((communities ?? []).flatMap((c) => c.groups.filter((g) => g.locked && !unlocked.has(g.id)).map((g) => g.id)));
+  const messages = searching ? (result?.messages ?? []).filter((m) => !hidden.has(m.groupId)) : [];
   const current = result?.q === q && result?.scope === scope;
   const loading = searching && !current;
   const error = searching && current ? result.error : null;
@@ -160,8 +169,8 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   ];
 
   // On iOS 26 the tab's title and blur are the system's: the list is then the
-  // whole screen, and the search box scrolls with it.
-  const native = isTab && liquidGlass;
+  // whole screen, and the search box scrolls with it. Unfolded, there is no system bar.
+  const native = isTab && liquidGlass && !split;
 
   const controls = (
     <>
@@ -181,7 +190,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           leading={<Icon name="search" size={17} color={t.subtle} strokeWidth={2.2} />}
           footer={
             query ? (
-              <Pressable onPress={() => setQuery("")} accessibilityLabel="Clear" style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.subtle, alignItems: "center", justifyContent: "center" }}>
+              <Pressable accessibilityRole="button" onPress={() => setQuery("")} accessibilityLabel="Clear search" hitSlop={12} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.subtle, alignItems: "center", justifyContent: "center" }}>
                 <Icon name="close" size={9} color={t.bg} strokeWidth={4} />
               </Pressable>
             ) : null
@@ -257,7 +266,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           if (item.kind === "group") {
             const { g, c } = item.hit;
             return (
-              <Pressable onPressIn={() => prefetchGroup(g.id)} onPress={() => open(g.id)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
+              <Pressable accessibilityRole="button" onPressIn={() => prefetchGroup(g.id)} onPress={() => open(g.id)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
                 <Avatar name={g.name} size={40} announcements={g.kind === "announcements"} uri={g.iconUrl} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{g.name}</Text>
@@ -309,7 +318,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           const who = m.mine ? "You" : m.sender?.displayName ?? "Former member";
           const s = snippet(m.body, q);
           return (
-            <Pressable onPressIn={() => prefetchGroup(m.groupId)} onPress={() => openMessage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingLeft: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
+            <Pressable accessibilityRole="button" onPressIn={() => prefetchGroup(m.groupId)} onPress={() => openMessage(m)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingLeft: 20, backgroundColor: pressed ? t.fill : "transparent" })}>
               <View style={{ marginTop: 10 }}>
                 <Avatar name={m.sender?.displayName ?? "Former member"} size={40} />
               </View>

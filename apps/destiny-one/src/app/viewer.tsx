@@ -16,6 +16,7 @@ import { ActivityIndicator, Animated, FlatList, Image, PanResponder, Platform, P
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signedUrlNeedsRefresh } from "@destiny/shared";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Icon, type IconName } from "@/components/Icon";
 import { reduceMotion, springs } from "@/components/Motion";
 import { clock, dayLabel } from "@/lib/format";
@@ -31,7 +32,9 @@ const DOUBLE_TAP_ZOOM = 2.5;
 const DOUBLE_TAP_MS = 260;
 const DISMISS_DISTANCE = 120;
 
-export default function Viewer() {
+export default withChatLock(Viewer, { edgeToEdge: true });
+
+function Viewer() {
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -132,7 +135,6 @@ export default function Viewer() {
           onMomentumScrollEnd={(e) => {
             const next = Math.round(e.nativeEvent.contentOffset.x / width);
             if (next !== index) {
-              haptic.selection();
               setIndex(next);
             }
           }}
@@ -208,7 +210,6 @@ function useTaps(onTap: () => void, onDoubleTap: (e: GestureResponderEvent) => v
     if (now - lastTap.current < DOUBLE_TAP_MS) {
       lastTap.current = 0;
       if (single.current) clearTimeout(single.current);
-      haptic.selection();
       onDoubleTap(e);
       return;
     }
@@ -228,7 +229,7 @@ function PhotoImage({ photo, width, height, onSize }: Pick<ZoomableProps, "photo
   return (
     <>
       {photo.attachment.url ? (
-        <Image
+        <Image accessibilityIgnoresInvertColors
           source={{ uri: photo.attachment.url }}
           style={{ width, height }}
           resizeMode="contain"

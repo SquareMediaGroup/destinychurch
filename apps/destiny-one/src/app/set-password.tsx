@@ -17,9 +17,11 @@ import { Card, Field, FormError, LargeTitle, Lead, PrimaryButton } from "@/compo
 import { PasswordRejectedError, confirmDeviceOwner, hasPassword, setPassword } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { errorMessage } from "@/state/session";
+import { useUnlockName } from "@/lib/unlockName";
 import { useTheme } from "@/theme/tokens";
 
 export default function SetPassword() {
+  const unlockName = useUnlockName();
   const [password, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function SetPassword() {
         // No password yet: the phone has to prove it's you.
         const owner = await confirmDeviceOwner();
         if (owner === "no-lock") {
-          setError("Set a passcode on this phone first (Settings, Face ID & Passcode), then come back to set a password.");
+          setError("Set a passcode on this phone first (in your phone's Settings), then come back to set a password.");
           return;
         }
         if (owner === "cancelled") return;
@@ -76,12 +78,13 @@ export default function SetPassword() {
         <LargeTitle>Password</LargeTitle>
         <Lead>
           {existing ? "Enter your current password, then choose a new one." : "Use at least 10 characters. You can still sign in with an emailed code."}
-          {existing === false ? " We'll ask for Face ID to check it's you." : ""}
+          {existing === false ? ` We'll ask for ${unlockName} to check it's you.` : ""}
         </Lead>
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         {existing ? (
           <Field
+            accessibilityLabel="Current password"
             value={current}
             onChangeText={(v) => {
               setCurrent(v);
@@ -101,6 +104,7 @@ export default function SetPassword() {
         ) : null}
         <Field
           ref={input}
+          accessibilityLabel="New password"
           value={password}
           onChangeText={(v) => {
             setValue(v);

@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { keys, updateMessages } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 export default function PrayerAnswer() {
@@ -32,6 +33,7 @@ export default function PrayerAnswer() {
         list.map((m) => (m.id === mid && m.content?.kind === "prayer" ? { ...m, content: { kind: "prayer", prayer: { ...m.content.prayer, answeredAt, answerUpdate: text } } } : m)),
       );
       void queryClient.invalidateQueries({ queryKey: keys.prayers(id) });
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save that. Try again."));
@@ -41,12 +43,12 @@ export default function PrayerAnswer() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!update.trim()}>
       <ModalHeader title="Mark as answered" />
       <ScrollView contentContainerStyle={{ gap: 14, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Add an update (optional)</FieldLabel>
-          <Field value={update} onChangeText={setUpdate} placeholder="What happened?" background={t.card} multiline maxLength={MAX_PRAYER_UPDATE_LENGTH} inputStyle={{ minHeight: 80, textAlignVertical: "top" }} />
+          <Field accessibilityLabel="Add an update (optional)" value={update} onChangeText={setUpdate} placeholder="What happened?" background={t.card} multiline maxLength={MAX_PRAYER_UPDATE_LENGTH} inputStyle={{ minHeight: 80, textAlignVertical: "top" }} />
         </View>
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>The group will be told it was answered. This can&apos;t be undone.</Text>
         <FormError message={error} />

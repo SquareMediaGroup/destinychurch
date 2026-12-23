@@ -38,6 +38,34 @@ export async function forgetYouVersion(memberId: string): Promise<void> {
   queryClient.removeQueries({ queryKey: ["yv"] });
 }
 
+/**
+ * A working access token, renewing it when it is about to run out. One at a
+ * time per account: a chapter asks for highlights and notes together, and
+ * renewing twice with the same refresh token can get the second one refused.
+ */
+const inFlight = new Map<string, Promise<string>>();
+function workingToken(memberId: string): Promise<string> {
+  let work = inFlight.get(memberId);
+  if (!work) {
+    work = renewIfNeeded(memberId).finally(() => inFlight.delete(memberId));
+    inFlight.set(memberId, work);
+  }
+  return work;
+}
+
+async function renewIfNeeded(memberId: string): Promise<string> {
+  const current = await load(memberId);
+  if (!current) throw new Error("Connect YouVersion first.");
+  if (current.expiresAt - Date.now() > 60_000) return current.accessToken;
+  if (!current.refreshToken) {
+    await forgetYouVersion(memberId);
+    throw new Error("Please connect YouVersion again.");
+  }
+  const next = await api.youVersionRefresh(current.refreshToken);
+  await save(memberId, { ...next, refreshToken: next.refreshToken ?? current.refreshToken, name: next.name ?? current.name });
+  return next.accessToken;
+}
+
 const urlSafe = (base64: string) => base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const random = () => Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -65,18 +93,9 @@ export function useYouVersion() {
   const stored = useQuery({ queryKey: queryKey(memberId), queryFn: () => load(memberId!), enabled: !!memberId, staleTime: Infinity, gcTime: Infinity });
   const tokens = stored.data ?? null;
 
-  /** A working access token, renewing it when it is about to run out. */
   const accessToken = useCallback(async (): Promise<string> => {
-    const current = memberId ? await load(memberId) : null;
-    if (!current) throw new Error("Connect YouVersion first.");
-    if (current.expiresAt - Date.now() > 60_000) return current.accessToken;
-    if (!current.refreshToken) {
-      await forgetYouVersion(memberId!);
-      throw new Error("Please connect YouVersion again.");
-    }
-    const next = await api.youVersionRefresh(current.refreshToken);
-    await save(memberId!, { ...next, refreshToken: next.refreshToken ?? current.refreshToken, name: next.name ?? current.name });
-    return next.accessToken;
+    if (!memberId) throw new Error("Connect YouVersion first.");
+    return workingToken(memberId);
   }, [memberId]);
 
   return {

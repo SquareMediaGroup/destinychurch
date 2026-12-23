@@ -62,16 +62,16 @@ export default function Invite() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!name.trim() || !!email.trim()}>
       <ModalHeader title="Invite by email" icon="back" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Full name</FieldLabel>
-          <Field value={name} onChangeText={setName} placeholder="As the church knows them" autoCapitalize="words" background={t.card} />
+          <Field accessibilityLabel="Full name" value={name} onChangeText={setName} placeholder="As the church knows them" autoCapitalize="words" background={t.card} />
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel>Email</FieldLabel>
-          <Field value={email} onChangeText={setEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} background={t.card} />
+          <Field accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} background={t.card} />
         </View>
         <View style={{ gap: 8 }}>
           <SectionLabel>Are they 18 or over?</SectionLabel>

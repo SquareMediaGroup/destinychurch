@@ -13,14 +13,27 @@ import { ListenButton, NoteList, useChapterMarks, VerseBar } from "@/components/
 import { Icon } from "@/components/Icon";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { usePane, useScreenParams } from "@/components/Pane";
-import { ErrorState, FloatingBack, LargeTitle, Lead, PrimaryButton, TextButton } from "@/components/ui";
+import { EmptyState, ErrorState, FloatingBack, LargeTitle, Lead, PrimaryButton, TextButton } from "@/components/ui";
 import { openInBibleApp, passageUrl, usePassage } from "@/lib/bible";
 import { bibleReading, useBibleReading } from "@/state/bible";
 import { neighbourChapter, useBibleAudio } from "@/state/bibleAudio";
 import { errorMessage } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
-export default function Passage() {
+/** A link with no passage in it (cut short, or mistyped) says so instead of opening. */
+export default function PassageScreen() {
+  const t = useTheme();
+  const [{ id }] = useScreenParams<{ id?: string }>();
+  if (id) return <Passage />;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.grouped, justifyContent: "center" }}>
+      <EmptyState title="Passage not found" body="This link doesn't say which passage to open. Find it in the Bible tab instead." />
+      <FloatingBack background={t.grouped} />
+    </View>
+  );
+}
+
+function Passage() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [{ id, bible, votd, whole }, setParams] = useScreenParams<{ id: string; bible?: string; votd?: string; whole?: string }>();

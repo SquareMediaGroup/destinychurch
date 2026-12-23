@@ -25,6 +25,7 @@ import { dataSettings } from "@/state/dataSettings";
 import { eventPick, useEventPick } from "@/state/eventPick";
 import { scheduleDraft } from "@/state/scheduleDraft";
 import { errorMessage } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
 
 const DAY_MS = 86_400_000;
@@ -121,10 +122,12 @@ export default function Schedule() {
           attachmentId,
           event: event ? { seriesKey: event.seriesKey, slug: event.slug } : null,
         });
-        if (draft) scheduleDraft.done(id);
+        // Only the composer's own text empties the message box. A poll leaves whatever was half typed there.
+        if (draft && draft.body !== null) scheduleDraft.done(id);
         else scheduleDraft.clear();
       }
       void queryClient.invalidateQueries({ queryKey: keys.scheduled(id) });
+      doneWithForm();
       router.back();
     } catch (err) {
       setError(errorMessage(err, "Couldn't schedule it. Try again."));
@@ -143,6 +146,7 @@ export default function Schedule() {
           try {
             await api.deleteScheduledMessage(id, item.id);
             void queryClient.invalidateQueries({ queryKey: keys.scheduled(id) });
+            doneWithForm();
             router.back();
           } catch (err) {
             Alert.alert("Couldn't delete it", errorMessage(err));
@@ -155,8 +159,8 @@ export default function Schedule() {
   const canEditText = !poll && (editing === null || (existing && !existing.attachmentId && !existing.event) || !!existing?.body);
 
   return (
-    <ModalForm>
-      <ModalHeader title={editing !== null ? "Scheduled message" : "Schedule"} />
+    <ModalForm unsaved={text !== null || !!photo || !!event || (!!poll && !existing)}>
+      <ModalHeader title={editing !== null ? "Scheduled message" : "Schedule"} icon="back" />
       <ScrollView contentContainerStyle={{ gap: 18, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         {poll ? (
           <Card>
@@ -167,7 +171,7 @@ export default function Schedule() {
         {canEditText ? (
           <View style={{ gap: 8 }}>
             <FieldLabel>Message</FieldLabel>
-            <Field value={body} onChangeText={setText} placeholder={photo || event ? "Add a caption (optional)" : "What would you like to say?"} background={t.card} multiline maxLength={MAX_MESSAGE_LENGTH} />
+            <Field accessibilityLabel="Message" value={body} onChangeText={setText} placeholder={photo || event ? "Add a caption (optional)" : "What would you like to say?"} background={t.card} multiline maxLength={MAX_MESSAGE_LENGTH} />
           </View>
         ) : null}
 
@@ -187,7 +191,7 @@ export default function Schedule() {
         {composing ? (
           photo ? (
             <View style={{ gap: 8 }}>
-              <Image source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 18, backgroundColor: t.fill }} resizeMode="cover" accessibilityLabel="The photo to send" />
+              <Image accessibilityIgnoresInvertColors source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 18, backgroundColor: t.fill }} resizeMode="cover" accessibilityLabel="The photo to send" />
               <TextButton label="Remove photo" onPress={() => setPhoto(null)} color={t.muted} />
             </View>
           ) : event ? (

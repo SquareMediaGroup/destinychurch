@@ -66,9 +66,11 @@ export async function pushNewMessage(groupId: string, senderId: string, preview:
       .from("d1_push_tokens")
       .select("token, member_id")
       .in("member_id", [...everyone, ...named, ...hidden]);
-    const tokensFor = (ids: string[]) => (tokens ?? []).filter((t) => ids.includes(t.member_id as string)).map((t) => ({ token: t.token as string, memberId: t.member_id as string }));
+    const badges = await unreadChats([...new Set((tokens ?? []).map((t) => t.member_id as string))]);
+    const tokensFor = (ids: string[]): Recipient[] =>
+      (tokens ?? []).filter((t) => ids.includes(t.member_id as string)).map((t) => ({ token: t.token as string, memberId: t.member_id as string, badge: badges.get(t.member_id as string) }));
 
-    const batches: [{ token: string; memberId: string }[], string][] = [
+    const batches: [Recipient[], string][] = [
       [tokensFor(everyone), body],
       [tokensFor(named), pushPreviewText({ ...preview, senderName: `${preview.senderName} mentioned you` })],
       [tokensFor(hidden), LOCKED_BODY],
@@ -81,13 +83,32 @@ export async function pushNewMessage(groupId: string, senderId: string, preview:
   }
 }
 
+interface Recipient {
+  token: string;
+  memberId: string;
+  /** For the number on the app icon; left out when it couldn't be counted, so the number stays as it is. */
+  badge?: number;
+}
+
+/** How many chats each member has something unread in (muted and archived ones don't count, as on the Chats tab). */
+async function unreadChats(memberIds: string[]): Promise<Map<string, number>> {
+  if (memberIds.length === 0) return new Map();
+  const { data, error } = await createServiceClient().rpc("d1_unread_chats", { p_members: memberIds });
+  if (error) {
+    // The message matters more than the number.
+    console.warn("⚠️ Destiny One badge counts unavailable:", error.message);
+    return new Map();
+  }
+  return new Map(((data ?? []) as { member_id: string; chats: number }[]).map((r) => [r.member_id, r.chats]));
+}
+
 /**
- * One batch to Expo. `categoryId: "message"` gives the notification its Reply
+ * One batch to Expo. `threadId` stacks a group's notifications together. `categoryId: "message"` gives the notification its Reply
  * and Mark as read buttons (apps/destiny-one/src/lib/notificationActions.ts);
  * `memberId` says which account on the phone it's for, and `messageId` what
  * Mark as read marks.
  */
-async function send(recipients: { token: string; memberId: string }[], groupId: string, messageId: number | null, title: string, body: string): Promise<void> {
+async function send(recipients: Recipient[], groupId: string, messageId: number | null, title: string, body: string): Promise<void> {
   const tokens = recipients.map((r) => r.token);
   const messages = recipients.map((r) => ({
     to: r.token,
@@ -96,6 +117,8 @@ async function send(recipients: { token: string; memberId: string }[], groupId: 
     sound: "default",
     channelId: "messages",
     categoryId: "message",
+    threadId: groupId,
+    ...(r.badge ? { badge: r.badge } : {}),
     data: { type: "message", groupId, messageId, memberId: r.memberId },
   }));
 
@@ -143,7 +166,7 @@ export async function pushNotice(memberId: string, title: string, body: string, 
         Accept: "application/json",
         ...(process.env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}),
       },
-      body: JSON.stringify(to.map((token) => ({ to: token, title, body, sound: "default", channelId: "messages", data: { type: "notice", memberId, ...data } }))),
+      body: JSON.stringify(to.map((token) => ({ to: token, title, body, sound: "default", channelId: "messages", categoryId: "notice", data: { type: "notice", memberId, ...data } }))),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) console.error(`⚠️ Expo push (notice) returned ${res.status}`);

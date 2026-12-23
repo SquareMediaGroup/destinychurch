@@ -83,7 +83,7 @@ export default function Feedback() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!body.trim()}>
       <ModalHeader title={kind === "problem" ? "Report a problem" : "Send feedback"} />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
@@ -100,7 +100,7 @@ export default function Feedback() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel>{kind === "problem" ? "What happened?" : "What would you like to tell us?"}</FieldLabel>
-          <Field
+          <Field accessibilityLabel={kind === "problem" ? "What happened?" : "What would you like to tell us?"}
             value={body}
             onChangeText={(v) => setBody(v.slice(0, MAX_FEEDBACK_LENGTH))}
             placeholder={kind === "problem" ? "What were you doing, and what went wrong?" : "Your idea, or what you think of the app"}

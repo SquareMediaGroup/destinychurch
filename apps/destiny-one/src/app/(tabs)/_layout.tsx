@@ -13,11 +13,15 @@ import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { isDoublePress } from "@destiny/shared";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { liquidGlass } from "@/components/GlassSurface";
 import { useTwoPane } from "@/components/Pane";
 import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
+import { setBadge } from "@/lib/push";
+import { useSegments } from "expo-router";
+import { rememberTab } from "@/state/lastTab";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
@@ -35,6 +39,11 @@ export default function TabsLayout() {
   const { markedUnread } = useChatPrefs();
   // How many chats have something unread, or are marked unread (muted and archived ones don't count), on the Chats tab.
   const unreadChats = (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => (g.unreadCount > 0 || markedUnread.includes(g.id)) && !g.muted && !g.archived).length, 0);
+  // The same number on the app icon, once the list has loaded (0 before then would wipe it).
+  const listed = !!communities;
+  useEffect(() => {
+    if (listed) void setBadge(unreadChats);
+  }, [listed, unreadChats]);
   const lastProfilePress = useRef<number | null>(null);
 
   /** Double press on Profile: hop to the most recently used other account (Face ID only if it's been a while). */
@@ -69,11 +78,19 @@ export default function TabsLayout() {
   // A selection tick as you move between tabs.
   const tabTick = { tabPress: () => haptic.selection() };
 
+  const tab = (useSegments() as string[])[1];
+  useEffect(() => rememberTab(tab), [tab]);
+
   return (
     <>
       <NativeTabs
+        minimizeBehavior="onScrollDown"
         tintColor={t.tint}
         hidden={nudge}
+        // Before iOS 26 the system bar turns see-through whenever it thinks nothing is scrolled
+        // under it. It can't tell here (the screens manage their own insets), so list text
+        // showed through the labels: keep its normal blurred background instead.
+        disableTransparentOnScrollEdge={Platform.OS === "ios" && !liquidGlass}
         // Android's Material bar, left alone, labels only the selected tab and takes its
         // colours from the system. iOS needs none of this.
         {...(Platform.OS === "android"

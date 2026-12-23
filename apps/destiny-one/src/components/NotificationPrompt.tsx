@@ -39,10 +39,9 @@ export function NotificationPrompt({ enabled }: { enabled: boolean }) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <Pressable accessibilityLabel="Not now" onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} />
       <View style={{ flex: 1, justifyContent: "flex-end", padding: 8, paddingBottom: Math.max(insets.bottom, 8) }} pointerEvents="box-none">
-        <View style={[{ borderRadius: 46, backgroundColor: t.sheet, paddingTop: 10, paddingHorizontal: 22, paddingBottom: 26, alignItems: "center", gap: 16 }, t.shadow]}>
-          <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: t.fill2 }} />
+        <View style={[{ width: "100%", maxWidth: 480, alignSelf: "center", borderRadius: 46, backgroundColor: t.sheet, paddingTop: 10, paddingHorizontal: 22, paddingBottom: 26, alignItems: "center", gap: 16 }, t.shadow]}>
           <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center", marginTop: 8 }}>
             <Icon name="bell" size={30} color={INK} strokeWidth={1.9} />
           </View>
@@ -63,7 +62,7 @@ export function NotificationPrompt({ enabled }: { enabled: boolean }) {
                 close();
               }}
             />
-            <Pressable onPress={close} style={{ height: 46, alignItems: "center", justifyContent: "center" }}>
+            <Pressable accessibilityRole="button" onPress={close} style={{ height: 46, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ fontSize: 17, color: t.text }}>Not now</Text>
             </Pressable>
           </View>

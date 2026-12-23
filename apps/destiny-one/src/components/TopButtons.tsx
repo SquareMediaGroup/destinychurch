@@ -22,6 +22,8 @@ import { NativeTopButton } from "@/components/NativeTopButton";
 import { Icon } from "@/components/Icon";
 import { PressableScale, reduceMotion, springs } from "@/components/Motion";
 import { useLeftWidth, useTwoPane } from "@/components/Pane";
+import { useUnlockedChats } from "@/state/chatLock";
+import { useGroupSummary } from "@/state/session";
 import { useChatButtons, useListButtons } from "@/state/topButtons";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
@@ -72,7 +74,11 @@ function Buttons({ mode }: { mode: Mode }) {
   const leftAction = inChat ? () => (router.canGoBack() ? router.back() : router.replace("/")) : list.menu;
   // A chat that hasn't registered yet keeps the button, so the + can morph into
   // Search. Taking it away for that moment would draw a new one, with no morph.
-  const rightAction = inChat ? (chat ? chat.search : () => {}) : list.add;
+  // There is nothing to search behind a lock.
+  const id = /^\/group\/([^/]+)$/.exec(usePathname())?.[1] ?? "";
+  const locked = Boolean(useGroupSummary(id)?.group.locked);
+  const shut = !useUnlockedChats().has(id) && locked;
+  const rightAction = inChat ? (shut ? null : chat ? chat.search : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
   const fade = (from: number, to: number) => p.interpolate({ inputRange: [0, 1], outputRange: [from, to] });

@@ -179,7 +179,6 @@ function ActionButton({ label, action, layout, tone, done, setDone }: PartProps 
 
   async function run() {
     if (busy || !(action.id in ACTIONS)) return;
-    haptic.selection();
     const card = action.ref ? layout.cards[action.ref] : undefined;
     try {
       switch (action.id) {

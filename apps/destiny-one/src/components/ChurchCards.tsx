@@ -59,7 +59,7 @@ function PersonCard({ person, tone }: { person: PersonCardData; tone: CardTone }
     <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, maxWidth: 300 }}>
       <View style={{ flexDirection: "row", gap: 10, padding: 10 }}>
         {person.photo ? (
-          <Image source={{ uri: person.photo }} accessibilityLabel={person.name} style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill }} resizeMode="contain" />
+          <Image accessibilityIgnoresInvertColors source={{ uri: person.photo }} accessibilityLabel={person.name} style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill }} resizeMode="contain" />
         ) : (
           <View style={{ width: 66, height: 88, borderRadius: 10, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
             <Icon name="person" size={26} color={tone.soft} />
@@ -108,7 +108,7 @@ function InfoCard({ card, tone }: { card: InfoCardData; tone: CardTone }) {
   const t = useTheme();
   return (
     <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, maxWidth: 300 }}>
-      {card.image ? <Image source={{ uri: card.image }} style={{ width: "100%", height: 110, backgroundColor: t.fill }} resizeMode="cover" /> : null}
+      {card.image ? <Image accessibilityIgnoresInvertColors source={{ uri: card.image }} style={{ width: "100%", height: 110, backgroundColor: t.fill }} resizeMode="cover" /> : null}
       <View style={{ padding: 10, gap: 3 }}>
         {card.eyebrow ? <Text style={{ fontSize: 12, fontWeight: "600", color: tone.name }}>{card.eyebrow}</Text> : null}
         <Text style={{ fontSize: 16, fontWeight: "700", color: tone.text }}>{card.title}</Text>

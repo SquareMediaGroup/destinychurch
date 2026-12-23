@@ -5,18 +5,20 @@
 // React Native has none, so here a large linear gradient spins behind a
 // rounded, clipped frame, which reads the same at 1.5px.
 
-import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { D1_ROLE_LABELS, D1_STATUS_URL, OUTAGE_MESSAGE, type D1LeaderRole } from "@destiny/shared";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   Animated,
   Easing,
   Image,
   KeyboardAvoidingView,
   Linking,
-  Modal,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -34,10 +36,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePane } from "@/components/Pane";
 import { GlassSurface } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
-import { Appear, Pop, PressableScale, Shake, reduceMotion, springs } from "@/components/Motion";
+import { Appear, Pop, PressableScale, Shake } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
+import { useReduceMotion } from "@/lib/systemSettings";
+import { useKeepUnsaved } from "@/lib/unsaved";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
-import { ORANGE, ORANGE_LIGHT, useTheme, type Theme } from "@/theme/tokens";
+import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
 // ── Beam ────────────────────────────────────────────────────────────────────
 
@@ -58,16 +62,21 @@ export function Beam({
   radius,
   active = true,
   dim = "rgba(245,128,33,0.22)",
+  hidden,
   style,
 }: {
   children: ReactNode;
   radius: number;
   active?: boolean;
   dim?: string;
+  /** Only a picture of something VoiceOver reads elsewhere. */
+  hidden?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const [side, setSide] = useState(0);
-  const rotate = useSpin(active);
+  // With Reduce Motion the border still lights up; it just stays still.
+  const still = useReduceMotion();
+  const rotate = useSpin(active && !still);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSide(Math.ceil(Math.hypot(width, height)));
@@ -75,6 +84,8 @@ export function Beam({
   return (
     <View
       onLayout={onLayout}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       style={[
         { borderRadius: radius, padding: 1.5, overflow: "hidden" },
         active && { shadowColor: ORANGE, shadowOpacity: 0.45, shadowRadius: 9, shadowOffset: { width: 0, height: 0 } },
@@ -102,15 +113,18 @@ export function Beam({
 
 // ── Buttons ─────────────────────────────────────────────────────────────────
 
-export function PrimaryButton({ label, onPress, busy, disabled, style }: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+/** White on this is 5.5:1. */
+const DELETE_RED = "#C9281E";
+
+export function PrimaryButton({ label, onPress, busy, disabled, destructive, style }: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; /** Deletes something: red, and without the glow that invites a tap. */ destructive?: boolean; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const off = disabled || busy;
   return (
     <PressableScale accessibilityRole="button" accessibilityState={{ disabled: !!off, busy: !!busy }} disabled={off} onPress={onPress} feedback="tick" scaleTo={0.97} wrapStyle={style}>
       {({ pressed }) => (
-        <Beam radius={999} active={!disabled} style={{ opacity: disabled ? 0.4 : 1 }}>
-          <View style={[styles.pill, { backgroundColor: t.btn, opacity: pressed ? 0.88 : 1 }]}>
-            {busy ? <ActivityIndicator color={t.onBtn} /> : <Text style={[styles.pillText, { color: t.onBtn }]}>{label}</Text>}
+        <Beam radius={999} active={!disabled && !destructive} dim={destructive ? "transparent" : undefined} style={{ opacity: disabled ? 0.4 : 1 }}>
+          <View style={[styles.pill, { backgroundColor: destructive ? DELETE_RED : t.btn, opacity: pressed ? 0.88 : 1 }]}>
+            {busy ? <ActivityIndicator color={destructive ? "#FFFFFF" : t.onBtn} /> : <Text style={[styles.pillText, { color: destructive ? "#FFFFFF" : t.onBtn }]}>{label}</Text>}
           </View>
         </Beam>
       )}
@@ -136,7 +150,7 @@ export function SecondaryButton({ label, onPress, busy, style }: { label: string
 export function TextButton({ label, onPress, color, style }: { label: string; onPress: () => void; color?: string; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }, style]}>
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12} style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }, style]}>
       <Text style={{ fontSize: 17, color: color ?? t.tint }}>{label}</Text>
     </Pressable>
   );
@@ -189,6 +203,8 @@ export function Field({
           ref={ref}
           placeholderTextColor={t.subtle}
           selectionColor={ORANGE}
+          // A placeholder is only a value to VoiceOver, and goes once you type. Pass a label where it isn't the field's name.
+          accessibilityLabel={input.placeholder}
           {...input}
           onFocus={(e) => {
             setFocused(true);
@@ -249,13 +265,15 @@ export function Avatar({ name, size, radius, announcements, assistant, uri }: { 
     return (
       <Image
         source={{ uri }}
+        accessibilityIgnoresInvertColors
         style={{ width: size, height: size, borderRadius: r, backgroundColor: t.avatar }}
       />
     );
   }
   return (
     <View style={{ width: size, height: size, borderRadius: r, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ color: "#FFFFFF", fontSize: Math.round(size * 0.37), fontWeight: "600", letterSpacing: 0.5 }}>{initials(name)}</Text>
+      {/* The circle doesn't grow with the text size, so its initials don't either. */}
+      <Text allowFontScaling={false} style={{ color: "#FFFFFF", fontSize: Math.round(size * 0.37), fontWeight: "600", letterSpacing: 0.5 }}>{initials(name)}</Text>
     </View>
   );
 }
@@ -265,7 +283,7 @@ export function BetaTag() {
   const t = useTheme();
   return (
     <View accessibilityLabel="Beta" style={{ backgroundColor: t.accentSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5 }}>
-      <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 0.3, color: t.tint }}>BETA</Text>
+      <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.3, color: t.tint }}>BETA</Text>
     </View>
   );
 }
@@ -285,7 +303,7 @@ export function RoleTag({ label }: { label: string }) {
   const t = useTheme();
   return (
     <View style={{ backgroundColor: t.accentSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5 }}>
-      <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 0.3, color: t.tint }}>{label}</Text>
+      <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.3, color: t.tint }}>{label}</Text>
     </View>
   );
 }
@@ -313,20 +331,32 @@ export function Separator({ inset = 16 }: { inset?: number }) {
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   const t = useTheme();
-  return <Text style={{ paddingHorizontal: 16, fontSize: 13, fontWeight: "600", color: t.muted }}>{children}</Text>;
+  return <Text accessibilityRole="header" style={{ paddingHorizontal: 16, fontSize: 13, fontWeight: "600", color: t.muted }}>{children}</Text>;
 }
 
 export function SettingsRow({ icon, iconBg, iconColor, label, value, onPress, chevron = true }: { icon?: IconName; iconBg?: string; iconColor?: string; label: string; value?: string; onPress?: () => void; chevron?: boolean }) {
   const t = useTheme();
+  // At the accessibility text sizes there isn't room side by side: the value goes under its label.
+  const stacked = useWindowDimensions().fontScale > 1.4;
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" }]}>
+    <Pressable
+      accessible
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={label}
+      accessibilityValue={value ? { text: value } : undefined}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" }]}
+    >
       {icon ? (
         <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: iconBg ?? t.avatar, alignItems: "center", justifyContent: "center" }}>
           <Icon name={icon} size={18} color={iconColor ?? "#FFFFFF"} />
         </View>
       ) : null}
-      <Text style={{ flex: 1, fontSize: 17, color: t.text }}>{label}</Text>
-      {value ? <Text style={{ fontSize: 17, color: t.muted }}>{value}</Text> : null}
+      <View style={{ flex: 1, flexDirection: stacked ? "column" : "row", alignItems: stacked ? "flex-start" : "center", gap: stacked ? 2 : 14 }}>
+        <Text style={{ flex: stacked ? undefined : 1, fontSize: 17, color: t.text }}>{label}</Text>
+        {value ? <Text style={{ flexShrink: 1, fontSize: 17, color: t.muted }}>{value}</Text> : null}
+      </View>
       {chevron && onPress ? <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} /> : null}
     </Pressable>
   );
@@ -347,7 +377,7 @@ export function CardButton({ label, onPress, busy }: { label: string; onPress: (
 export function LargeTitle({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   const t = useTheme();
   // Capped like the system's own large titles: at the biggest text sizes an uncapped 34pt title breaks mid-word on a small phone.
-  return <Text maxFontSizeMultiplier={1.5} style={[{ fontSize: 34, fontWeight: "700", letterSpacing: 0.3, color: t.text }, style]}>{children}</Text>;
+  return <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[{ fontSize: 34, fontWeight: "700", letterSpacing: 0.3, color: t.text }, style]}>{children}</Text>;
 }
 
 export function Lead({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
@@ -375,7 +405,8 @@ export function ModalHeader({ title, icon = "close" }: { title: string; icon?: "
  * of the screen, and KeyboardAvoidingView measures from the sheet, not the
  * screen, so the gap is passed as the keyboard offset.
  */
-export function ModalForm({ children }: { children: ReactNode }) {
+export function ModalForm({ children, unsaved = false }: { children: ReactNode; /** Closing now would lose something: ask first (call doneWithForm() before leaving once it's sent). */ unsaved?: boolean }) {
+  useKeepUnsaved(unsaved);
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardShown();
@@ -499,7 +530,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
 export function FormError({ message, live }: { message: string | null; live?: boolean }) {
   const t = useTheme();
   useEffect(() => {
-    if (message && !live) haptic.error();
+    if (!message || live) return;
+    haptic.error();
+    // Queued, so VoiceOver finishes the field it's on first.
+    AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
   }, [message, live]);
   if (!message) return null;
   return (
@@ -512,65 +546,58 @@ export function FormError({ message, live }: { message: string | null; live?: bo
 
 // ── Dialogs ─────────────────────────────────────────────────────────────────
 
-/** Centred confirm dialog, as in the prototype's delete / leave sheets. */
+/**
+ * Asks before doing something, with the system's own alert: it scrolls at the
+ * largest text sizes, reads properly in VoiceOver, and shows a `destructive`
+ * action in red instead of making it the button that stands out.
+ */
 export function ConfirmDialog({
   visible,
   title,
   body,
   confirmLabel,
+  destructive,
   onConfirm,
   onCancel,
-  busy,
-  children,
 }: {
   visible: boolean;
   title: string;
   body: string;
   confirmLabel: string;
+  /** It deletes something or can't easily be undone. */
+  destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-  busy?: boolean;
-  children?: ReactNode;
 }) {
-  const t = useTheme();
-  const [p] = useState(() => new Animated.Value(0));
+  const latest = useRef({ title, body, confirmLabel, destructive, onConfirm, onCancel });
+  useEffect(() => {
+    latest.current = { title, body, confirmLabel, destructive, onConfirm, onCancel };
+  });
   useEffect(() => {
     if (!visible) return;
+    const q = latest.current;
     haptic.warning();
-    p.setValue(reduceMotion() ? 1 : 0);
-    Animated.spring(p, { toValue: 1, ...springs.enter, stiffness: 320, useNativeDriver: true }).start();
-  }, [visible, p]);
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <Pressable accessibilityLabel="Cancel" onPress={onCancel} style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} />
-        <Animated.View
-          style={[
-            { width: 300, borderRadius: 32, backgroundColor: t.sheet, paddingTop: 22, paddingHorizontal: 18, paddingBottom: 16, gap: 18 },
-            t.shadow,
-            { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] },
-          ]}
-        >
-          <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 17, fontWeight: "600", color: t.text, textAlign: "center" }}>{title}</Text>
-            <Text style={{ fontSize: 15, lineHeight: 20, color: t.muted, textAlign: "center" }}>{body}</Text>
-          </View>
-          {children}
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <DialogButton t={t} label="Cancel" onPress={onCancel} />
-            <DialogButton t={t} label={confirmLabel} onPress={onConfirm} primary busy={busy} />
-          </View>
-        </Animated.View>
-      </View>
-    </Modal>
-  );
+    Alert.alert(
+      q.title,
+      q.body,
+      [
+        { text: "Cancel", style: "cancel", onPress: () => latest.current.onCancel() },
+        { text: q.confirmLabel, style: q.destructive ? "destructive" : "default", onPress: () => latest.current.onConfirm() },
+      ],
+      { cancelable: true, onDismiss: () => latest.current.onCancel() },
+    );
+  }, [visible]);
+  return null;
 }
 
-function DialogButton({ t, label, onPress, primary, busy }: { t: Theme; label: string; onPress: () => void; primary?: boolean; busy?: boolean }) {
+/** An on/off setting. */
+export function SwitchRow({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  const t = useTheme();
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress} disabled={busy} feedback={primary ? "press" : undefined} wrapStyle={{ flex: 1 }} style={({ pressed }) => [{ minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: primary ? ORANGE : t.fill, opacity: pressed ? 0.85 : 1 }]}>
-      {busy ? <ActivityIndicator color="#0E1013" /> : <Text style={{ fontSize: 17, fontWeight: "600", textAlign: "center", color: primary ? "#0E1013" : t.text }}>{label}</Text>}
-    </PressableScale>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
+      <Text style={{ flex: 1, fontSize: 17, color: t.text }}>{label}</Text>
+      <Switch value={on} onValueChange={onChange} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel={label} />
+    </View>
   );
 }
 

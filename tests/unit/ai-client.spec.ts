@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
-import { aiModel, aiRoute } from "../../lib/openaiClient";
+import OpenAI from "openai";
+import { aiModel, aiRoute, whileSomeoneWaits } from "../../lib/openaiClient";
 
 /** Every AI feature shares one connection. These guard where it sends people's words. */
 
@@ -27,6 +28,37 @@ test("through the gateway, requests may only go to OpenAI", () => {
   });
   // OpenAI itself rejects fields it doesn't know.
   expect(aiModel("gpt-4.1-mini", "openai")).toEqual({ model: "gpt-4.1-mini" });
+});
+
+/** A request to an AI that gives these statuses in turn: how many tries it took, and how it ended. */
+async function askWith(statuses: number[]) {
+  let tries = 0;
+  const openai = new OpenAI({
+    apiKey: "k",
+    fetch: async () => {
+      const status = statuses[tries++] ?? 200;
+      return new Response(JSON.stringify(status === 200 ? { choices: [] } : { error: { message: "no" } }), {
+        status,
+        headers: { "content-type": "application/json", "retry-after": "20" },
+      });
+    },
+  });
+  const ended = await whileSomeoneWaits((options) => openai.chat.completions.create({ ...aiModel("m", "openai"), messages: [] }, options)).then(
+    () => "answered",
+    (err: { status?: number }) => err.status,
+  );
+  return { tries, ended };
+}
+
+test("when the AI is busy, someone waiting is told at once, not after its retry delay", async () => {
+  const started = Date.now();
+  expect(await askWith([429, 200])).toEqual({ tries: 1, ended: 429 });
+  expect(Date.now() - started).toBeLessThan(2000);
+});
+
+test("a blip at the AI's end gets one more try, and only one", async () => {
+  expect(await askWith([500, 200])).toEqual({ tries: 2, ended: "answered" });
+  expect(await askWith([503, 503, 200])).toEqual({ tries: 2, ended: 503 });
 });
 
 test("every AI request takes its model from aiModel()", () => {

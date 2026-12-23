@@ -45,7 +45,8 @@ export async function followUps(caller: Caller): Promise<string[]> {
       response_format: { type: "json_object" },
       max_tokens: 150,
       temperature: 0.4,
-    });
+      // One try: when the AI is busy, real questions need it more than suggestions do.
+    }, { maxRetries: 0, timeout: 10_000 });
     return parseFollowUps(res.choices[0]?.message.content ?? "", messages.filter((m) => !fromAI(m)).map((m) => m.body ?? ""));
   } catch (err) {
     // Only suggestions: the chat works without them.

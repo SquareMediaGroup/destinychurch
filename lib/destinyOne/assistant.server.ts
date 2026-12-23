@@ -41,7 +41,7 @@ import {
 import { createServiceClient } from "@/utils/supabase/service";
 import { composedLayoutAccess, attemptLayout, storeLayoutAttempts, type LayoutAttempt } from "@/lib/destinyOne/composedLayout.server";
 import { ACTIONS, GAP_TOKENS, LAYOUT_LIMITS, eventRef, layoutRefs, parseEventRef, type D1ComposedLayout, type LayoutAudience, type LayoutContext } from "@destiny/shared";
-import { aiModel, getOpenAI } from "@/lib/openaiClient";
+import { aiModel, getOpenAI, whileSomeoneWaits } from "@/lib/openaiClient";
 import { CHURCH_FACTS } from "@/lib/siteKnowledge";
 import { TOOL_DEFINITIONS, createToolContext, executeTool, modelPayload, type ToolContext } from "@/lib/smartSearch/tools";
 import { connectorFor, connectorGuidance, connectorTools } from "@/lib/connectors";
@@ -355,7 +355,7 @@ async function streamTurn(
   onText: (raw: string) => void,
   compose = false,
 ): Promise<{ content: string; calls: { id: string; name: string; args: string }[] }> {
-  const stream = await openai.chat.completions.create({
+  const stream = await whileSomeoneWaits((options) => openai.chat.completions.create({
     ...aiModel(),
     messages: convo,
     // On the last round, no more tools: it has to answer with what it has.
@@ -363,7 +363,7 @@ async function streamTurn(
     max_tokens: compose ? 1800 : 700,
     temperature: 0.3,
     stream: true,
-  });
+  }, options));
   let content = "";
   const calls = new Map<number, { id: string; name: string; args: string }>();
   for await (const chunk of stream) {

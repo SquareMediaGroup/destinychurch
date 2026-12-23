@@ -17,8 +17,29 @@
 //      while the bar is along the bottom (so nothing moves on today's phones),
 //      and just the home-indicator inset when the bar has moved to the side.
 
-import { createContext, useContext, type ComponentType } from "react";
-import { SafeAreaProvider, useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
+import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from "react";
+import { Platform, View } from "react-native";
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
+
+/**
+ * Headers are 56pt bars with a 44pt button in the middle. iPhone's own bars put
+ * the button level with the top of the safe area, so ours start this much higher.
+ */
+export const HEADER_LIFT = Platform.OS === "ios" ? 6 : 0;
+
+/** How far down iOS puts a bar's buttons on iPhone Duo (measured in Contacts). */
+const SIDE_BAR_TOP = 24;
+
+/**
+ * With the status bar at the side (iPhone Duo) the top inset is 0, which left
+ * every header button against the top edge. This gives them the room Apple's
+ * own apps leave there. Elsewhere the insets pass through untouched.
+ */
+export function TopFloor({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const value = useMemo(() => (Platform.OS === "ios" && insets.left + insets.right > 0 && insets.top < SIDE_BAR_TOP ? { ...insets, top: SIDE_BAR_TOP } : insets), [insets]);
+  return <SafeAreaInsetsContext.Provider value={value}>{children}</SafeAreaInsetsContext.Provider>;
+}
 
 /** Left/right padding that keeps content clear of the side status bar, camera and bars. */
 export function useSideInsets(): { paddingLeft: number; paddingRight: number } {
@@ -40,7 +61,9 @@ export function withTabBarInsets<P extends object>(Screen: ComponentType<P>): Co
     return (
       <WindowInsets.Provider value={windowInsets}>
         <SafeAreaProvider>
-          <Screen {...props} />
+          <TopFloor>
+            <Screen {...props} />
+          </TopFloor>
         </SafeAreaProvider>
       </WindowInsets.Provider>
     );
@@ -65,4 +88,26 @@ export function useTabBarClearance(bottomBar: number): number {
   const insets = useSafeAreaInsets();
   const onSide = useTabBarOnSide();
   return onSide ? insets.bottom + 24 : Math.max(bottomBar, insets.bottom + 27);
+}
+
+/**
+ * Keeps a sheet's content clear of whatever is beside the sheet itself, rather
+ * than beside the window. An unfolded iPhone Duo centres its sheets, well away
+ * from the camera and status icons, and padding for those pushed everything
+ * over to one side. Its own provider asks the system for the sheet's real insets.
+ *
+ * `fitted`: a bottom sheet as tall as its content. It keeps the window's top and
+ * bottom insets, because SheetBody works out its bottom gap from those.
+ */
+export function SheetInsets({ fitted = false, children }: { fitted?: boolean; children: ReactNode }) {
+  const windowInsets = useSafeAreaInsets();
+  return (
+    <SafeAreaProvider style={fitted ? { flex: 0 } : undefined}>
+      <SheetSides fitted={fitted}>{fitted ? <SafeAreaInsetsContext.Provider value={windowInsets}>{children}</SafeAreaInsetsContext.Provider> : children}</SheetSides>
+    </SafeAreaProvider>
+  );
+}
+
+function SheetSides({ fitted, children }: { fitted: boolean; children: ReactNode }) {
+  return <View style={[fitted ? null : { flex: 1 }, useSideInsets()]}>{children}</View>;
 }

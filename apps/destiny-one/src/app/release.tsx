@@ -36,7 +36,7 @@ export default function ReleaseSplash() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 40, paddingHorizontal: 16, paddingBottom: 24, gap: 22 }}>
         <View style={{ paddingHorizontal: 4, gap: 6 }}>
           <LargeTitle>What&apos;s new</LargeTitle>
-          <Lead>{`Destiny One ${release.version}`}</Lead>
+          <Lead>{["Destiny One", release.version, release.name].filter(Boolean).join(" ")}</Lead>
         </View>
         <Card>
           {release.features.map((f, i) => (

@@ -10,6 +10,7 @@
 // de-duplicated by id (messages) or ignored (our own reactions, which were
 // already applied locally).
 
+import { AppState } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { canSendAs, sendAsCandidates, signedUrlNeedsRefresh, type D1EventRef, type D1EventSummary, type D1Me, type D1MessageContent, type D1PollDraft } from "@destiny/shared";
@@ -124,6 +125,8 @@ export function useConversation(groupId: string, me: D1Me | null, unreadAtOpen: 
 
   /** Mark read up to the newest real message. Cheap to call often. */
   const markRead = useCallback(() => {
+    // A message arriving while the app is put away has not been seen.
+    if (AppState.currentState === "background") return;
     const newest = [...(messages ?? [])].reverse().find((m) => m.id > 0);
     if (!newest || newest.id <= lastRead.current) return;
     lastRead.current = newest.id;

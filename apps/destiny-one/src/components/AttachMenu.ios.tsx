@@ -8,18 +8,13 @@ import { View } from "react-native";
 import { Button, Host, Image, Menu } from "@expo/ui/swift-ui";
 import { accessibilityLabel, contentShape, disabled as disabledModifier, frame, glassEffect, menuOrder, shapes } from "@expo/ui/swift-ui/modifiers";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
-import { haptic } from "@/lib/haptics";
 import { useTheme } from "@/theme/tokens";
 import type { AttachMenuProps } from "./AttachMenu";
 
 const SIZE = 44;
 
-export const AttachMenu: ComponentType<AttachMenuProps> | null = function AttachMenu({ disabled = false, onCamera, onPhotos, onVideo, onDocument, onPoll, onEvent, onVerse, onPrayer }) {
+export const AttachMenu: ComponentType<AttachMenuProps> | null = function AttachMenu({ disabled = false, onCamera, onPhotos, onPastePhoto, onVideo, onDocument, onPoll, onEvent, onVerse, onPrayer }) {
   const t = useTheme();
-  const pick = (action: () => void) => () => {
-    haptic.selection();
-    action();
-  };
   return (
     <View style={{ width: SIZE, height: SIZE, opacity: disabled ? 0.35 : 1 }}>
       {/* Real glass is drawn by SwiftUI below, so the menu grows out of it. */}
@@ -40,14 +35,15 @@ export const AttachMenu: ComponentType<AttachMenuProps> | null = function Attach
             />
           }
         >
-          <Button label="Camera" systemImage="camera" onPress={pick(onCamera)} />
-          <Button label="Photos" systemImage="photo.on.rectangle" onPress={pick(onPhotos)} />
-          <Button label="Video" systemImage="video" onPress={pick(onVideo)} />
-          <Button label="Document" systemImage="doc" onPress={pick(onDocument)} />
-          <Button label="Poll" systemImage="chart.bar" onPress={pick(onPoll)} />
-          <Button label="Event" systemImage="calendar" onPress={pick(onEvent)} />
-          {onVerse ? <Button label="Verse" systemImage="book" onPress={pick(onVerse)} /> : null}
-          {onPrayer ? <Button label="Prayer request" systemImage="heart" onPress={pick(onPrayer)} /> : null}
+          <Button label="Camera" systemImage="camera" onPress={onCamera} />
+          <Button label="Photos" systemImage="photo.on.rectangle" onPress={onPhotos} />
+          <Button label="Paste photo" systemImage="doc.on.clipboard" onPress={onPastePhoto} />
+          <Button label="Video" systemImage="video" onPress={onVideo} />
+          <Button label="Document" systemImage="doc" onPress={onDocument} />
+          <Button label="Poll" systemImage="chart.bar" onPress={onPoll} />
+          <Button label="Event" systemImage="calendar" onPress={onEvent} />
+          {onVerse ? <Button label="Verse" systemImage="book" onPress={onVerse} /> : null}
+          {onPrayer ? <Button label="Prayer request" systemImage="heart" onPress={onPrayer} /> : null}
         </Menu>
       </Host>
     </View>

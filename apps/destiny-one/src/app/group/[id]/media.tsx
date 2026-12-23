@@ -5,10 +5,11 @@
 // browser. Scrolling to the end loads older ones.
 
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Image, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Icon } from "@/components/Icon";
 import { Segmented } from "@/components/Segmented";
 import { VoiceNote } from "@/components/VoiceNote";
@@ -36,7 +37,9 @@ function columnsFor(width: number): number {
   return width < 900 ? 6 : 8;
 }
 
-export default function GroupMedia() {
+export default withChatLock(GroupMedia);
+
+function GroupMedia() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -72,6 +75,10 @@ export default function GroupMedia() {
     if (isVideo(m)) {
       if (m.attachment.expired) Alert.alert("That video has expired.");
       else router.push({ pathname: "/video", params: { groupId: id, messageId: String(m.id) } });
+      return;
+    }
+    if (Platform.OS === "ios") {
+      router.push({ pathname: "/document", params: { groupId: id, messageId: String(m.id) } });
       return;
     }
     // Links in the cache may have expired: always ask for a fresh one before opening.
@@ -218,5 +225,5 @@ function GridPhoto({ item, size }: { item: LocalMessage; size: number }) {
       </View>
     );
   }
-  return <Image source={{ uri: a.url }} style={{ width: size, height: size, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(a, item.mine)} />;
+  return <Image accessibilityIgnoresInvertColors source={{ uri: a.url }} style={{ width: size, height: size, backgroundColor: t.fill }} resizeMode="cover" onLoad={() => noteLoaded(a, item.mine)} />;
 }

@@ -8,7 +8,7 @@ import { Avatar, BetaTag, CountBadge } from "@/components/ui";
 import { listTime } from "@/lib/format";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useChatDraft } from "@/state/drafts";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
 
 /**
  * Announcements first, then chats I've pinned (latest pin highest, as in
@@ -35,6 +35,29 @@ export function previewParts(g: D1GroupSummary): { who: string; line: string; it
   return { who, line: "", italic: false };
 }
 
+/** What VoiceOver reads for a chat's row. */
+export function useRowLabel(group: D1GroupSummary): string {
+  const prefs = useChatPrefs();
+  const pinned = prefs.pinned.includes(group.id);
+  const locked = group.locked;
+  const markedUnread = group.unreadCount === 0 && prefs.markedUnread.includes(group.id);
+  const frozen = group.state === "frozen";
+  const { who, line } = previewParts(group);
+  const fullDraft = useChatDraft(group.id).trim().split("\n", 1)[0];
+  const draft = locked ? "" : fullDraft;
+  return [
+    group.name,
+    group.kind === "announcements" ? "announcements" : null,
+    frozen ? "paused" : null,
+    pinned ? "pinned" : null,
+    group.muted ? "muted" : null,
+    group.unreadCount > 0 ? `${group.unreadCount} unread` : markedUnread ? "marked unread" : null,
+    locked ? "locked" : draft ? `Draft: ${draft}` : `${who}${line}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** 1B "Cards" row: rounded-square avatar, count badge, one-line preview. */
 // onPress is optional: inside a <Link asChild> the link supplies it.
 // `selected` (true or false) shows the Select-mode circle; leave it out otherwise.
@@ -43,8 +66,9 @@ export function CardGroupRow({
   onPress,
   onPressIn,
   selected,
+  current = false,
   ...linkProps
-}: { group: D1GroupSummary; onPress?: () => void; onPressIn?: () => void; selected?: boolean } & Omit<PressableProps, "children" | "style">) {
+}: { group: D1GroupSummary; /** Open beside the list (iPhone Duo unfolded). */ current?: boolean; onPress?: () => void; onPressIn?: () => void; selected?: boolean } & Omit<PressableProps, "children" | "style">) {
   const t = useTheme();
   const prefs = useChatPrefs();
   const pinned = prefs.pinned.includes(group.id);
@@ -57,17 +81,7 @@ export function CardGroupRow({
   // Something half-written here takes the preview line's place, as in WhatsApp.
   const fullDraft = useChatDraft(group.id).trim().split("\n", 1)[0];
   const draft = locked ? "" : fullDraft;
-  const label = [
-    group.name,
-    group.kind === "announcements" ? "announcements" : null,
-    frozen ? "paused" : null,
-    pinned ? "pinned" : null,
-    group.muted ? "muted" : null,
-    group.unreadCount > 0 ? `${group.unreadCount} unread` : markedUnread ? "marked unread" : null,
-    locked ? "locked" : draft ? `Draft: ${draft}` : `${who}${line}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const label = useRowLabel(group);
 
   return (
     <Pressable
@@ -75,13 +89,13 @@ export function CardGroupRow({
       onPress={onPress}
       onPressIn={onPressIn}
       accessibilityRole={selected === undefined ? "button" : "checkbox"}
-      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+      accessibilityState={selected === undefined ? { selected: current } : { checked: selected }}
       accessibilityLabel={label}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, backgroundColor: pressed ? t.fill : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, backgroundColor: pressed ? t.fill : current ? t.accentSoft : "transparent" })}
     >
       {selected === undefined ? null : (
         <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: selected ? 0 : 1.5, borderColor: t.subtle, backgroundColor: selected ? ORANGE : "transparent" }}>
-          {selected ? <Icon name="check" size={15} color="#FFFFFF" strokeWidth={2.6} /> : null}
+          {selected ? <Icon name="check" size={15} color={INK} strokeWidth={2.6} /> : null}
         </View>
       )}
       <Avatar name={group.name} size={44} radius={14} announcements={group.kind === "announcements"} assistant={group.kind === "assistant"} uri={group.iconUrl} />

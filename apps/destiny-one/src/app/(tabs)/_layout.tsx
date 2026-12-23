@@ -1,4 +1,4 @@
-// Chats / Church / Bible / Search / Profile, on the system tab bar (UITabBarController).
+// Chats / Church / Search / Profile, on the system tab bar (UITabBarController).
 //
 // On iOS 26 this is Apple's real Liquid Glass tab bar: it floats, shrinks as
 // you scroll and follows Reduce Transparency / Reduce Motion by itself. Screens
@@ -19,6 +19,9 @@ import { useTabAvatar } from "@/components/TabAvatar";
 import { withAlpha } from "@/components/ui";
 import { confirmOwner, nextAccountSlot } from "@/lib/accounts";
 import { haptic } from "@/lib/haptics";
+import { setBadge } from "@/lib/push";
+import { useSegments } from "expo-router";
+import { rememberTab } from "@/state/lastTab";
 import { useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
@@ -28,7 +31,6 @@ const CHURCH_ICON = { default: require("../../../assets/tabs/church.png"), selec
 const CHATS_ICON = require("../../../assets/tabs/chats.png");
 const SEARCH_ICON = require("../../../assets/tabs/search.png");
 const PERSON_ICON = require("../../../assets/tabs/person.png");
-const BIBLE_ICON = require("../../../assets/tabs/bible.png");
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -36,6 +38,11 @@ export default function TabsLayout() {
   const { markedUnread } = useChatPrefs();
   // How many chats have something unread, or are marked unread (muted and archived ones don't count), on the Chats tab.
   const unreadChats = (communities ?? []).reduce((n, c) => n + c.groups.filter((g) => (g.unreadCount > 0 || markedUnread.includes(g.id)) && !g.muted && !g.archived).length, 0);
+  // The same number on the app icon, once the list has loaded (0 before then would wipe it).
+  const listed = !!communities;
+  useEffect(() => {
+    if (listed) void setBadge(unreadChats);
+  }, [listed, unreadChats]);
   const lastProfilePress = useRef<number | null>(null);
 
   /** Double press on Profile: hop to the most recently used other account (Face ID only if it's been a while). */
@@ -70,9 +77,13 @@ export default function TabsLayout() {
   // A selection tick as you move between tabs.
   const tabTick = { tabPress: () => haptic.selection() };
 
+  const tab = (useSegments() as string[])[1];
+  useEffect(() => rememberTab(tab), [tab]);
+
   return (
     <>
       <NativeTabs
+        minimizeBehavior="onScrollDown"
         tintColor={t.tint}
         hidden={nudge}
         // Before iOS 26 the system bar turns see-through whenever it thinks nothing is scrolled
@@ -101,10 +112,6 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Label>Church</NativeTabs.Trigger.Label>
           {/* Our own drawing: Apple has no church symbol, and building.columns reads as a bank. */}
           <NativeTabs.Trigger.Icon src={CHURCH_ICON} renderingMode="template" />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="bible" accessibilityLabel="Bible" disableAutomaticContentInsets listeners={tabTick}>
-          <NativeTabs.Trigger.Label>Bible</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "book", selected: "book.fill" }} src={BIBLE_ICON} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="find" accessibilityLabel="Search" disableAutomaticContentInsets listeners={tabTick}>
           <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>

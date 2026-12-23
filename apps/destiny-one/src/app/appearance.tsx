@@ -201,7 +201,7 @@ export default function AppearanceScreen() {
                     onPress={() => (ownPhoto ? pick(CUSTOM_WALLPAPER) : void choosePhoto())}
                   >
                     {ownPhoto ? (
-                      <Image source={{ uri: ownPhoto }} resizeMode="cover" accessible={false} style={StyleSheet.absoluteFill} />
+                      <Image accessibilityIgnoresInvertColors source={{ uri: ownPhoto }} resizeMode="cover" accessible={false} style={StyleSheet.absoluteFill} />
                     ) : (
                       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: t.fill }}>
                         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
@@ -215,7 +215,7 @@ export default function AppearanceScreen() {
                   </WallTile>
                   {PHOTO_WALLPAPERS.map((p) => (
                     <WallTile key={p.id} width={tileWidth} label={p.label} accessibilityLabel={`${p.label} photo wallpaper`} on={p.id === current.wallpaper} onPress={() => pick(p.id)}>
-                      <Image source={photoFiles(p.key)?.thumb} resizeMode="cover" accessible={false} fadeDuration={0} style={StyleSheet.absoluteFill} />
+                      <Image accessibilityIgnoresInvertColors source={photoFiles(p.key)?.thumb} resizeMode="cover" accessible={false} fadeDuration={0} style={StyleSheet.absoluteFill} />
                     </WallTile>
                   ))}
                 </Grid>

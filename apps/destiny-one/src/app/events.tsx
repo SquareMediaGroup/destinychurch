@@ -15,13 +15,15 @@ import { useEvents } from "@/lib/queries";
 import { useSettleList } from "@/lib/useSettleList";
 import { errorMessage } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 
 export default function Events() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { data: events, error, refetch, isRefetching } = useEvents();
+  const { data: events, error, refetch } = useEvents();
+  const pull = usePullRefresh(refetch);
   const [query, setQuery] = useState("");
-  const settle = useSettleList<NonNullable<typeof events>[number]>(isRefetching);
+  const settle = useSettleList<NonNullable<typeof events>[number]>(pull.refreshing);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,7 +39,7 @@ export default function Events() {
         data={filtered ?? []}
         keyExtractor={(e) => e.seriesKey}
         contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={ORANGE} />}
+        refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <LargeTitle style={{ paddingHorizontal: 4 }}>Upcoming events</LargeTitle>

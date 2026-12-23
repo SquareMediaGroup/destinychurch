@@ -10,25 +10,14 @@
 //   - Reduce Motion is respected: movement is dropped, fades stay short.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Easing, LayoutAnimation, Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { haptic, type HapticKind } from "@/lib/haptics";
+import { reduceMotion } from "@/lib/systemSettings";
 
 // ── Reduce Motion ───────────────────────────────────────────────────────────
 
-let reduced = false;
-void AccessibilityInfo.isReduceMotionEnabled()
-  .then((v) => {
-    reduced = v;
-  })
-  .catch(() => undefined);
-AccessibilityInfo.addEventListener("reduceMotionChanged", (v) => {
-  reduced = v;
-});
-
-/** True when the person has Reduce Motion on. Read at animation time, so a change applies at once. */
-export function reduceMotion(): boolean {
-  return reduced;
-}
+// Watched in lib/systemSettings.ts, so a change applies at once.
+export { reduceMotion };
 
 // ── Springs ─────────────────────────────────────────────────────────────────
 
@@ -48,7 +37,7 @@ export const springs = {
  * with a gentle spring. Call just before the state update that causes it.
  */
 export function animateLayout() {
-  if (reduced) return;
+  if (reduceMotion()) return;
   LayoutAnimation.configureNext({
     duration: 380,
     create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity, duration: 220 },
@@ -85,7 +74,7 @@ export function PressableScale({ scaleTo = 0.96, feedback, holdMs, wrapStyle, on
       <Pressable
         {...rest}
         onPressIn={(e) => {
-          if (!reduced) {
+          if (!reduceMotion()) {
             if (holdMs) Animated.timing(scale, { toValue: scaleTo, duration: holdMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
             else Animated.spring(scale, { toValue: scaleTo, ...springs.press, useNativeDriver: true }).start();
           }
@@ -135,14 +124,14 @@ export function Appear({
   useEffect(() => {
     if (skip) return;
     if (once) entered.add(once);
-    if (reduced) {
+    if (reduceMotion()) {
       Animated.timing(p, { toValue: 1, duration: 150, delay, useNativeDriver: true }).start();
       return;
     }
     Animated.spring(p, { toValue: 1, delay, ...springs.enter, useNativeDriver: true }).start();
   }, [skip, once, delay, p]);
 
-  const move = !reduced && !skip;
+  const move = !reduceMotion() && !skip;
   const opacity = p.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1], extrapolate: "clamp" });
   const transform = move
     ? [
@@ -170,7 +159,7 @@ export function Pop({ value, children, style }: { value: unknown; children: Reac
       first.current = false;
       return;
     }
-    if (reduced) return;
+    if (reduceMotion()) return;
     scale.setValue(0.7);
     Animated.spring(scale, { toValue: 1, ...springs.pop, useNativeDriver: true }).start();
   }, [value, scale]);
@@ -181,7 +170,7 @@ export function Pop({ value, children, style }: { value: unknown; children: Reac
 export function Shake({ trigger, children, style }: { trigger: unknown; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const [x] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (!trigger || reduced) return;
+    if (!trigger || reduceMotion()) return;
     x.setValue(0);
     const step = (to: number, duration: number) => Animated.timing(x, { toValue: to, duration, easing: Easing.out(Easing.quad), useNativeDriver: true });
     Animated.sequence([step(9, 50), step(-8, 70), step(6, 70), step(-4, 60), step(2, 50), step(0, 50)]).start();

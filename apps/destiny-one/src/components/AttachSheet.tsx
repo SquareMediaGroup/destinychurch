@@ -131,7 +131,7 @@ export function AttachSheet({ visible, anchor, onClose, onPhotos, onVideo, onPho
       {inCamera ? <StatusBar style="light" /> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.18)", opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: "clamp" }) }]} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#000", opacity: m.interpolate({ inputRange: [0, 1], outputRange: [0, 0.82], extrapolate: "clamp" }) }]} />
-      <Pressable accessibilityLabel={camera === "on" ? "Back to the menu" : "Close menu"} onPress={close} style={StyleSheet.absoluteFill} />
+      <Pressable accessibilityRole="button" accessibilityLabel={camera === "on" ? "Back to the menu" : "Close menu"} onPress={close} style={StyleSheet.absoluteFill} />
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transformOrigin: [menuLeft, originY, 0], transform: [{ scale }] }]}>
         <Animated.View style={[{ position: "absolute", borderRadius: radius }, frame]}>
           <GlassSurface style={[{ flex: 1, borderRadius: inCamera ? CARD_RADIUS : MENU_RADIUS }, t.shadow]}>
@@ -153,7 +153,6 @@ export function AttachSheet({ visible, anchor, onClose, onPhotos, onVideo, onPho
                   <CameraPane
                     live={camera === "on"}
                     onBack={() => {
-                      haptic.selection();
                       morph(0);
                     }}
                     onUse={onPhoto}
@@ -179,7 +178,6 @@ function Row({ icon, label, onPress, index, count, progress }: { icon: IconName;
         accessibilityRole="menuitem"
         accessibilityLabel={label}
         onPress={() => {
-          haptic.selection();
           onPress();
         }}
         style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 8, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 22, backgroundColor: pressed ? t.fill : "transparent" })}
@@ -264,12 +262,11 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
   if (shot) {
     return (
       <View style={{ flex: 1 }}>
-        <Image source={{ uri: shot }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+        <Image accessibilityIgnoresInvertColors source={{ uri: shot }} resizeMode="cover" style={StyleSheet.absoluteFill} />
         <Appear from={{ y: 12 }} style={row}>
           <PressableScale
             accessibilityRole="button"
             onPress={() => {
-              haptic.selection();
               setShot(null);
             }}
             scaleTo={0.92}
@@ -346,7 +343,6 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
                   label={b.label}
                   active={b.active}
                   onPress={() => {
-                    haptic.selection();
                     b.onPress();
                   }}
                 />
@@ -366,7 +362,6 @@ function CameraPane({ live, onBack, onUse }: { live: boolean; onBack: () => void
           icon={more ? "close" : "more"}
           label={more ? "Fewer options" : "More options"}
           onPress={() => {
-            haptic.selection();
             setMore((v) => !v);
           }}
         />

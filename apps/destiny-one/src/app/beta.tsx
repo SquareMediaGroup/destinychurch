@@ -12,9 +12,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SvgXml } from "react-native-svg";
 import { LOGO_XML } from "@/components/logoXml";
+import { PageSheetButtons, usePageSheetPadding } from "@/components/Sheet";
 import { FormError, Lead, ModalHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -25,7 +25,7 @@ const KEY = "d1.betaRequested.v1";
 
 export default function Beta() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const { me, email } = useSession();
   const [requested, setRequested] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,7 @@ export default function Beta() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) }}>
+    <View style={{ flex: 1, backgroundColor: t.grouped, ...padding }}>
       <ModalHeader title="Beta" />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18 }}>
         <View style={{ width: 88, height: 88 }}>
@@ -79,12 +79,14 @@ export default function Beta() {
         <FormError message={error} />
       </View>
       {requested ? (
-        <SecondaryButton label="Done" onPress={() => router.back()} />
+        <PageSheetButtons>
+          <SecondaryButton label="Done" onPress={() => router.back()} style={{ backgroundColor: t.card }} />
+        </PageSheetButtons>
       ) : (
-        <View style={{ gap: 10 }}>
+        <PageSheetButtons>
           <PrimaryButton label="Yes, make me a beta tester" onPress={join} busy={busy} />
-          <SecondaryButton label="Not now" onPress={() => router.back()} />
-        </View>
+          <SecondaryButton label="Not now" onPress={() => router.back()} style={{ backgroundColor: t.card }} />
+        </PageSheetButtons>
       )}
     </View>
   );

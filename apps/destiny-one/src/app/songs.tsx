@@ -6,22 +6,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1RecentSongs } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { Card, EmptyState, ErrorState, FloatingBack, LargeTitle, Separator, SkeletonRows } from "@/components/ui";
-import { haptic } from "@/lib/haptics";
 import { useRecentSongs } from "@/lib/queries";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 import { errorMessage } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 export default function Songs() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { data, error, refetch, isRefetching } = useRecentSongs();
+  const { data, error, refetch } = useRecentSongs();
   const linked = data?.songs.some((s) => s.spotifyUrl);
+  const pull = usePullRefresh(refetch);
   return (
     <>
       <ScrollView
         style={{ flex: 1, backgroundColor: t.grouped }}
         contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={ORANGE} />}
+        refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
       >
         <LargeTitle style={{ paddingHorizontal: 4 }}>Songs</LargeTitle>
         {data?.date && data.songs.length ? (
@@ -59,7 +60,6 @@ function SongRow({ song }: { song: D1RecentSongs["songs"][number] }) {
       disabled={!url}
       onPress={() => {
         if (!url) return;
-        haptic.selection();
         void Linking.openURL(url).catch(() => undefined);
       }}
       accessibilityRole={url ? "link" : "text"}

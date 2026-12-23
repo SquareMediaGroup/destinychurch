@@ -7,12 +7,14 @@ import { Redirect } from "expo-router";
 import { OUTAGE_MESSAGE } from "@destiny/shared";
 import { ErrorState } from "@/components/ui";
 import { routeFor, useSession } from "@/state/session";
+import { useTabAtLaunch } from "@/state/lastTab";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 export default function Index() {
   const { ready, session, me, refreshMe, outage } = useSession();
   const [retrying, setRetrying] = useState(false);
   const t = useTheme();
+  const tab = useTabAtLaunch();
 
   if (ready && session && !me && !retrying) {
     // Signed in, but the server couldn't be reached.
@@ -28,12 +30,13 @@ export default function Index() {
       </View>
     );
   }
-  if (!ready || (session && !me)) {
+  if (!ready || (session && !me) || !tab) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.bg }}>
         <ActivityIndicator color={ORANGE} />
       </View>
     );
   }
-  return <Redirect href={session ? routeFor(me) : "/welcome"} />;
+  const to = session ? routeFor(me) : "/welcome";
+  return <Redirect href={to === "/chats" ? `/${tab}` : to} />;
 }

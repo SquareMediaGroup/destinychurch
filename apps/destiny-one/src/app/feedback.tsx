@@ -10,9 +10,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_FEEDBACK_LENGTH, type D1FeedbackKind } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
+import { PageSheetButtons, usePageSheetPadding } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, Lead, ModalHeader, ModalForm, PickRow, PrimaryButton, SecondaryButton, SectionLabel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { lastErrorId } from "@/lib/sentry";
@@ -39,7 +39,7 @@ function deviceDetails() {
 
 export default function Feedback() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const padding = usePageSheetPadding();
   const params = useLocalSearchParams<{ kind?: string }>();
   const [kind, setKind] = useState<D1FeedbackKind>(params.kind === "idea" ? "idea" : "problem");
   const [body, setBody] = useState("");
@@ -65,7 +65,7 @@ export default function Feedback() {
 
   if (sent) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.grouped, paddingTop: insets.top, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) }}>
+      <View style={{ flex: 1, backgroundColor: t.grouped, ...padding }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18 }}>
           <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
             <Icon name="check" size={36} color={t.tint} strokeWidth={2.2} />
@@ -77,13 +77,15 @@ export default function Feedback() {
             {kind === "problem" ? "The Destiny One team will look into it." : "The Destiny One team will read it."}
           </Lead>
         </View>
-        <SecondaryButton label="Done" onPress={() => router.back()} />
+        <PageSheetButtons>
+          <SecondaryButton label="Done" onPress={() => router.back()} style={{ backgroundColor: t.card }} />
+        </PageSheetButtons>
       </View>
     );
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!body.trim()}>
       <ModalHeader title={kind === "problem" ? "Report a problem" : "Send feedback"} />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
@@ -100,7 +102,7 @@ export default function Feedback() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel>{kind === "problem" ? "What happened?" : "What would you like to tell us?"}</FieldLabel>
-          <Field
+          <Field accessibilityLabel={kind === "problem" ? "What happened?" : "What would you like to tell us?"}
             value={body}
             onChangeText={(v) => setBody(v.slice(0, MAX_FEEDBACK_LENGTH))}
             placeholder={kind === "problem" ? "What were you doing, and what went wrong?" : "Your idea, or what you think of the app"}
@@ -136,7 +138,9 @@ export default function Feedback() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label="Send" onPress={send} busy={busy} disabled={!body.trim()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label="Send" onPress={send} busy={busy} disabled={!body.trim()} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

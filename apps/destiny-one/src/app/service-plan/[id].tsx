@@ -11,6 +11,7 @@ import type { D1PlanItem } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { Card, EmptyState, ErrorState, FloatingBack, LargeTitle, Separator, SkeletonRows } from "@/components/ui";
 import { useServicePlan } from "@/lib/queries";
+import { usePullRefresh } from "@/lib/usePullRefresh";
 import { errorMessage } from "@/state/session";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
@@ -23,13 +24,14 @@ export default function ServicePlanScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id: string }>();
-  const { data, error, refetch, isRefetching } = useServicePlan(Number(params.id) || 0);
+  const { data, error, refetch } = useServicePlan(Number(params.id) || 0);
+  const pull = usePullRefresh(refetch);
   return (
     <>
       <ScrollView
         style={{ flex: 1, backgroundColor: t.grouped }}
         contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={ORANGE} />}
+        refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
       >
         <LargeTitle style={{ paddingHorizontal: 4 }}>Service plan</LargeTitle>
         {data ? (

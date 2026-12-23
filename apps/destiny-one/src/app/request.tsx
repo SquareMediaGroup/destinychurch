@@ -74,16 +74,16 @@ export default function RequestAccess() {
       <View style={{ marginTop: 24, gap: 18 }}>
         <View style={{ gap: 8 }}>
           <FieldLabel>Full name</FieldLabel>
-          <Field value={name} onChangeText={setName} placeholder="As the church knows you" autoCapitalize="words" autoComplete="name" textContentType="name" />
+          <Field accessibilityLabel="Full name" value={name} onChangeText={setName} placeholder="As the church knows you" autoCapitalize="words" autoComplete="name" textContentType="name" />
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel optional>Date of birth</FieldLabel>
-          <Field value={dob} onChangeText={(v) => setDob(maskDob(v))} placeholder="DD / MM / YYYY" keyboardType="number-pad" inputStyle={{ fontVariant: ["tabular-nums"] }} />
+          <Field accessibilityLabel="Date of birth" value={dob} onChangeText={(v) => setDob(maskDob(v))} placeholder="DD / MM / YYYY" keyboardType="number-pad" inputStyle={{ fontVariant: ["tabular-nums"] }} />
           <Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: t.subtle }}>You need to be {MIN_AGE} or over. Staff will confirm your age. We only keep the date you turn 18.</Text>
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel optional>Anything we should know?</FieldLabel>
-          <Field
+          <Field accessibilityLabel="Anything we should know?"
             value={note}
             onChangeText={(v) => setNote(v.slice(0, 500))}
             placeholder="e.g. I serve on the Media team"

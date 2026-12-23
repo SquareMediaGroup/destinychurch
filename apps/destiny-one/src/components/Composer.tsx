@@ -7,6 +7,8 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { Alert, Animated, Linking, PanResponder, Pressable, Text, TextInput, View, type TextInputInstance, type ViewInstance } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { File, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_LENGTH, MAX_VIDEO_BYTES, MAX_VIDEO_MS, STANDARD_VIDEO_BYTES, VIDEO_MIME_TYPES, mentionQuery, mentionSuggestions, type Mentionable } from "@destiny/shared";
@@ -23,7 +25,10 @@ import { cleanImage } from "@/lib/cleanImage";
 import { cleanVideo } from "@/lib/cleanVideo";
 import { haptic } from "@/lib/haptics";
 import { dataSettings } from "@/state/dataSettings";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { INK, ORANGE, useTheme } from "@/theme/tokens";
+
+/** Photos sent in one go, the same as from another app's share sheet. */
+const MAX_PHOTOS = 5;
 
 /** How far (points) the finger slides left to cancel / up to lock, and what counts as a tap. */
 const CANCEL_SLIDE = 110;
@@ -188,9 +193,22 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
 
   async function pickPhoto() {
     // No permission request: the system photo picker runs out of process and needs none.
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
-    if (res.canceled || !res.assets[0]) return;
-    await imagePickerAsset(res.assets[0], "Photo.jpg");
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, allowsMultipleSelection: true, selectionLimit: MAX_PHOTOS, orderedSelection: true });
+    if (res.canceled) return;
+    // Android's older pickers don't hold to the limit.
+    for (const a of res.assets.slice(0, MAX_PHOTOS)) await imagePickerAsset(a, "Photo.jpg");
+  }
+
+  /** A photo copied in another app. iPhone asks before we may read it. */
+  async function pastePhoto() {
+    const image = (await Clipboard.hasImageAsync()) ? await Clipboard.getImageAsync({ format: "jpeg", jpegQuality: 1 }) : null;
+    if (!image) {
+      onError("There's no photo to paste. Copy one first.");
+      return;
+    }
+    const file = new File(Paths.cache, `pasted-${Date.now()}.jpg`);
+    file.write(image.data.replace(/^data:[^,]*,/, ""), { encoding: "base64" });
+    await acceptAsset({ uri: file.uri, name: "Photo.jpg", mimeType: "image/jpeg", size: null });
   }
 
   /** iPhone: Apple's own camera, full screen, with its own Retake and Use Photo. */
@@ -210,6 +228,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
 
   const openCamera = () => void takePhoto().catch(() => onError("Couldn't open the camera. Try again."));
   const openPhotos = () => void pickPhoto().catch(() => onError("Couldn't open your photos. Try again."));
+  const openPaste = () => void pastePhoto().catch(() => onError("Couldn't paste that photo. Try again."));
   const openVideos = () => void pickVideo().catch(() => onError("Couldn't open your videos. Try again."));
   const openFiles = () => void pickFile().catch(() => onError("Couldn't open your files. Try again."));
 
@@ -301,7 +320,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
               {replying.text}
             </Text>
           </View>
-          <PressableScale onPress={onCancelReply} accessibilityLabel="Cancel reply" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+          <PressableScale accessibilityRole="button" onPress={onCancelReply} hitSlop={8} accessibilityLabel="Cancel reply" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
             <Icon name="close" size={12} color={t.muted} strokeWidth={3} />
           </PressableScale>
         </GlassSurface>
@@ -317,7 +336,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
                 {editing.text}
               </Text>
             </View>
-            <PressableScale onPress={onCancelEdit} accessibilityLabel="Cancel editing" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+            <PressableScale accessibilityRole="button" onPress={onCancelEdit} hitSlop={8} accessibilityLabel="Cancel editing" scaleTo={0.85} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
               <Icon name="close" size={12} color={t.muted} strokeWidth={3} />
             </PressableScale>
           </GlassSurface>
@@ -357,6 +376,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
             disabled={!!editing}
             onCamera={openCamera}
             onPhotos={openPhotos}
+            onPastePhoto={openPaste}
             onVideo={openVideos}
             onDocument={openFiles}
             onPoll={onAttachPoll}
@@ -366,7 +386,6 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
           />
         ) : <View ref={plusRef} collapsable={false}><PressableScale
           onPress={() => {
-            haptic.selection();
             plusRef.current?.measureInWindow((x, y, width, height) => {
               setAnchor({ x, y, width, height });
               setSheetOpen(true);
@@ -419,7 +438,8 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
             {/* Send and the microphone trade places with a pop as the draft fills or empties. */}
             {editing ? (
               <Appear key="save" from={{ scale: 0.3 }}>
-                <PressableScale onPress={send} disabled={!canSend} hitSlop={6} scaleTo={0.82} accessibilityRole="button" accessibilityLabel="Save edit" accessibilityState={{ disabled: !canSend }} style={{ width: 33, height: 33, borderRadius: 17, backgroundColor: canSend ? t.send : t.fill, alignItems: "center", justifyContent: "center" }}>
+                <PressableScale onPress={send} disabled={!canSend} hitSlop={6} scaleTo={0.82} accessibilityRole="button" accessibilityLabel="Save edit" accessibilityState={{ disabled: !canSend }}
+                  style={{ width: 33, height: 33, borderRadius: 17, backgroundColor: canSend ? t.send : t.fill, alignItems: "center", justifyContent: "center" }}>
                   <Icon name="check" size={17} color={canSend ? t.onSend : t.subtle} strokeWidth={2.8} />
                 </PressableScale>
               </Appear>
@@ -455,7 +475,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
                   }}
                   style={{ width: 33, height: 33, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: recording ? ORANGE : "transparent", transform: [{ scale: recording ? 1.7 : 1 }] }}
                 >
-                  <Icon name="mic" size={21} color={recording ? "#FFFFFF" : t.subtle} strokeWidth={1.9} />
+                  <Icon name="mic" size={21} color={recording ? INK : t.subtle} strokeWidth={1.9} />
                 </View>
               </Appear>
             )}

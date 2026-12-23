@@ -27,7 +27,7 @@ export function SendAsMenu({
   const t = useTheme();
   return (
     <>
-      <Pressable onPress={onClose} accessibilityLabel="Close" style={{ position: "absolute", top: -2000, bottom: -2000, left: -2000, right: -2000 }} />
+      <Pressable accessibilityRole="button" onPress={onClose} accessibilityLabel="Close" style={{ position: "absolute", top: -2000, bottom: -2000, left: -2000, right: -2000 }} />
       <View style={[{ position: "absolute", right: 0, bottom: 48, minWidth: 240, borderRadius: 18, backgroundColor: t.card, paddingVertical: 6 }, t.shadow]}>
         {onSchedule ? (
           <Pressable

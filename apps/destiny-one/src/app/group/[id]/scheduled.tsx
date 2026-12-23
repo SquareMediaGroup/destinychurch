@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import type { D1ScheduledMessage } from "@destiny/shared";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Icon } from "@/components/Icon";
 import { Card, EmptyState, ErrorState, FloatingBack, LargeTitle, PrimaryButton, Separator, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -25,7 +26,9 @@ function summary(m: D1ScheduledMessage): string {
   return "Message";
 }
 
-export default function Scheduled() {
+export default withChatLock(Scheduled);
+
+function Scheduled() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();

@@ -6,7 +6,7 @@
 import { Linking } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useQuery } from "@tanstack/react-query";
-import { D1ApiError, type D1Passage } from "@destiny/shared";
+import { BIBLE_BOOKS, D1ApiError, type D1Passage } from "@destiny/shared";
 import { api } from "@/lib/api";
 
 /** True when this version has no such passage ("John 3:99", or Matthew 17:21 in the NIV), rather than it couldn't be loaded. */
@@ -44,4 +44,15 @@ export async function openInBibleApp(url: string): Promise<void> {
   } catch {
     await WebBrowser.openBrowserAsync(url).catch(() => undefined);
   }
+}
+
+/** The chapter before or after, across books. Null at either end of the Bible. */
+export function neighbourChapter(chapterId: string, step: 1 | -1): string | null {
+  const [book, n] = chapterId.split(".");
+  const i = BIBLE_BOOKS.findIndex((b) => b.id === book);
+  if (i < 0) return null;
+  const chapter = Number(n) + step;
+  if (chapter >= 1 && chapter <= BIBLE_BOOKS[i].chapters) return `${book}.${chapter}`;
+  const other = BIBLE_BOOKS[i + step];
+  return other ? `${other.id}.${step === 1 ? 1 : other.chapters}` : null;
 }

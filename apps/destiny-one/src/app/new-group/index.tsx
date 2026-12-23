@@ -3,10 +3,11 @@
 // itself once the rule holds. The live note counts you in.
 
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { checkComposition, MIN_GROUP_ADULTS, MIN_GROUP_MEMBERS, type D1CommunitySummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
+import { PageSheetButtons } from "@/components/Sheet";
 import { Avatar, Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, Separator } from "@/components/ui";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
@@ -14,7 +15,9 @@ import { invalidateCommunities, keys, setGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { picker, usePicked } from "@/state/picker";
 import { errorMessage, useSession } from "@/state/session";
+import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
+import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
 
 export default function NewGroup() {
@@ -44,11 +47,23 @@ export default function NewGroup() {
   const adults = picked.filter((p) => p.isAdult).length + (me?.isAdult ? 1 : 0);
   const rule = checkComposition({ members, adults });
 
-  function cycleCommunity() {
-    if (manageable.length < 2) return;
-    const i = manageable.findIndex((c) => c.id === communityId);
-    setCommunityId(manageable[(i + 1) % manageable.length].id);
-    picker.clear();
+  function pickCommunity() {
+    choose("Community", manageable.map((c) => ({ label: c.id === communityId ? `${c.name} (chosen)` : c.name, run: () => changeCommunity(c) })));
+  }
+
+  /** The people picked belong to the old community, so they go: say so first. */
+  function changeCommunity(c: D1CommunitySummary) {
+    if (c.id === communityId) return;
+    const change = () => {
+      setCommunityId(c.id);
+      picker.clear();
+    };
+    if (picked.length === 0) change();
+    else
+      Alert.alert(`Change to ${c.name}?`, "The people you've picked will be cleared.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Change", onPress: change },
+      ]);
   }
 
   async function create() {
@@ -69,7 +84,8 @@ export default function NewGroup() {
       );
       invalidateCommunities();
       haptic.success();
-      router.dismiss();
+      doneWithForm();
+      router.back();
       router.push(`/group/${g.id}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -79,20 +95,20 @@ export default function NewGroup() {
   }
 
   return (
-    <ModalForm>
+    <ModalForm unsaved={!!name.trim() || !!department.trim() || !!description.trim() || picked.length > 0}>
       <ModalHeader title="New group" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <FieldLabel>Name</FieldLabel>
-          <Field value={name} onChangeText={setName} placeholder="e.g. Sound Crew" background={t.card} autoCapitalize="words" />
+          <Field accessibilityLabel="Name" value={name} onChangeText={setName} placeholder="e.g. Sound Crew" background={t.card} autoCapitalize="words" />
         </View>
         <View style={{ gap: 8 }}>
           <FieldLabel optional>Description</FieldLabel>
-          <Field value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
+          <Field accessibilityLabel="Description" value={description} onChangeText={setDescription} placeholder="What's this group for?" multiline background={t.card} />
         </View>
 
         <Card>
-          <Pressable onPress={cycleCommunity} disabled={manageable.length < 2} accessibilityHint={manageable.length > 1 ? "Changes community" : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+          <Pressable accessibilityRole="button" onPress={pickCommunity} disabled={manageable.length < 2} accessibilityHint={manageable.length > 1 ? "Changes community" : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Community</Text>
             <Text style={{ fontSize: 17, color: t.muted }}>{community?.name ?? "None"}</Text>
             {manageable.length > 1 ? <Icon name="updown" size={14} color={t.subtle} strokeWidth={2.4} /> : null}
@@ -100,7 +116,7 @@ export default function NewGroup() {
           <Separator />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8 }}>
             <Text style={{ fontSize: 17, color: t.text }}>Department</Text>
-            <Field value={department} onChangeText={setDepartment} placeholder="Optional" background={t.card} containerStyle={{ flex: 1 }} inputStyle={{ textAlign: "right", minHeight: 48 }} />
+            <Field accessibilityLabel="Department" value={department} onChangeText={setDepartment} placeholder="Optional" background={t.card} containerStyle={{ flex: 1 }} inputStyle={{ textAlign: "right", minHeight: 48 }} />
           </View>
         </Card>
 
@@ -108,8 +124,9 @@ export default function NewGroup() {
           <FieldLabel>People</FieldLabel>
           <Card>
             <Pressable
+              accessibilityRole="button"
               disabled={!community}
-              onPress={() => router.push({ pathname: "/add-people", params: { communityId: community?.id } })}
+              onPress={() => router.push({ pathname: "/new-group/people", params: { communityId: community?.id } })}
               style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? t.fill : "transparent" })}
             >
               <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
@@ -124,7 +141,7 @@ export default function NewGroup() {
                   <Avatar name={p.displayName} size={36} />
                   <Text style={{ flex: 1, fontSize: 17, color: t.text }}>{p.displayName}</Text>
                   <Text style={{ fontSize: 13, color: p.isAdult ? t.subtle : t.tint }}>{p.isAdult ? "Adult" : "Under 18"}</Text>
-                  <Pressable onPress={() => picker.toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+                  <Pressable accessibilityRole="button" onPress={() => picker.toggle(p)} accessibilityLabel={`Remove ${p.displayName}`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
                     <Icon name="close" size={11} color={t.muted} strokeWidth={3} />
                   </Pressable>
                 </View>
@@ -143,7 +160,9 @@ export default function NewGroup() {
         </View>
         <FormError message={error} />
       </ScrollView>
-      <PrimaryButton label={rule.ok ? "Create group" : "Create paused group"} onPress={create} busy={busy} disabled={!community || !name.trim()} style={{ marginTop: 14 }} />
+      <PageSheetButtons>
+        <PrimaryButton label={rule.ok ? "Create group" : "Create paused group"} onPress={create} busy={busy} disabled={!community || !name.trim()} />
+      </PageSheetButtons>
     </ModalForm>
   );
 }

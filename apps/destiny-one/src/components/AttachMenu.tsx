@@ -8,6 +8,8 @@ export interface AttachMenuProps {
   disabled?: boolean;
   onCamera: () => void;
   onPhotos: () => void;
+  /** A photo copied in another app. */
+  onPastePhoto: () => void;
   /** A video from the library. */
   onVideo: () => void;
   onDocument: () => void;

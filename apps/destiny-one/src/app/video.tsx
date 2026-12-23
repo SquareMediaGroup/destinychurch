@@ -13,15 +13,21 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signedUrlNeedsRefresh } from "@destiny/shared";
+import { withChatLock } from "@/components/ChatLockGate";
 import { Icon } from "@/components/Icon";
 import { expiresIn, formatBytes } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { SaveRefusedError, downloadAttachment, isVideo, savePhoto, shareFile } from "@/lib/media";
 import { useGroupMedia, useMessages } from "@/lib/queries";
+import { releaseSound, takeSound } from "@/lib/sound";
 import { refreshAttachmentUrls } from "@/lib/useConversation";
 import { errorMessage } from "@/state/session";
 
-export default function VideoScreen() {
+const BAR_BUTTON = { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" } as const;
+
+export default withChatLock(VideoScreen, { edgeToEdge: true });
+
+function VideoScreen() {
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();
   const insets = useSafeAreaInsets();
   // From the chat, or an older one loaded in Group info → Photos and files.
@@ -41,6 +47,10 @@ export default function VideoScreen() {
   const player = useVideoPlayer(url && !signedUrlNeedsRefresh(url) ? url : null, (p) => {
     p.play();
   });
+  useEffect(() => {
+    void takeSound(player, () => player.pause());
+    return () => releaseSound(player);
+  }, [player]);
 
   useEffect(() => {
     if (!toast) return;
@@ -78,9 +88,32 @@ export default function VideoScreen() {
   }
 
   const left = expiresIn(video.attachment.expiresAt);
+  const size = video.attachment.sizeBytes != null ? `, ${formatBytes(video.attachment.sizeBytes)}` : "";
   return (
-    <View style={{ flex: 1, backgroundColor: "#000" }}>
+    <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <StatusBar barStyle="light-content" />
+      {/* Its own bar, above the video rather than on it, so nothing covers the picture or the system's controls. */}
+      <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12 }}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={BAR_BUTTON}>
+          <Icon name="close" size={18} color="#FFFFFF" strokeWidth={2.2} />
+        </Pressable>
+        <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: "#FFF", fontSize: 13, fontWeight: "600" }}>
+          {left ?? ""}
+        </Text>
+        <Pressable onPress={() => void act("share")} disabled={busy !== null} accessibilityRole="button" accessibilityLabel="Share this video" style={[BAR_BUTTON, { opacity: busy ? 0.6 : 1 }]}>
+          {busy === "share" ? <ActivityIndicator color="#FFF" /> : <Icon name="share" size={18} color="#FFFFFF" strokeWidth={2} />}
+        </Pressable>
+        <Pressable
+          onPress={() => void act("keep")}
+          disabled={busy !== null}
+          accessibilityRole="button"
+          accessibilityLabel={`Keep this video${size}`}
+          style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 6, opacity: busy ? 0.6 : 1 }}
+        >
+          {busy === "keep" ? <ActivityIndicator color="#000" /> : <Icon name="download" size={16} color="#000" strokeWidth={2} />}
+          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 16, fontWeight: "600", color: "#000" }}>Keep</Text>
+        </Pressable>
+      </View>
       {url && !signedUrlNeedsRefresh(url) ? (
         <VideoView player={player} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }} style={{ flex: 1 }} />
       ) : (
@@ -88,46 +121,6 @@ export default function VideoScreen() {
           <ActivityIndicator color="#FFF" />
         </View>
       )}
-
-      <View style={{ position: "absolute", top: insets.top + 8, left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }} pointerEvents="box-none">
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          hitSlop={10}
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}
-        >
-          <Icon name="close" size={18} color="#FFFFFF" strokeWidth={2.2} />
-        </Pressable>
-        {left ? (
-          <View style={{ paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: "#FFF", fontSize: 13, fontWeight: "600" }}>{left}</Text>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 70, flexDirection: "row", gap: 12, justifyContent: "center" }} pointerEvents="box-none">
-        <Pressable
-          onPress={() => void act("keep")}
-          disabled={busy !== null}
-          accessibilityRole="button"
-          accessibilityLabel={`Keep this video${video.attachment.sizeBytes != null ? `, ${formatBytes(video.attachment.sizeBytes)}` : ""}`}
-          style={{ height: 44, paddingHorizontal: 22, borderRadius: 22, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", gap: 8, opacity: busy ? 0.6 : 1 }}
-        >
-          {busy === "keep" ? <ActivityIndicator color="#000" /> : <Icon name="download" size={16} color="#000" strokeWidth={2} />}
-          <Text style={{ fontSize: 16, fontWeight: "600", color: "#000" }}>Keep</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => void act("share")}
-          disabled={busy !== null}
-          accessibilityRole="button"
-          accessibilityLabel="Share this video"
-          style={{ height: 44, paddingHorizontal: 22, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.22)", flexDirection: "row", alignItems: "center", gap: 8, opacity: busy ? 0.6 : 1 }}
-        >
-          <Icon name="share" size={16} color="#FFFFFF" strokeWidth={2} />
-          <Text style={{ fontSize: 16, fontWeight: "600", color: "#FFF" }}>Share</Text>
-        </Pressable>
-      </View>
 
       {toast ? (
         <View style={{ position: "absolute", left: 24, right: 24, bottom: insets.bottom + 20, padding: 12, borderRadius: 14, backgroundColor: "rgba(40,40,44,0.95)" }}>

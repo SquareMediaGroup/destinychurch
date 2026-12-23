@@ -135,7 +135,7 @@ export function PhotoWallpaper({ source, dim, blur, style }: { source: ImageSour
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden", backgroundColor: t.bg }, style]}>
       {/* Blurring fades the picture's own edges, so it's drawn slightly larger to keep them off screen. */}
-      <Image
+      <Image accessibilityIgnoresInvertColors
         source={source}
         blurRadius={radius}
         resizeMode="cover"

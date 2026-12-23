@@ -14,6 +14,7 @@
 import type { ReactNode } from "react";
 import { Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { liquidGlass } from "@/components/GlassSurface";
 import { useTheme } from "@/theme/tokens";
 
@@ -46,7 +47,12 @@ export const SHEET_CARD_RADIUS = floating === null ? 22 : Math.max(22, floating 
 const SHEET_BUTTON_GAP = floating === null ? 20 : between(floating - BUTTON_RADIUS, 16, 27);
 
 /** The space beside and below the button of a full-height sheet or page, whose corners are the screen's. */
-const PAGE_BUTTON_GAP = SCREEN_RADIUS === null ? null : between(SCREEN_RADIUS - BUTTON_RADIUS, 20, 34);
+const PAGE_BUTTON_GAP = SCREEN_RADIUS === null ? 24 : between(SCREEN_RADIUS - BUTTON_RADIUS, 20, 34);
+
+/** Whether the screen's bottom edge has a home indicator to stay clear of, and so round corners. */
+function useRoundScreen(): boolean {
+  return useSafeAreaInsets().bottom > 0 && Platform.OS === "ios";
+}
 
 /**
  * The content of a bottom sheet, sized to fit. `ends` says what sits nearest the
@@ -71,10 +77,12 @@ export function SheetBody({ children, ends = "card", gap = 10, style }: { childr
  */
 export function usePageSheetPadding(): { paddingTop: number; paddingHorizontal: number; paddingBottom: number } {
   const insets = useSafeAreaInsets();
-  return { paddingTop: Math.max(insets.top, 10), paddingHorizontal: GAP, paddingBottom: insets.bottom > 0 && PAGE_BUTTON_GAP !== null ? PAGE_BUTTON_GAP : Math.max(insets.bottom, 16) };
+  const round = useRoundScreen();
+  return { paddingTop: Math.max(insets.top - HEADER_LIFT, 10), paddingHorizontal: GAP, paddingBottom: round ? PAGE_BUTTON_GAP : Math.max(insets.bottom, 16) };
 }
 
 /** The buttons at the foot of a full-height sheet: as far from the sides as from the bottom. */
 export function PageSheetButtons({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ marginTop: 14, marginHorizontal: PAGE_BUTTON_GAP === null ? 0 : PAGE_BUTTON_GAP - GAP, gap: 10 }, style]}>{children}</View>;
+  const round = useRoundScreen();
+  return <View style={[{ marginTop: 14, marginHorizontal: round ? PAGE_BUTTON_GAP - GAP : 0, gap: 10 }, style]}>{children}</View>;
 }

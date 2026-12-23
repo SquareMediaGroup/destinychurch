@@ -23,6 +23,7 @@ import { Animated, Platform, StyleSheet, Text } from "react-native";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { withAlpha } from "@/components/ui";
 import { useTheme } from "@/theme/tokens";
 
@@ -67,7 +68,7 @@ export function ScrollEdgeBlur({ background, title, scrollY }: { background: str
         style={StyleSheet.absoluteFill}
       />
       {title ? (
-        <Animated.View style={[styles.title, { top: insets.top, height: HEADER_BAR, opacity: titleOpacity }]}>
+        <Animated.View style={[styles.title, { top: insets.top - HEADER_LIFT, height: 56, opacity: titleOpacity }]}>
           <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontSize: 17, fontWeight: "600", color: t.text }}>
             {title}
           </Text>

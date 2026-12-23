@@ -9004,6 +9004,9 @@ same database as the data rather than in a separate Synapse module.
   `usePageSheetPadding()` plus `PageSheetButtons` in a full-height one. iOS already adds the home indicator's space under
   a fitted sheet, so don't pad for it again. `ModalForm` keeps its button above the keyboard with `lib/useKeyboardOverlap.ts` on iPhone
   (`KeyboardAvoidingView` missed it when a field focused as the sheet opened).
+  Side insets on sheets come from `SheetInsets` in `ScreenInsets.tsx` (the sheet's own, not the window's), so a sheet's `contentStyle` in
+  `app/_layout.tsx` must not pad for them. Header buttons sit level with the top safe area (`HEADER_LIFT`); on iPhone Duo, where that is 0,
+  `TopFloor` keeps them 24pt down, as Apple's apps do.
 - `src/components/GlassSurface.tsx` — Liquid Glass (`expo-glass-effect` `GlassView`) on iOS 26+, a
   translucent solid fallback on Android / older iOS. The one surface primitive for app chrome.
   On real glass it drops any drop shadow in `style` (the glass draws its own depth), and interactive

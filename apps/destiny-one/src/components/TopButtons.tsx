@@ -18,6 +18,7 @@ import { Animated, Platform, View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { NativeTopButton } from "@/components/NativeTopButton";
 import { Icon } from "@/components/Icon";
 import { PressableScale, reduceMotion, springs } from "@/components/Motion";
@@ -91,7 +92,7 @@ function Buttons({ mode }: { mode: Mode }) {
   // iPhone Duo moves the status bar to the side, so the large "Chats" title starts
   // at the very top: both buttons go to the right of it instead of across it.
   const sideBar = Platform.OS === "ios" && !inChat && !split && (insets.left > 0 || insets.right > 0) && insets.top < 30;
-  const bar = { position: "absolute" as const, gap: 10, top: insets.top, left: insets.left, right: split ? width - leftWidth : insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: sideBar ? ("flex-end" as const) : ("space-between" as const), paddingHorizontal: 16 };
+  const bar = { position: "absolute" as const, gap: 10, top: insets.top - HEADER_LIFT, left: insets.left, right: split ? width - leftWidth : insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: sideBar ? ("flex-end" as const) : ("space-between" as const), paddingHorizontal: 16 };
   const size = { width: SIZE, height: SIZE };
 
   if (liquidGlass && NativeTopButton) {

@@ -10,6 +10,7 @@ import { AppState, Platform, Text, View } from "react-native";
 import { useIsFocused, useLocalSearchParams, usePathname } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { Icon } from "@/components/Icon";
 import { BackButton, PrimaryButton } from "@/components/ui";
 import { useGroupSummary } from "@/state/session";
@@ -67,7 +68,7 @@ export function ChatLockGate({ id, edgeToEdge = false, children }: { id: string;
   if (!shut) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingLeft: edgeToEdge ? insets.left : 0, paddingRight: edgeToEdge ? insets.right : 0 }}>
-      <View style={{ height: 52, justifyContent: "center", paddingHorizontal: 12 }}>
+      <View style={{ height: 56, marginTop: -HEADER_LIFT, justifyContent: "center", paddingHorizontal: 16 }}>
         {hasBack ? null : <BackButton />}
       </View>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 }}>

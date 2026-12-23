@@ -32,7 +32,7 @@ const ALL: Release[] = [
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
     version: "0.22.2",
-    features: [{ icon: "check", title: "Neater pop-ups", body: "Cards and buttons in sheets now sit evenly inside the corners of your phone's screen. The keyboard no longer hides the button on a prayer request." }],
+    features: [{ icon: "check", title: "Neater pop-ups", body: "Cards and buttons in sheets now sit evenly inside the corners of your phone's screen. The keyboard no longer hides the button on a prayer request. On iPhone Duo they're centred, and the buttons at the top have more room." }],
   },
   {
     version: "0.22.1",

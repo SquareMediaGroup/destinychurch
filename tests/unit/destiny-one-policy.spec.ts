@@ -14,6 +14,7 @@ import {
   topRole,
   D1_ROLE_LABELS,
   canCreateGroup,
+  managesEverything,
   canPost,
   canSchedule,
   meetingDayLabel,
@@ -101,6 +102,10 @@ test.describe("who can do what", () => {
   test("the tag is the highest role held: Admin, then Senior Leader, then CG Leader", () => {
     expect(topRole([])).toBe(null);
     expect(topRole(["cg_leader"])).toBe("cg_leader");
+    // Only Admins and Senior Leaders manage groups they don't run.
+    expect(managesEverything(["cg_leader"])).toBe(false);
+    expect(managesEverything(["cg_leader", "senior_leader"])).toBe(true);
+    expect(managesEverything(["admin"])).toBe(true);
     expect(topRole(["cg_leader", "senior_leader"])).toBe("senior_leader");
     expect(topRole(["cg_leader", "admin", "senior_leader"])).toBe("admin");
     expect(D1_ROLE_LABELS.cg_leader).toBe("CG Leader");

@@ -31,6 +31,8 @@ You don't have to police these. The app won't let anyone break them.
 
 **Invites** (`Invites`): enter the person's email, their real name, whether they're an adult (and, for an under-18, their date of birth if you have it), any leader role, and which communities they join. They're in as soon as they sign in with that email. Revoking an invite before they sign in removes them again.
 
+**Leader roles**: Admins and Senior Leaders can manage every group and community. A **CG Leader** can create groups, and manages only the groups and communities where they're an admin. To let a CG Leader run a group somebody else created, make them an admin of that group.
+
 **Access requests** (`Access requests`, and the notification bell): people who signed in without an invite and asked to join. Each shows the name, the date of birth *they typed in* (not proof), and any note. When you approve, **you decide** whether they're an adult or under 18. That decision is what the 2-adult rule uses, so check it against what the church knows. "Decline" suspends them so they don't keep reappearing.
 
 **Leader invites from the app**: a leader can invite someone by email from a group. That person becomes an access request marked "Invited by …". You still confirm their age before they join the group.

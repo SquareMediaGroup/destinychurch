@@ -38,7 +38,8 @@ export default function Player() {
   }, [episode]);
   if (!episode) return <View style={{ flex: 1, backgroundColor: t.grouped }} />;
 
-  const art = Math.min(width - 88, height * 0.36, 340);
+  // Smaller on a short screen (a folding phone), so the buttons under it all fit.
+  const art = Math.min(width - 88, height * (height < 760 ? 0.27 : 0.36), 340);
   const held = downloads.get(episode.id);
   const download = () => {
     if (held === "working") return;

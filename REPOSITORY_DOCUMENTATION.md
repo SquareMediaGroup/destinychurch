@@ -9216,6 +9216,8 @@ documentation. What to know before changing any of it:
   (`ORANGE` is too pale on white) and `INK` for anything drawn on orange.
 - **Forms** (`lib/unsaved.ts`): `<ModalForm unsaved={...}>` asks before closing. Call `doneWithForm()` before leaving a
   form that was saved.
+  Leaving a blocked screen goes through `usePreventRemove`'s `repeat()`: dispatching the action again is blocked
+  again for ever on Expo Router 58, which closed the app (fixed in 0.23.0).
 - **Choices** (`lib/choose.ts`): "which one?" is an action sheet. Alerts are for problems and "are you sure".
   `ConfirmDialog` is the system alert; pass `destructive` for red. Leaving a group is `lib/leaveGroup.ts`.
 - **Haptics** are for a choice changing, not for ordinary buttons.

@@ -16,7 +16,7 @@ export default function Visit() {
           <Image source={{ uri: info.photos.sunday }} accessibilityIgnoresInvertColors resizeMode="cover" style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 22, backgroundColor: t.fill }} />
           <View style={{ gap: 2, paddingHorizontal: 4 }}>
             <Text style={{ fontSize: 19, fontWeight: "700", color: t.text }}>{info.venue}</Text>
-            <Text style={{ fontSize: 16, lineHeight: 22, color: t.muted }}>{info.address}</Text>
+            <Text style={{ fontSize: 16, lineHeight: 22, color: t.muted }}>{info.address.replace(`${info.venue}, `, "")}</Text>
           </View>
           <Pill tone="orange" icon="location" label="Directions" onPress={() => openMaps(info.address)} />
           <View style={{ gap: 10 }}>

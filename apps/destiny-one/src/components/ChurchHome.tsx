@@ -38,7 +38,13 @@ export function NextService({ church, info }: { church: D1Church; info: D1Church
   const date = new Date(starts).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" });
   return (
     <View style={{ borderRadius: 26, overflow: "hidden", backgroundColor: NIGHT }}>
-      {info ? <Image source={{ uri: info.photos.sunday }} accessibilityIgnoresInvertColors resizeMode="cover" style={{ position: "absolute", width: "100%", height: "100%", opacity: 0.42 }} /> : null}
+      {info ? (
+        <>
+          {/* Only colour and light: the times sit on top of it, so nothing in it should be sharp. Scaled up to hide the blur's soft edges. */}
+          <Image source={{ uri: info.photos.sunday }} accessibilityIgnoresInvertColors resizeMode="cover" blurRadius={24} style={{ position: "absolute", width: "100%", height: "100%", transform: [{ scale: 1.15 }] }} />
+          <LinearGradient pointerEvents="none" colors={["rgba(21,25,29,0.74)", "rgba(21,25,29,0.6)"]} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }} />
+        </>
+      ) : null}
       <View style={{ padding: 20, gap: 18 }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontSize: 15, fontWeight: "600", color: ORANGE_LIGHT }}>{today ? "Today" : "This Sunday"}</Text>
@@ -94,7 +100,7 @@ export function LiveNow({ church, plan, width }: { church: D1Church; plan: { id:
         <Pill tone="orange" icon="pencil" label="Take notes" onPress={openNote} />
         <View style={{ flexDirection: "row", gap: 10 }}>
           {plan ? <Pill tone="clear" icon="docLines" label="Service plan" onPress={() => openPlan(plan.id)} style={{ flex: 1 }} /> : null}
-          <Pill tone="clear" icon="heart" label="Ask for prayer" onPress={() => openForm("prayer")} style={{ flex: 1 }} />
+          <Pill tone="clear" icon="heart" label="Prayer" onPress={() => openForm("prayer")} style={{ flex: 1 }} />
         </View>
       </View>
       {watching ? (

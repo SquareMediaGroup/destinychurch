@@ -3,7 +3,7 @@
     "name": "Destiny One",
     "slug": "destiny-one",
     "scheme": "destinyone",
-    "version": "0.23.2",
+    "version": "0.23.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

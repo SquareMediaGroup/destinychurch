@@ -48,7 +48,7 @@ export default function Player() {
         { text: "Cancel", style: "cancel" },
         { text: "Remove", style: "destructive", onPress: () => removeEpisode(episode.id) },
       ]);
-    } else void downloadEpisode(episode.id, episode.audioUrl).catch(() => Alert.alert("Couldn't download", "Check your connection and try again."));
+    } else void downloadEpisode(episode).catch(() => Alert.alert("Couldn't download", "Check your connection and try again."));
   };
 
   return (

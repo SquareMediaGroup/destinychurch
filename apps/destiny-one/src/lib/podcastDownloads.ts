@@ -1,11 +1,15 @@
 // Podcast episodes kept on the phone to play with no signal. They're public
 // recordings, so every account on the phone shares them.
+//
+// Each has a small file beside it with its title, so Free up storage can name
+// it with no signal.
 
 import { useSyncExternalStore } from "react";
 import { Directory, File, Paths } from "expo-file-system";
+import type { D1Episode } from "@destiny/shared";
 
 const folder = () => new Directory(Paths.document, "podcast");
-const fileFor = (id: string) => new File(folder(), `${id.replace(/[^A-Za-z0-9-]/g, "")}.mp3`);
+const fileFor = (id: string, ending: "mp3" | "json" = "mp3") => new File(folder(), `${id.replace(/[^A-Za-z0-9-]/g, "")}.${ending}`);
 
 /** id → "working", or "done". */
 let known: ReadonlyMap<string, "working" | "done"> | null = null;
@@ -20,7 +24,7 @@ function scan(): ReadonlyMap<string, "working" | "done"> {
         if (!(f instanceof File)) continue;
         // A part-file is what's left of a download the app was closed during.
         if (f.name.endsWith(".mp3")) found.set(f.name.slice(0, -4), "done");
-        else f.delete();
+        else if (!f.name.endsWith(".json")) f.delete();
       }
     }
   } catch {
@@ -43,15 +47,20 @@ export function localEpisode(id: string): string | null {
   return scan().get(id) === "done" ? fileFor(id).uri : null;
 }
 
-export async function downloadEpisode(id: string, url: string): Promise<void> {
+export async function downloadEpisode({ id, title, audioUrl }: Pick<D1Episode, "id" | "title" | "audioUrl">): Promise<void> {
   if (scan().has(id)) return;
   set(id, "working");
   const part = new File(folder(), `${fileFor(id).name}.part`);
   try {
     if (!folder().exists) folder().create({ intermediates: true });
     if (part.exists) part.delete();
-    await File.downloadFileAsync(url, part);
+    await File.downloadFileAsync(audioUrl, part);
     await part.move(fileFor(id));
+    try {
+      fileFor(id, "json").write(JSON.stringify({ title }));
+    } catch {
+      // It still plays; it's only without its name offline.
+    }
     set(id, "done");
   } catch (err) {
     try {
@@ -65,12 +74,41 @@ export async function downloadEpisode(id: string, url: string): Promise<void> {
 }
 
 export function removeEpisode(id: string): void {
-  try {
-    fileFor(id).delete();
-  } catch {
-    // Already gone.
+  for (const file of [fileFor(id), fileFor(id, "json")]) {
+    try {
+      if (file.exists) file.delete();
+    } catch {
+      // In use: checked below.
+    }
   }
-  set(id, null);
+  // Still there if it couldn't be deleted, so it can be tried again.
+  set(id, fileFor(id).exists ? "done" : null);
+}
+
+export interface DownloadedEpisode {
+  id: string;
+  /** Null for one downloaded before titles were kept (0.23.5). */
+  title: string | null;
+  bytes: number;
+}
+
+/** The episodes on the phone, biggest first. */
+export function downloadedEpisodes(): DownloadedEpisode[] {
+  const found: DownloadedEpisode[] = [];
+  for (const [id, state] of scan()) {
+    if (state !== "done") continue;
+    let title: string | null = null;
+    let bytes = 0;
+    try {
+      bytes = fileFor(id).size ?? 0;
+      const about = fileFor(id, "json");
+      if (about.exists) title = (JSON.parse(about.textSync()) as { title?: string }).title ?? null;
+    } catch {
+      // Unreadable: list it anyway, so it can still be removed.
+    }
+    found.push({ id, title, bytes });
+  }
+  return found.sort((a, b) => b.bytes - a.bytes);
 }
 
 export function useDownloads(): ReadonlyMap<string, "working" | "done"> {

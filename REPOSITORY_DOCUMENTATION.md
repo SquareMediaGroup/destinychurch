@@ -7302,7 +7302,10 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   - *Free up storage* (`src/app/storage.tsx`, `src/lib/storage.ts`): size of the app's cache
     folder (downloaded photos, voice messages, opened files, photos prepared for sending) and of
     the saved-messages cache, free space on the phone, and **Clear downloaded media**. Files
-    written in the last 10 minutes are kept, in case one is still uploading.
+    written in the last 10 minutes are kept, in case one is still uploading. Downloaded podcast
+    episodes (`src/lib/podcastDownloads.ts`, in the documents folder, so clearing media leaves them)
+    are listed with their sizes, to remove one by one or all at once. Each has a small `.json` beside
+    it holding its title, so the list has names offline.
   - *Network usage* (`src/app/network-usage.tsx`, `src/state/networkUsage.ts`, `d1.usage.v1`):
     media sent and received per kind (photos, voice messages, documents) and Wi-Fi vs mobile
     data, since the last reset. Counted by the app from attachment sizes (uploads in

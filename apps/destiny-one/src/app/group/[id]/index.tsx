@@ -84,6 +84,8 @@ function GroupChatScreen() {
   // The home-indicator padding under the message box is only needed while the keyboard is down.
   const keyboard = useKeyboardShown();
   const [{ id }] = useScreenParams<{ id: string }>();
+  // Whether there's anything in the message box: DestinyAI's suggestions make way for it.
+  const [writing, setWriting] = useState(() => !!chatDrafts.get(id));
   const { me, setMe, accounts, activeSlot, isLeader } = useSession();
   // Only when there's another account on this phone, and never from a child account (then a slow tap must still just send).
   const sendAsEnabled = accounts.length > 1 && canSendAs(accounts.find((a) => a.slot === activeSlot));
@@ -448,9 +450,9 @@ function GroupChatScreen() {
     };
   });
 
-  // Under DestinyAI's last answer, while nothing is being typed or answered.
+  // Under DestinyAI's last answer, until something is typed. The keyboard can be up: it stays up after sending.
   const lastAnswer = messages?.at(-1);
-  const suggest = isAssistant && !!group?.canPost && !preview && !keyboard && !liveAnswer && !editing && !replyTo && lastAnswer?.mine === false ? lastAnswer.id : null;
+  const suggest = isAssistant && !!group?.canPost && !preview && !writing && !liveAnswer && !editing && !replyTo && lastAnswer?.mine === false ? lastAnswer.id : null;
 
   const footer = !group || preview ? null : frozen || archived ? (
     <View style={[{ borderRadius: 28, backgroundColor: t.card, borderWidth: 0.5, borderColor: t.glassLine, padding: 18, paddingBottom: 16, gap: 12 }, t.shadow]}>
@@ -500,6 +502,7 @@ function GroupChatScreen() {
           ? undefined
           : (text) => {
               chatDrafts.set(id, text);
+              setWriting(!!text.trim());
               if (text.trim()) typingPing(id);
             }
       }

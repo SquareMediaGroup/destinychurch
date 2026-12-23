@@ -36,6 +36,10 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.7",
+    features: [{ icon: "sparkle", title: "What to ask next", body: "DestinyAI's suggestions now show as soon as it answers, even with the keyboard open." }],
+  },
+  {
     version: "0.23.6",
     splash: true,
     features: [

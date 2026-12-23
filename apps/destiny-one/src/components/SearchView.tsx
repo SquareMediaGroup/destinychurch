@@ -8,9 +8,12 @@
 // inside a chat ("modal", with Cancel and the keyboard already up). Opened
 // from a chat it searches that chat first ("In <group>"), with "All chats"
 // one tap away. Tapping a message opens its chat scrolled to it.
+//
+// On the tab, Ask appears in the box as you type: it sends what you typed to
+// DestinyAI and opens that chat. Typing alone never sends it anything.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, SectionList, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,12 +22,15 @@ import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1DiscoverGroup, type D
 import { liquidGlass } from "@/components/GlassSurface";
 import { useTwoPane } from "@/components/Pane";
 import { EventRow } from "@/components/EventRow";
+import { AskPill } from "@/components/AskDestinyAI";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { eventActions } from "@/lib/events";
+import { haptic } from "@/lib/haptics";
 import { chatPurpose, listTime, plural } from "@/lib/format";
 import { prefetchGroup, useEvents } from "@/lib/queries";
+import { askAI } from "@/state/askAI";
 import { useUnlockedChats } from "@/state/chatLock";
 import { jumpTo } from "@/state/jump";
 import { errorMessage, useSession } from "@/state/session";
@@ -61,7 +67,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   // edge. As a full-screen modal, the root stack already pads the sides.
   const tabBottom = useTabBarClearance(120);
   const side = isTab ? { paddingLeft: insets.left, paddingRight: insets.right } : null;
-  const { communities } = useSession();
+  const { communities, assistant } = useSession();
   const [query, setQuery] = useState("");
   const [allChats, setAllChats] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
@@ -76,6 +82,8 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
       return () => clearTimeout(id);
     }, [isTab]),
   );
+  // Back here with a question DestinyAI's chat never sent: don't let it go out later.
+  useFocusEffect(useCallback(() => (isTab ? askAI.clear() : undefined), [isTab]));
   const scope = groupId && !allChats ? groupId : undefined;
   const scopeName = useMemo(() => {
     for (const c of communities ?? []) for (const g of c.groups) if (g.id === groupId) return g.name;
@@ -105,6 +113,17 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
     jumpTo.set(hit.groupId, hit.id);
     open(hit.groupId);
   };
+
+  // Ask: what's typed goes to DestinyAI, whose chat opens and sends it. Only ever on a tap.
+  const ask =
+    isTab && assistant && q
+      ? () => {
+          haptic.selection();
+          Keyboard.dismiss();
+          askAI.set(assistant.id, q);
+          open(assistant.id);
+        }
+      : null;
 
   const groups = useMemo(() => {
     const lq = q.toLowerCase();
@@ -167,9 +186,12 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           leading={<Icon name="search" size={17} color={t.subtle} strokeWidth={2.2} />}
           footer={
             query ? (
-              <Pressable accessibilityRole="button" onPress={() => setQuery("")} accessibilityLabel="Clear search" hitSlop={12} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.subtle, alignItems: "center", justifyContent: "center" }}>
-                <Icon name="close" size={9} color={t.bg} strokeWidth={4} />
-              </Pressable>
+              <>
+                <Pressable accessibilityRole="button" onPress={() => setQuery("")} accessibilityLabel="Clear search" hitSlop={12} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.subtle, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="close" size={9} color={t.bg} strokeWidth={4} />
+                </Pressable>
+                {ask ? <AskPill onPress={ask} /> : null}
+              </>
             ) : null
           }
         />

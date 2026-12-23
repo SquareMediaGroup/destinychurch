@@ -36,6 +36,16 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.3",
+    splash: true,
+    features: [
+      { icon: "sparkle", title: "DestinyAI, one tap away", body: "It's now the round button on Chats. Hold it to mute or lock the chat." },
+      { icon: "search", title: "Ask from Search", body: "Type a question in Search and tap Ask. DestinyAI opens and starts answering." },
+      { icon: "chats", title: "Not sure what to ask?", body: "Tap a suggestion in the DestinyAI chat, like what's on this week." },
+      { icon: "people", title: "Discover groups", body: "Now shows every Connect Group, just like the Church tab." },
+    ],
+  },
+  {
     version: "0.23.2",
     features: [{ icon: "check", title: "Fixes", body: "If you've been signed out, you can sign in again or remove the account from the list of accounts on your phone." }],
   },

@@ -12,6 +12,7 @@ import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AskChips, AskWelcome } from "@/components/AskDestinyAI";
 import { AssistantStreaming } from "@/components/AssistantStreaming";
 import { Composer } from "@/components/Composer";
 import { Backdrop } from "@/components/Wallpaper";
@@ -41,6 +42,7 @@ import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { chatDrafts } from "@/state/drafts";
 import { chatPrefs } from "@/state/chatPrefs";
 import { ChatLockGate, LockedPeek } from "@/components/ChatLockGate";
+import { askAI, useAskWaiting } from "@/state/askAI";
 import { useAssistantStream } from "@/state/assistantStream";
 import { useDestinyAIEnabled } from "@/lib/appGate";
 import { eventPick, useEventPick } from "@/state/eventPick";
@@ -265,6 +267,19 @@ function GroupChatScreen() {
     void sendBody({ body: verseLabel }).catch((err) => setToast(errorMessage(err, "Couldn't send the verse. Try again.")));
   }, [verseLabel, sendBody]);
 
+  // Asked from the Search tab: sent as soon as the chat has loaded.
+  const askWaiting = useAskWaiting(id);
+  const loaded = !!messages;
+  const ask = useCallback((question: string) => {
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+    void sendBody({ body: question }).catch((err) => setToast(errorMessage(err)));
+  }, [sendBody]);
+  useEffect(() => {
+    if (!askWaiting || !loaded) return;
+    const question = askAI.take(id);
+    if (question) ask(question);
+  }, [askWaiting, loaded, id, ask]);
+
   const chosenEvent = useEventPick(id);
   useEffect(() => {
     if (!chosenEvent) return;
@@ -432,6 +447,9 @@ function GroupChatScreen() {
     };
   });
 
+  // Under DestinyAI's last answer, while nothing is being typed or answered.
+  const suggest = isAssistant && !!group?.canPost && !preview && !keyboard && !liveAnswer && !editing && !replyTo && messages?.at(-1)?.mine === false;
+
   const footer = !group || preview ? null : frozen || archived ? (
     <View style={[{ borderRadius: 28, backgroundColor: t.card, borderWidth: 0.5, borderColor: t.glassLine, padding: 18, paddingBottom: 16, gap: 12 }, t.shadow]}>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
@@ -537,10 +555,7 @@ function GroupChatScreen() {
           ListEmptyComponent={
             <View style={[{ transform: [{ scaleY: -1 }] }, t.photo ? { alignSelf: "center", marginHorizontal: 24, borderRadius: 24, backgroundColor: withAlpha(t.bg, PHOTO_CHIP_ALPHA) } : null]}>
               {isAssistant ? (
-                <EmptyState
-                  title="Ask DestinyAI"
-                  body={"DestinyAI is in beta. It answers questions about Destiny only: what's on, services, groups, sermons, giving and the shop. It can get things wrong, so check anything important with a leader.\n\nIn a group, type @DestinyAI to ask it there. It only sees the message you tag it in, and the message you're replying to."}
-                />
+                <AskWelcome onAsk={ask} />
               ) : (
                 <EmptyState title="No messages yet" body={group?.canPost ? "Say hello." : undefined} />
               )}
@@ -677,6 +692,7 @@ function GroupChatScreen() {
             </PressableScale>
           </Appear>
         ) : null}
+        {suggest ? <AskChips onAsk={ask} /> : null}
         {footer}
       </View>
 

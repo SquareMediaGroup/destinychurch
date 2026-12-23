@@ -548,6 +548,55 @@ export interface D1Serving {
   /** My rota slots with a checklist, soonest first. null when ChurchSuite couldn't be read: show the team list. */
   upcoming: D1ServingSlot[] | null;
   teams: D1ServingTeam[];
+  /** Service plans for the days I'm on the rota this week, soonest first. Missing from older servers; empty when there are none. */
+  plans?: D1ServicePlanSummary[];
+}
+
+/** A ChurchSuite Planning service plan, for people on the rota that day. */
+export interface D1ServicePlanSummary {
+  id: number;
+  name: string;
+  /** YYYY-MM-DD, the service day. */
+  date: string;
+  /** HH:MM, UK time. Empty when the plan has no time. */
+  time: string;
+}
+
+export interface D1PlanSong {
+  artist: string | null;
+  /** "G", "Bb", "Em" */
+  key: string | null;
+  /** Beats a minute. */
+  tempo: number | null;
+  /** "4/4" */
+  meter: string | null;
+  spotifyUrl: string | null;
+}
+
+export interface D1PlanItem {
+  id: number;
+  name: string;
+  /** HH:MM, UK time. */
+  time: string;
+  minutes: number | null;
+  comment: string | null;
+  /** First names of who's down for this part. */
+  people: string[];
+  /** Notes for a team, such as "Sound". `mine` when I'm serving on that team. */
+  notes: { team: string; note: string; mine: boolean }[];
+  /** Set when the item is a song. */
+  song: D1PlanSong | null;
+}
+
+export interface D1ServicePlan extends D1ServicePlanSummary {
+  items: D1PlanItem[];
+}
+
+/** The songs from the last service, for everyone. */
+export interface D1RecentSongs {
+  /** YYYY-MM-DD. null when there's nothing to show. */
+  date: string | null;
+  songs: { name: string; artist: string | null; spotifyUrl: string | null }[];
 }
 
 export interface D1Checklist {

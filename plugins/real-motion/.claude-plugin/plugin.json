@@ -1,7 +1,19 @@
 {
   "name": "real-motion",
-  "version": "1.0.0",
-  "description": "Real Motion: polished SaaS promo films, product demos and tutorial videos in Remotion, with aggressive ease-in-out motion and real captured product screens.",
-  "author": { "name": "Square Media Group" },
-  "keywords": ["remotion", "video", "promo", "motion", "tutorial", "saas", "playwright"]
+  "version": "1.1.0",
+  "description": "Real Motion: everything needed to make polished videos in Remotion - promos, ads, explainers, announcements, social clips, event teasers, title sequences and tutorials - with one aggressive ease-in-out, real visuals, music, captions, formats and rendering.",
+  "author": {
+    "name": "Square Media Group"
+  },
+  "keywords": [
+    "remotion",
+    "video",
+    "motion-graphics",
+    "promo",
+    "social",
+    "captions",
+    "music",
+    "tutorial",
+    "playwright"
+  ]
 }

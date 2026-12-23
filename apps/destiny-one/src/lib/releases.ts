@@ -26,8 +26,16 @@ export const RELEASES: Release[] = [
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {
-    version: "0.19.2",
-    features: [{ icon: "check", title: "Fixes", body: "Locked chats lock again when you leave the app, and scheduling a poll keeps the message you were typing." }],
+    version: "0.20.1",
+    features: [{ icon: "check", title: "Fixes", body: "Locked chats lock again when you leave the app, a failed edit keeps what you typed, and scheduling a poll keeps your message." }],
+  },
+  {
+    version: "0.20",
+    // The new Church tab. Add its other parts here as they land.
+    features: [
+      { icon: "docLines", title: "The service plan", body: "Serving this week? See the running order, your team's notes, and each song's key and tempo." },
+      { icon: "music", title: "Songs from Sunday", body: "Find the songs we sang at the last service, and open them in Spotify." },
+    ],
   },
   {
     version: "0.19.1",

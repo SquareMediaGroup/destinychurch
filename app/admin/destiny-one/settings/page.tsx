@@ -15,6 +15,8 @@ interface ChurchSuiteStatus {
   welcomeFlow: boolean;
   apiWorking: boolean | null;
   grantedScopes: string[];
+  rotasWorking: boolean | null;
+  planningWorking: boolean | null;
   problem: string | null;
   redirectUrl: string;
 }
@@ -67,6 +69,14 @@ function ChurchSuiteSection({ connected }: { connected: boolean }) {
             <>
               <dt className="font-semibold">Granted</dt>
               <dd className="break-words">{status.grantedScopes.join(", ")}</dd>
+            </>
+          )}
+          {status.apiConfigured && (
+            <>
+              <dt className="font-semibold">Rotas</dt>
+              <dd>{status.rotasWorking ? "Working" : "Can't be read: allow rotas.read on the OAuth App. The app shows the team list instead"}</dd>
+              <dt className="font-semibold">Service plans</dt>
+              <dd>{status.planningWorking ? "Working" : "Can't be read: allow planning.read on the OAuth App. The app hides service plans and songs"}</dd>
             </>
           )}
           <dt className="font-semibold">Sign in</dt>

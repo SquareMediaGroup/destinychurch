@@ -10,6 +10,8 @@ import type {
   D1Checklist,
   D1ChecklistSubmitInput,
   D1ChecklistSubmitResult,
+  D1RecentSongs,
+  D1ServicePlan,
   D1Serving,
   D1Church,
   D1EventRsvp,
@@ -407,6 +409,11 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     /** Send a filled-in checklist. Saved, and emailed to the team's leaders. */
     submitChecklist: (slug: string, input: D1ChecklistSubmitInput) =>
       call<D1ChecklistSubmitResult>("POST", `/checklists/${encodeURIComponent(slug)}`, input),
+
+    /** A service's running order. Only for people on the rota that day. */
+    servicePlan: (id: number) => call<D1ServicePlan>("GET", `/service-plans/${id}`),
+    /** The songs from the last service. */
+    recentSongs: () => call<D1RecentSongs>("GET", "/songs"),
 
     // ── Directory (leaders) ──
     directory: (query: string, communityId?: string) =>

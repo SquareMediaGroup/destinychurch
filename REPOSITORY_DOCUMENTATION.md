@@ -482,7 +482,7 @@ destinychurch/
 │   └── skills/                    # Project skills: vibe-security, real-motion (symlink to plugins/real-motion), remotion-* (Remotion video skills from remotion-dev/skills)
 ├── .claude-plugin/                # marketplace.json: lists plugins/ for `/plugin marketplace add`
 ├── plugins/
-│   └── real-motion/               # Claude Code plugin: the Real Motion video skill (promo films, walkthroughs) and its kit
+│   └── real-motion/               # Claude Code plugin: the Real Motion video skill (any video: promos, social, explainers, tutorials) and its kit
 ├── .vscode/                       # VS Code workspace settings
 ├── next.config.ts                 # Next.js configuration
 ├── playwright.config.ts           # E2E test configuration
@@ -5167,6 +5167,8 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `church` | GET | The Church tab: `live`, `nextService`, the latest 12 sermons, `giveUrl` (the website's `/give`, opened in the phone's browser for App Store Guideline 3.2.2), `channelUrl`, `degraded`. Reuses the website's live status and YouTube feed |
 | `checklists` | GET | Team checklists for the Church tab: `upcoming` (my ChurchSuite rota slots in the next 7 days that match a checklist, with first names and roles of who else is on; **null when the rota can't be read**, and the app shows the team list) and `teams` (every shown checklist with its task count). Rota read with its own `rotas.read` token, cached 10 minutes for everyone (`lib/destinyOne/checklists.server.ts`, matching in `lib/destinyOne/rota.ts`) |
 | `checklists/[slug]` | GET, POST | GET `?date=` one checklist (`phases`, `counts`, `servingWith` first names from the rota). POST `{ serviceDate, done[], counts, wentWell?, notWell?, improvements?, servedWith[] }` sends it: saved to `d1_checklist_submissions`, then emailed to the team's `email_to` in `after()`. Every number in `counts` is required; dates within a week either side. 10 a minute |
+| `service-plans/[id]` | GET | A service's running order from ChurchSuite Planning (`D1ServicePlan`): items with time, length, first names, comment, team notes (`mine` when the note category matches my rota role, rota or ministry) and song key, tempo and Spotify link. **Only for people on the rota that day**; anyone else, drafts and unknown ids get the same not found. This week only. `checklists` lists mine as `plans`. Own `planning.read` token, cached 5 minutes (`lib/destinyOne/servicePlans.server.ts`, mapping in `lib/destinyOne/servicePlan.ts`). Lyrics, chord charts and surnames are never sent |
+| `songs` | GET | The songs from the last service in the past week, for everyone, once it's over (2 hours after its start): name, artist, Spotify link. Empty when Planning can't be read |
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
 | `groups/[id]/invites` | POST | Leaders: `{ email, name, adult, note? }` — invite someone new; they become an access request for staff to approve, then join the group |
 | `search/messages` | GET | `?q=` — search of your messages: groups you are in, since you joined, never deleted, never from people you've blocked; newest 30. Each word matches as a prefix, on the blind index (text is encrypted at rest, see "Message encryption"). `&groupId=` searches one group (search opened from a chat): same rules; not found if you aren't in it, nothing for an archived group |
@@ -7352,7 +7354,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   the Unread filter, and clears when opened or marked read.
   **Favourites** get their own filter chip on Chats. **Lock chat** (`src/state/chatLock.ts`,
   `components/ChatLockGate.tsx`): opening a locked chat, from anywhere, asks for Face ID / Touch ID or the
-  passcode, and it stays open until the app goes to the background (a chat left on screen locks again too, 0.19.2); its row shows "Locked chat" with no
+  passcode, and it stays open until the app goes to the background (a chat left on screen locks again too, 0.20.1); its row shows "Locked chat" with no
   preview or draft, and it has no peek. Locking and unlocking also ask first. The lock is stored on the
   server (`d1_group_members.locked_at`, `POST groups/[id]/lock`), so it follows the member to another phone,
   and `push.server.ts` still notifies them but with "New message" under the group name instead of the
@@ -8658,6 +8660,10 @@ same database as the data rather than in a separate Synapse module.
   church symbol. The Profile icon is your photo, drawn by `TabAvatar.tsx` once per photo and tint.
   iOS returns no image if that happens as the app leaves the screen, so an empty snapshot is never
   used: it's retried, and the person symbol shows until a real one arrives.
+- **Service plan and songs** (0.20.0; `service-plan/[id].tsx`, `songs.tsx`): from ChurchSuite Planning. On the
+  rota this week, the Church tab's serving section has a "Service plan" row (with or without a checklist) that
+  opens the running order, with my own team's notes picked out; it refreshes every 2 minutes while open.
+  Everyone gets "Songs from Sunday" above Give after the service. Both are hidden when Planning can't be read.
 - **Event page and RSVPs** (`event/[slug].tsx`, `components/Rsvp.tsx`): picture, when and where,
   Going / Maybe (tap again to take it back; `answerEvent()` in `queries.ts` updates the list straight
   away and rolls back on failure), summary, Share to a chat, Full details on the website. Adult leaders
@@ -9065,7 +9071,7 @@ A small **Next.js app deployed as its own Vercel project** (root directory `apps
 
 ### Campaign videos — `apps/campaign-videos/`
 
-Videos are made with the **Real Motion** skill (`plugins/real-motion/skills/real-motion`, linked into `.claude/skills/real-motion`): promo films and walkthroughs in the house motion style, with a portable kit. The same folder is a Claude Code plugin, listed in `.claude-plugin/marketplace.json`, so other repos can install it. The /admin tutorial setup is in `apps/campaign-videos/TUTORIALS.md`.
+Videos are made with the **Real Motion** skill (`plugins/real-motion/skills/real-motion`, linked into `.claude/skills/real-motion`): everything needed to make any video in the house motion style (story per type of video, motion rules, Remotion, visuals, music, voiceover, captions, platform formats, rendering, thumbnails), with a portable kit including media pieces and landscape and vertical examples. The same folder is a Claude Code plugin, listed in `.claude-plugin/marketplace.json`, so other repos can install it. The /admin tutorial setup is in `apps/campaign-videos/TUTORIALS.md`.
 
 A **Remotion** project (React, rendered to MP4) holding the launch films for the refreshed website and Destiny One. Two compositions share one timeline (`src/Campaign.tsx`) and differ only in the ending: `ComingIn2027` and `DownloadToday` (Apple's official App Store badge, unmodified; iOS only, see below). 1920x1080, 30 fps, 3:30. Both endings point to destinytees.uk/app.
 - **Structure**: "Introducing our new website", why it changed (four plain-language reasons, one per screen), before/after wipes from the old destinytees.uk pages, Lighthouse figures as old-vs-new bar charts, then the home page, Smart Search (typed out, desktop and phone), sermons, What's On, plan your visit, the shop's move from shop.destinytees.uk with on-page checkout, ministries and the little things (accessibility, NFC seats, help, training, governance, links). It ends on the logo, then "Oh, and one more thing" introduces Destiny One (communities, chat, DestinyAI, appearance, safeguarding). Light pages, no glows, one aggressive ease in-out for every move, punch-ins on details.

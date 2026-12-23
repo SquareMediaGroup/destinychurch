@@ -219,12 +219,11 @@ export function SwipeActions({ children, actions, leading = [], background }: { 
       <View accessibilityElementsHidden={!open} importantForAccessibility={open ? "auto" : "no-hide-descendants"} style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: total, flexDirection: "row" }}>
         {actions.map(button)}
       </View>
-      <View {...responder.panHandlers}>
-        <Animated.View style={{ backgroundColor: background, transform: [{ translateX: x }] }}>
-          {children}
-          {open ? <Pressable accessibilityRole="button" accessibilityLabel="Close actions" onPress={close} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }} /> : null}
-        </Animated.View>
-      </View>
+      {/* The touch handlers sit on the sliding layer itself. On a full-width wrapper they would cover the buttons behind it and swallow every tap on them. */}
+      <Animated.View {...responder.panHandlers} style={{ backgroundColor: background, transform: [{ translateX: x }] }}>
+        {children}
+        {open ? <Pressable accessibilityRole="button" accessibilityLabel="Close actions" onPress={close} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }} /> : null}
+      </Animated.View>
     </View>
   );
 }

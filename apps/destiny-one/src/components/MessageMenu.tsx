@@ -8,18 +8,21 @@
 // bubble in SwiftUI (to be the menu's preview) gave rows the wrong height, so
 // messages and their reactions overlapped in the list.
 //
-// The bar and card are solid sheets in the app's own colours, not Liquid
-// Glass: the menu looks the same on every phone, and the chat behind never
-// shows through the labels.
+// On iOS 26 the bar and card are Liquid Glass, to match the composer's + menu
+// (0.22.5). Elsewhere they are solid sheets in the app's own colours, so the
+// chat behind never shows through the labels.
 //
 // The bar and card spring out of the message's corner; with Reduce Motion on
-// they fade. Tapping outside closes it at any point, and an action runs once
+// they fade. Glass must never be faded (it stops drawing), so there the glass
+// materialises by itself and only what's on it fades. Tapping outside closes it at any point, and an action runs once
 // the menu has gone, so Reply's keyboard doesn't fight the closing menu.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { DESTINY_AI_ID } from "@destiny/shared";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassView } from "expo-glass-effect";
+import { liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
 import { Emoji } from "@/components/Emoji";
 import { reduceMotion, springs } from "@/components/Motion";
@@ -108,8 +111,31 @@ const BAR_PAD = 6;
 const PICKER_COLS = 7;
 const PICKER_H = 264;
 
-// iOS system red, for the destructive actions.
-const RED = { light: "#FF3B30", dark: "#FF453A" };
+// iOS system red, for the destructive actions. On glass the orange of a bubble
+// shows through, so there it is deeper in light mode and paler in dark.
+const RED = liquidGlass ? { light: "#B80012", dark: "#FF8A80" } : { light: "#FF3B30", dark: "#FF453A" };
+// The dimmed chat. Lighter behind glass, which turns muddy over a dark one.
+const DIM = { light: liquidGlass ? "rgba(14,16,19,0.18)" : "rgba(14,16,19,0.32)", dark: "rgba(0,0,0,0.55)" };
+
+/** What the bar and the card are drawn on: glass on iOS 26, a solid sheet elsewhere. */
+function MenuSurface({ p, closing, style, children }: { p: Animated.Value; closing: boolean; style: ViewStyle; children: ReactNode }) {
+  const t = useTheme();
+  if (!liquidGlass) {
+    return <View style={[{ overflow: "hidden", backgroundColor: t.sheet, borderWidth: StyleSheet.hairlineWidth, borderColor: t.sep }, style]}>{children}</View>;
+  }
+  const { width, height, borderRadius } = style;
+  return (
+    <View style={{ width, height }}>
+      <GlassView
+        glassEffectStyle={{ style: closing ? "none" : "regular", animate: true, animationDuration: 0.16 }}
+        colorScheme={t.dark ? "dark" : "light"}
+        tintColor={t.dark ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.35)"}
+        style={[StyleSheet.absoluteFill, { borderRadius }]}
+      />
+      <Animated.View style={[style, { overflow: "hidden", opacity: p }]}>{children}</Animated.View>
+    </View>
+  );
+}
 
 export function MessageMenu({
   message: m,
@@ -133,7 +159,6 @@ export function MessageMenu({
   const [closing, setClosing] = useState(false);
   const [p] = useState(() => new Animated.Value(0));
   const red = t.dark ? RED.dark : RED.light;
-  const surface = { overflow: "hidden", backgroundColor: t.sheet, borderWidth: StyleSheet.hairlineWidth, borderColor: t.sep } as const;
 
   const groups = items(m, actions);
   const rows = groups.reduce((n, g) => n + g.length, 0);
@@ -170,7 +195,7 @@ export function MessageMenu({
 
   const move = !reduceMotion();
   const pop = (origin: "top" | "bottom") => ({
-    opacity: p,
+    opacity: liquidGlass ? 1 : p,
     transformOrigin: `${m.mine ? "right" : "left"} ${origin}`,
     transform: move ? [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] : [],
   });
@@ -187,7 +212,7 @@ export function MessageMenu({
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close()}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.dark ? "rgba(0,0,0,0.55)" : "rgba(14,16,19,0.32)", opacity: p }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.dark ? DIM.dark : DIM.light, opacity: p }]} />
       <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => close()} style={StyleSheet.absoluteFill} />
 
       {/* The message, lifted. Not touchable: it's here to show what the menu is for. */}
@@ -201,8 +226,8 @@ export function MessageMenu({
       </Animated.View>
 
       {/* Quick reactions */}
-      <Animated.View style={[{ position: "absolute", left: layout.bar.x, top: layout.bar.y, borderRadius: bar.h / 2 }, t.shadow, pop("bottom")]}>
-        <View style={[surface, { width: bar.w, height: bar.h, borderRadius: bar.h / 2, flexDirection: "row", alignItems: "center", paddingHorizontal: BAR_PAD }]}>
+      <Animated.View style={[{ position: "absolute", left: layout.bar.x, top: layout.bar.y, borderRadius: bar.h / 2 }, liquidGlass ? null : t.shadow, pop("bottom")]}>
+        <MenuSurface p={p} closing={closing} style={{ width: bar.w, height: bar.h, borderRadius: bar.h / 2, flexDirection: "row", alignItems: "center", paddingHorizontal: BAR_PAD }}>
           {QUICK_REACTIONS.map((e) => (
             <Pressable
               key={e}
@@ -225,12 +250,12 @@ export function MessageMenu({
           >
             <Icon name={picking ? "close" : "plus"} size={20} color={t.text} strokeWidth={2.2} />
           </Pressable>
-        </View>
+        </MenuSurface>
       </Animated.View>
 
       {/* Actions, or every reaction after "+" */}
-      <Animated.View key={picking ? "picker" : "actions"} style={[{ position: "absolute", left: layout.card.x, top: layout.card.y, borderRadius: 26 }, t.shadow, pop("top")]}>
-        <View style={[surface, { width: card.w, height: card.h, borderRadius: 26, paddingVertical: CARD_PAD }]}>
+      <Animated.View key={picking ? "picker" : "actions"} style={[{ position: "absolute", left: layout.card.x, top: layout.card.y, borderRadius: 26 }, liquidGlass ? null : t.shadow, pop("top")]}>
+        <MenuSurface p={p} closing={closing} style={{ width: card.w, height: card.h, borderRadius: 26, paddingVertical: CARD_PAD }}>
           {picking ? (
             <ScrollView contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: CARD_PAD + 4 }} showsVerticalScrollIndicator={false}>
               {MORE_REACTIONS.map((e) => (
@@ -268,7 +293,7 @@ export function MessageMenu({
               </View>
             ))
           )}
-        </View>
+        </MenuSurface>
       </Animated.View>
     </Modal>
   );

@@ -6,7 +6,7 @@ import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Card, FloatingBack, LargeTitle, Lead, SectionLabel, Separator } from "@/components/ui";
-import { RELEASES } from "@/lib/releases";
+import { namedVersion, RELEASES } from "@/lib/releases";
 import { useTheme } from "@/theme/tokens";
 
 export default function WhatsNew() {
@@ -17,11 +17,11 @@ export default function WhatsNew() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 22 }}>
         <View style={{ paddingHorizontal: 4, gap: 6 }}>
           <LargeTitle>What&apos;s new</LargeTitle>
-          <Lead>{`You're on Destiny One ${Constants.expoConfig?.version ?? ""}.`}</Lead>
+          <Lead>{`You're on Destiny One ${namedVersion(Constants.expoConfig?.version ?? "")}.`}</Lead>
         </View>
         {RELEASES.map((r) => (
           <View key={r.version} style={{ gap: 7 }}>
-            <SectionLabel>{`Version ${r.version}`}</SectionLabel>
+            <SectionLabel>{`Version ${namedVersion(r.version)}`}</SectionLabel>
             <Card>
               {r.features.map((f, i) => (
                 <View key={f.title}>

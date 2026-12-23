@@ -17,6 +17,13 @@ Expo and the Next dev server serve whatever is on disk in the checkout they were
 - **Release builds are the default.** To put Destiny One on the simulator or a phone, build it in Release from `apps/destiny-one`: `npx expo run:ios --configuration Release` (add `--device` for a connected iPhone). A Release build carries its own JavaScript bundle, so it runs without Metro and shows exactly what was on disk when it was built: after pulling, rebuild rather than just restarting Expo.
 - Use a debug development build (`npx expo run:ios`, then `npx expo start -c`) only when the user asks for one, or for live reload while debugging. In that case, after pulling, restart Expo with a cleared cache: `npx expo start -c`.
 - When the user says a change is missing on the simulator, check first: was the installed build made before the change (a Release build needs rebuilding after every pull), or, for a debug build, which checkout/branch Expo is serving (`lsof -a -p <expo pid> -d cwd`). Then: is the checkout behind `origin/main`, and is the PR actually merged. Only then look at the code.
+- **If the app crashes the moment it opens, or a build fails, check these first** (they come up again and again, mostly in a new worktree):
+  - **Opens then closes at once**: `apps/destiny-one/.env.local` is missing. It is gitignored, so a new worktree never has it, and the build still succeeds. Copy it from the main checkout **before** building, then rebuild (the values are baked into the bundle): `cp /Users/kaimathema/Projects/destinychurch/apps/destiny-one/.env.local apps/destiny-one/`. The console says `Missing EXPO_PUBLIC_SUPABASE_URL`.
+  - **"The sandbox is not in sync with the Podfile.lock"**: run `pod install` in `apps/destiny-one/ios`, then build again.
+  - **`pod install` fails with `Unicode Normalization not appropriate for ASCII-8BIT`**: run `export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8` first.
+  - **Anything else**: read the reason before changing code: `xcrun simctl launch --console-pty booted uk.destinytees.one`, or the newest `DestinyOne-*.ips` in `~/Library/Logs/DiagnosticReports`.
+  - After any build, open the app and check it stays open before saying it is ready.
+  - `expo run:ios` rewrites the `ios` and `android` scripts in `package.json`. Don't commit that.
 - Say clearly if a feature lives in an unmerged PR or needs an unapplied Supabase migration, so it is not mistaken for a stale build.
 
 ## Destiny One versions

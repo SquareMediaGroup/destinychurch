@@ -38,7 +38,7 @@ import { useSettleList } from "@/lib/useSettleList";
 import { D1_STATUS_URL, type D1GroupSummary } from "@destiny/shared";
 import { isDeletedChat, useChatPrefs } from "@/state/chatPrefs";
 import { useSession } from "@/state/session";
-import { useRegisterListButtons } from "@/state/topButtons";
+import { useRegisterListButtons, type MenuAction } from "@/state/topButtons";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type Filter = "all" | "unread" | "favourites" | "announcements";
@@ -309,12 +309,13 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
     router.push("/new-group");
   }
 
+  const startSelecting = () => {
+    animateLayout();
+    setSelecting(true);
+  };
+  const canReadAll = anyUnread();
+
   function openMenu() {
-    const startSelecting = () => {
-      animateLayout();
-      setSelecting(true);
-    };
-    const canReadAll = anyUnread();
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         { options: ["Select chats", "Read all", "Cancel"], cancelButtonIndex: 2, disabledButtonIndices: canReadAll ? [] : [1] },
@@ -350,8 +351,22 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
 
   // The "..." and + are shared with the chat screen so they can morph into
   // its back and search buttons (components/TopButtons.tsx).
+  const hasMenu = Boolean(communities && communities.length > 0 && !selecting);
+  const menuActions = useMemo<MenuAction[] | undefined>(
+    () =>
+      hasMenu
+        ? [
+            { id: "select", title: "Select chats", symbol: "checkmark.circle", run: startSelecting },
+            { id: "readAll", title: "Read all", symbol: "checkmark.message", disabled: !canReadAll, run: readAllChats },
+          ]
+        : undefined,
+    // startSelecting only closes over setState and a layout helper.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasMenu, canReadAll],
+  );
   useRegisterListButtons({
-    menu: communities && communities.length > 0 && !selecting ? openMenu : undefined,
+    menu: hasMenu ? openMenu : undefined,
+    menuActions,
     add: isLeader && !selecting ? openNewGroup : undefined,
   });
 

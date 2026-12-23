@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "@/components/ScreenInsets";
 import { MIN_SEARCH_CHARS, findReference, type D1CommunitySummary, type D1DiscoverGroup, type D1EventSummary, type D1GroupSummary, type D1MessageHit, type D1Passage } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
+import { useTwoPane } from "@/components/Pane";
 import { EventRow } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
@@ -56,6 +57,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   const isTab = mode === "tab";
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const split = useTwoPane();
   // As a tab, the tab bar can be on the side (iPhone Duo), so clear it on every
   // edge. As a full-screen modal, the root stack already pads the sides.
   const tabBottom = useTabBarClearance(120);
@@ -167,8 +169,8 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
   ];
 
   // On iOS 26 the tab's title and blur are the system's: the list is then the
-  // whole screen, and the search box scrolls with it.
-  const native = isTab && liquidGlass;
+  // whole screen, and the search box scrolls with it. Unfolded, there is no system bar.
+  const native = isTab && liquidGlass && !split;
 
   const controls = (
     <>

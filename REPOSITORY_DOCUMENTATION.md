@@ -9200,7 +9200,8 @@ documentation. What to know before changing any of it:
 - **Haptics** are for a choice changing, not for ordinary buttons.
 - **Pull to refresh** (`lib/usePullRefresh.ts`): never tie the spinner to React Query's `isRefetching`.
 - **iPhone Duo**: the Chats filter and ticks live in `ChatsTab`, so they survive a fold. When folded, never wrap a tab in
-  `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. The open
+  `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. Unfolded there is no
+  system bar, so Chats, Church, Search and Profile draw their own titles (`liquidGlass && !split`). The open
   chat moves to its own page on folding, and back beside the list on unfolding.
 - **Notifications**: grouped by chat (`threadId`), silent for the chat on screen, cleared once read. The icon's number
   comes from `d1_unread_chats` (migration `20261222_01`); until that is applied, notifications are sent without one.

@@ -25,7 +25,7 @@ import { errorMessage } from "@/state/session";
 
 const BAR_BUTTON = { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" } as const;
 
-export default withChatLock(VideoScreen);
+export default withChatLock(VideoScreen, { edgeToEdge: true });
 
 function VideoScreen() {
   const { groupId, messageId } = useLocalSearchParams<{ groupId: string; messageId: string }>();

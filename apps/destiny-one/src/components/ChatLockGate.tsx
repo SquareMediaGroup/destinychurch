@@ -27,7 +27,8 @@ function coverAppSwitcher(): () => void {
   };
 }
 
-export function ChatLockGate({ id, children }: { id: string; children: ReactNode }) {
+/** `edgeToEdge`: the screen insets its own sides (the root stack pads the rest), so the lock page must too. */
+export function ChatLockGate({ id, edgeToEdge = false, children }: { id: string; edgeToEdge?: boolean; children: ReactNode }) {
   const t = useTheme();
   const unlockName = useUnlockName();
   const insets = useSafeAreaInsets();
@@ -65,7 +66,7 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
 
   if (!shut) return <>{children}</>;
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingLeft: edgeToEdge ? insets.left : 0, paddingRight: edgeToEdge ? insets.right : 0 }}>
       <View style={{ height: 52, justifyContent: "center", paddingHorizontal: 12 }}>
         {hasBack ? null : <BackButton />}
       </View>
@@ -80,11 +81,11 @@ export function ChatLockGate({ id, children }: { id: string; children: ReactNode
 }
 
 /** Puts a screen that shows part of a chat behind its lock. The chat is the screen's `id` or `groupId`. */
-export function withChatLock(Screen: ComponentType) {
+export function withChatLock(Screen: ComponentType, { edgeToEdge = false } = {}) {
   return function Locked() {
     const { id, groupId } = useLocalSearchParams<{ id?: string; groupId?: string }>();
     return (
-      <ChatLockGate id={groupId ?? id ?? ""}>
+      <ChatLockGate id={groupId ?? id ?? ""} edgeToEdge={edgeToEdge}>
         <Screen />
       </ChatLockGate>
     );

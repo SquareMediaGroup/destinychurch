@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { Alert, Image, Text, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { D1ConnectGroupDetail } from "@destiny/shared";
 import { ChurchPage, Pill, RowCard, Tag, openMaps } from "@/components/ChurchParts";

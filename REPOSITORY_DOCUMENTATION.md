@@ -371,7 +371,8 @@ destinychurch/
 │       ├── 20260926_01_destiny_one.sql    # Destiny One messaging (d1_* tables, safeguarding triggers,
 │       │                                  # Realtime policy) + admin_roles.safeguarding_admin — see §29
 │       ├── 20260928_04_destiny_one_role_tags.sql # Destiny One part 8: roles become admin / cg_leader /
-│       │                                  # senior_leader (identical powers, different chat tag)
+│       │                                  # senior_leader (different chat tag; see 20261223_02 for what each manages)
+│       ├── 20261223_02_destiny_one_cg_leader_scope.sql # CG Leaders manage only groups they are an admin of
 │       ├── 20260927_04_destiny_one_invite_members.sql # Destiny One part 5: staff invites create the
 │       │                                   # member up front (groups before sign-in); d1_sign_in_status
 │       ├── 20261004_01_destiny_one_message_encryption.sql # Destiny One part 10: message text
@@ -2232,7 +2233,10 @@ them:
    accepts any size (even just the creator, migration `20260929_05`; `d1_admin_create_group` likewise, `_06`): it inserts the group already `frozen`/`auto`
    with no safeguarding event, and it opens itself once it has 3 people including 2 adults.
 2. **Only leaders create groups and communities** (any of `admin` / `cg_leader` / `senior_leader`,
-   adults only; the three have identical powers).
+   adults only). **Managing one you don't run** is narrower: Admins and Senior Leaders manage every
+   group and community, a CG Leader only those they are an admin of (which includes any they create).
+   `d1_manages_everything()` decides, through `d1_can_manage_group` / `d1_can_manage_community`
+   (`20261223_02`; `managesEverything()` in the shared policy mirrors it).
 3. **At least 2 verified adults in every group, always.** Evaluated at creation (paused if unmet), then by a *deferred*
    constraint trigger on `d1_group_members` (and on `d1_members` status/`adult_on` changes) that calls
    `d1_evaluate_group`: below 3 members or 2 adults → `frozen` (read-only) + a `d1_safeguarding_events`
@@ -2339,8 +2343,9 @@ then. `limit()` in `lib/destinyOne/http.ts` checks the in-memory limiter first (
 cooldowns), then this; if the database can't be reached the request is let through and logged.
 
 **Part 8 — `20260928_04_destiny_one_role_tags.sql`: Admin, CG Leader, Senior Leader.** Replaces
-`group_leader` / `senior_leadership`. All three roles have the same powers (create groups and
-communities, search the directory); they differ only in the tag beside the person's name. Existing
+`group_leader` / `senior_leadership`. All three roles can create groups and communities; since
+`20261223_02` only Admins and Senior Leaders manage ones they don't run, or search everyone in the
+directory (a CG Leader searches within their communities). Each has its own tag beside the name. Existing
 data is migrated (`group_leader` → `cg_leader`, `senior_leadership` → `senior_leader`), the check
 constraints on `d1_members.roles` and `d1_invites.roles` are replaced, and `d1_is_leader()` /
 `d1_is_senior()` both mean "holds any of the three". A person holding several roles shows the highest

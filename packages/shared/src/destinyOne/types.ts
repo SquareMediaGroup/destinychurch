@@ -218,6 +218,7 @@ export interface D1CommunitySummary {
   name: string;
   description: string | null;
   myRole: D1MembershipRole;
+  /** They can start a group here: any leader, or a community admin. Adding people to the community is checked separately. */
   canManage: boolean;
   announcementsGroupId: string | null;
   /** Only the groups the caller is in. */

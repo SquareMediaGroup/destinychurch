@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 import { currentEditorName } from "@/lib/posts-admin.server";
 import { parsePageSettings } from "@/lib/posts-fields";
 
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   if (!settings.ok) return NextResponse.json({ error: settings.error }, { status: 400 });
   const fields = {
     ...settings.fields,
-    body: typeof source.body === "string" ? source.body : "",
+    body: (await richHtmlForSave(source.body)) ?? "",
   };
 
   const supabase = createServiceClient();

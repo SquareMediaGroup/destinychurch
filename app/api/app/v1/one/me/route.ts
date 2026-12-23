@@ -1,7 +1,7 @@
 import { nameChangeAllowance } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
 import { authenticate, loadMemberByAuthUser, requireMember, toMe, MEMBER_COLUMNS, type MemberRow } from "@/lib/destinyOne/auth.server";
-import { eraseMember } from "@/lib/destinyOne/identity.server";
+import { detachSignIn, eraseMember, hasWebsiteAccess } from "@/lib/destinyOne/identity.server";
 import { OneError, fromDbError, limit, oneJson, oneRoute, readBody } from "@/lib/destinyOne/http";
 import { deleteAccountSchema, updateNameSchema } from "@/lib/destinyOne/schemas";
 
@@ -74,12 +74,8 @@ export const DELETE = oneRoute(async (request) => {
   // gone. So for those accounts only the Destiny One data is erased and the
   // website sign-in is left alone. Looked up before anything is erased: if it
   // can't be read, nothing is deleted.
-  const [admin, staff] = await Promise.all([
-    supabase.from("admin_roles").select("auth_user_id").eq("auth_user_id", user.id).maybeSingle(),
-    supabase.from("hr_staff").select("id").eq("auth_user_id", user.id).maybeSingle(),
-  ]);
-  if (admin.error || staff.error) throw new OneError("unavailable", "Something went wrong. Please try again.");
-  const keepSignIn = Boolean(admin.data || staff.data);
+  const keepSignIn = await hasWebsiteAccess(user.id);
+  if (keepSignIn === null) throw new OneError("unavailable", "Something went wrong. Please try again.");
 
   const member = await loadMemberByAuthUser(user.id);
   if (member) {
@@ -88,13 +84,7 @@ export const DELETE = oneRoute(async (request) => {
   }
 
   if (keepSignIn) {
-    // Deleting the auth user is what normally detaches the erased record
-    // (ON DELETE SET NULL); with the sign-in kept, detach it here so signing
-    // in to Destiny One again starts afresh instead of finding "deleted".
-    if (member) {
-      const { error: unlinkError } = await supabase.from("d1_members").update({ auth_user_id: null }).eq("id", member.id);
-      if (unlinkError) console.error("⚠️ Destiny One: erased member could not be detached from its sign-in:", unlinkError.message);
-    }
+    if (member) await detachSignIn(member.id);
     console.log(`🗑️ Destiny One data deleted (member ${member?.id ?? "none"}); website sign-in kept`);
     return oneJson({ deleted: true as const });
   }

@@ -285,7 +285,7 @@ export const adminMemberSchema = z
     roles: leaderRoles.optional(),
     status: z.enum(["active", "suspended"]).optional(),
     age: ageDecisionSchema.optional(),
-    /** Link (or with null, unlink) a ChurchSuite record — for reference only. */
+    /** Link (or with null, unlink) a ChurchSuite record. Super Admin only: the link decides who can sign in. */
     churchsuite: z
       .object({ kind: z.enum(["contact", "child"]), id: z.number().int().positive() })
       .nullable()

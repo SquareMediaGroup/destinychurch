@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { slugify } from "@/lib/jobs";
 import { recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 
 export async function GET(request: Request) {
   const subgroupId = new URL(request.url).searchParams.get("subgroup_id");
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
       title,
       slug,
       summary: body.summary?.trim() || null,
-      body: body.body?.trim() || null,
+      body: await richHtmlForSave(body.body),
       min_read_seconds: body.min_read_seconds ?? 0,
       is_published: body.is_published ?? false,
       sort_order: body.sort_order ?? 0,

@@ -37,6 +37,9 @@ const NDJSON_HEADERS = {
   "X-Accel-Buffering": "no",
 } as const;
 
+/** Messages Smart Search answers a day, site-wide. SMART_SEARCH_DAILY_LIMIT changes it. */
+const DAILY_MESSAGES = Number(process.env.SMART_SEARCH_DAILY_LIMIT) || 2000;
+
 /** Single-line NDJSON fallback that still routes the visitor to Contact. */
 function fallbackResponse(): Response {
   const encoder = new TextEncoder();
@@ -144,6 +147,13 @@ export async function POST(request: NextRequest) {
 
   const openai = getOpenAI();
   if (!openai) return fallbackResponse();
+
+  // A ceiling on the whole site's daily spend, whatever address it comes from.
+  // Counted after validation, so malformed requests don't use it up.
+  if (await sharedRateLimit("chat-site-day", DAILY_MESSAGES, 24 * 60 * 60)) {
+    console.warn("⚠️ Smart Search has reached its daily message limit.");
+    return fallbackResponse();
+  }
 
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({

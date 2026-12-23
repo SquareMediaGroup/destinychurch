@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { checkSlug } from "@/lib/posts-slug";
 import { readForAudit, recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 import { parsePageSettings } from "@/lib/posts-fields";
 import { currentEditorName, recordRevision } from "@/lib/posts-admin.server";
 import { pickDraftFields, type PostFields } from "@/lib/posts";
@@ -61,7 +62,6 @@ export async function PATCH(
     }
     fields.title = title;
   }
-  if (body.body !== undefined) fields.body = body.body?.trim() || null;
 
   const settings = parsePageSettings(body);
   if (!settings.ok) {
@@ -81,6 +81,11 @@ export async function PATCH(
 
   const before = await readForAudit("posts", id);
   if (!before) return NextResponse.json({ error: "Post not found" }, { status: 404 });
+
+  if (body.body !== undefined) {
+    const draft = before.draft as { body?: string | null } | null;
+    fields.body = await richHtmlForSave(body.body, [before.body as string | null, draft?.body]);
+  }
 
   // Someone else saved since this editor loaded the post. Return their version
   // so the editor can say who and offer to overwrite, rather than letting the

@@ -6,8 +6,45 @@ import { Resend } from "resend";
 import { clientIp, limitKey, sharedRateLimit } from "@/lib/rateLimit";
 import { escapeHtml, escapeHtmlMultiline, isValidEmail } from "@/lib/formEmail";
 import { recordNotification } from "@/lib/notify.server";
+import { safeguardingRecipients } from "@/lib/destinyOne/safeguardingEmail.server";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
+
+const TECH_TEAM = "techteam@destinytees.uk";
+
+/**
+ * Emails the message. A safeguarding concern goes only to the Safeguarding
+ * Admins, one email each. If nobody has that role, or none of those emails can
+ * be sent, it falls back to the tech team: the wrong inbox is better than a
+ * concern nobody reads.
+ */
+async function forwardMessage(name: string, email: string, subject: string, message: string) {
+  const send = async (to: string) => {
+    const { error } = await resend.emails.send({
+      from: "Destiny Church <noreply@support.squaremediagroup.org>",
+      to,
+      subject: `Contact Form: ${subject} — ${name}`,
+      html: buildContactEmailHtml(name, email, subject, message),
+    });
+    // The message is already saved and the admin notification still goes out,
+    // so a failed forward is logged, not shown: telling the visitor "something
+    // went wrong" made them send it again.
+    if (error) console.error("📧 Contact form forward not sent:", error);
+    return !error;
+  };
+
+  if (subject === "Safeguarding") {
+    try {
+      let sent = 0;
+      for (const to of await safeguardingRecipients()) if (await send(to)) sent += 1;
+      if (sent > 0) return;
+    } catch (err) {
+      console.error("⚠️ Couldn't look up the Safeguarding Admins:", err);
+    }
+    console.warn("⚠️ A safeguarding contact message reached no Safeguarding Admin; sending it to the tech team.");
+  }
+  await send(TECH_TEAM);
+}
 
 type SubjectTheme = {
   accentColor: string;
@@ -303,29 +340,21 @@ export async function submitContactForm(formData: FormData) {
 
     if (error) throw error;
 
-    // Forward email notification to tech team
-    const { error: emailError } = await resend.emails.send({
-      from: "Destiny Church <noreply@support.squaremediagroup.org>",
-      to: "techteam@destinytees.uk",
-      subject: `Contact Form: ${subject} — ${name}`,
-      html: buildContactEmailHtml(name, email, subject, message),
-    });
+    await forwardMessage(name, email, subject, message);
 
-    // The message is already saved and the admin notification below still
-    // reaches site admins, so a failed forward is logged, not shown: telling
-    // the visitor "something went wrong" here made them send it again.
-    if (emailError) console.error("📧 Contact form forward not sent:", emailError);
-
+    const safeguarding = subject === "Safeguarding";
     await recordNotification({
       section: "site",
       kind: "new_contact_message",
       entityId: data.id,
-      entityLabel: name,
-      summary: `New contact message from ${name}: ${subject}`,
+      entityLabel: safeguarding ? null : name,
+      summary: safeguarding
+        ? "New safeguarding message from the website contact form. The details were sent by email."
+        : `New contact message from ${name}: ${subject}`,
       // There is no admin page for contact messages (they arrive in the
-      // techteam inbox above); /admin/site/contact was a 404 from the bell.
+      // inboxes above); /admin/site/contact was a 404 from the bell.
       href: "/admin",
-      roles: ["site_admin"],
+      roles: [safeguarding ? "safeguarding_admin" : "site_admin"],
     });
 
     return { success: true };

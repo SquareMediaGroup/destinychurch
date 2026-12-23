@@ -14,7 +14,7 @@ import { sendEmailCard } from "@/lib/emailCard";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://destinytees.uk";
 
-async function safeguardingRecipients(): Promise<string[]> {
+export async function safeguardingRecipients(): Promise<string[]> {
   const { data, error } = await createServiceClient()
     .from("admin_roles")
     .select("email")

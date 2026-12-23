@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { slugify } from "@/lib/jobs";
 import { readForAudit, recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 
 export async function GET(
   _request: Request,
@@ -70,6 +71,9 @@ export async function PATCH(
 
     const supabase = createServiceClient();
     const before = await readForAudit("jobs", id);
+    if ("description" in update) {
+      update.description = await richHtmlForSave(update.description, [before?.description as string | null]);
+    }
     const { data, error } = await supabase
       .from("jobs")
       .update(update)

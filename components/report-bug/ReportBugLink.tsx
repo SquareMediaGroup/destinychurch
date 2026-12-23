@@ -157,6 +157,11 @@ export default function ReportBugLink() {
                   />
                 </div>
 
+                <p className="text-xs text-muted">
+                  What you write under &ldquo;How to reproduce&rdquo; is posted publicly on GitHub, so please leave out
+                  personal details. Your name and email are only sent to our tech team.
+                </p>
+
                 {status === "error" && (
                   <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-600">{errorMsg}</p>
                 )}

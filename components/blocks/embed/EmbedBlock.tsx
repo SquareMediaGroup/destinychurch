@@ -8,10 +8,10 @@ export interface EmbedProps {
  * Raw HTML, for anything the other blocks don't cover.
  *
  * The escape hatch, and deliberately the last resort — the toolbar's old
- * "Embed HTML" button is now this. Its trust model is unchanged: only signed-in
- * admins can reach an editor, and whatever they paste is rendered as-is. It is
- * the one block that can inject scripts or third-party iframes, so it stays out
- * of the way in the sidebar's Advanced group.
+ * "Embed HTML" button is now this. It is rendered as stored, so what may be
+ * stored is decided on save (lib/richHtml.server.ts): a Super Admin can save
+ * scripts, anyone else's code keeps its markup and https iframes only. It stays
+ * out of the way in the sidebar's Advanced group.
  *
  * Unlike the video and ChurchSuite blocks, this can't be routed through the
  * cookie-consent gate: we have no idea what's in it. Prefer those blocks for

@@ -35,4 +35,7 @@ end $$;
 -- locking anyone out when this ships.
 insert into admin_roles (auth_user_id, email, super_admin)
 select id, email, true from auth.users
+-- First run only. Destiny One members have shared auth.users since September
+-- 2026, so running this again would make every one of them a Super Admin.
+where not exists (select 1 from admin_roles)
 on conflict (auth_user_id) do nothing;

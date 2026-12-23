@@ -3887,7 +3887,7 @@ Notes worth knowing before changing it:
 > Studio editor (`PageEditor.tsx`'s likely origin) was removed by `20260711_06_remove_page_builder.sql`.
 
 #### Content Rendering (`components/content/*`)
-- `RichContent.tsx` — **Shared (server-first).** Renders admin-authored rich text and upgrades any embedded content blocks into real React components. Replaces the bare `dangerouslySetInnerHTML` previously used on `/[slug]`, `/jobs/[slug]`, `/training/.../[postSlug]`, `/shop/[slug]` and `/whats-on/[slug]`. Content with no blocks takes the exact previous code path, so adopting it everywhere was a no-op. Also emits merged schema.org JSON-LD contributed by blocks. See [Content Blocks](#content-blocks).
+- `RichContent.tsx` — **Shared (server-first).** Renders admin-authored rich text and upgrades any embedded content blocks into real React components. Replaces the bare `dangerouslySetInnerHTML` previously used on `/[slug]`, `/jobs/[slug]`, `/training/.../[postSlug]`, `/shop/[slug]` and `/whats-on/[slug]`. Content with no blocks takes the exact previous code path, so adopting it everywhere was a no-op. Also emits merged schema.org JSON-LD contributed by blocks. See [Content Blocks](#content-blocks). It renders HTML as stored, so cleaning happens on save: every admin route that stores this HTML goes through `richHtmlForSave()` (see `lib/richHtml.server.ts`).
 
 #### Content Blocks (`components/blocks/*`)
 - **Shared (no `"use client"`).** The blocks themselves — FAQ, callout, quote, card grid, gallery, buttons — plus the registry, wire-format serialisation and design tokens. These server-render with zero client JS on public pages and the same modules render inside the editor. See [Content Blocks](#content-blocks).
@@ -4077,7 +4077,7 @@ stay: they're consent and legal, not chrome.
 
 #### Report a Bug (`components/report-bug/*`)
 - `ReportBugLink.tsx` — a "Report a Bug" link rendered in `ChurchFooter.tsx`. Opens an accessible in-app modal (Escape-to-close, body-scroll lock) with a small form: **Full Name**, **Email**, and **How to reproduce**. On submit it captures the current `window.location.href` as `pageUrl` and calls the `submitBugReport` server action, showing inline loading / success / error states.
-- `actions.ts` — `submitBugReport(formData)` server action. Validates name/email/steps, then uses `GITHUB_TOKEN` to open a GitHub Issue on `SquareMediaGroup/destinychurch` via the GitHub REST API (`POST /repos/.../issues`), titled `Bug Report: <name>` with the reporter, page URL, and reproduction steps in the body. Returns `{ success, error? }`; a missing `GITHUB_TOKEN` yields a friendly server-misconfiguration error. Because it's public and spends our GitHub token, it's fenced with a hidden `website` honeypot (answered like a success), a 3-per-minute per-IP rate limit, and field length caps. **Requires the `GITHUB_TOKEN` env var** (see Configuration).
+- `actions.ts` — `submitBugReport(formData)` server action. Validates name/email/steps, then uses `GITHUB_TOKEN` to open a GitHub Issue on `SquareMediaGroup/destinychurch` via the GitHub REST API (`POST /repos/.../issues`), titled `Bug Report: <page path>` with the page URL (query and fragment removed, as they can hold tokens) and reproduction steps in the body. **The repository is public, so the reporter's name and email never go in the issue**: they are emailed to the tech team with a link to it, and the form says the steps are posted publicly. Returns `{ success, error? }`; a missing `GITHUB_TOKEN` yields a friendly server-misconfiguration error. Because it's public and spends our GitHub token, it's fenced with a hidden `website` honeypot (answered like a success), a 3-per-minute per-IP rate limit, and field length caps. **Requires the `GITHUB_TOKEN` env var** (see Configuration).
 
 #### About Page (`components/about/*`)
 - `AboutHero.tsx` — the About page hero band.
@@ -4206,6 +4206,11 @@ Similar structure to contact form:
 - Rate limit
 - Insert to `hire_enquiries` table
 - Send email notification
+
+Contact messages are emailed to the tech team, except the **Safeguarding** subject: that goes only
+to people with the Safeguarding Admin role (one email each), and the admin bell shows them an alert
+without the sender's name. If nobody holds the role, or none of the emails send, it falls back to
+the tech team so a concern is never lost.
 
 `app/contact/actions.ts`, `app/hire/actions.ts` and `app/jobs/actions.ts` all
 share `lib/formEmail.ts` (`escapeHtml`, `escapeHtmlMultiline`,
@@ -5254,8 +5259,11 @@ then runs the same two-factor check, role check and audit actor headers as for a
 **Destiny One Admin (`destiny_one_admin`) — runs the app, never sees message content:**
 - `GET overview` — counts for the landing page.
 - `GET members?status=`, `GET/PATCH/DELETE members/[id]` — name, age decision (`age: { adult,
-  dateOfBirth? }` → `adultOnForDecision`), leader roles, suspend/reinstate, optional ChurchSuite
-  reference link, GDPR erasure.
+  dateOfBirth? }` → `adultOnForDecision`), leader roles, suspend/reinstate, GDPR erasure
+  (keeps the sign-in of a website admin or staff member, as the member's own delete does:
+  `hasWebsiteAccess()`), and the ChurchSuite link. **Changing that link is Super Admin only** and is
+  audited with the old and new ids: "Sign in with ChurchSuite" opens whichever account a record is
+  linked to, so whoever can move a link can sign in as someone else.
 - `POST members/[id]/approve` (`{ adult, dateOfBirth?, displayName?, communityIds? }`),
   `POST members/[id]/decline` (suspends, so they don't re-queue).
 - `GET/POST invites` (one or up to 100; per-invite errors returned), `PATCH invites/[id]` (resend
@@ -6736,6 +6744,18 @@ block: `JSON.stringify` with `<` written as `\u003c`, so a value containing
 `</script>` (a product name, a ChurchSuite event title, a YouTube title) can't
 end the block. Every JSON-LD block on the site goes through it.
 
+### `lib/richHtml.ts` and `lib/richHtml.server.ts`
+
+`sanitizeRichHtml(html, stored)` (on `sanitize-html`) removes scripts, event handlers, forms and
+`javascript:` links from rich text, and keeps formatting, images, video and https iframes. Content
+blocks are left alone except Custom embed, whose code is cleaned too. `richHtmlForSave(value,
+stored)` is what routes call: a **Super Admin's HTML is stored as written**, everyone else's is
+cleaned. Embed blocks already on the page are kept, so a limited editor can fix a typo without
+breaking a Super Admin's embed. Public pages share an origin with `/admin`, so without this one
+limited role could run code with a Super Admin's access. Used by the posts, post templates,
+training posts, jobs and products routes; any new route that stores HTML for `RichContent` must
+use it.
+
 ### `lib/rateLimit.ts`
 
 Two limiters. `sharedRateLimit(key, max, windowSeconds)` counts in the database
@@ -6744,7 +6764,9 @@ every serverless instance shares; the public forms that send email, spend money
 or guard a password use it (contact, hire, jobs, design request, bug report,
 links forms, checkout, Smart Search chat, password reset, and sign-in at 10 per
 email and 30 per connection per 15 minutes). Keys go through `limitKey(scope,
-subject)`, which hashes the IP or email. It fails open: if the database can't be
+subject)`, which hashes the IP or email. Smart Search also has a
+site-wide limit of 2,000 messages a day (`SMART_SEARCH_DAILY_LIMIT` changes it); past that it shows
+its usual "unavailable" answer. It fails open: if the database can't be
 reached the request goes through and the problem is logged. `checkRateLimit` is
 the original per-IP sliding-window limiter with escalating cooldowns, **in-memory**
 (a `Map`), per-instance on serverless; `sharedRateLimit` runs it first for

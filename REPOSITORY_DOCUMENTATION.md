@@ -2542,7 +2542,7 @@ waits for in-flight updates before posting, so a stale update can't land after t
 tool result (`cardsFromToolResult` in `lib/churchCards.ts`, one card per answer, so no `share_*` tool is needed per
 card): the weather, directions and shop results the app used to answer in text only now arrive as cards too.
 The snapshot is stored as `D1CardContent` (`kind: "card"`, `cards: ChurchCardSet`) with every link and photo made
-absolute by `absolutizeCards`, because the app has no site origin. `ChurchCards.tsx` renders `PersonCard` and
+absolute by `absolutizeCards`, because the app has no site origin (`SITE_ORIGIN` from `lib/appApi.ts`, not destinytees.uk, which is still the old website). `ChurchCards.tsx` renders `PersonCard` and
 `InfoCard` inside the bubble; links open in the in-app browser (mail and phone links go to their apps) and Copy
 uses `expo-clipboard`. The team emails on a person card are the public work emails already on /about, never a
 member's details. No migration is needed (`content` is unconstrained jsonb for non-poll kinds).
@@ -6510,7 +6510,7 @@ Structured sources for the church cards. `ministries.ts` holds Kids, Youth, Youn
 
 ### `lib/team.ts`
 
-Single source of truth for pastors and team (id, name, aliases such as "NK", role, group, photo, email, optional bio, what they lead). `TeamSection.tsx` renders the Lead Team and Department Heads from it, `lib/siteKnowledge.ts` builds its leadership prose from `teamKnowledgeLines()`, and `findTeamMembers(query)` matches by name, alias, role or ministry for the person cards. `bio` is optional on purpose: the assistant must never invent one, so a person without a bio renders as role and ministry only. Edit people here and nowhere else.
+Single source of truth for pastors and team (id, name, aliases such as "NK", role, group, photo, email, optional bio, what they lead). `TeamSection.tsx` renders the Lead Team and Department Heads from it, `lib/siteKnowledge.ts` builds its leadership prose from `teamKnowledgeLines()`, and `findTeamMembers(query)` matches by name, alias, role or ministry for the person cards. Someone named is the only result; otherwise the words that say which area decide, so "youth pastor" finds nobody while nobody is listed as leading youth, and "pastor" alone lists the pastors. `bio` is optional on purpose: the assistant must never invent one, so a person without a bio renders as role and ministry only. Edit people here and nowhere else.
 
 ### `lib/siteKnowledge.ts`
 

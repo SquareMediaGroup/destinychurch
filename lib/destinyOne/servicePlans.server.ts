@@ -15,38 +15,11 @@ import { addDays, me, rotaWeek } from "@/lib/destinyOne/checklists.server";
 import { ChurchSuiteUnavailable, churchSuiteConfigured, getPlanItems, getPlans, getSongArrangement } from "@/lib/destinyOne/churchsuite.server";
 import { OneError } from "@/lib/destinyOne/http";
 import { londonDate, servingDays } from "@/lib/destinyOne/rota";
+import { shared } from "@/lib/destinyOne/sharedCache";
 import { arrangementIds, isOver, planItems, planSongs, planSummaries, toArrangement, type Arrangement } from "@/lib/destinyOne/servicePlan";
 
 const PLAN_TTL_MS = 5 * 60 * 1000; // short: plans change right up to the service
-const FAIL_TTL_MS = 60 * 1000;
 const SONG_TTL_MS = 6 * 60 * 60 * 1000;
-const MAX_CACHED = 300;
-
-// ── Shared reads: ChurchSuite is asked once, not once per person ────────────
-
-interface Held {
-  until: number;
-  value: Promise<unknown>;
-}
-const cache = new Map<string, Held>();
-
-/** Remembers the promise, so people opening the tab together share one request. Failures are kept for a minute. */
-function shared<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
-  const now = Date.now();
-  const hit = cache.get(key);
-  if (hit && hit.until > now) return hit.value as Promise<T>;
-  if (cache.size >= MAX_CACHED) {
-    for (const [k, h] of cache) if (h.until <= now) cache.delete(k);
-    if (cache.size >= MAX_CACHED) cache.clear();
-  }
-  const value = load();
-  const held: Held = { until: now + ttl, value };
-  cache.set(key, held);
-  value.catch(() => {
-    held.until = Math.min(held.until, Date.now() + FAIL_TTL_MS);
-  });
-  return value;
-}
 
 const plansBetween = (from: string, to: string) =>
   shared(`plans:${from}:${to}`, PLAN_TTL_MS, async () => planSummaries(await getPlans(from, to), from, to));

@@ -5,7 +5,7 @@
 // the database reports in its own words).
 
 import { z } from "zod";
-import { MAX_ATTACHMENT_BYTES, MAX_FEEDBACK_LENGTH, MAX_MESSAGE_LENGTH, MAX_POLL_OPTIONS, MAX_POLL_OPTION_LENGTH, MAX_POLL_QUESTION_LENGTH, MAX_DISCOVER_AREA, MAX_DISCOVER_BLURB, MAX_JOIN_NOTE_LENGTH, MAX_PRAYER_LENGTH, MAX_PRAYER_UPDATE_LENGTH, MIN_POLL_OPTIONS, UPLOAD_MIME_TYPES, VOICE_MIME_TYPE, MAX_VOICE_MS, MAX_VIDEO_BYTES, MAX_VIDEO_MS, isVideoMime } from "@destiny/shared";
+import { MAX_ATTACHMENT_BYTES, MAX_FEEDBACK_LENGTH, MAX_MESSAGE_LENGTH, MAX_POLL_OPTIONS, MAX_POLL_OPTION_LENGTH, MAX_POLL_QUESTION_LENGTH, MAX_DISCOVER_AREA, MAX_DISCOVER_BLURB, MAX_JOIN_NOTE_LENGTH, MAX_PRAYER_LENGTH, MAX_PRAYER_UPDATE_LENGTH, MIN_POLL_OPTIONS, D1_REQUEST_KINDS, MAX_REQUEST_LENGTH, UPLOAD_MIME_TYPES, VOICE_MIME_TYPE, MAX_VOICE_MS, MAX_VIDEO_BYTES, MAX_VIDEO_MS, isVideoMime } from "@destiny/shared";
 
 const uuid = z.string().uuid("That id isn't valid.").transform((s) => s.toLowerCase());
 const name = z.string().trim().min(1, "A name is required.").max(80, "Names can be up to 80 characters.");
@@ -426,4 +426,17 @@ export const checklistEditSchema = z.object({
   rotaMatch: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
   phases: z.array(phase).min(1, "Add at least one part, such as Before the service.").max(8),
   counts: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+});
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "That date isn't valid.").refine((d) => !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && new Date(`${d}T12:00:00Z`).toISOString().startsWith(d), "That date isn't valid.");
+
+/** Dates away: ChurchSuite takes a note of up to 250 characters. */
+export const awaySchema = z
+  .object({ from: day, to: day, note: z.string().trim().max(250, "Please keep the note under 250 characters.").optional() })
+  .refine((a) => a.to >= a.from, "The last day can't be before the first.");
+
+export const requestSchema = z.object({
+  kind: z.enum(D1_REQUEST_KINDS, { message: "Choose what this is about." }),
+  about: z.string().trim().max(120).optional(),
+  message: z.string().trim().max(MAX_REQUEST_LENGTH, `Please keep it under ${MAX_REQUEST_LENGTH} characters.`).optional(),
 });

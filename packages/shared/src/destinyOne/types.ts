@@ -483,6 +483,8 @@ export interface D1EventSummary {
   summary?: string;
   /** A larger picture for the event page. */
   imageUrl?: string | null;
+  /** ChurchSuite's page for signing up or buying a ticket. null when there's no sign-up; left out by older servers. */
+  signupUrl?: string | null;
   /** Answers for this occurrence. Left out by older servers. */
   rsvp?: D1EventRsvp;
 }
@@ -841,4 +843,190 @@ export interface D1FeedbackInput {
   device?: string;
   /** The last error the app sent to crash reporting, so staff can match the two. */
   errorId?: string;
+}
+
+// ── Church tab, 0.23 ────────────────────────────────────────────────────────
+
+/** A sermon video (the whole service on YouTube), in the library. */
+export interface D1LibraryVideo extends D1Sermon {
+  /** The series it's part of ("Jonah"), worked out from the titles. */
+  series: string | null;
+  /** The podcast episode of the same sermon, when we're sure of the match. */
+  episodeId: string | null;
+}
+
+/** A podcast episode: the sermon on its own, as audio. */
+export interface D1Episode {
+  id: string;
+  title: string;
+  speaker: string | null;
+  audioUrl: string;
+  imageUrl: string | null;
+  publishedAt: string;
+  durationSeconds: number;
+  series: string | null;
+  /** The video of the same service, when we're sure of the match. */
+  videoId: string | null;
+}
+
+export interface D1Library {
+  /** Newest first. Empty when YouTube couldn't be reached. */
+  videos: D1LibraryVideo[];
+  /** Newest first. Empty when the podcast couldn't be reached. */
+  episodes: D1Episode[];
+}
+
+/** One date I'm on the rota, with or without a checklist. */
+export interface D1ServingDate {
+  /** YYYY-MM-DD in Europe/London. */
+  date: string;
+  startsAt: string;
+  team: string;
+  role: string | null;
+}
+
+/** A stretch of days I've said I can't serve. Both ends included. */
+export interface D1Away {
+  id: number;
+  /** YYYY-MM-DD */
+  from: string;
+  /** YYYY-MM-DD */
+  to: string;
+  note: string | null;
+}
+
+export interface D1MyServing {
+  /** My rota dates for the next six months, soonest first. null when ChurchSuite couldn't be read. */
+  dates: D1ServingDate[] | null;
+  /** My dates away that aren't over yet, soonest first. null when ChurchSuite couldn't be read. */
+  away: D1Away[] | null;
+  /** Whether dates away can be saved from here: needs ChurchSuite's `rotas.write`. */
+  canSaveAway: boolean;
+}
+
+export interface D1AwayInput {
+  /** YYYY-MM-DD */
+  from: string;
+  /** YYYY-MM-DD, the same day for one day. */
+  to: string;
+  note?: string;
+}
+
+export interface D1AwayResult {
+  away: D1Away;
+  /** Days in it I'm already on the rota for. Saving doesn't take me off them. */
+  clashes: D1ServingDate[];
+}
+
+export type D1GroupTime = "daytime" | "evening";
+
+/** A ChurchSuite small group ("Connect Group"). Not a chat. */
+export interface D1ConnectGroup {
+  id: number;
+  name: string;
+  description: string | null;
+  /** "Mondays, 7:00pm", as much of it as ChurchSuite knows. null when it knows neither. */
+  when: string | null;
+  timeOfDay: D1GroupTime | null;
+  /** Where, roughly. Never a street address: those are for people in the group. */
+  area: string | null;
+  online: boolean;
+  people: number | null;
+  /** Only when the group has a limit in ChurchSuite. */
+  spaces: number | null;
+  full: boolean;
+  /** Taking people through sign-up right now. */
+  open: boolean;
+  imageUrl: string | null;
+  /** My place in it: in it, or waiting for the leader to say yes. */
+  mine: "active" | "pending" | null;
+}
+
+export interface D1ConnectGroups {
+  groups: D1ConnectGroup[];
+  /** false when we couldn't check which groups are mine. */
+  mineKnown: boolean;
+}
+
+/** Extra details for one group. */
+export interface D1ConnectGroupDetail extends D1ConnectGroup {
+  /** First names. Empty when unknown. */
+  leaders: string[];
+  /** Only for people in the group. */
+  address: string | null;
+}
+
+export interface D1EventTicket {
+  id: number;
+  name: string;
+  description: string | null;
+  /** In pence. 0 is free. */
+  price: number;
+  /** null when there's no limit. */
+  remaining: number | null;
+  payOnArrival: boolean;
+  /** When this ticket stops being sold. */
+  closesAt: string | null;
+}
+
+export interface D1EventTickets {
+  /** ChurchSuite's own page for signing up and paying. null when there's no sign-up. */
+  url: string | null;
+  tickets: D1EventTicket[];
+  /** I'm already signed up. */
+  signedUp: boolean;
+}
+
+export interface D1TeamPerson {
+  id: string;
+  name: string;
+  role: string;
+  photoUrl: string | null;
+  bio: string | null;
+}
+
+export interface D1Ministry {
+  id: string;
+  title: string;
+  who: string;
+  summary: string;
+  when: string | null;
+  imageUrl: string | null;
+  ledBy: string | null;
+}
+
+export interface D1Course {
+  id: string;
+  title: string;
+  summary: string;
+  /** The website's page about it. */
+  webUrl: string;
+}
+
+/** Things about the church that rarely change. */
+export interface D1ChurchInfo {
+  venue: string;
+  street: string;
+  address: string;
+  phone: string;
+  email: string;
+  /** Sunday morning, in order. */
+  sunday: { time: string; label: string }[];
+  goodToKnow: string[];
+  ministries: D1Ministry[];
+  team: D1TeamPerson[];
+  courses: D1Course[];
+  serveTeams: string[];
+}
+
+/** The short forms on the Church tab. Each goes to the church office by email. */
+export const D1_REQUEST_KINDS = ["baptism", "dedication", "serve", "course", "prayer", "new", "contact", "connect"] as const;
+export type D1RequestKind = (typeof D1_REQUEST_KINDS)[number];
+export const MAX_REQUEST_LENGTH = 1500;
+
+export interface D1RequestInput {
+  kind: D1RequestKind;
+  /** What it's about: the course, team or group picked. */
+  about?: string;
+  message?: string;
 }

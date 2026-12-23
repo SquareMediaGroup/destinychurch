@@ -35,7 +35,14 @@ function summarise(series: Parameters<typeof serializeEventSeries>[0]): D1EventS
     imageUrl: s.imageUrl,
     summary: s.summary,
     webUrl: s.webUrl,
+    signupUrl: s.signupUrl,
   };
+}
+
+/** ChurchSuite's own id and sign-up page for an upcoming event's next date. */
+export async function findEventSignup(slug: string): Promise<{ eventId: number; url: string | null } | null> {
+  const series = (await loadIndex()).bySlug.get(slug);
+  return series ? { eventId: series.primary.id, url: serializeEventSeries(series).signupUrl } : null;
 }
 
 export async function listUpcomingEvents(): Promise<D1EventSummary[]> {

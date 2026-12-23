@@ -11,6 +11,15 @@ import type {
   D1ChecklistSubmitInput,
   D1ChecklistSubmitResult,
   D1RecentSongs,
+  D1AwayInput,
+  D1AwayResult,
+  D1ChurchInfo,
+  D1ConnectGroupDetail,
+  D1ConnectGroups,
+  D1EventTickets,
+  D1Library,
+  D1MyServing,
+  D1RequestInput,
   D1ServicePlan,
   D1Serving,
   D1Church,
@@ -414,6 +423,24 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     servicePlan: (id: number) => call<D1ServicePlan>("GET", `/service-plans/${id}`),
     /** The songs from the last service. */
     recentSongs: () => call<D1RecentSongs>("GET", "/songs"),
+
+    /** Sermon videos and podcast episodes, paired. */
+    library: () => call<D1Library>("GET", "/library"),
+    /** My rota for the next six months, and my dates away. */
+    myServing: () => call<D1MyServing>("GET", "/serving"),
+    addAway: (input: D1AwayInput) => call<D1AwayResult>("POST", "/serving/away", input),
+    removeAway: (id: number) => call<{ ok: true }>("DELETE", `/serving/away/${id}`),
+    /** ChurchSuite small groups, and which are mine. */
+    connectGroups: () => call<D1ConnectGroups>("GET", "/connect-groups"),
+    connectGroup: (id: number) => call<D1ConnectGroupDetail>("GET", `/connect-groups/${id}`),
+    /** Ask to join: pending until the leader says yes. */
+    askToJoinConnectGroup: (id: number) => call<{ ok: true }>("POST", `/connect-groups/${id}/join`),
+    /** Takes back a request that hasn't been answered. */
+    undoConnectGroupRequest: (id: number) => call<{ ok: true }>("DELETE", `/connect-groups/${id}/join`),
+    eventTickets: (slug: string) => call<D1EventTickets>("GET", `/events/tickets${q({ slug })}`),
+    churchInfo: () => call<D1ChurchInfo>("GET", "/church-info"),
+    /** Get baptised, ask for prayer and so on: emailed to the church office. */
+    sendRequest: (input: D1RequestInput) => call<{ ok: true }>("POST", "/requests", input),
 
     // ── Directory (leaders) ──
     directory: (query: string, communityId?: string) =>

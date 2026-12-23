@@ -180,6 +180,11 @@ function toCard(m: MinistryDef): InfoCardData {
   };
 }
 
+/** Every card of one kind, in order. */
+export function ministriesFor(topic: MinistryTopic): InfoCardData[] {
+  return MINISTRIES.filter((m) => m.topic === topic).map(toCard);
+}
+
 /**
  * Find ministry-type cards. `topic` narrows to one kind; `query` ranks by
  * keyword. With a topic and no query, every item of that topic is returned.

@@ -17,6 +17,7 @@ interface ChurchSuiteStatus {
   grantedScopes: string[];
   rotasWorking: boolean | null;
   planningWorking: boolean | null;
+  datesAwayWorking: boolean | null;
   problem: string | null;
   redirectUrl: string;
 }
@@ -77,6 +78,8 @@ function ChurchSuiteSection({ connected }: { connected: boolean }) {
               <dd>{status.rotasWorking ? "Working" : "Can't be read: allow rotas.read on the OAuth App. The app shows the team list instead"}</dd>
               <dt className="font-semibold">Service plans</dt>
               <dd>{status.planningWorking ? "Working" : "Can't be read: allow planning.read on the OAuth App. The app hides service plans and songs"}</dd>
+              <dt className="font-semibold">Dates away</dt>
+              <dd>{status.datesAwayWorking ? "Working" : "Can't be saved: allow rotas.write on the OAuth App. The app asks people to tell their team leader instead"}</dd>
             </>
           )}
           <dt className="font-semibold">Sign in</dt>

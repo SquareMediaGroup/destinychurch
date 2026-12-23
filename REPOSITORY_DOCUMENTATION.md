@@ -8727,7 +8727,7 @@ same database as the data rather than in a separate Synapse module.
   Appearance (`state/verseOfDay.ts`) or the card's **More** button, and silently when it can't load. The words are
   set in a serif over one of the bundled wallpaper photos, a different one each day, with **Read**, **Send**
   (to a chat), **Share** (system share sheet: words, reference, version and bible.com link) and **More**
-  underneath, and **Listen**; the card and **Read** open the whole chapter (`/passage?whole=1`), with section headings and
+  underneath; the card and **Read** open the whole chapter (`/passage?whole=1`), with section headings and
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
@@ -9159,33 +9159,33 @@ This repository serves as a **reusable platform** for churches nationwide, licen
 **For:** Destiny Church Tees Valley  
 **By:** Square Media Group (Malachi <malachi@squaremediagroup.org>)
 
-## Destiny One: Connect YouVersion (0.18)
+## Destiny One: the Bible tab (removed in 0.22.3)
 
-A member can connect their own YouVersion account (`app/youversion.tsx`, from Profile). It is OAuth with PKCE:
-`lib/destinyOne/youversion.server.ts` builds the sign-in address (the app key is the client id), the web route
-`/api/youversion/callback` hands YouVersion's answer to the app (`destinyone://youversion`), and the app keeps the
-tokens in the Keychain / Keystore per account (`lib/youversion.ts`, forgotten on sign-out). On a whole chapter
-(`app/passage.tsx`, `components/ChapterTools.tsx`) a tap on a verse offers highlight colours and a private note.
-The callback address must be registered for the app key; `YOUVERSION_REDIRECT_URI` overrides the default
+The app has four tabs: Chats, Church, Search and Profile. The Bible tab was taken out of the app (it may come back in
+V2, summer 2027). The last commit that has it is `4b57edca`.
+
+- **Went:** the tab, the books list, version picker, Bible search, videos and notes, the audio Bible and its mini player,
+  Bible results in Search, and Connect YouVersion (highlights and notes).
+- **Stayed:** verse of the day in Chats, verse cards, the Verse picker, sharing a verse, sermon notes, Bible copyright, and
+  `app/passage.tsx` as a plain reading page (`?whole=1` is a whole chapter, with previous and next).
+- **The server is unchanged:** every `bible/*` route, `youversion`, `/api/youversion/callback` and DestinyAI's connectors
+  stay, for older versions of the app and for bringing the tab back. Don't remove them as unused.
+- **YouVersion sign-ins:** members' highlights and notes were only ever in their own YouVersion accounts. The app deletes
+  the sign-in it kept on the phone the next time it opens (`lib/youversion.ts`, called from `state/session.tsx`).
+- **Old links** (`destinyone://bible`, `destinyone://youversion`) open Chats (`app/+native-intent.ts`).
+
+**Connect YouVersion on the server** (0.18, for older app versions) is OAuth with PKCE:
+`lib/destinyOne/youversion.server.ts` builds the sign-in address (the app key is the client id), and the web route
+`/api/youversion/callback` hands YouVersion's answer to the app (`destinyone://youversion`). The callback address must be
+registered for the app key; `YOUVERSION_REDIRECT_URI` overrides the default
 (`https://destinychurch.vercel.app/api/youversion/callback`).
 
-## Destiny One: the Bible tab (0.18.1)
-
-The third of five tabs (`app/(tabs)/bible/`): carry on from the last chapter, the books list (`app/bible-books.tsx`, with recent chapters), and links to
-search (`app/bible-search.tsx`, with YouVersion's suggested searches and themes), videos (`app/bible-videos.tsx`,
-`app/bible-video.tsx`), notes (`app/bible-notes.tsx`, edit and delete) and the version picker
-(`app/bible-version.tsx`; 0 means the church's default). Version and last chapter are kept on the phone
-(`state/bible.ts`). The reader is `/passage?whole=1`, with previous and next chapter.
-
-**Audio** (`state/bibleAudio.ts`, `components/MiniPlayer.tsx`): one `expo-audio` player for the whole app, with
-lock screen controls, background playback, speed, 15 second skips, the next chapter starting by itself, and the
-spoken verse tinted and scrolled to (from the recording's verse timings). Highlights can only be listed a chapter
-at a time by YouVersion, so they show on their chapter and have no list of their own.
+## Destiny One: iPhone Duo and Search
 
 **iPhone Duo** (0.18.2): the status and tab bars sit on the side. Chats' two top buttons move right of the large title
-(`components/TopButtons.tsx`), grey screens colour their side strips to match (`GROUPED` in `app/_layout.tsx`), and
-and unfolded (wide and landscape) Chats, Bible and Profile split in two (`components/Pane.tsx`,
-`state/panes.ts`): the tab on the left; the chat, chapter or settings page on the right. A screen in a half reads
+(`components/TopButtons.tsx`), grey screens colour their side strips to match (`GROUPED` in `app/_layout.tsx`),
+and unfolded (wide and landscape) Chats and Profile split in two (`components/Pane.tsx`,
+`state/panes.ts`): the tab on the left; the chat or settings page on the right. A screen in a half reads
 `useScreenParams` rather than the route, and `BackButton` hides itself there. Known: launched unfolded, the native tab bar
 does not appear until the phone is folded and opened again.
 
@@ -9193,7 +9193,7 @@ Launched already unfolded, iOS never draws the side tab bar, so `(tabs)/_layout.
 shows it again after mount (0.19.1).
 
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
-events, Bible references and verses, and messages. Search opened from a chat stays on messages and chats.
+events, and messages. Search opened from a chat stays on messages and chats.
 
 ## Destiny One 0.22.1 "Snow Leopard"
 
@@ -9221,7 +9221,7 @@ documentation. What to know before changing any of it:
 - **Documents**: PDFs download, then show in `app/document.tsx` (iPhone). Android still opens the browser.
 - **Links** (`lib/links.ts`): web addresses, emails and UK phone numbers in messages. "Select text" is
   `app/select-text.tsx`.
-- **Launch**: opens on the last tab used (`state/lastTab.ts`), except Search and Bible. Setup no longer asks about appearance.
+- **Launch**: opens on the last tab used (`state/lastTab.ts`), except Search. Setup no longer asks about appearance.
 - **Privacy manifest**: `ios.privacyManifests` in `app.json` lists what the app collects. Keep it matching App Store
   Connect's privacy answers.
 
@@ -9253,7 +9253,7 @@ than two minutes, so signing in later doesn't open a screen out of nowhere. The 
 service, or the team list when there isn't exactly one.
 
 **Rules for adding more.** Phrases, and intent and parameter names, are kept by people's saved shortcuts: add, never
-rename. Apple allows 10 shortcuts (5 used). There is no "play the Bible": the audio Bible is due to go with the Bible tab. Don't add an `@AppIntent(.tool)` intent: Apple says
+rename. Apple allows 10 shortcuts (5 used). There is no "play the Bible": the audio Bible went with the Bible tab. Don't add an `@AppIntent(.tool)` intent: Apple says
 one is enough to take every App Shortcut away from Siri, and they do nothing in App Store builds while Siri AI is a
 developer preview. Nothing from chats is given to Siri or Spotlight. Before that changes (opening a chat by name,
 say): only the active account's groups, cleared on sign-out and account switch, never locked chats, and an entry in

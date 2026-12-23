@@ -165,6 +165,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const assistantQuery = useQuery({ queryKey: keys.assistant, queryFn: () => api.assistant(), enabled: active && !restoring && !switching });
   const assistant = active ? (assistantQuery.data ?? null) : null;
 
+  // Clears what "Connect YouVersion" left on phones that used it (gone in 0.22.3).
+  const memberId = me?.id;
+  useEffect(() => {
+    if (memberId) void forgetYouVersion(memberId);
+  }, [memberId]);
+
   const setMe = useCallback((next: D1Me) => {
     const previous = queryClient.getQueryData<D1Me | null>(keys.me);
     // Someone else signed in on this device: nothing of theirs may show.

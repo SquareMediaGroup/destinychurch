@@ -1,6 +1,6 @@
 // The tab you were on last, so a cold start opens there again rather than always
-// on Chats. Search isn't kept (it's somewhere you
-// pass through), nor is Bible, which is on its way out.
+// on Chats. Search isn't kept: it's somewhere you
+// pass through.
 
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";

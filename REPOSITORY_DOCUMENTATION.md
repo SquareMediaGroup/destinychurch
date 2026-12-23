@@ -5190,8 +5190,8 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `connect-groups/[id]/chat` | POST | Join the chat linked to a Connect Group I'm an active member of. Returns `{ groupId }`; the chat's admins get a notification. `connect-groups/[id]` carries `chat` (`in`, `join` or `ask`) for people in the group |
 | `ministries` | GET | The ministries a chat can be linked to. Creating a group and `PATCH groups/[id]` take `link`: `{ kind: "ministry", id }`, `{ kind: "connect", id }` or null to unlink (`lib/destinyOne/groupLinks.server.ts`) |
 | `events/tickets?slug=` | GET | An event's tickets on sale (pence, how many left) and whether I'm signed up. Hidden and closed tickets are left out |
-| `church-info` | GET | Ministries, team, Sunday times, courses and serving teams, all from the website's own sources (`lib/churchInfo`, `lib/ministries`, `lib/team`) |
-| `requests` | POST | The Church tab's short forms (`{ kind, about?, message? }`), emailed to `D1_REQUESTS_EMAIL` or the church office. Nothing is stored; an email that doesn't go is an error to the sender |
+| `church-info` | GET | Ministries, team, Sunday times, courses (with the next date's ChurchSuite sign-up from `alpha_events`) and `forms`, the ChurchSuite form each button opens (`D1_FORMS` in `packages/shared`). All from the website's own sources |
+| `requests` | POST | Messages with no ChurchSuite form: contact the office, or interest in a course with no date open (`{ kind: "contact" \| "course", about?, message? }`). Emailed to `D1_REQUESTS_EMAIL` or the church office. Nothing is stored; an email that doesn't go is an error to the sender |
 | `service-plans/[id]` | GET | A service's running order from ChurchSuite Planning (`D1ServicePlan`): items with time, length, first names, comment, team notes (`mine` when the note category matches my rota role, rota or ministry) and song key, tempo and Spotify link. **Only for people on the rota that day**; anyone else, drafts and unknown ids get the same not found. This week only. `checklists` lists mine as `plans`. Own `planning.read` token, cached 5 minutes (`lib/destinyOne/servicePlans.server.ts`, mapping in `lib/destinyOne/servicePlan.ts`). Lyrics, chord charts and surnames are never sent |
 | `songs` | GET | The songs from the last service in the past week, for everyone, once it's over (2 hours after its start): name, artist, Spotify link. Empty when Planning can't be read |
 | `assistant` | GET | My one-to-one chat with DestinyAI as a `D1GroupSummary`, made on first use (`d1_assistant_group`). Send to it through `groups/[id]/messages` like any chat; DestinyAI answers every message (see part 18). The app pins it above the communities in Chats |
@@ -9313,7 +9313,7 @@ church, Give. Every section loads and fails on its own, and an older server only
 | Saving dates away | Yes, `/rotas/unavailability`, with ranges. Needs `rotas.write` on the OAuth App |
 | Group spaces | Only for groups with a sign-up limit set in ChurchSuite. None has one yet, so no number shows |
 | A group's next date | Not known. The app shows "Mondays, 7:30pm" |
-| Filling in a ChurchSuite form | No endpoint, so forms are emailed to the office |
+| Filling in a ChurchSuite form | No endpoint, so baptism, dedication, serving, prayer, the Connect Card and Connect Groups open the church's own ChurchSuite form over the app (`lib/churchForms.ts`). If a form's link changes, change it in `D1_FORMS` and on the website |
 
 The feed marks most groups "online" only because no address is set, so a group counts as online only with a link, or a
 place named online, Zoom or Teams.

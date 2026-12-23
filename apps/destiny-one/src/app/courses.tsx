@@ -6,6 +6,7 @@ import * as WebBrowser from "expo-web-browser";
 import { ChurchInfoPage } from "@/components/ChurchInfoPage";
 import { Pill } from "@/components/ChurchParts";
 import { Card } from "@/components/ui";
+import { openForm } from "@/lib/churchForms";
 import { useTheme } from "@/theme/tokens";
 
 export default function Courses() {
@@ -21,7 +22,7 @@ export default function Courses() {
             </View>
             <View style={{ flexDirection: "row", gap: 10 }}>
               <Pill label="Read more" accessibilityLabel={`Read more about ${c.title}`} onPress={() => void WebBrowser.openBrowserAsync(c.webUrl)} style={{ flex: 1 }} />
-              <Pill tone="orange" label="I'm interested" accessibilityLabel={`I'm interested in ${c.title}`} onPress={() => router.push({ pathname: "/church-form", params: { kind: "course", about: c.title } })} style={{ flex: 1 }} />
+              <Pill tone="orange" label={c.signupUrl ? "Sign up" : "I'm interested"} accessibilityLabel={c.signupUrl ? `Sign up for ${c.title}` : `I'm interested in ${c.title}`} onPress={() => (c.signupUrl ? openForm(c.signupUrl) : router.push({ pathname: "/church-form", params: { kind: "course", about: c.title } }))} style={{ flex: 1 }} />
             </View>
           </Card>
         ))

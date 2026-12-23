@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { clock12, membershipsOf, sortGroups, toGroup } from "../../lib/destinyOne/connectGroups";
 import { buildLibrary, seriesOf } from "../../lib/destinyOne/library";
 import { awayFrom, clashesWith, datesFor, londonInstant, type RotaWeekRaw } from "../../lib/destinyOne/rota";
+import { D1_FORMS } from "../../packages/shared/src/destinyOne/types";
 import { awaySchema, requestSchema } from "../../lib/destinyOne/schemas";
 import { isSignedUp, onSale } from "../../lib/destinyOne/tickets";
 
@@ -157,7 +158,9 @@ test.describe("sermon library", () => {
   });
 });
 
-test("the short forms only take kinds we know", () => {
-  expect(requestSchema.safeParse({ kind: "baptism" }).success).toBe(true);
-  expect(requestSchema.safeParse({ kind: "refund" }).success).toBe(false);
+test("only messages with no ChurchSuite form go to the office", () => {
+  expect(requestSchema.safeParse({ kind: "contact", message: "Hello" }).success).toBe(true);
+  // These have a ChurchSuite form, so nothing private is emailed.
+  for (const kind of ["prayer", "baptism", "refund"]) expect(requestSchema.safeParse({ kind }).success).toBe(false);
+  for (const url of Object.values(D1_FORMS)) expect(url).toMatch(/^https:\/\/destinytees\.churchsuite\.com\/forms\/[a-z0-9]+$/);
 });

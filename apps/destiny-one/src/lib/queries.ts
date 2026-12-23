@@ -509,7 +509,7 @@ export function useEventTickets(slug: string, enabled = true) {
 }
 
 export function useChurchInfo() {
-  return useQuery({ queryKey: keys.churchInfo, queryFn: () => api.churchInfo(), staleTime: 24 * 60 * 60_000 });
+  return useQuery({ queryKey: keys.churchInfo, queryFn: () => api.churchInfo(), staleTime: 60 * 60_000 });
 }
 
 /** Who's going to an event: adult leaders only (the server refuses anyone else). */

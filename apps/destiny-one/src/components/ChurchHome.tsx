@@ -14,6 +14,7 @@ import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
 import { ServingCard, londonToday, servingDay } from "@/components/Serving";
 import { SermonPlayer } from "@/components/SermonPlayer";
 import { Bone, Card, ErrorState } from "@/components/ui";
+import { useChurchForm } from "@/lib/churchForms";
 import { clock12, eventDay, longLength, price, shortDay } from "@/lib/format";
 import { useEventTickets } from "@/lib/queries";
 import { useOpenNote } from "@/lib/useNoteFor";
@@ -25,7 +26,6 @@ const VENUE = { name: "Destiny Centre", place: "Destiny Centre, 395 Norton Road"
 const londonDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso));
 export const sermonLine = (s: Pick<D1Sermon, "speaker" | "publishedAt" | "durationSeconds">) =>
   [s.speaker, shortDay(s.publishedAt), s.durationSeconds ? longLength(s.durationSeconds) : null].filter(Boolean).join(" · ");
-const openForm = (kind: string) => router.push({ pathname: "/church-form", params: { kind } });
 const openPlan = (id: number) => router.push({ pathname: "/service-plan/[id]", params: { id: String(id) } });
 
 // ── This Sunday, or the service happening now ───────────────────────────────
@@ -80,6 +80,7 @@ export function NextService({ church, info }: { church: D1Church; info: D1Church
  * come first; the video is there for anyone at home, and only loads when asked for.
  */
 export function LiveNow({ church, plan, width }: { church: D1Church; plan: { id: number } | null; width: number }) {
+  const openForm = useChurchForm();
   const [watching, setWatching] = useState(false);
   const live = church.live;
   const videoId = live?.videoId ?? null;
@@ -335,6 +336,7 @@ export function Songs({ data }: { data: D1RecentSongs | undefined }) {
 
 /** Someone already in a group has theirs in For you, so here the big picture gives way to a row. */
 export function GetInvolved({ info, inGroup }: { info: D1ChurchInfo | undefined; inGroup: boolean }) {
+  const openForm = useChurchForm();
   const find = () => router.push("/connect-groups");
   return (
     <View style={{ gap: 10 }}>
@@ -389,7 +391,7 @@ export function OurChurch() {
         <Tile icon="people" title="Ministries" body="Kids, Youth, Young Adults" onPress={() => router.push("/ministries")} />
         <Tile icon="person" title="Meet the team" body="Pastors and leaders" onPress={() => router.push("/team")} />
         <Tile icon="location" title="Plan a visit" body="Parking, access, what to expect" onPress={() => router.push("/visit")} />
-        <Tile icon="mail" title="Contact us" body="The church office" onPress={() => openForm("contact")} />
+        <Tile icon="mail" title="Contact us" body="The church office" onPress={() => router.push({ pathname: "/church-form", params: { kind: "contact" } })} />
       </View>
     </View>
   );

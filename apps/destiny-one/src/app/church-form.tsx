@@ -1,16 +1,16 @@
-// The short forms on the Church tab: get baptised, child dedication, serve,
-// courses, prayer, new here, contact the office, and Connect Groups that don't
-// take requests in the app. Your name and email come from your profile, and it
-// goes to the church office by email (POST /one/requests). Nothing is stored.
+// Messages with no ChurchSuite form of their own: contact the office, and a
+// course with no date open yet. Your name and email come from your profile, and
+// it goes to the church office by email (POST /one/requests). Nothing is stored.
+// Baptism, prayer, serving and the rest open ChurchSuite (lib/churchForms.ts).
 
 import { useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { D1_REQUEST_KINDS, MAX_REQUEST_LENGTH, type D1RequestKind } from "@destiny/shared";
-import { Chips, IconRow, RowCard } from "@/components/ChurchParts";
+import { IconRow, RowCard } from "@/components/ChurchParts";
 import { Icon } from "@/components/Icon";
 import { PageSheetButtons, usePageSheetPadding } from "@/components/Sheet";
-import { Card, Field, FieldLabel, FormError, Lead, ModalForm, ModalHeader, PrimaryButton, SecondaryButton, SectionLabel } from "@/components/ui";
+import { Card, Field, FieldLabel, FormError, Lead, ModalForm, ModalHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useChurchInfo } from "@/lib/queries";
@@ -23,20 +23,13 @@ interface Copy {
   heading: string;
   lead: string;
   ask: string;
-  placeholder?: string;
   /** Can't be sent empty. */
   needed?: boolean;
 }
 
 const FORMS: Record<D1RequestKind, Copy> = {
-  baptism: { title: "Get baptised", heading: "Take the next step", lead: "Tell us you're interested and someone from the church will be in touch.", ask: "Anything you'd like us to know?" },
-  dedication: { title: "Child dedication", heading: "Dedicate your child", lead: "Thank God for your child with your church family around you. Someone from the church will be in touch.", ask: "Anything you'd like us to know?" },
-  serve: { title: "Serve on a team", heading: "Join a team", lead: "Pick a team you'd like to be part of, or leave it open and we'll help you find one.", ask: "Anything you'd like us to know?" },
   course: { title: "Join a course", heading: "Join a course", lead: "Tell us you're interested and we'll let you know when the next one starts.", ask: "Anything you'd like us to know?" },
-  prayer: { title: "Ask for prayer", heading: "How can we pray for you?", lead: "This goes privately to the church office. It isn't shared in any chat.", ask: "Your prayer request", placeholder: "Write as much or as little as you like", needed: true },
-  new: { title: "I'm new here", heading: "Welcome to Destiny", lead: "We'd love to say hello. Tell us you're new and someone will be in touch.", ask: "Anything you'd like us to know?" },
   contact: { title: "Contact us", heading: "The church office", lead: "Send us a message, or call.", ask: "Your message", needed: true },
-  connect: { title: "Connect Groups", heading: "Ask about a group", lead: "The church office will help you join.", ask: "Anything you'd like us to know?" },
 };
 
 export default function ChurchForm() {
@@ -47,7 +40,7 @@ export default function ChurchForm() {
   const copy = FORMS[kind];
   const { me, email } = useSession();
   const info = useChurchInfo().data;
-  const [about, setAbout] = useState(params.about ?? "");
+  const about = params.about ?? "";
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +69,7 @@ export default function ChurchForm() {
             <Icon name="check" size={36} color={t.tint} strokeWidth={2.2} />
           </View>
           <Text accessibilityRole="header" style={{ fontSize: 28, fontWeight: "700", color: t.text }}>Sent</Text>
-          <Lead style={{ textAlign: "center", maxWidth: 300 }}>{kind === "prayer" ? "Thank you for sharing this with us." : "Someone from the church will be in touch."}</Lead>
+          <Lead style={{ textAlign: "center", maxWidth: 300 }}>Someone from the church will be in touch.</Lead>
         </View>
         <PageSheetButtons>
           <SecondaryButton label="Done" onPress={() => router.back()} style={{ backgroundColor: t.card }} />
@@ -85,7 +78,6 @@ export default function ChurchForm() {
     );
   }
 
-  const teams = kind === "serve" && info ? [{ value: "", label: "Any team" }, ...info.serveTeams.map((x) => ({ value: x, label: x }))] : null;
   return (
     <ModalForm unsaved={!!message.trim()}>
       <ModalHeader title={copy.title} />
@@ -102,14 +94,7 @@ export default function ChurchForm() {
           </RowCard>
         ) : null}
 
-        {teams ? (
-          <View style={{ gap: 8 }}>
-            <SectionLabel>Team</SectionLabel>
-            <View style={{ paddingHorizontal: 16 }}>
-              <Chips label="Team" options={teams} value={about} onChange={setAbout} />
-            </View>
-          </View>
-        ) : about ? (
+        {about ? (
           <Card style={{ padding: 16 }}>
             <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{about}</Text>
           </Card>
@@ -126,8 +111,7 @@ export default function ChurchForm() {
 
         <View style={{ gap: 8 }}>
           <FieldLabel optional={!copy.needed}>{copy.ask}</FieldLabel>
-          <Field accessibilityLabel={copy.ask} value={message} onChangeText={(v) => setMessage(v.slice(0, MAX_REQUEST_LENGTH))} placeholder={copy.placeholder} multiline maxLength={MAX_REQUEST_LENGTH} background={t.card} />
-          {kind === "prayer" ? <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>If you or someone else is in danger right now, call 999.</Text> : null}
+          <Field accessibilityLabel={copy.ask} value={message} onChangeText={(v) => setMessage(v.slice(0, MAX_REQUEST_LENGTH))} multiline maxLength={MAX_REQUEST_LENGTH} background={t.card} />
         </View>
         <FormError message={error} />
       </ScrollView>

@@ -7373,7 +7373,8 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
 - **Morphing top buttons** (on iOS 26 each is a SwiftUI button from the local Expo module `modules/native-top-button`, using Apple's glass and symbol replace transition, 0.16.4; `src/components/TopButtons.tsx`, `src/state/topButtons.ts`, 0.16.1): the two
   round buttons on Chats and inside a chat are drawn once, above the navigator in `_layout.tsx`, and morph
-  between the screens (as in WhatsApp): the "..." becomes Back, and the orange + (a filled orange disc,
+  between the screens (as in WhatsApp): the "..." (which opens Apple's pull-down menu, 0.22.5: that button is UIKit's `UIButton`,
+  because in SwiftUI a menu and a button are different views and could not morph) becomes Back, and the orange + (a filled orange disc,
   leaders only) becomes Search. Each screen registers what its buttons do (`useRegisterListButtons` in
   Chats, `useRegisterChatButtons` in the chat; DestinyAI has no search) and leaves a blank slot where its
   button was. Mode comes from `usePathname` (`/chats`, `/group/<id>`); sheets (More, accounts) keep the
@@ -8887,7 +8888,7 @@ same database as the data rather than in a separate Synapse module.
   above the keyboard, passing the page sheet's gap from the top of the screen as the keyboard offset;
   `lib/useKeyboardShown.ts` drops the home-indicator padding under bottom bars while the keyboard is up;
   fixed-height boxes use `minHeight` or a `maxFontSizeMultiplier` cap so the largest Dynamic Type sizes don't clip), `Icon.tsx` (the design's line icons via `react-native-svg`), `MessageBubble.tsx`,
-  `MessageMenu.tsx` (press-and-hold menu drawn in React Native, WhatsApp-style: the message lifts over a dimmed chat, a bar of six quick reactions plus "+" for a full emoji grid sits above it, and a card of Reply / Copy / Report / Block / Delete sits below, both solid sheets in the app's colours rather than Liquid Glass; placed by the pure `lib/menuLayout.ts` so it always fits on screen, tested in `tests/unit/destiny-one-message-menu.spec.ts`. It replaced the SwiftUI context menu, whose hosted bubbles reported the wrong height and made messages and reactions overlap), `Composer.tsx` (its + menu, `AttachSheet.tsx`, holds the in-app camera: picking Camera morphs the glass menu into a rounded camera card built on `expo-camera`, with back, shutter and a "more" button that fans out flip and flash, then Retake / Use photo in the same card; it replaced the full-screen `app/camera.tsx` route, which itself replaced the system camera screen that closed and left the app unusable), `NotificationPrompt.tsx` (A10, asked once
+  `MessageMenu.tsx` (press-and-hold menu drawn in React Native, WhatsApp-style: the message lifts over a dimmed chat, a bar of six quick reactions plus "+" for a full emoji grid sits above it, and a card of Reply / Copy / Report / Block / Delete sits below, both Liquid Glass on iOS 26 (0.22.5) and solid sheets in the app's colours elsewhere; placed by the pure `lib/menuLayout.ts` so it always fits on screen, tested in `tests/unit/destiny-one-message-menu.spec.ts`. It replaced the SwiftUI context menu, whose hosted bubbles reported the wrong height and made messages and reactions overlap), `Composer.tsx` (its + menu, `AttachSheet.tsx`, holds the in-app camera: picking Camera morphs the glass menu into a rounded camera card built on `expo-camera`, with back, shutter and a "more" button that fans out flip and flash, then Retake / Use photo in the same card; it replaced the full-screen `app/camera.tsx` route, which itself replaced the system camera screen that closed and left the app unusable), `NotificationPrompt.tsx` (A10, asked once
   on first group open), `SafetyNotice.tsx`.
 - **Search** (`search` route): groups from the cached list, plus messages via `GET /search/messages`
   (`d1_search_messages`: groups you're in, since you joined, never deleted; since part 10 a blind
@@ -9195,7 +9196,9 @@ shows it again after mount (0.19.1).
 The Search tab (`components/SearchView.tsx`) searches everything: chats and groups, groups you can ask to join, church
 events, and messages. Search opened from a chat stays on messages and chats.
 
-## Destiny One 0.22.1 "Snow Leopard"
+## Destiny One 0.22 "Snow Leopard"
+
+The name belongs to the whole of 0.22, every patch included (`NAMES` and `namedVersion` in `lib/releases.ts`; 0.22.1 was the first to ship).
 
 A release of refinements after checking the app against Apple's Human Interface Guidelines and developer
 documentation. What to know before changing any of it:

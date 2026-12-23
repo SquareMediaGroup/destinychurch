@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Card, LargeTitle, Lead, PrimaryButton, Separator } from "@/components/ui";
 import { markReleaseSeen, pendingSplash, splashRelease } from "@/lib/releaseSplash";
-import type { Release } from "@/lib/releases";
+import { namedVersion, type Release } from "@/lib/releases";
 import Constants from "expo-constants";
 import { useTheme } from "@/theme/tokens";
 
@@ -36,7 +36,7 @@ export default function ReleaseSplash() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 40, paddingHorizontal: 16, paddingBottom: 24, gap: 22 }}>
         <View style={{ paddingHorizontal: 4, gap: 6 }}>
           <LargeTitle>What&apos;s new</LargeTitle>
-          <Lead>{["Destiny One", release.version, release.name].filter(Boolean).join(" ")}</Lead>
+          <Lead>{`Destiny One ${namedVersion(release.version)}`}</Lead>
         </View>
         <Card>
           {release.features.map((f, i) => (

@@ -18,8 +18,6 @@ export interface Feature {
 export interface Release {
   /** "0.9" for a release, "0.9.1" for a patch worth announcing. */
   version: string;
-  /** A release with a name, shown after its number. */
-  name?: string;
   /** Required on a patch entry (X.X.X); a release (X.X) always shows. */
   splash?: boolean;
   /** Only for iPhones (Siri, say): Android never sees the entry or its splash. */
@@ -27,7 +25,20 @@ export interface Release {
   features: Feature[];
 }
 
+/** Releases with a name, by X.X: every patch of one shares it (0.22.1, 0.22.5 and so on are all Snow Leopard). */
+const NAMES: Record<string, string> = { "0.22": "Snow Leopard" };
+
+/** A version with its release's name after it: "0.22.5 Snow Leopard", or just "0.19.1". */
+export function namedVersion(version: string): string {
+  const name = NAMES[version.split(".").slice(0, 2).join(".")];
+  return name ? `${version} ${name}` : version;
+}
+
 const ALL: Release[] = [
+  {
+    version: "0.22.5",
+    features: [{ icon: "check", title: "Fixes", body: "The buttons behind a swiped chat (Read, Pin, More and Archive) work again. On iPhone, the ... on Chats opens Apple's own menu, and the menu when you hold a message is glass to match." }],
+  },
   {
     version: "0.22.3",
     features: [
@@ -46,7 +57,6 @@ const ALL: Release[] = [
   },
   {
     version: "0.22.1",
-    name: "Snow Leopard",
     // 0.20 (the service plan and songs) and 0.21 (Snow Leopard) never went out on their own: they ship together here.
     splash: true,
     features: [

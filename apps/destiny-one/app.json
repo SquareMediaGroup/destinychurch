@@ -235,7 +235,120 @@
         }
       ],
       "expo-asset",
-      "expo-app-intents"
+      "expo-app-intents",
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Fluffy",
+            "ios": "./assets/app-icons/ios/fluffy.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/fluffy.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Stitched",
+            "ios": "./assets/app-icons/ios/stitched.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/stitched.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Glitter",
+            "ios": "./assets/app-icons/ios/glitter.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/glitter.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Knitted",
+            "ios": "./assets/app-icons/ios/knitted.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/knitted.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Daisies",
+            "ios": "./assets/app-icons/ios/daisies.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/daisies.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Sequins",
+            "ios": "./assets/app-icons/ios/sequins.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/sequins.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Sprinkles",
+            "ios": "./assets/app-icons/ios/sprinkles.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/sprinkles.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Wood",
+            "ios": "./assets/app-icons/ios/wood.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/wood.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Mosaic",
+            "ios": "./assets/app-icons/ios/mosaic.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/mosaic.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Bricks",
+            "ios": "./assets/app-icons/ios/bricks.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/bricks.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Autumn",
+            "ios": "./assets/app-icons/ios/autumn.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/autumn.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Beads",
+            "ios": "./assets/app-icons/ios/beads.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/beads.png",
+              "backgroundColor": "#FFFFFF",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          }
+        ]
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

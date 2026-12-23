@@ -333,3 +333,29 @@ export async function eraseMember(memberId: string): Promise<{ code?: string; me
   }
   return null;
 }
+
+/**
+ * True when this sign-in is also a website admin's or a staff member's. The
+ * same auth user serves both, and deleting it would take their admin roles and
+ * portal login with it (admin_roles cascades), so erasing someone's Destiny One
+ * data must leave it alone. Null when it can't be checked: delete nothing.
+ */
+export async function hasWebsiteAccess(authUserId: string): Promise<boolean | null> {
+  const supabase = createServiceClient();
+  const [admin, staff] = await Promise.all([
+    supabase.from("admin_roles").select("auth_user_id").eq("auth_user_id", authUserId).maybeSingle(),
+    supabase.from("hr_staff").select("id").eq("auth_user_id", authUserId).maybeSingle(),
+  ]);
+  if (admin.error || staff.error) return null;
+  return Boolean(admin.data || staff.data);
+}
+
+/**
+ * Detaches an erased member from a sign-in that is being kept. Deleting the
+ * auth user normally does this (ON DELETE SET NULL); without it, signing in to
+ * Destiny One again would find "deleted" instead of starting afresh.
+ */
+export async function detachSignIn(memberId: string): Promise<void> {
+  const { error } = await createServiceClient().from("d1_members").update({ auth_user_id: null }).eq("id", memberId);
+  if (error) console.error("⚠️ Destiny One: erased member could not be detached from its sign-in:", error.message);
+}

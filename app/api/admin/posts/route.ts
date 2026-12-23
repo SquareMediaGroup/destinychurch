@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { checkSlug } from "@/lib/posts-slug";
 import { recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 import { parsePageSettings } from "@/lib/posts-fields";
 import { currentEditorName, postViewCounts, purgeExpiredBin, recordRevision } from "@/lib/posts-admin.server";
 import { pickDraftFields, type PostFields } from "@/lib/posts";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     .insert({
       title,
       slug: result.slug,
-      body: body.body?.trim() || null,
+      body: await richHtmlForSave(body.body),
       is_published: body.is_published ?? false,
       ...settings.fields,
       updated_by: editor,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { slugify } from "@/lib/jobs";
 import { recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 
 export async function GET() {
   const supabase = createServiceClient();
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
         hours: body.hours?.trim() || null,
         salary: body.salary?.trim() || null,
         summary: body.summary?.trim() || null,
-        description: body.description?.trim() || null,
+        description: await richHtmlForSave(body.description),
         closing_date: body.closing_date || null,
         is_published: body.is_published ?? false,
         sort_order: body.sort_order ?? 0,

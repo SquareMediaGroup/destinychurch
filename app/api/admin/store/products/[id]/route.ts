@@ -3,6 +3,7 @@ import { createServiceClient } from "@/utils/supabase/service";
 import { slugify } from "@/lib/jobs";
 import { formatPrice, type ProductImage } from "@/lib/shop";
 import { readForAudit, recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 
 type IncomingVariant = {
   id?: string;
@@ -61,6 +62,9 @@ export async function PUT(
   const update: Record<string, unknown> = {};
   for (const key of EDITABLE) {
     if (key in body) update[key] = body[key];
+  }
+  if ("description" in update) {
+    update.description = await richHtmlForSave(update.description, [before?.description as string | null]);
   }
   if ("base_price_pennies" in update) {
     update.base_price_pennies = Math.max(

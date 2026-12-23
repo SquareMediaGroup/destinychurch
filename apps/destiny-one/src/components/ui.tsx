@@ -175,12 +175,9 @@ export function GlassIconButton({ icon, label, onPress, size = 44 }: { icon: Ico
 }
 
 export function BackButton({ icon = "back", onPress }: { icon?: "back" | "close"; onPress?: () => void }) {
-  // In one half of the split view there's nothing to go back to, unless that half says so.
+  // In one half of the split view there's nothing to go back to.
   const pane = usePane();
-  if (pane && !onPress) {
-    if (!pane.back) return <View style={{ width: 44, height: 44 }} />;
-    onPress = pane.back;
-  }
+  if (pane && !onPress) return <View style={{ width: 44, height: 44 }} />;
   return <GlassIconButton icon={icon} label={icon === "close" ? "Close" : "Back"} onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} />;
 }
 

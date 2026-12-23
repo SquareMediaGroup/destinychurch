@@ -7,8 +7,8 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
   try {
     const host = new URL(path).hostname;
     if (host === "expo-sharing") return "/share";
-    // Android delivers the end of "Connect YouVersion" as a link too.
-    if (host === "youversion") return "/youversion";
+    // The Bible tab and Connect YouVersion went in 0.22.3: an old link opens the app.
+    if (host === "bible" || host === "youversion") return "/chats";
   } catch {
     // A plain path, not a URL: leave it alone.
   }

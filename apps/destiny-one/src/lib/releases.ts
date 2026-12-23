@@ -28,6 +28,12 @@ export interface Release {
 }
 
 const ALL: Release[] = [
+  {
+    version: "0.22.3",
+    features: [
+      { icon: "docLines", title: "The Bible tab has gone", body: "Verse of the day, verses in chats and sermon notes are all still here. Highlights and notes you made with YouVersion are safe in your YouVersion account." },
+    ],
+  },
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
   // for members to see and no splash should show. Add the "0.19" entry when DestinyAI layouts are switched on.
   {

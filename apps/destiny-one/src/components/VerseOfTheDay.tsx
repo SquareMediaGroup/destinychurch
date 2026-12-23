@@ -2,7 +2,7 @@
 // we can't choose it), in the church's Bible, over one of the bundled landscape
 // photos, a different one each day. It rests as a slim strip (the reference and
 // one line) and a tap morphs it open; tap the open card to read the whole
-// chapter; underneath, listen, send it to a chat, share it, or hide the card (also
+// chapter; underneath, read, send it to a chat, share it, or hide the card (also
 // in Appearance). Hidden too when it can't be loaded (it's a nicety: no error).
 
 import { useState } from "react";
@@ -15,7 +15,6 @@ import { animateLayout, reduceMotion } from "@/components/Motion";
 import { api } from "@/lib/api";
 import { passageUrl } from "@/lib/bible";
 import { choose } from "@/lib/choose";
-import { bibleAudio } from "@/state/bibleAudio";
 import { useVerseOfDayHidden, verseOfDay } from "@/state/verseOfDay";
 import { photoFiles } from "@/theme/photoWallpapers";
 import { useTheme } from "@/theme/tokens";
@@ -102,14 +101,6 @@ export function VerseOfTheDay() {
             </Pressable>
             <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
               <Action icon="doc" label="Read" onPress={readChapter} />
-                <Action
-                  icon="play"
-                  label="Listen"
-                  onPress={() => {
-                    void bibleAudio.play(v.passageId.split(".").slice(0, 2).join("."), v.bibleId);
-                    readChapter();
-                  }}
-                />
               <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
               <Action icon="share" label="Share" onPress={share} />
               <Action icon="more" label="More" onPress={hideMenu} />

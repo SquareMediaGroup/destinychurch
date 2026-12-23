@@ -13,16 +13,11 @@ import { useTheme } from "@/theme/tokens";
 interface PaneInfo {
   params?: Params;
   setParams?: (next: Params) => void;
-  /** Where this half goes back to, if anywhere. */
-  back?: () => void;
   width: number;
 }
 
 const Pane = createContext<PaneInfo | null>(null);
 export const usePane = () => useContext(Pane);
-
-/** Opens a chapter in the other half; null where there is no other half. */
-export const OpenPassage = createContext<((params: Params) => void) | null>(null);
 
 /** Wide and landscape: only the inside of a foldable, on the phones we support. */
 export function useTwoPane(): boolean {
@@ -50,7 +45,7 @@ export function useScreenParams<T extends Params>(): [T, (next: Params) => void]
   return [(pane?.params ?? route) as T, pane?.setParams ?? ((next: Params) => router.setParams(next))];
 }
 
-export function SplitView({ left, right, leftBack, params, setParams, background }: { left: ReactNode; right: ReactNode; leftBack?: () => void; params?: Params; setParams?: (next: Params) => void; background?: string }) {
+export function SplitView({ left, right, params, setParams, background }: { left: ReactNode; right: ReactNode; params?: Params; setParams?: (next: Params) => void; background?: string }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -59,7 +54,7 @@ export function SplitView({ left, right, leftBack, params, setParams, background
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: t.grouped }}>
       <View style={{ width: leftWidth, borderRightWidth: 1, borderRightColor: t.fill2 }}>
         <SafeAreaInsetsContext.Provider value={{ ...insets, right: 0 }}>
-          <Pane.Provider value={leftBack ? { back: leftBack, width: leftWidth } : null}>{left}</Pane.Provider>
+          <Pane.Provider value={null}>{left}</Pane.Provider>
         </SafeAreaInsetsContext.Provider>
       </View>
       {/* The side bar floats over this half's outer edge, so the half is padded here, as the root stack does for a full screen. */}

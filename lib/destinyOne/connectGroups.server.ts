@@ -4,11 +4,13 @@
 //   GET    /one/connect-groups/<id>      one group, its leaders, and its address if I'm in it
 //   POST   /one/connect-groups/<id>/join ask to join: "pending" until the leader accepts in ChurchSuite
 //   DELETE /one/connect-groups/<id>/join take back my own request while it's still pending
+//   POST   /one/connect-groups/<id>/chat join the group's own chat (linked by a leader: groupLinks.server.ts), for people in the group
 //
 // Asking to join is for adults: under 18s go through a parent or leader.
 
 import "server-only";
 import type { D1ConnectGroupDetail, D1ConnectGroups } from "@destiny/shared";
+import { createServiceClient } from "@/utils/supabase/service";
 import type { Caller } from "@/lib/destinyOne/auth.server";
 import { me } from "@/lib/destinyOne/checklists.server";
 import {
@@ -23,7 +25,7 @@ import {
   getGroupRoles,
 } from "@/lib/destinyOne/churchsuite.server";
 import { addressOf, membershipsOf, sortGroups, toGroup, type Membership } from "@/lib/destinyOne/connectGroups";
-import { OneError } from "@/lib/destinyOne/http";
+import { OneError, fromDbError } from "@/lib/destinyOne/http";
 import { shared } from "@/lib/destinyOne/sharedCache";
 
 const FEED_TTL_MS = 5 * 60 * 1000;
@@ -92,13 +94,56 @@ export async function connectGroup(caller: Caller, id: number): Promise<D1Connec
   const [raw, held] = await Promise.all([find(id), mine(caller)]);
   const group = toGroup(raw, held?.get(id)?.status ?? null);
   if (!group) throw new OneError("not_found", "That group isn't listed any more.");
-  const leaders = churchSuiteConfigured()
-    ? await leadersOf(id).catch((err) => {
-        console.warn("⚠️ Destiny One Connect Groups: couldn't load leaders:", (err as Error).message);
-        return [] as string[];
-      })
-    : [];
-  return { ...group, leaders, address: group.mine === "active" ? addressOf(raw) : null };
+  const [leaders, chat] = await Promise.all([leaderNames(id), group.mine === "active" ? linkedChat(caller.member.id, id, group.name) : null]);
+  return { ...group, leaders, address: group.mine === "active" ? addressOf(raw) : null, chat };
+}
+
+async function leaderNames(id: number): Promise<string[]> {
+  if (!churchSuiteConfigured()) return [];
+  return leadersOf(id).catch((err) => {
+    console.warn("⚠️ Destiny One Connect Groups: couldn't load leaders:", (err as Error).message);
+    return [] as string[];
+  });
+}
+
+/** A Connect Group's chat, for someone in the group. Also picks up a new name from ChurchSuite. */
+async function linkedChat(memberId: string, connectGroupId: number, currentName: string): Promise<D1ConnectGroupDetail["chat"]> {
+  const db = createServiceClient();
+  const { data: g, error } = await db.from("d1_groups").select("id, name, connect_group_name").eq("connect_group_id", connectGroupId).neq("state", "archived").maybeSingle();
+  if (error) console.error("⚠️ Destiny One: a Connect Group's chat couldn't be read:", error.message);
+  if (!g) return null;
+  const name = currentName.slice(0, 200);
+  if (g.connect_group_name !== name) await db.from("d1_groups").update({ connect_group_name: name }).eq("id", g.id);
+  const { data: state, error: stateError } = await db.rpc("d1_linked_chat_state", { p_member: memberId, p_group: g.id });
+  if (stateError) console.error("⚠️ Destiny One: couldn't check a Connect Group's chat:", stateError.message);
+  if (state === "ask") return { state };
+  return state === "in" || state === "join" ? { state, groupId: g.id as string, name: g.name as string } : null;
+}
+
+/** Joins the group's chat. ChurchSuite has to say I'm in the group right now; the database checks the rest. */
+export async function joinChat(caller: Caller, id: number): Promise<{ groupId: string; joined: boolean }> {
+  const held = await mine(caller);
+  if (!held) throw new OneError("unavailable", DOWN);
+  if (held.get(id)?.status !== "active") throw new OneError("forbidden", "Only people in this group can join its chat.");
+  const db = createServiceClient();
+  // Only so the chat's admins aren't told twice about someone who's already in.
+  const { data: already } = await db
+    .from("d1_group_members")
+    .select("group_id, d1_groups!inner(connect_group_id, state)")
+    .eq("member_id", caller.member.id)
+    .is("left_at", null)
+    .eq("d1_groups.connect_group_id", id)
+    .neq("d1_groups.state", "archived")
+    .maybeSingle();
+  const { data, error } = await db.rpc("d1_join_linked_chat", { p_actor: caller.member.id, p_connect_group: id });
+  if (error) throw fromDbError(error);
+  return { groupId: data as string, joined: !already };
+}
+
+/** Every listed group's id and name, for linking a chat to one. */
+export async function connectGroupNames(): Promise<{ id: number; name: string }[]> {
+  const groups = (await groupsFeed()).map((r) => toGroup(r, null)).filter((g) => g !== null);
+  return groups.map((g) => ({ id: g.id, name: g.name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function askToJoin(caller: Caller, id: number): Promise<void> {

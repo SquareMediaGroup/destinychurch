@@ -12,6 +12,7 @@ import { queryClient } from "@/lib/queryClient";
 import { Icon } from "@/components/Icon";
 import { Avatar, Bone, Card, CardButton, ConfirmDialog, ErrorState, FloatingBack, LargeTitle, SecondaryButton, SkeletonGroup, SkeletonRows } from "@/components/ui";
 import { api } from "@/lib/api";
+import { chatPurpose } from "@/lib/format";
 import { errorMessage } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -50,7 +51,7 @@ export default function Community() {
                     <Text numberOfLines={1} style={{ fontSize: 17, color: t.text }}>
                       {g.name}
                     </Text>
-                    <Text style={{ fontSize: 14, color: t.muted }}>{g.state === "frozen" ? "Paused" : g.department ?? (g.kind === "announcements" ? "Community updates" : "Group")}</Text>
+                    <Text style={{ fontSize: 14, color: t.muted }}>{g.state === "frozen" ? "Paused" : chatPurpose(g) ?? (g.kind === "announcements" ? "Community updates" : "Group")}</Text>
                   </View>
                   <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
                 </View>

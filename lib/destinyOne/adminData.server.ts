@@ -5,6 +5,7 @@
 import "server-only";
 import { isAdult } from "@destiny/shared";
 import { createServiceClient } from "@/utils/supabase/service";
+import { linksFor } from "@/lib/destinyOne/groupLinks.server";
 import type {
   AdminCommunity,
   AdminFeedback,
@@ -97,13 +98,14 @@ interface GroupRow {
   adult_count: number;
 }
 
-function toAdminGroup(r: GroupRow): AdminGroup {
+function toAdminGroup(r: GroupRow, link: AdminGroup["link"]): AdminGroup {
   return {
     id: r.id,
     communityId: r.community_id,
     kind: r.kind,
     name: r.name,
     department: r.department,
+    link,
     description: r.description,
     state: r.state,
     freezeKind: r.freeze_kind,
@@ -117,7 +119,9 @@ function toAdminGroup(r: GroupRow): AdminGroup {
 export async function listGroups(communityId?: string): Promise<AdminGroup[]> {
   const { data, error } = await createServiceClient().rpc("d1_admin_groups", { p_community: communityId ?? null });
   if (error) throw error;
-  return ((data ?? []) as GroupRow[]).map(toAdminGroup);
+  const rows = (data ?? []) as GroupRow[];
+  const links = await linksFor(rows.map((r) => r.id));
+  return rows.map((r) => toAdminGroup(r, links.get(r.id) ?? null));
 }
 
 export async function listCommunities(): Promise<AdminCommunity[]> {

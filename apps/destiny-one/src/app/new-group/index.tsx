@@ -8,12 +8,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { checkComposition, MIN_GROUP_ADULTS, MIN_GROUP_MEMBERS, type D1CommunitySummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { PageSheetButtons } from "@/components/Sheet";
-import { Avatar, Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, Separator } from "@/components/ui";
+import { Avatar, Card, Field, FieldLabel, FormError, ModalHeader, ModalForm, PrimaryButton, Separator, SettingsRow } from "@/components/ui";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { invalidateCommunities, keys, setGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { picker, usePicked } from "@/state/picker";
+import { linkPick, useLinkPick } from "@/state/linkPick";
 import { errorMessage, useSession } from "@/state/session";
 import { doneWithForm } from "@/lib/unsaved";
 import { useTheme } from "@/theme/tokens";
@@ -30,7 +31,7 @@ export default function NewGroup() {
   const [chosenId, setCommunityId] = useState<string | null>(null);
   const communityId = chosenId ?? params.communityId ?? manageable[0]?.id ?? null;
   const [name, setName] = useState("");
-  const [department, setDepartment] = useState("");
+  const link = useLinkPick();
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export default function NewGroup() {
   // Fresh selection each time the screen opens.
   useEffect(() => {
     picker.clear();
+    linkPick.set(null);
     return () => picker.clear();
   }, []);
 
@@ -73,7 +75,7 @@ export default function NewGroup() {
     try {
       const g = await api.createGroup(community.id, {
         name: name.trim(),
-        department: department.trim() || undefined,
+        link: link ?? undefined,
         description: description.trim() || undefined,
         memberIds: picked.map((p) => p.id),
       });
@@ -84,9 +86,8 @@ export default function NewGroup() {
       );
       invalidateCommunities();
       haptic.success();
-      doneWithForm();
+      doneWithForm(() => router.push(`/group/${g.id}`));
       router.back();
-      router.push(`/group/${g.id}`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -95,7 +96,7 @@ export default function NewGroup() {
   }
 
   return (
-    <ModalForm unsaved={!!name.trim() || !!department.trim() || !!description.trim() || picked.length > 0}>
+    <ModalForm unsaved={!!name.trim() || !!link || !!description.trim() || picked.length > 0}>
       <ModalHeader title="New group" />
       <ScrollView contentContainerStyle={{ gap: 20, paddingTop: 14, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
@@ -114,10 +115,7 @@ export default function NewGroup() {
             {manageable.length > 1 ? <Icon name="updown" size={14} color={t.subtle} strokeWidth={2.4} /> : null}
           </Pressable>
           <Separator />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8 }}>
-            <Text style={{ fontSize: 17, color: t.text }}>Department</Text>
-            <Field accessibilityLabel="Department" value={department} onChangeText={setDepartment} placeholder="Optional" background={t.card} containerStyle={{ flex: 1 }} inputStyle={{ textAlign: "right", minHeight: 48 }} />
-          </View>
+          <SettingsRow label="Linked to" value={link?.name ?? "Nothing"} onPress={() => router.push("/new-group/link")} />
         </Card>
 
         <View style={{ gap: 8 }}>

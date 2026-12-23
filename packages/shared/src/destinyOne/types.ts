@@ -174,13 +174,27 @@ export interface D1LastMessage {
   createdAt: string;
 }
 
+/** What a chat is for: a ministry (Production, Worship) or a ChurchSuite Connect Group. Many chats have neither. */
+export type D1GroupLink = { kind: "ministry"; id: string; name: string } | { kind: "connect"; id: number; name: string };
+
+/** What a leader picks when linking a chat. null unlinks it. */
+export type D1GroupLinkInput = { kind: "ministry"; id: string } | { kind: "connect"; id: number } | null;
+
+export interface D1MinistryOption {
+  id: string;
+  name: string;
+}
+
 export interface D1GroupSummary {
   id: string;
   /** Null only for the chat with DestinyAI, which belongs to no community. */
   communityId: string | null;
   kind: D1GroupKind;
   name: string;
+  /** The ministry's name. Kept for app versions before 0.23.1; use `link`. */
   department: string | null;
+  /** Left out by servers before 0.23.1. */
+  link?: D1GroupLink | null;
   /** Short-lived signed link to the group's picture, or null when it hasn't set one. */
   iconUrl: string | null;
   state: D1GroupState;
@@ -954,6 +968,11 @@ export interface D1ConnectGroupDetail extends D1ConnectGroup {
   leaders: string[];
   /** Only for people in the group. */
   address: string | null;
+  /**
+   * The group's own chat, for people in the group. "in": I'm in it. "join": I
+   * can join it now. "ask": a leader has to add me. null when there's no chat.
+   */
+  chat?: { state: "in" | "join"; groupId: string; name: string } | { state: "ask" } | null;
 }
 
 export interface D1EventTicket {

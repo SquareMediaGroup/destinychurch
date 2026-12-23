@@ -36,6 +36,14 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.1",
+    splash: true,
+    features: [
+      { icon: "people", title: "Your Connect Group's chat", body: "In a Connect Group that has a chat? Open the group from the Church tab and join its chat with one tap." },
+      { icon: "chats", title: "See what a chat is for", body: "Leaders can link a chat to a Connect Group, or to a ministry like Production or Worship." },
+    ],
+  },
+  {
     version: "0.23",
     features: [
       { icon: "calendar", title: "A new Church tab", body: "This Sunday's times and directions, what's coming up, and what's yours, all in one place. During the service, your notes are one tap away." },

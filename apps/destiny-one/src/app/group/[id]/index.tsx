@@ -27,7 +27,7 @@ import { Avatar, Bone, ConfirmDialog, EmptyState, ErrorState, PrimaryButton, wit
 import { DESTINY_AI, canEditMessage, canSendAs, findMentions } from "@destiny/shared";
 import type { D1GroupDetail } from "@destiny/shared";
 import type { Account } from "@/lib/accounts";
-import { messageSummary, plural } from "@/lib/format";
+import { chatPurpose, messageSummary, plural } from "@/lib/format";
 import { api } from "@/lib/api";
 import { downloadAttachment, isPhoto, shareFile } from "@/lib/media";
 import { choose } from "@/lib/choose";
@@ -276,10 +276,10 @@ function GroupChatScreen() {
   const isAnnouncements = (group?.kind ?? summary?.group.kind) === "announcements";
   const frozen = group?.state === "frozen";
   const archived = group?.state === "archived";
-  const department = group?.department ?? summary?.group.department;
+  const purpose = chatPurpose(group ?? summary?.group);
   // "Leah is typing…" takes the place of the member count while it's true.
   const typingNow = typingLabel(useTyping(id));
-  const sub = typingNow ?? (isAssistant ? "Beta · Ask about Destiny" : group ? [department, plural(group.members.length, "member")].filter(Boolean).join(" · ") : department ?? "");
+  const sub = typingNow ?? (isAssistant ? "Beta · Ask about Destiny" : group ? [purpose, plural(group.members.length, "member")].filter(Boolean).join(" · ") : purpose ?? "");
   // Pinned messages (newest pin first). Older cached copies of the group may not have the field yet.
   const pinned = group?.pinned ?? [];
   const [pinIndex, setPinIndex] = useState(0);

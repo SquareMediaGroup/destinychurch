@@ -3,11 +3,12 @@ import { createServiceClient } from "@/utils/supabase/service";
 import { recordAudit } from "@/lib/audit.server";
 import { groupPeople, listGroups } from "@/lib/destinyOne/adminData.server";
 import { dbFailure, parseBody, requireDestinyOneAdmin } from "@/lib/destinyOne/admin.server";
+import { linkColumns, linkDbError, linkFailure, resolveLink } from "@/lib/destinyOne/groupLinks.server";
 import { updateGroupSchema } from "@/lib/destinyOne/schemas";
 import type { AdminGroupDetail } from "@/lib/destinyOne/adminTypes";
 
 // GET   /api/admin/destiny-one/groups/[id] — the group, counts, members. No messages.
-// PATCH /api/admin/destiny-one/groups/[id]  { name?, department?, description?, archived? }
+// PATCH /api/admin/destiny-one/groups/[id]  { name?, link?, description?, archived? }
 //       Archiving hides it and stops all activity; history stays for
 //       safeguarding until the retention purge. archived:false restores it
 //       (the 2-adult rule is re-checked straight away).
@@ -54,7 +55,14 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.name) update.name = input.name;
-  if (input.department !== undefined) update.department = input.department || null;
+  if (input.link !== undefined) {
+    if (input.link && before.kind !== "group") return NextResponse.json({ error: "Only ordinary groups can be linked." }, { status: 422 });
+    try {
+      Object.assign(update, linkColumns(await resolveLink(input.link, id)));
+    } catch (err) {
+      return linkFailure(err);
+    }
+  } else if (input.department !== undefined) update.department = input.department || null;
   if (input.description !== undefined) update.description = input.description || null;
   if (input.archived === true) {
     Object.assign(update, { state: "archived", freeze_kind: null, frozen_reason: null, frozen_at: null });
@@ -64,7 +72,10 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   const { error } = await supabase.from("d1_groups").update(update).eq("id", id);
-  if (error) return dbFailure(error);
+  if (error) {
+    const clash = linkDbError(error);
+    return clash ? linkFailure(clash) : dbFailure(error);
+  }
   if (input.archived !== undefined) {
     await supabase.rpc("d1_evaluate_group", { p_group: id });
     await supabase.rpc("d1_emit", {

@@ -17,7 +17,9 @@ import {
   primaryBtn,
 } from "@/components/admin/AdminUI";
 import { useDialog } from "@/components/DialogProvider";
+import { LinkSelect } from "@/components/admin/destinyOne/LinkSelect";
 import { PeoplePicker, RuleCheck } from "@/components/admin/destinyOne/PeoplePicker";
+import type { D1GroupLink } from "@destiny/shared";
 import { fetchAdminArray, fetchAdminJson, useAdminLoader } from "@/lib/useAdminLoader";
 import { adminSend } from "@/lib/destinyOne/adminClient";
 import {
@@ -116,7 +118,7 @@ export default function CommunityPage() {
                 </li>
               )}
               {groups.length === 0 && (
-                <li><EmptyState icon="groups" title="No department groups yet" hint="Create one for each team — Worship, Kids, Media and so on." /></li>
+                <li><EmptyState icon="groups" title="No groups yet" hint="Create one for each team or Connect Group." /></li>
               )}
               {groups.map((g) => (
                 <li key={g.id}>
@@ -124,7 +126,7 @@ export default function CommunityPage() {
                     <span className="flex-1">
                       <span className="block font-bold">{g.name}</span>
                       <span className="block text-sm text-destiny-grey/55 dark:text-white/55">
-                        {g.department ? `${g.department} · ` : ""}
+                        {g.link ? `${g.link.name}${g.link.kind === "connect" ? " (Connect Group)" : ""} · ` : g.department ? `${g.department} · ` : ""}
                         {g.memberCount} people, {g.adultCount} adults
                       </span>
                       {g.state === "frozen" && <span className="block text-sm text-danger">{g.frozenReason}</span>}
@@ -264,7 +266,7 @@ function NewGroupModal({
   onDone: () => void;
 }) {
   const [name, setName] = useState("");
-  const [department, setDepartment] = useState("");
+  const [link, setLink] = useState<D1GroupLink | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [admins, setAdmins] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -275,7 +277,7 @@ function NewGroupModal({
     setSaving(true);
     const res = await adminSend("POST", `/communities/${communityId}/groups`, {
       name,
-      department: department || null,
+      link,
       memberIds: [...selected],
       adminIds: [...admins].filter((a) => selected.has(a)),
     });
@@ -292,10 +294,7 @@ function NewGroupModal({
             <label className={labelClass} htmlFor="g-name">Group name</label>
             <input id="g-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sunday Worship Team" />
           </div>
-          <div>
-            <label className={labelClass} htmlFor="g-dept">Department (optional)</label>
-            <input id="g-dept" className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Worship" />
-          </div>
+          <LinkSelect id="g-link" value={link} onChange={setLink} />
         </div>
         <div>
           <p className={labelClass}>People (from this community)</p>
@@ -401,14 +400,14 @@ function GroupModal({
   const [detail, setDetail] = useState<AdminGroupDetail | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
-  const [department, setDepartment] = useState("");
+  const [link, setLink] = useState<D1GroupLink | null>(null);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     const d = await fetchAdminJson<AdminGroupDetail>(`${ADMIN_API}/groups/${groupId}`);
     setDetail(d);
     setName(d.group.name);
-    setDepartment(d.group.department ?? "");
+    setLink(d.group.link);
   }, [groupId]);
 
   const { error: loadError } = useAdminLoader(refresh);
@@ -459,16 +458,13 @@ function GroupModal({
           <p className="text-xs text-destiny-grey/50 dark:text-white/50">Message content is not shown here. Safeguarding can review conversations, with a reason, from the Safeguarding page.</p>
 
           {!isAnnouncements && (
-            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
               <div>
                 <label className={labelClass} htmlFor="gm-name">Name</label>
                 <input id="gm-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div>
-                <label className={labelClass} htmlFor="gm-dept">Department</label>
-                <input id="gm-dept" className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)} />
-              </div>
-              <button className={ghostBtn} onClick={() => run("PATCH", `/groups/${groupId}`, { name, department: department || null })}>Save</button>
+              <LinkSelect id="gm-link" value={link} onChange={setLink} />
+              <button className={`${ghostBtn} sm:mt-6`} onClick={() => run("PATCH", `/groups/${groupId}`, { name, ...(link?.kind === g.link?.kind && link?.id === g.link?.id ? {} : { link }) })}>Save</button>
             </div>
           )}
 

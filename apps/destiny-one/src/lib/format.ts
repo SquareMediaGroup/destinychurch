@@ -151,3 +151,8 @@ export function dayName(date: string, weekday: "long" | "short" = "long"): strin
 export function price(pence: number): string {
   return pence ? `£${pence % 100 ? (pence / 100).toFixed(2) : pence / 100}` : "Free";
 }
+
+/** What a chat is for, in a word or two: its ministry, or "Connect Group". */
+export function chatPurpose(g: { department?: string | null; link?: { kind: "ministry" | "connect"; name: string } | null } | null | undefined): string | null {
+  return g?.link?.kind === "connect" ? "Connect Group" : (g?.link?.name ?? g?.department ?? null);
+}

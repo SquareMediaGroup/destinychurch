@@ -139,7 +139,8 @@ function GroupChatScreen() {
   const isAssistant = (group?.kind ?? summary?.group.kind) === "assistant";
   // Back and search are the shared round buttons above the navigator (components/TopButtons.tsx); this chat only says what search does.
   const openSearch = useCallback(() => router.push({ pathname: "/search", params: { groupId: id } }), [id]);
-  useRegisterChatButtons({ search: isAssistant ? undefined : openSearch });
+  const openOptions = useCallback(() => router.push({ pathname: "/chat-options", params: { id } }), [id]);
+  useRegisterChatButtons({ search: isAssistant ? undefined : openSearch, options: isAssistant ? openOptions : undefined });
   const answered = useMemo(() => (isAssistant ? answeredMark(messages ?? []) : null), [isAssistant, messages]);
   const people = useMemo(
     () => [DESTINY_AI, ...(group?.members ?? []).filter((m) => m.id !== DESTINY_AI.id).map((m) => ({ id: m.id, displayName: m.displayName }))],
@@ -448,7 +449,8 @@ function GroupChatScreen() {
   });
 
   // Under DestinyAI's last answer, while nothing is being typed or answered.
-  const suggest = isAssistant && !!group?.canPost && !preview && !keyboard && !liveAnswer && !editing && !replyTo && messages?.at(-1)?.mine === false;
+  const lastAnswer = messages?.at(-1);
+  const suggest = isAssistant && !!group?.canPost && !preview && !keyboard && !liveAnswer && !editing && !replyTo && lastAnswer?.mine === false ? lastAnswer.id : null;
 
   const footer = !group || preview ? null : frozen || archived ? (
     <View style={[{ borderRadius: 28, backgroundColor: t.card, borderWidth: 0.5, borderColor: t.glassLine, padding: 18, paddingBottom: 16, gap: 12 }, t.shadow]}>
@@ -607,11 +609,11 @@ function GroupChatScreen() {
             </GlassSurface>
           )}
         </Pressable>
-        {/* Beside the list there's no shared search button above, so the chat draws its own. */}
-        {pane && !isAssistant ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Search in this chat" onPress={openSearch}>
+        {/* Beside the list there's no shared button above, so the chat draws its own. */}
+        {pane ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={isAssistant ? "Chat options" : "Search in this chat"} onPress={isAssistant ? openOptions : openSearch}>
             <GlassSurface interactive style={[{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, t.shadow]}>
-              <Icon name="search" size={22} color={t.text} strokeWidth={2.2} />
+              <Icon name={isAssistant ? "more" : "search"} size={22} color={t.text} strokeWidth={2.2} />
             </GlassSurface>
           </Pressable>
         ) : (
@@ -692,7 +694,7 @@ function GroupChatScreen() {
             </PressableScale>
           </Appear>
         ) : null}
-        {suggest ? <AskChips onAsk={ask} /> : null}
+        {suggest !== null ? <AskChips answerId={suggest} onAsk={ask} /> : null}
         {footer}
       </View>
 

@@ -27,6 +27,8 @@ export interface ListButtons {
 export interface ChatButtons {
   /** The search button inside a chat. Undefined hides it (DestinyAI has no search). */
   search?: () => void;
+  /** Instead of search, a "..." for the chat's options (DestinyAI, which has no Group info to hold them). */
+  options?: () => void;
 }
 
 let list: ListButtons = {};
@@ -61,11 +63,11 @@ export function useRegisterListButtons(next: ListButtons) {
 
 /** A chat registers its actions while it is mounted. */
 export function useRegisterChatButtons(next: ChatButtons) {
-  const { search } = next;
+  const { search, options } = next;
   useEffect(() => {
-    chat = { search };
+    chat = { search, options };
     emit();
-  }, [search]);
+  }, [search, options]);
   useEffect(
     () => () => {
       chat = null;

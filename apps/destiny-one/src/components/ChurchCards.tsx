@@ -9,6 +9,7 @@ import { Image, Linking, Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import { MAX_CARDS, type CardAction, type D1CardContent, type InfoCardData, type PersonCardData } from "@destiny/shared";
+import { AddressMap } from "@/components/AddressMap";
 import { Icon } from "@/components/Icon";
 import { haptic } from "@/lib/haptics";
 import { useTheme } from "@/theme/tokens";
@@ -104,10 +105,19 @@ function CopyButton({ value, label, tone }: { value: string; label: string; tone
   );
 }
 
+/** Where a card's map points, for the cards about getting to the building. Without the venue's name, which Maps may take for somewhere else. */
+function mapAddress(card: InfoCardData): string | null {
+  if (card.variant !== "directions" && card.variant !== "visit") return null;
+  const where = card.facts.find((f) => f.label === "Address" || f.label === "Where")?.value;
+  return where?.replace(/^Destiny Centre,\s*/, "") ?? null;
+}
+
 function InfoCard({ card, tone }: { card: InfoCardData; tone: CardTone }) {
   const t = useTheme();
+  const address = mapAddress(card);
   return (
     <View style={{ marginTop: 2, marginHorizontal: -6, borderRadius: 14, overflow: "hidden", backgroundColor: tone.panel, minWidth: 240, maxWidth: 300 }}>
+      {address && AddressMap ? <AddressMap address={address} label="Destiny Centre" height={180} /> : null}
       {card.image ? <Image accessibilityIgnoresInvertColors source={{ uri: card.image }} style={{ width: "100%", height: 110, backgroundColor: t.fill }} resizeMode="cover" /> : null}
       <View style={{ padding: 10, gap: 3 }}>
         {card.eyebrow ? <Text style={{ fontSize: 12, fontWeight: "600", color: tone.name }}>{card.eyebrow}</Text> : null}

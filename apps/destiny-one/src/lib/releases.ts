@@ -39,9 +39,9 @@ const ALL: Release[] = [
     version: "0.23.3",
     splash: true,
     features: [
-      { icon: "sparkle", title: "DestinyAI, one tap away", body: "It's now the round button on Chats. Hold it to mute or lock the chat." },
+      { icon: "sparkle", title: "DestinyAI, one tap away", body: "It's now a round button at the bottom right. To mute or lock the chat, open it and tap the dots at the top." },
       { icon: "search", title: "Ask from Search", body: "Type a question in Search and tap Ask. DestinyAI opens and starts answering." },
-      { icon: "chats", title: "Not sure what to ask?", body: "Tap a suggestion in the DestinyAI chat, like what's on this week." },
+      { icon: "chats", title: "Easier answers", body: "DestinyAI's replies fill the screen, and it suggests what to ask next. Ask how to get to church and you'll see a map." },
       { icon: "people", title: "Discover groups", body: "Now shows every Connect Group, just like the Church tab." },
     ],
   },

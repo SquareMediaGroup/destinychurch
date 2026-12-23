@@ -9,8 +9,8 @@
 // Read/Unread and Pin. The "..." button top left offers Select chats (pick
 // several, then Read or Archive them together) and Read all.
 //
-// DestinyAI is the round button floating bottom right (components/AskDestinyAI.tsx),
-// not a row in the list.
+// DestinyAI isn't a row in the list: it's the round button in the tab bar on iOS 26
+// ((tabs)/_layout.tsx), and floats bottom right elsewhere (components/AskDestinyAI.tsx).
 //
 // The buttons along the top stay put while the list scrolls under them, over
 // a progressive blur (components/ScrollEdgeBlur.tsx). On iOS 26 the title and
@@ -442,9 +442,9 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
     </View>
   ) : null;
 
-  // DestinyAI floats over the list rather than sitting in it. Archiving it puts the button away (it's then under Archived).
+  // Where the tab bar has no place for DestinyAI. If it was archived there's no button: it's under Archived.
   const askButton =
-    assistant && !assistant.archived && !selecting ? <AskButton assistant={assistant} right={insets.right + 16} bottom={insets.bottom + 14} /> : null;
+    !liquidGlass && assistant && !assistant.archived && !selecting ? <AskButton assistant={assistant} right={insets.right + 16} bottom={insets.bottom + 14} /> : null;
 
   const header = (
     <View style={{ paddingTop: native ? 0 : insets.top + HEADER_BAR }}>
@@ -557,7 +557,6 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
         {list}
         {nativeBar}
         {selectBar}
-        {askButton}
       </>
     );
   }

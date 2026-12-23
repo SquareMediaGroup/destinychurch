@@ -1,12 +1,14 @@
 // The ways into DestinyAI, and what it suggests once you're there:
-//   AskButton       the round button floating over Chats
+//   openDestinyAI   what the round button beside the tab bar does (iOS 26, app/(tabs)/_layout.tsx)
+//   AskButton       the same button floating over Chats, where the tab bar has no place for it
 //   AskPill         "Ask" inside the search box, once you've typed something
 //   AskWelcome      the empty chat: things to tap that send straight away
-//   AskChips        the same, as a row above the message box, once it has messages
+//   AskChips        what to ask next, above the message box, written for the last answer
 //
 // None of them show while DestinyAI is switched off (session's `assistant` is null then).
 
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import type { D1GroupSummary } from "@destiny/shared";
 import { GlassSurface } from "@/components/GlassSurface";
@@ -14,6 +16,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { Appear, PressableScale } from "@/components/Motion";
 import { useTwoPane } from "@/components/Pane";
 import { Avatar } from "@/components/ui";
+import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { prefetchGroup } from "@/lib/queries";
 import { useChatPrefs } from "@/state/chatPrefs";
@@ -31,29 +34,34 @@ const SUGGESTIONS: { icon: IconName; text: string }[] = [
   { icon: "heart", text: "How can I get involved?" },
 ];
 
-/** Floats over the chat list. Tap to open DestinyAI; hold for its options (mute, lock and so on). */
+/** Opens the chat over whichever tab you're on; unfolded, beside the chat list. */
+export function openDestinyAI(id: string, split: boolean) {
+  haptic.selection();
+  if (!split) return router.push(`/group/${id}`);
+  setPanes({ chat: id });
+  router.navigate("/chats");
+}
+
+/** Whether DestinyAI has an answer I haven't seen. */
+export function useAskUnread(assistant: D1GroupSummary | null): boolean {
+  const { markedUnread } = useChatPrefs();
+  return !!assistant && (assistant.unreadCount > 0 || markedUnread.includes(assistant.id));
+}
+
+/** Floats over the chat list on Android and before iOS 26. */
 export function AskButton({ assistant, bottom, right }: { assistant: D1GroupSummary; bottom: number; right: number }) {
   const t = useTheme();
   const split = useTwoPane();
-  const { markedUnread } = useChatPrefs();
-  const unread = assistant.unreadCount > 0 || markedUnread.includes(assistant.id);
+  const unread = useAskUnread(assistant);
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", right, bottom }}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={unread ? "DestinyAI, new answer" : "DestinyAI"}
-        accessibilityHint="Opens your chat with DestinyAI. Touch and hold for options"
+        accessibilityHint="Opens your chat with DestinyAI"
         scaleTo={0.9}
         onPressIn={assistant.locked ? undefined : () => prefetchGroup(assistant.id)}
-        onPress={() => {
-          haptic.selection();
-          if (split) setPanes({ chat: assistant.id });
-          else router.push(`/group/${assistant.id}`);
-        }}
-        onLongPress={() => {
-          haptic.selection();
-          router.push({ pathname: "/chat-options", params: { id: assistant.id } });
-        }}
+        onPress={() => openDestinyAI(assistant.id, split)}
       >
         <GlassSurface interactive style={[{ width: ASK_BUTTON_SIZE, height: ASK_BUTTON_SIZE, borderRadius: ASK_BUTTON_SIZE / 2, alignItems: "center", justifyContent: "center" }, t.shadow]}>
           <Icon name="sparkle" size={28} color={t.tint} strokeWidth={2} />
@@ -99,7 +107,7 @@ export function AskWelcome({ onAsk }: { onAsk: (question: string) => void }) {
             accessibilityHint="Sends this to DestinyAI"
             scaleTo={0.98}
             onPress={() => onAsk(s.text)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: t.card }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: t.bubbleIn }}
           >
             <Icon name={s.icon} size={20} color={t.tint} strokeWidth={2} />
             <Text style={{ flex: 1, fontSize: 16, color: t.text }}>{s.text}</Text>
@@ -113,21 +121,27 @@ export function AskWelcome({ onAsk }: { onAsk: (question: string) => void }) {
   );
 }
 
-/** The same suggestions once the chat has messages, above the message box. */
-export function AskChips({ onAsk }: { onAsk: (question: string) => void }) {
+/**
+ * What to ask next, above the message box. The server writes them from the last
+ * few messages (lib/destinyOne/followUps.server.ts), so there are none until
+ * they arrive, and none at all if nothing fits or the chat turned serious.
+ */
+export function AskChips({ answerId, onAsk }: { answerId: number; onAsk: (question: string) => void }) {
   const t = useTheme();
+  const { data } = useQuery({ queryKey: ["assistantFollowUps", answerId], queryFn: () => api.assistantFollowUps(), staleTime: Infinity, retry: false });
+  if (!data?.questions.length) return null;
   return (
     <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -12, marginBottom: 8 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
-      {SUGGESTIONS.map((s) => (
+      {data.questions.map((question) => (
         <PressableScale
-          key={s.text}
+          key={question}
           accessibilityRole="button"
           accessibilityHint="Sends this to DestinyAI"
           scaleTo={0.95}
-          onPress={() => onAsk(s.text)}
-          style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: "center", backgroundColor: t.card }}
+          onPress={() => onAsk(question)}
+          style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: "center", backgroundColor: t.bubbleIn }}
         >
-          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: "500", color: t.text }}>{s.text}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: "500", color: t.text }}>{question}</Text>
         </PressableScale>
       ))}
     </ScrollView>

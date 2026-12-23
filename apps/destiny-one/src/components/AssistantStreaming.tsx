@@ -1,6 +1,7 @@
 // DestinyAI's answer while it's being written (state/assistantStream.ts): what
 // it's doing (animated dots and a label), then the words as they arrive with a
-// blinking cursor. Sits where an incoming message from DestinyAI will land.
+// blinking cursor. Sits where an incoming message from DestinyAI will land, and
+// looks like it: plain text in its own chat, a bubble in a group (MessageBubble.tsx).
 
 import { useEffect, useState } from "react";
 import { Animated, Easing, Text, View } from "react-native";
@@ -9,11 +10,14 @@ import { useTheme } from "@/theme/tokens";
 
 export function AssistantStreaming({ label, text, roomy }: { label: string | null; text: string; roomy?: boolean }) {
   const t = useTheme();
+  const plain = !!roomy && !t.photo;
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, paddingTop: roomy ? 18 : 12, paddingRight: roomy ? 44 : 56, paddingLeft: roomy ? 18 : 12 }}>
-      <View style={{ width: 30, marginBottom: 2 }}>
-        <Avatar name="DestinyAI" size={30} assistant />
-      </View>
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, paddingTop: roomy ? 18 : 12, paddingRight: plain ? 14 : roomy ? 44 : 56, paddingLeft: plain ? 14 : roomy ? 18 : 12 }}>
+      {plain ? null : (
+        <View style={{ width: 30, marginBottom: 2 }}>
+          <Avatar name="DestinyAI" size={30} assistant />
+        </View>
+      )}
       <View style={{ flexShrink: 1, gap: 3, minWidth: 0 }}>
         {roomy ? null : (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 4 }}>
@@ -21,9 +25,9 @@ export function AssistantStreaming({ label, text, roomy }: { label: string | nul
             <BetaTag />
           </View>
         )}
-        <View style={{ backgroundColor: t.card, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10, minHeight: 40, justifyContent: "center" }}>
+        <View style={{ backgroundColor: plain ? "transparent" : t.bubbleIn, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: plain ? 6 : 14, paddingVertical: 10, minHeight: 40, justifyContent: "center" }}>
           {text ? (
-            <Text style={{ fontSize: 17, lineHeight: 23, color: t.text }}>
+            <Text style={{ fontSize: 17, lineHeight: 22, letterSpacing: -0.2, color: t.text }}>
               {text}
               <Cursor />
             </Text>

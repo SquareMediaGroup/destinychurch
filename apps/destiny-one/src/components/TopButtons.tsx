@@ -3,7 +3,7 @@
 // instead of sliding away with their screen:
 //
 //   left:  "..." on Chats  <->  back in a chat
-//   right: orange + on Chats  <->  search in a chat
+//   right: orange + on Chats  <->  search in a chat ("..." in DestinyAI's)
 //
 // Each screen says what its buttons do through state/topButtons.ts. Sheets
 // opened from either screen (More, accounts) keep the buttons as they were;
@@ -77,11 +77,14 @@ function Buttons({ mode }: { mode: Mode }) {
   // Search. Taking it away for that moment would draw a new one, with no morph.
   // There is nothing to search behind a lock.
   const id = /^\/group\/([^/]+)$/.exec(usePathname())?.[1] ?? "";
-  const locked = Boolean(useGroupSummary(id)?.group.locked);
+  const group = useGroupSummary(id)?.group;
+  const locked = Boolean(group?.locked);
+  // DestinyAI's chat has "..." there rather than search.
+  const more = inChat && (chat ? !!chat.options : group?.kind === "assistant");
   const shut = !useUnlockedChats().has(id) && locked;
   // On Chats the "..." opens Apple's menu; in a chat it is Back, with no items.
   const menuItems = inChat ? [] : (list.menuActions ?? []).map(({ id, title, symbol, disabled }) => ({ id, title, symbol, disabled }));
-  const rightAction = inChat ? (shut ? null : chat ? chat.search : () => {}) : list.add;
+  const rightAction = inChat ? (shut ? null : chat ? (chat.options ?? chat.search) : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
   const fade = (from: number, to: number) => p.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
@@ -115,7 +118,7 @@ function Buttons({ mode }: { mode: Mode }) {
           <View style={size} />
         )}
         {rightAction ? (
-          <NativeTopButton size={SIZE} symbol={inChat ? "magnifyingglass" : "plus"} tint={inChat ? null : ORANGE} dark={t.dark} label={inChat ? "Search in this chat" : "New group"} onButtonPress={rightAction} />
+          <NativeTopButton size={SIZE} symbol={more ? "ellipsis" : inChat ? "magnifyingglass" : "plus"} tint={inChat ? null : ORANGE} dark={t.dark} label={more ? "Chat options" : inChat ? "Search in this chat" : "New group"} onButtonPress={rightAction} />
         ) : (
           <View style={size} />
         )}
@@ -142,7 +145,7 @@ function Buttons({ mode }: { mode: Mode }) {
       {rightAction ? (
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={inChat ? "Search in this chat" : "New group"}
+          accessibilityLabel={more ? "Chat options" : inChat ? "Search in this chat" : "New group"}
           onPress={rightAction}
           hitSlop={4}
           scaleTo={0.9}
@@ -154,7 +157,7 @@ function Buttons({ mode }: { mode: Mode }) {
               <Icon name="plus" size={22} color="#FFFFFF" strokeWidth={2.6} />
             </Animated.View>
             <Animated.View pointerEvents="none" style={[layer, icon(1)]}>
-              <Icon name="search" size={22} color={t.text} strokeWidth={2.2} />
+              <Icon name={more ? "more" : "search"} size={more ? 24 : 22} color={t.text} strokeWidth={more ? 2.6 : 2.2} />
             </Animated.View>
           </GlassSurface>
         </PressableScale>

@@ -265,6 +265,8 @@ export function createDestinyOneClient({ baseUrl, getAccessToken, fetchImpl, tim
     /** My one-to-one chat with DestinyAI (made the first time). Send to it like any group. */
     /** My chat with DestinyAI, or null while DestinyAI is switched off. */
     assistant: () => call<D1GroupSummary | null>("GET", "/assistant"),
+    /** Questions to ask next in my DestinyAI chat, from its last few messages. */
+    assistantFollowUps: () => call<{ questions: string[] }>("GET", "/assistant/follow-ups"),
 
     // ── Communities ──
     communities: () => call<D1CommunitySummary[]>("GET", "/communities"),

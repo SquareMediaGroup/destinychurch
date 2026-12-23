@@ -86,9 +86,8 @@ export default function NewGroup() {
       );
       invalidateCommunities();
       haptic.success();
-      doneWithForm();
+      doneWithForm(() => router.push(`/group/${g.id}`));
       router.back();
-      router.push(`/group/${g.id}`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {

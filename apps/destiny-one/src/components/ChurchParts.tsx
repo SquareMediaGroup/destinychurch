@@ -39,13 +39,13 @@ export function Heading({ title, action }: { title: string; action?: { label: st
 type PillTone = "orange" | "white" | "clear" | "soft" | "card";
 
 /** A round-ended button. `clear` sits on photos and dark cards, `card` and `soft` on the page. */
-export function Pill({ label, icon, tone = "soft", onPress, busy, disabled, accessibilityLabel, style }: { label: string; icon?: IconName; tone?: PillTone; onPress: () => void; busy?: boolean; disabled?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle> }) {
+export function Pill({ label, icon, tone = "soft", snug, onPress, busy, disabled, accessibilityLabel, style }: { label: string; icon?: IconName; tone?: PillTone; /** Less room inside and only as wide as its share of the words, for two in a row with long labels. */ snug?: boolean; onPress: () => void; busy?: boolean; disabled?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const look = { orange: [ORANGE, INK], white: ["#FFFFFF", INK], clear: ["rgba(255,255,255,0.2)", "#FFFFFF"], soft: [t.fill2, t.text], card: [t.card, t.text] }[tone];
   const off = !!(busy || disabled);
   return (
-    <PressableScale onPress={onPress} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy: !!busy }} accessibilityLabel={accessibilityLabel ?? label} scaleTo={0.97} wrapStyle={style}>
-      <View style={{ minHeight: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: look[0], opacity: disabled ? 0.45 : 1 }}>
+    <PressableScale onPress={onPress} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy: !!busy }} accessibilityLabel={accessibilityLabel ?? label} scaleTo={0.97} style={{ flexGrow: 1 }} wrapStyle={[snug && { flexGrow: 1, flexShrink: 1 }, style]}>
+      <View style={{ flexGrow: 1, minHeight: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: snug ? 6 : 8, paddingHorizontal: snug ? 10 : 14, paddingVertical: 8, backgroundColor: look[0], opacity: disabled ? 0.45 : 1 }}>
         {busy ? <ActivityIndicator color={look[1]} /> : icon ? <Icon name={icon} size={18} color={look[1]} /> : null}
         <Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, textAlign: "center", fontSize: 16, fontWeight: "600", color: look[1] }}>{label}</Text>
       </View>

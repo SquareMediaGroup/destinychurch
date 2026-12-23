@@ -38,6 +38,7 @@ import { hideSender, keys, setOpenGroup, updateMessages } from "@/lib/queries";
 import { answeredMark, isReadByAll } from "@/lib/sendStatus";
 import { uploadAttachment } from "@/lib/upload";
 import { useConversation, type LocalMessage } from "@/lib/useConversation";
+import { useKeyboardOverlap } from "@/lib/useKeyboardOverlap";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
 import { chatDrafts } from "@/state/drafts";
 import { chatPrefs } from "@/state/chatPrefs";
@@ -83,6 +84,7 @@ function GroupChatScreen() {
   const insets = preview ? { top: 8, bottom: 0, left: 0, right: 0 } : safe;
   // The home-indicator padding under the message box is only needed while the keyboard is down.
   const keyboard = useKeyboardShown();
+  const overlap = useKeyboardOverlap();
   const [{ id }] = useScreenParams<{ id: string }>();
   // Whether there's anything in the message box: DestinyAI's suggestions make way for it.
   const [writing, setWriting] = useState(() => !!chatDrafts.get(id));
@@ -513,9 +515,10 @@ function GroupChatScreen() {
   );
 
   return (
-    // "padding" on Android too: apps are edge-to-edge there now, so the window
-    // no longer shrinks for the keyboard and the message box would be covered.
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
+    // Android is edge-to-edge now, so the window no longer shrinks for the keyboard
+    // and the message box would be covered. iPhone pads the footer by `overlap`
+    // instead: KeyboardAvoidingView is fooled when a Duo folds (lib/keyboardCover.ts).
+    <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== "ios"} style={{ flex: 1, backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
       {/* The wallpaper and header gradient run edge to edge (they're absolute,
           so the side padding doesn't move them); messages, header and composer
           stay clear of the side status bar and camera on iPhone Duo. */}
@@ -672,7 +675,7 @@ function GroupChatScreen() {
       ) : null}
 
       {/* Footer */}
-      <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: keyboard ? 12 : Math.max(insets.bottom, 12) }}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: overlap + (keyboard ? 12 : Math.max(insets.bottom, 12)) }}>
         {message ? (
           <Appear key={message} from={{ y: 14, scale: 0.9 }} style={{ alignItems: "center", marginBottom: 8 }}>
             <GlassSurface style={{ borderRadius: 16, paddingVertical: 8, paddingHorizontal: 14 }}>

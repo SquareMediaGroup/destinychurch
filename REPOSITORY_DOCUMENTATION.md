@@ -9318,7 +9318,10 @@ documentation. What to know before changing any of it:
 - **iPhone Duo**: the Chats filter and ticks live in `ChatsTab`, so they survive a fold. When folded, never wrap a tab in
   `SplitView`: iOS's large title only shrinks if the scroll view is the first view on the screen. Unfolded there is no
   system bar, so Chats, Church, Search and Profile draw their own titles (`liquidGlass && !split`). The open
-  chat moves to its own page on folding, and back beside the list on unfolding.
+  chat moves to its own page on folding, and back beside the list on unfolding, which brings you to Chats from
+  whichever tab or page it was opened over (0.23.8). Folding after the keyboard has been used makes iOS announce a
+  keyboard with a height of 0 and never say it hid: read keyboard frames through `lib/keyboardCover.ts`
+  (`useKeyboardShown`, `useKeyboardOverlap`), not `KeyboardAvoidingView` or `Keyboard.isVisible()` on iPhone.
 - **Notifications**: grouped by chat (`threadId`), silent for the chat on screen, cleared once read. The icon's number
   comes from `d1_unread_chats` (migration `20261222_01`); until that is applied, notifications are sent without one.
 - **Documents**: PDFs download, then show in `app/document.tsx` (iPhone). Android still opens the browser.

@@ -219,7 +219,8 @@ function ChatsTab() {
     const full = currentOpenGroup();
     if (!full || path !== `/group/${full}` || !router.canGoBack()) return;
     setPanes({ chat: full });
-    router.back();
+    // Not back(): from Church, Search or a page, that hid the chat you were reading.
+    router.dismissTo("/chats");
   }, [split, focused, open, path]);
   // Kept here, not in the list, so folding (which draws the list afresh) doesn't lose them.
   const [filter, setFilter] = useState<Filter>("all");

@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { Alert, Keyboard } from "react-native";
 import { router, usePathname } from "expo-router";
 import { Accelerometer } from "expo-sensors";
+import { isRealKeyboard } from "@/lib/keyboardCover";
 import { createShakeDetector } from "@/lib/shake";
 import { shakeToReport, useShakeToReport } from "@/state/shakeToReport";
 
@@ -34,7 +35,7 @@ export function useShakeToReportListener(signedIn: boolean) {
 
     const detect = createShakeDetector(() => {
       // While typing, a shake means Undo.
-      if (asking.current || onFeedback.current || Keyboard.isVisible()) return;
+      if (asking.current || onFeedback.current || isRealKeyboard(Keyboard.metrics())) return;
       asking.current = true;
       const done = () => {
         asking.current = false;

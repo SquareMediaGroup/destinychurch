@@ -120,9 +120,9 @@ function Details({ event }: { event: D1EventSummary }) {
       </Card>
 
       <View style={{ flexDirection: "row", gap: 10 }}>
-        {event.location ? <Pill tone="card" icon="location" label="Directions" onPress={() => openMaps(home?.address ?? event.location!)} style={{ flex: 1 }} /> : null}
+        {event.location ? <Pill snug tone="card" icon="location" label="Directions" onPress={() => openMaps(home?.address ?? event.location!)} /> : null}
         {/* The website's calendar file: iPhone offers to add it, with no calendar permission needed. */}
-        <Pill tone="card" icon="calendar" label="Add to calendar" onPress={() => openIcs(`/api/events/${encodeURIComponent(event.slug)}/ics`)} style={{ flex: 1.2 }} />
+        <Pill snug tone="card" icon="calendar" label="Add to calendar" onPress={() => openIcs(`/api/events/${encodeURIComponent(event.slug)}/ics`)} />
       </View>
 
       <Card style={{ padding: 14 }}>

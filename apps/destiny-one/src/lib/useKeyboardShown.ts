@@ -4,12 +4,13 @@
 
 import { useEffect, useState } from "react";
 import { Keyboard, Platform } from "react-native";
+import { isRealKeyboard } from "@/lib/keyboardCover";
 
 export function useKeyboardShown(): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     // iOS sends "will" events, so the padding changes in step with the keyboard animation.
-    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setShown(true));
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setShown(isRealKeyboard(e.endCoordinates)));
     const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setShown(false));
     return () => {
       show.remove();

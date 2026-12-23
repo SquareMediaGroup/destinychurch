@@ -7333,6 +7333,20 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   send colours, and the wallpapers as a Photos / Patterns segmented control over a phone-shaped
   grid (3 across, 5 on a wide screen). Selection is a ring that springs onto the choice plus a tick
   (`SelectRing`, `Tick`). Removing your photo and Reset ask first.
+- **App icon** (Profile → App icon, `src/app/app-icon.tsx`). Thirteen choices: the original and twelve
+  where the same mark is made of something else (Fluffy, Stitched, Glitter, Knitted, Daisies, Sequins,
+  Sprinkles, Wood, Mosaic, Bricks, Autumn, Beads). The mark's shape, folds, size and position never
+  change, so it's always recognisably the church's. The phone keeps the choice, not us
+  (`src/state/appIcon.ts` asks it), so it's per phone, not per account.
+  - Native side: `expo-alternate-app-icons` (pinned), set up in `app.json`. **Icons are built into the
+    app**, so adding or changing one needs a new store build. On iPhone it's Apple's
+    `setAlternateIconName`, which always shows its own "You have changed the icon" alert. On Android
+    each icon is an `activity-alias`, and the launcher can take a few seconds to catch up.
+  - The module is looked up optionally: a build without it hides the row rather than crashing.
+  - To add one: put a 1024 SVG in `assets/app-icons/source`, run `node scripts/make-app-icons.mjs`
+    (writes the iPhone, Android and preview images), then add it to `app.json`, `src/lib/appIcons.ts`
+    and `src/theme/appIconFiles.ts`. `tests/unit/destiny-one-app-icons.spec.ts` fails until they all
+    agree. Never rename one that has shipped: phones using it would lose it.
 - **The choices are a curated list, not a colour picker** (`src/theme/appearance.ts`, pure data, no
   React Native). A free picker can't promise legibility. Every send colour is chosen so its text is
   at least 4.5:1 and the bubble is at least 3:1 against the page and every wallpaper, in light and
@@ -8676,7 +8690,7 @@ same database as the data rather than in a separate Synapse module.
   `help` (Profile → Help: short answers grouped by topic, one open at a time, with Report a problem underneath), `whats-new` (Profile → Support, or tap the version once: release notes by version, `RELEASES` in `src/lib/releases.ts`), `release` (the release splash, a full-screen modal shown once per release: every X.X release, and an X.X.X patch only if its `RELEASES` entry has `splash: true`; last-seen kept in AsyncStorage `d1.releaseSplash.seen.v1`, new members are marked seen when they accept the notices; logic in `src/lib/releaseSplash.ts`), `update-available` (optional update prompt, a fit-to-content form sheet pushed over Chats once per version when `latestVersion`'s X.X is newer than the app's; patch numbers ignored; never blocks; waits for setup and the release splash; seen-state in AsyncStorage `d1.updatePrompt.seen.v1`, marked as it opens; Update opens `storeUrl`, Not now closes), `beta` (hidden: tap the version at the bottom of Profile 10 times within 2s gaps; "Become a beta tester?" modal that sends a request to the feedback inbox so an admin adds the person's email to the nightly TestFlight group; asked-state kept on the phone in AsyncStorage `d1.betaRequested.v1`), `viewer`, `message-info`, `forward`, `share`, `events`, `send-event` (v0.8, see below), `delete-account` (D3, type DELETE), `accounts` (account switcher, a fit-to-content form sheet), `add-account` (Profile → Add account: Add child / Add admin account, a form sheet), `password` (password sign-in) and `set-password` (Profile → Password).
 - **Profile tab** (`(tabs)/profile/index.tsx`) is grouped like iOS Settings: the name card (tap the
   picture to change it, the name to open `edit-name`), then headed sections Account (email,
-  password, add/switch account), Preferences (notifications, appearance), Privacy and safety
+  password, add/switch account), Preferences (notifications, appearance, app icon), Privacy and safety
   (blocked people, chat safety, privacy notice, terms), Support (help, report a problem, send
   feedback) and Your data. Download my data saves a dated `.json` file to the cache folder and opens
   the share sheet on it (iOS); Android's share sheet can't take a file URL, so it still shares the text.

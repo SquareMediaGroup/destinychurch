@@ -13,7 +13,7 @@ import { choose } from "@/lib/choose";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
 import { confirmLeaveGroup } from "@/lib/leaveGroup";
-import { plural } from "@/lib/format";
+import { chatPurpose, plural } from "@/lib/format";
 import { keys, setGroup, toggleChatArchive, updateGroupSummary, useGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useSession } from "@/state/session";
@@ -159,7 +159,7 @@ export default function GroupInfo() {
           ) : null}
           <View style={{ alignItems: "center", gap: 3 }}>
             <Text style={{ fontSize: 26, fontWeight: "700", letterSpacing: 0.2, color: t.text, textAlign: "center" }}>{group.name}</Text>
-            <Text style={{ fontSize: 15, color: t.muted }}>{[group.department ?? community?.name, plural(group.members.length, "member")].filter(Boolean).join(" · ")}</Text>
+            <Text style={{ fontSize: 15, color: t.muted }}>{[chatPurpose(group) ?? community?.name, plural(group.members.length, "member")].filter(Boolean).join(" · ")}</Text>
           </View>
           {group.description ? <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted, maxWidth: 300, textAlign: "center" }}>{group.description}</Text> : null}
         </View>
@@ -181,6 +181,12 @@ export default function GroupInfo() {
 
         <Card>
           <SettingsRow icon="photo" label="Photos and files" onPress={() => router.push(`/group/${group.id}/media`)} />
+          {group.link?.kind === "connect" ? (
+            <>
+              <Separator inset={62} />
+              <SettingsRow icon="people" label="Connect Group" value={group.link.name} onPress={() => router.push({ pathname: "/connect-groups/[id]", params: { id: String(group.link!.id) } })} />
+            </>
+          ) : null}
           {group.kind === "assistant" ? null : (
             <>
               <Separator inset={62} />

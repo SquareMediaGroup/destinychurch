@@ -1,10 +1,11 @@
 // Communities and their groups: create, archive, members and group admins.
 
 import { useState } from "react";
-import { checkComposition, type AdminCommunity } from "@destiny/shared";
+import { checkComposition, type AdminCommunity, type D1GroupLinkInput } from "@destiny/shared";
+import { LinkSelect } from "@/components/LinkSelect";
 import { Avatar, Empty, Loading, PageHeader, RuleBox } from "@/components/ui";
 import { admin, errorText } from "@/lib/api";
-import { invalidateAdmin, useAdminCommunities, useAdminCommunity, useMembers } from "@/lib/adminData";
+import { invalidateAdmin, useAdminCommunities, useAdminCommunity, useLinkOptions, useMembers } from "@/lib/adminData";
 import { invalidateCommunities } from "@/lib/chat";
 import { plural } from "@/lib/format";
 import { nav, useNav } from "@/lib/nav";
@@ -33,7 +34,8 @@ function useRun() {
 
 function NewGroup({ communityId, people, onDone }: { communityId: string; people: { id: string; displayName: string; isAdult: boolean }[]; onDone: () => void }) {
   const [name, setName] = useState("");
-  const [department, setDepartment] = useState("");
+  const [link, setLink] = useState<D1GroupLinkInput>(null);
+  const linkOptions = useLinkOptions();
   const [picked, setPicked] = useState<string[]>([]);
   const { busy, error, run } = useRun();
   const chosen = people.filter((p) => picked.includes(p.id));
@@ -43,7 +45,7 @@ function NewGroup({ communityId, people, onDone }: { communityId: string; people
     <div className="note" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <label className="field"><span>Group name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field"><span>Department</span><input className="input" value={department} onChange={(e) => setDepartment(e.target.value)} /></label>
+        <LinkSelect options={linkOptions.data} value={link} onChange={setLink} />
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {people.map((p) => (
@@ -56,7 +58,7 @@ function NewGroup({ communityId, people, onDone }: { communityId: string; people
       {error && <p className="error" role="alert">{error}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <button className="btn" onClick={onDone}>Cancel</button>
-        <button className="btn primary" disabled={!rule.ok || name.trim().length < 2 || busy} onClick={() => void run(() => admin.createGroup(communityId, { name: name.trim(), department: department.trim() || undefined, memberIds: picked })).then((ok) => ok && onDone())}>Create group</button>
+        <button className="btn primary" disabled={!rule.ok || name.trim().length < 2 || busy} onClick={() => void run(() => admin.createGroup(communityId, { name: name.trim(), link: link ?? undefined, memberIds: picked })).then((ok) => ok && onDone())}>Create group</button>
       </div>
     </div>
   );
@@ -110,7 +112,7 @@ function CommunityDetail({ id }: { id: string }) {
             <Avatar name={g.name} size={32} square ann={g.kind === "announcements"} />
             <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
               <span style={{ fontWeight: 600 }}>{g.kind === "announcements" ? "Announcements" : g.name}</span>
-              <span className="subtle" style={{ fontSize: 12 }}>{[g.department, plural(g.memberCount, "member"), plural(g.adultCount, "adult")].filter(Boolean).join(" · ")}</span>
+              <span className="subtle" style={{ fontSize: 12 }}>{[g.link?.name ?? g.department, plural(g.memberCount, "member"), plural(g.adultCount, "adult")].filter(Boolean).join(" · ")}</span>
             </div>
             {g.state === "frozen" && <span className="pill open">Paused</span>}
             {g.state === "archived" && <span className="pill done">Archived</span>}

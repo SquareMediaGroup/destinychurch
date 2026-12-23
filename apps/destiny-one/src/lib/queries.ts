@@ -55,6 +55,7 @@ export const keys = {
   library: ["library"] as const,
   myServing: ["myServing"] as const,
   connectGroups: ["connectGroups"] as const,
+  ministries: ["ministries"] as const,
   connectGroup: (id: number) => ["connectGroup", id] as const,
   eventTickets: (slug: string) => ["eventTickets", slug] as const,
   churchInfo: ["churchInfo"] as const,
@@ -218,6 +219,8 @@ export function invalidateCommunities() {
   void queryClient.invalidateQueries({ queryKey: keys.communities });
   void queryClient.invalidateQueries({ queryKey: ["community"] });
   void queryClient.invalidateQueries({ queryKey: keys.assistant });
+  // A Connect Group's page says whether I'm in its chat.
+  void queryClient.invalidateQueries({ queryKey: ["connectGroup"] });
 }
 
 function previewOf(body: string | null): string | null {
@@ -489,6 +492,11 @@ export function useMyServing() {
 
 export function useConnectGroups() {
   return useQuery({ queryKey: keys.connectGroups, queryFn: () => api.connectGroups(), staleTime: 10 * 60_000 });
+}
+
+/** The ministries a chat can be linked to. */
+export function useMinistries() {
+  return useQuery({ queryKey: keys.ministries, queryFn: () => api.ministries(), staleTime: 10 * 60_000 });
 }
 
 export function useConnectGroup(id: number) {

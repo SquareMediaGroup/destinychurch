@@ -141,6 +141,14 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
         keywords: ["reports", "review", "transcript", "freeze", "concern"],
       },
       {
+        href: "/admin/destiny-one/ministries",
+        label: "Ministries",
+        icon: "diversity_3",
+        role: "destiny_one_admin",
+        description: "The ministries a Destiny One chat can be linked to, such as Production and Worship.",
+        keywords: ["department", "production", "worship", "team", "link chat", "connect group"],
+      },
+      {
         href: "/admin/destiny-one/checklists",
         label: "Team checklists",
         icon: "checklist",

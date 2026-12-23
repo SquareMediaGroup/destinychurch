@@ -365,7 +365,7 @@ export function Conversation({ groupId }: { groupId: string }) {
   const canManage = !!detail?.canManage;
   const canPost = detail ? detail.canPost : !frozen && !isAnn;
   const isAssistant = g.kind === "assistant";
-  const sub = isAssistant ? "Beta · Ask about Destiny" : [found?.community.name, g.department, detail ? plural(detail.members.length, "member") : null].filter(Boolean).join(" · ");
+  const sub = isAssistant ? "Beta · Ask about Destiny" : [found?.community.name, g.link?.name ?? g.department, detail ? plural(detail.members.length, "member") : null].filter(Boolean).join(" · ");
 
   const run = async (fn: () => Promise<unknown>) => {
     setActionError(null);

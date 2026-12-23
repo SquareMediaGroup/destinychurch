@@ -36,7 +36,7 @@ export default function CommunitiesPage() {
     <div className="mx-auto max-w-5xl px-5 py-10">
       <PageHeader
         title="Communities & groups"
-        subtitle="Each community has an Announcements channel everyone is in, plus department groups. Groups pause automatically if they drop below 3 people or 2 adults."
+        subtitle="Each community has an Announcements channel everyone is in, plus groups for ministries, Connect Groups and anything else. Groups pause automatically if they drop below 3 people or 2 adults."
         back={{ href: "/admin/destiny-one", label: "Destiny One" }}
         action={
           <button className={primaryBtn} onClick={() => setCreating(true)}>
@@ -52,7 +52,7 @@ export default function CommunitiesPage() {
       ) : loadFailed && communities.length === 0 ? (
         <LoadFailed onRetry={reload} />
       ) : communities.length === 0 ? (
-        <EmptyState icon="diversity_3" title="No communities yet" hint="Start with one for the whole church, then add department groups inside it." />
+        <EmptyState icon="diversity_3" title="No communities yet" hint="Start with one for the whole church, then add groups inside it." />
       ) : (
         <>
           <ul className="grid gap-4 sm:grid-cols-2">

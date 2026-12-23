@@ -61,6 +61,8 @@ The app lists the groups in Small Groups that are visible on your ChurchSuite em
 - **Sign-up limit**: shows how many spaces are left, and closes the group when it's full.
 - **Day, time and location name**: used for the Daytime and Evening buttons, and shown on the card. The address only shows to people in the group.
 
+A leader can link a chat to one of these groups. Its **active** members in ChurchSuite can then join the chat from the group's page; pending ones can't until the leader accepts them. Only groups on the embed can be linked.
+
 ## Service plans and songs
 
 The Church tab reads the **Planning** module (read-only):

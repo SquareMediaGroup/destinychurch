@@ -9,6 +9,14 @@ import { MAX_ATTACHMENT_BYTES, MAX_FEEDBACK_LENGTH, MAX_MESSAGE_LENGTH, MAX_POLL
 
 const uuid = z.string().uuid("That id isn't valid.").transform((s) => s.toLowerCase());
 const name = z.string().trim().min(1, "A name is required.").max(80, "Names can be up to 80 characters.");
+/** What a chat is for. null unlinks it; left out changes nothing. */
+const groupLink = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("ministry"), id: uuid }),
+    z.object({ kind: z.literal("connect"), id: z.number().int().positive().max(2_147_483_647) }),
+  ])
+  .nullable()
+  .optional();
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
 
 export const consentsSchema = z.object({
@@ -89,7 +97,9 @@ export const removeMemberSchema = z.object({ memberId: uuid.optional() });
 
 export const createGroupSchema = z.object({
   name,
+  /** Sent by apps before 0.23.1, which don't know about links. */
   department: optionalText(80),
+  link: groupLink,
   description: optionalText(500),
   memberIds: z.array(uuid).max(500),
 });
@@ -97,7 +107,9 @@ export const createGroupSchema = z.object({
 export const updateGroupSchema = z
   .object({
     name: name.optional(),
+    /** Sent by apps before 0.23.1, which don't know about links. */
     department: optionalText(80),
+    link: groupLink,
     description: optionalText(500),
     archived: z.boolean().optional(),
   })
@@ -317,7 +329,9 @@ export const adminRemoveSchema = z.object({ memberId: uuid });
 
 export const adminGroupSchema = z.object({
   name,
+  /** Sent by apps before 0.23.1, which don't know about links. */
   department: optionalText(80),
+  link: groupLink,
   description: optionalText(500),
   memberIds: z.array(uuid).max(500).default([]),
   adminIds: z.array(uuid).max(20).default([]),
@@ -440,3 +454,6 @@ export const requestSchema = z.object({
   about: z.string().trim().max(120).optional(),
   message: z.string().trim().max(MAX_REQUEST_LENGTH, `Please keep it under ${MAX_REQUEST_LENGTH} characters.`).optional(),
 });
+
+export const ministrySchema = z.object({ name });
+export const ministryPatchSchema = z.object({ name: name.optional(), active: z.boolean().optional() }).refine((v) => Object.keys(v).length > 0, "Nothing to change.");

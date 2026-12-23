@@ -58,7 +58,7 @@ export function Inspector({ groupId }: { groupId: string }) {
           <Avatar name={g.name} size={64} square ann={isAnn} url={g.iconUrl} />
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 17, fontWeight: 700 }}>{isAnn && found ? `${found.community.name} Announcements` : g.name}</span>
-            <span className="subtle" style={{ fontSize: 12 }}>{[g.department ?? found?.community.name, plural(members.length, "member")].filter(Boolean).join(" · ")}</span>
+            <span className="subtle" style={{ fontSize: 12 }}>{[g.link?.name ?? g.department ?? found?.community.name, plural(members.length, "member")].filter(Boolean).join(" · ")}</span>
           </div>
           {g.description && <p className="muted" style={{ fontSize: 13, lineHeight: "18px" }}>{g.description}</p>}
         </div>

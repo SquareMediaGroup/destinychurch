@@ -1,6 +1,6 @@
 // One Connect Group. Asking to join puts a request in ChurchSuite for the
-// leader, and can be taken back until they answer. The address only shows to
-// people in the group.
+// leader, and can be taken back until they answer. The address and the group's
+// chat (when a leader has linked one) only show to people in the group.
 
 import { useState } from "react";
 import { Alert, Image, Text, View } from "react-native";
@@ -13,7 +13,7 @@ import { ErrorState, SkeletonRows, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { keys, useConnectGroup } from "@/lib/queries";
+import { invalidateCommunities, keys, useConnectGroup } from "@/lib/queries";
 import { errorMessage, useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -29,7 +29,7 @@ export default function ConnectGroupPage() {
 
   const tag = g.mine === "active" ? "Your group" : g.full ? "Full" : g.spaces !== null ? plural(g.spaces, "space") : null;
   return (
-    <ChurchPage refresh={() => refetch()} footer={g.mine === "active" ? undefined : <Join group={g} />}>
+    <ChurchPage refresh={() => refetch()} footer={g.mine !== "active" ? <Join group={g} /> : g.chat ? <Chat group={g} chat={g.chat} /> : undefined}>
       {g.imageUrl ? <Image source={{ uri: g.imageUrl }} accessibilityIgnoresInvertColors resizeMode="cover" style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 22, backgroundColor: t.fill }} /> : null}
       <View style={{ gap: 10, paddingHorizontal: 4 }}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={{ fontSize: 28, fontWeight: "700", color: t.text }}>{g.name}</Text>
@@ -58,6 +58,31 @@ function Fact({ icon, title, body }: { icon: IconName; title: string; body?: str
       </View>
     </View>
   );
+}
+
+function Chat({ group: g, chat }: { group: D1ConnectGroupDetail; chat: NonNullable<D1ConnectGroupDetail["chat"]> }) {
+  const t = useTheme();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+
+  if (chat.state === "ask") return <Text style={{ textAlign: "center", fontSize: 14, lineHeight: 19, color: t.muted }}>This group has a chat. Ask your leader to add you to it.</Text>;
+  if (chat.state === "in") return <Pill tone="orange" icon="chats" label="Open the chat" onPress={() => router.push(`/group/${chat.groupId}`)} />;
+
+  async function join() {
+    setBusy(true);
+    try {
+      const { groupId } = await api.joinConnectGroupChat(g.id);
+      haptic.success();
+      invalidateCommunities();
+      router.push(`/group/${groupId}`);
+    } catch (err) {
+      Alert.alert("Couldn't join the chat", errorMessage(err));
+      void client.invalidateQueries({ queryKey: keys.connectGroup(g.id) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <Pill tone="orange" icon="chats" label="Join the chat" busy={busy} onPress={() => void join()} />;
 }
 
 function Join({ group: g }: { group: D1ConnectGroupDetail }) {

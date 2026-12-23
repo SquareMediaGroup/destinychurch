@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { recordAudit } from "@/lib/audit.server";
 import { dbFailure, parseBody, requireDestinyOneAdmin } from "@/lib/destinyOne/admin.server";
+import { linkFailure, resolveLink, saveLink } from "@/lib/destinyOne/groupLinks.server";
 import { adminGroupSchema } from "@/lib/destinyOne/schemas";
 
 // POST /api/admin/destiny-one/communities/[id]/groups
-//   { name, department?, description?, memberIds, adminIds? }
+//   { name, link?, description?, memberIds, adminIds? }
 //
-// A department sub-group. Everyone must already be in the community. The
+// A group, for a ministry, a Connect Group or neither. Everyone must already be in the community. The
 // database creates it paused if it has fewer than 3 people or 2 verified adults
 // (any size is allowed) and refuses minor admins, with a message that's shown to
 // the admin as-is.
@@ -21,6 +22,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = await parseBody(request, adminGroupSchema);
   if ("response" in body) return body.response;
 
+  let link;
+  try {
+    link = await resolveLink(body.data.link ?? null);
+  } catch (err) {
+    return linkFailure(err);
+  }
+
   const { data, error } = await createServiceClient().rpc("d1_admin_create_group", {
     p_community: communityId,
     p_name: body.data.name,
@@ -30,6 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     p_admins: body.data.adminIds,
   });
   if (error) return dbFailure(error);
+  if (link) await saveLink(data as string, link);
 
   await recordAudit({
     action: "create",

@@ -23,7 +23,7 @@ import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { eventActions } from "@/lib/events";
-import { listTime, plural } from "@/lib/format";
+import { chatPurpose, listTime, plural } from "@/lib/format";
 import { prefetchGroup, useEvents } from "@/lib/queries";
 import { useUnlockedChats } from "@/state/chatLock";
 import { jumpTo } from "@/state/jump";
@@ -111,7 +111,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
     if (!lq || scope) return [];
     const out: GroupHit[] = [];
     for (const c of communities ?? [])
-      for (const g of c.groups) if ([g.name, g.department ?? "", c.name].some((s) => s.toLowerCase().includes(lq))) out.push({ g, c });
+      for (const g of c.groups) if ([g.name, g.link?.name ?? g.department ?? "", c.name].some((s) => s.toLowerCase().includes(lq))) out.push({ g, c });
     return out;
   }, [communities, q, scope]);
 
@@ -247,7 +247,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
                 <Avatar name={g.name} size={40} announcements={g.kind === "announcements"} uri={g.iconUrl} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{g.name}</Text>
-                  <Text style={{ fontSize: 14, color: t.muted }}>{[g.department, c.name].filter(Boolean).join(" · ")}</Text>
+                  <Text style={{ fontSize: 14, color: t.muted }}>{[chatPurpose(g), c.name].filter(Boolean).join(" · ")}</Text>
                 </View>
               </Pressable>
             );

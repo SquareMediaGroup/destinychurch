@@ -24,7 +24,7 @@ export const embedBlock: BlockDefinition<EmbedProps> = {
       label: "Embed code",
       rows: 8,
       placeholder: '<iframe src="…"></iframe>',
-      help: "Rendered exactly as written. For YouTube or ChurchSuite use those blocks instead — they show visitors the cookie prompt first.",
+      help: "Scripts and forms are removed unless a Super Admin saves the page; iframes are fine. For YouTube or ChurchSuite use those blocks instead — they show visitors the cookie prompt first.",
     },
   ],
 

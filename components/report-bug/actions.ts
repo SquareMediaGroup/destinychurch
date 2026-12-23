@@ -1,6 +1,8 @@
 "use server";
 
 import { headers } from "next/headers";
+import { Resend } from "resend";
+import { escapeHtml } from "@/lib/formEmail";
 import { clientIp, limitKey, sharedRateLimit } from "@/lib/rateLimit";
 
 /**
@@ -12,6 +14,32 @@ function fenced(text: string): string {
   const longestRun = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   const fence = "`".repeat(longestRun + 1);
   return `${fence}text\n${text}\n${fence}`;
+}
+
+/** The page's address without its query or fragment, which can hold sign-in tokens or private links. */
+function publicPageUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    return `${url.origin}${url.pathname}`;
+  } catch {
+    return "";
+  }
+}
+
+/** The reporter's details go to the tech team by email only: the GitHub repository is public. */
+async function emailReporter(name: string, email: string, issueUrl: string) {
+  try {
+    const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: "Destiny Church <noreply@support.squaremediagroup.org>",
+      to: "techteam@destinytees.uk",
+      replyTo: email,
+      subject: "Bug report: who sent it",
+      html: `<p>Reported by ${escapeHtml(name)} (${escapeHtml(email)}).</p><p>${escapeHtml(issueUrl)}</p><p>The GitHub issue is public, so please keep their details out of it.</p>`,
+    });
+    if (error) console.error("📧 Bug reporter's details not sent:", error);
+  } catch (err) {
+    console.error("📧 Bug reporter's details not sent:", err);
+  }
 }
 
 // Public (every page's footer) and it opens GitHub issues with our token, so
@@ -31,7 +59,7 @@ export async function submitBugReport(formData: FormData) {
   const name = formData.get("name")?.toString().trim();
   const email = formData.get("email")?.toString().trim();
   const steps = formData.get("steps")?.toString().trim();
-  const pageUrl = formData.get("pageUrl")?.toString().trim() ?? "";
+  const pageUrl = publicPageUrl(formData.get("pageUrl")?.toString().trim() ?? "");
 
   if (!name || !email || !steps) {
     return { success: false, error: "Please fill in your name, email and how to reproduce the bug." };
@@ -56,10 +84,8 @@ export async function submitBugReport(formData: FormData) {
   // to anyone, and as plain Markdown it let a stranger @mention (and so email)
   // any GitHub user from our repository, link wherever they liked, and write
   // text addressed to whoever, or whatever tool, reads the issue next.
-  const issueTitle = `Bug Report: ${name.replace(/[@`<>\r\n]/g, " ").trim()}`;
+  const issueTitle = `Bug Report${pageUrl ? `: ${new URL(pageUrl).pathname.replace(/[@`<>\r\n]/g, " ").slice(0, 100)}` : ""}`;
   const issueBody = `
-**Reported by**
-${fenced(`${name} (${email})`)}
 ${pageUrl ? `**Page**\n${fenced(pageUrl)}\n` : ""}
 ### How to reproduce
 ${fenced(steps)}
@@ -85,6 +111,9 @@ ${fenced(steps)}
       const errorText = await response.text();
       throw new Error(`GitHub API error (${response.status}): ${errorText}`);
     }
+
+    const issue = (await response.json().catch(() => null)) as { html_url?: string } | null;
+    await emailReporter(name, email, issue?.html_url ?? "The issue link wasn't returned.");
 
     return { success: true };
   } catch (err) {

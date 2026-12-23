@@ -156,9 +156,21 @@ export function topRole(roles: readonly D1LeaderRole[]): D1LeaderRole | null {
   return ROLE_PRECEDENCE.find((r) => roles.includes(r)) ?? null;
 }
 
-/** Any of the three roles makes someone a leader; they all have the same powers. */
+/**
+ * Any of the three roles makes someone a leader, who can create groups and
+ * communities. Managing ones they don't run is narrower: see managesEverything.
+ */
 export function isLeaderRole(roles: readonly D1LeaderRole[]): boolean {
   return topRole(roles) !== null;
+}
+
+/**
+ * Admins and Senior Leaders manage every group and community. A CG Leader
+ * manages only those they are an admin of (decided 2026-12-23). Mirrors
+ * d1_manages_everything() in the database, which is what enforces it.
+ */
+export function managesEverything(roles: readonly D1LeaderRole[]): boolean {
+  return roles.includes("admin") || roles.includes("senior_leader");
 }
 
 export function canCreateCommunity(m: PolicyMember): boolean {

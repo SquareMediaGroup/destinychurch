@@ -3,6 +3,7 @@ import { createServiceClient } from "@/utils/supabase/service";
 import { slugify } from "@/lib/jobs";
 import { formatPrice } from "@/lib/shop";
 import { recordAudit } from "@/lib/audit.server";
+import { richHtmlForSave } from "@/lib/richHtml.server";
 
 export async function GET() {
   const supabase = createServiceClient();
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     .insert({
       name,
       slug,
-      description: body.description?.trim() || null,
+      description: await richHtmlForSave(body.description),
       base_price_pennies: Number.isFinite(body.base_price_pennies)
         ? Math.max(0, Math.round(body.base_price_pennies))
         : 0,

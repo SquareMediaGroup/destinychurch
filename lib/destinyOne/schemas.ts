@@ -285,7 +285,7 @@ export const adminMemberSchema = z
     roles: leaderRoles.optional(),
     status: z.enum(["active", "suspended"]).optional(),
     age: ageDecisionSchema.optional(),
-    /** Link (or with null, unlink) a ChurchSuite record — for reference only. */
+    /** Link (or with null, unlink) a ChurchSuite record. Super Admin only: the link decides who can sign in. */
     churchsuite: z
       .object({ kind: z.enum(["contact", "child"]), id: z.number().int().positive() })
       .nullable()
@@ -454,6 +454,3 @@ export const requestSchema = z.object({
   about: z.string().trim().max(120).optional(),
   message: z.string().trim().max(MAX_REQUEST_LENGTH, `Please keep it under ${MAX_REQUEST_LENGTH} characters.`).optional(),
 });
-
-export const ministrySchema = z.object({ name });
-export const ministryPatchSchema = z.object({ name: name.optional(), active: z.boolean().optional() }).refine((v) => Object.keys(v).length > 0, "Nothing to change.");

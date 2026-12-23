@@ -66,15 +66,6 @@ export interface AdminGroup {
   createdAt: string;
 }
 
-/** A ministry chats can be linked to. Hidden ones can't be picked any more. */
-export interface AdminMinistry {
-  id: string;
-  name: string;
-  active: boolean;
-  /** Chats linked to it, archived ones left out. */
-  chatCount: number;
-}
-
 /** What a chat can be linked to. */
 export interface AdminLinkOptions {
   ministries: { id: string; name: string }[];

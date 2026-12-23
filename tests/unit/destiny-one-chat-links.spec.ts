@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { chatPurpose } from "../../apps/destiny-one/src/lib/format";
-import { adminGroupSchema, createGroupSchema, ministrySchema, updateGroupSchema } from "../../lib/destinyOne/schemas";
+import { adminGroupSchema, createGroupSchema, updateGroupSchema } from "../../lib/destinyOne/schemas";
 
 /** Chats linked to Connect Groups and ministries (0.23.1). Who may join is tested in tests/sql/destiny-one-chat-links.sql. */
 
@@ -27,11 +27,6 @@ test("bad links are refused", () => {
 
 test("apps before 0.23.1 can still send a department", () => {
   expect(updateGroupSchema.parse({ name: "Sound", department: "Production" })).toEqual({ name: "Sound", department: "Production" });
-});
-
-test("ministry names are trimmed and can't be blank", () => {
-  expect(ministrySchema.parse({ name: "  Worship " }).name).toBe("Worship");
-  expect(ministrySchema.safeParse({ name: "   " }).success).toBe(false);
 });
 
 test("a chat says what it's for", () => {

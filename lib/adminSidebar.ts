@@ -98,7 +98,6 @@ export const SIDEBAR_SECTIONS: SidebarSectionSpec[] = [
       { href: "/admin/destiny-one/members" },
       { href: "/admin/destiny-one/communities" },
       { href: "/admin/destiny-one/safeguarding" },
-      { href: "/admin/destiny-one/ministries" },
       { href: "/admin/destiny-one/checklists" },
       { href: "/admin/destiny-one/feedback" },
       { href: "/admin/destiny-one/settings" },

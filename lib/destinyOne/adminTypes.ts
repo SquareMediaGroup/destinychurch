@@ -17,7 +17,6 @@ export type {
   AdminLinkOptions,
   AdminMember,
   AdminMemberDetail,
-  AdminMinistry,
   AdminOverview,
   AdminPerson,
   AdminReport,

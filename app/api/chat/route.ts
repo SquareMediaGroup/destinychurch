@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type OpenAI from "openai";
-import { aiModel, getOpenAI } from "@/lib/openaiClient";
+import { aiModel, getOpenAI, whileSomeoneWaits } from "@/lib/openaiClient";
 import { buildSmartSearchPrompt } from "@/lib/siteKnowledge";
 import { FALLBACK_ANSWERS } from "@/lib/smartSearch";
 import { TOOL_DEFINITIONS, executeTool, createToolContext, modelPayload } from "@/lib/smartSearch/tools";
@@ -68,7 +68,7 @@ async function streamTurn(
   controller: ReadableStreamDefaultController<Uint8Array>,
   encoder: TextEncoder,
 ): Promise<{ content: string; toolCalls: { id: string; name: string; args: string }[] }> {
-  const stream = await openai.chat.completions.create({
+  const stream = await whileSomeoneWaits((options) => openai.chat.completions.create({
     ...aiModel(),
     messages,
     tools: TOOL_DEFINITIONS,
@@ -79,7 +79,7 @@ async function streamTurn(
     // Not stored with OpenAI: visitors type whatever is on their mind here,
     // and nothing in the product reads those logs back.
     store: false,
-  });
+  }, options));
 
   let content = "";
   const acc = new Map<number, { id: string; name: string; args: string }>();

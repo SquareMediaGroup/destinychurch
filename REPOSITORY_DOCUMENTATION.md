@@ -6419,6 +6419,10 @@ Every AI feature gets its client from `getOpenAI()` and spreads `...aiModel()` i
   `AI_GATEWAY_API_KEY`; otherwise OpenAI directly with `OPENAI_API_KEY`; otherwise `null`, and each
   feature degrades. On Vercel the gateway accepts the deployment's own short-lived OIDC token
   (`@vercel/oidc`), fetched per request because it expires.
+- **Someone is waiting** (`whileSomeoneWaits()`): Smart Search and DestinyAI's answers go through this. The
+  gateway has a rate limit, and the SDK's own retries wait as long as it asks, past the 30 seconds
+  `/api/chat` may run, so visitors got a blank answer. A rate limit, or no start within 12 seconds, now
+  fails at once and the person is told to try again; other blips get one retry. Follow-up suggestions get one try.
 - **Backup:** set `AI_PROVIDER=openai` in Vercel and redeploy to bypass the gateway. This needs
   `OPENAI_API_KEY`, so keep it there. The switch is manual: if the gateway stops answering, the Smart
   Search health check turns search off and emails.

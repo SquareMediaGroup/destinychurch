@@ -44,6 +44,27 @@ export function getOpenAI(): OpenAI | null {
   return client.openai;
 }
 
+/** Longest a waiting person is kept for the AI to start answering. */
+const PATIENCE_MS = 12_000;
+
+/**
+ * For requests someone is watching. Left alone, the SDK waits as long as a rate
+ * limit asks (often past the 30 seconds a route may run) and tries again, so
+ * the person saw nothing at all. Here a rate limit or a slow start fails at
+ * once, for the caller to say "try again", and any other blip gets one retry.
+ */
+export async function whileSomeoneWaits<T>(ask: (options: { maxRetries: number; timeout: number }) => Promise<T>): Promise<T> {
+  const options = { maxRetries: 0, timeout: PATIENCE_MS };
+  try {
+    return await ask(options);
+  } catch (err) {
+    const dropped = err instanceof OpenAI.APIConnectionError && !(err instanceof OpenAI.APIConnectionTimeoutError);
+    const broke = err instanceof OpenAI.APIError && typeof err.status === "number" && err.status >= 500;
+    if (!dropped && !broke) throw err;
+    return ask(options);
+  }
+}
+
 /** The model used across Smart Search. Bumped from gpt-4.1-nano to reduce hallucinations. */
 export const SMART_SEARCH_MODEL = "gpt-4.1-mini";
 

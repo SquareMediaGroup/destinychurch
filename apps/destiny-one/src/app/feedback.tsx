@@ -1,4 +1,5 @@
-// D5 Report a problem / Send feedback, from the Profile tab. Goes to the
+// D5 Report a problem / Send feedback. Profile's one row opens it with nothing
+// picked (they say which it is); Help and a shake open it on a problem. Goes to the
 // Destiny One Admins at church (/admin/destiny-one/feedback), not the
 // safeguarding team, so the screen points worries about people elsewhere.
 // The app version and phone model go with it, to help fix problems. Also
@@ -41,7 +42,7 @@ export default function Feedback() {
   const t = useTheme();
   const padding = usePageSheetPadding();
   const params = useLocalSearchParams<{ kind?: string }>();
-  const [kind, setKind] = useState<D1FeedbackKind>(params.kind === "idea" ? "idea" : "problem");
+  const [kind, setKind] = useState<D1FeedbackKind | null>(params.kind === "idea" || params.kind === "problem" ? params.kind : null);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +50,7 @@ export default function Feedback() {
   const shakeOn = useShakeToReport();
 
   async function send() {
+    if (!kind) return;
     setBusy(true);
     setError(null);
     try {
@@ -105,7 +107,7 @@ export default function Feedback() {
           <Field accessibilityLabel={kind === "problem" ? "What happened?" : "What would you like to tell us?"}
             value={body}
             onChangeText={(v) => setBody(v.slice(0, MAX_FEEDBACK_LENGTH))}
-            placeholder={kind === "problem" ? "What were you doing, and what went wrong?" : "Your idea, or what you think of the app"}
+            placeholder={kind === "problem" ? "What were you doing, and what went wrong?" : kind ? "Your idea, or what you think of the app" : "A problem, an idea, or what you think of the app"}
             multiline
             maxLength={MAX_FEEDBACK_LENGTH}
             background={t.card}
@@ -139,7 +141,7 @@ export default function Feedback() {
         <FormError message={error} />
       </ScrollView>
       <PageSheetButtons>
-        <PrimaryButton label="Send" onPress={send} busy={busy} disabled={!body.trim()} />
+        <PrimaryButton label="Send" onPress={send} busy={busy} disabled={!kind || !body.trim()} />
       </PageSheetButtons>
     </ModalForm>
   );

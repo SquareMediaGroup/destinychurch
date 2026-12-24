@@ -36,6 +36,15 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.9",
+    features: [
+      { icon: "chats", title: "Newest chats first", body: "The community with the latest message is now at the top of Chats. Archived chats are at the bottom." },
+      { icon: "pencil", title: "Sermon notes have moved", body: "They're on the Church tab now, under Watch and listen." },
+      { icon: "person", title: "A shorter Profile", body: "The privacy notice, terms and Bible copyright are together under About. Report a problem is now in Send feedback." },
+      { icon: "apps", title: "Tabs that stay put", body: "The bar at the bottom no longer shrinks as you scroll, so every tab is one tap away." },
+    ],
+  },
+  {
     version: "0.23.8",
     iosOnly: true,
     features: [{ icon: "chats", title: "Chats on iPhone Duo", body: "Open your phone while reading a chat and it stays in front of you, beside your list. The message box no longer gets stuck halfway up." }],

@@ -335,7 +335,8 @@ export function SectionLabel({ children }: { children: ReactNode }) {
   return <Text accessibilityRole="header" style={{ paddingHorizontal: 16, fontSize: 13, fontWeight: "600", color: t.muted }}>{children}</Text>;
 }
 
-export function SettingsRow({ icon, iconBg, iconColor, label, value, onPress, chevron = true }: { icon?: IconName; iconBg?: string; iconColor?: string; label: string; value?: string; onPress?: () => void; chevron?: boolean }) {
+/** `value` sits at the end of the row; `body` is a smaller line under the label, for anything longer. */
+export function SettingsRow({ icon, iconBg, iconColor, label, body, value, onPress, chevron = true }: { icon?: IconName; iconBg?: string; iconColor?: string; label: string; body?: string; value?: string; onPress?: () => void; chevron?: boolean }) {
   const t = useTheme();
   // At the accessibility text sizes there isn't room side by side: the value goes under its label.
   const stacked = useWindowDimensions().fontScale > 1.4;
@@ -343,7 +344,7 @@ export function SettingsRow({ icon, iconBg, iconColor, label, value, onPress, ch
     <Pressable
       accessible
       accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={label}
+      accessibilityLabel={body ? `${label}. ${body}` : label}
       accessibilityValue={value ? { text: value } : undefined}
       onPress={onPress}
       disabled={!onPress}
@@ -355,7 +356,10 @@ export function SettingsRow({ icon, iconBg, iconColor, label, value, onPress, ch
         </View>
       ) : null}
       <View style={{ flex: 1, flexDirection: stacked ? "column" : "row", alignItems: stacked ? "flex-start" : "center", gap: stacked ? 2 : 14 }}>
-        <Text style={{ flex: stacked ? undefined : 1, fontSize: 17, color: t.text }}>{label}</Text>
+        <View style={{ flex: stacked ? undefined : 1, gap: 1 }}>
+          <Text style={{ fontSize: 17, color: t.text }}>{label}</Text>
+          {body ? <Text style={{ fontSize: 13, lineHeight: 18, color: t.muted }}>{body}</Text> : null}
+        </View>
         {value ? <Text style={{ flexShrink: 1, fontSize: 17, color: t.muted }}>{value}</Text> : null}
       </View>
       {chevron && onPress ? <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} /> : null}

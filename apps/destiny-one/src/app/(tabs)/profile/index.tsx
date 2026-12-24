@@ -8,13 +8,12 @@ import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Switch, Text, View } from "react-native";
 import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { router, type Href } from "expo-router";
+import About from "@/app/about";
 import AppIcon from "@/app/app-icon";
 import Appearance from "@/app/appearance";
-import BibleCopyright from "@/app/bible-copyright";
 import Blocked from "@/app/blocked";
 import ChatSafety from "@/app/chat-safety";
 import Help from "@/app/help";
-import Notes from "@/app/notes";
 import Notifications from "@/app/notifications";
 import StorageData from "@/app/storage-data";
 import WhatsNew from "@/app/whats-new";
@@ -27,7 +26,6 @@ import { useTabBarClearance, withTabBarInsets } from "@/components/ScreenInsets"
 import { D1_ROLE_LABELS, topRole } from "@destiny/shared";
 import Constants from "expo-constants";
 import { namedVersion } from "@/lib/releases";
-import { openDocument } from "@/components/SafetyNotice";
 import { useFearfullyMade } from "@/components/EasterEggs";
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
@@ -52,10 +50,9 @@ const PAGES: Record<string, ComponentType> = {
   appearance: Appearance,
   notifications: Notifications,
   "storage-data": StorageData,
-  notes: Notes,
   blocked: Blocked,
   "chat-safety": ChatSafety,
-  "bible-copyright": BibleCopyright,
+  about: About,
   help: Help,
   "whats-new": WhatsNew,
 };
@@ -260,7 +257,6 @@ function Profile() {
             <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "600", color: t.text }}>{me?.displayName}</Text>
             <Text numberOfLines={1} style={{ fontSize: 15, color: t.muted }}>
               {role}
-              {email ? ` · ${email}` : ""}
             </Text>
             <Text style={{ fontSize: 14, color: t.subtle, marginTop: 2 }}>Change name</Text>
           </View>
@@ -269,7 +265,7 @@ function Profile() {
       </Card>
 
       <Section title="Account">
-        <SettingsRow icon="mail" label="Email" onPress={() => router.push("/change-email")} />
+        <SettingsRow icon="mail" label="Email" body={email ?? undefined} onPress={() => router.push("/change-email")} />
         <Separator inset={62} />
         <SettingsRow icon="lock" label="Password" onPress={() => router.push("/set-password")} />
         <Separator inset={62} />
@@ -280,10 +276,6 @@ function Profile() {
             <SettingsRow icon="people" label="Switch account" value={String(accounts.length)} onPress={() => router.push("/accounts")} />
           </>
         ) : null}
-      </Section>
-
-      <Section title="Notes">
-        <SettingsRow icon="docLines" label="Sermon notes" onPress={() => show("notes")} />
       </Section>
 
       <Section title="Preferences">
@@ -321,12 +313,6 @@ function Profile() {
         <SettingsRow icon="block" label="Blocked people" value={me?.blocked.length ? String(me.blocked.length) : undefined} onPress={() => show("blocked")} />
         <Separator inset={62} />
         <SettingsRow icon="shield" label="How your chats are kept safe" onPress={() => show("chat-safety")} />
-        <Separator inset={62} />
-        <SettingsRow icon="doc" label="Privacy notice" onPress={() => openDocument("privacy")} />
-        <Separator inset={62} />
-        <SettingsRow icon="terms" label="Terms" onPress={() => openDocument("terms")} />
-        <Separator inset={62} />
-        <SettingsRow icon="docLines" label="Bible copyright" onPress={() => show("bible-copyright")} />
       </Section>
 
       <Section title="Support">
@@ -334,9 +320,9 @@ function Profile() {
         <Separator inset={62} />
         <SettingsRow icon="sparkle" label="What's new" onPress={() => show("whats-new")} />
         <Separator inset={62} />
-        <SettingsRow icon="flag" label="Report a problem" onPress={() => router.push({ pathname: "/feedback", params: { kind: "problem" } })} />
+        <SettingsRow icon="megaphone" label="Send feedback" body="Report a problem or share an idea" onPress={() => router.push("/feedback")} />
         <Separator inset={62} />
-        <SettingsRow icon="megaphone" label="Send feedback" onPress={() => router.push({ pathname: "/feedback", params: { kind: "idea" } })} />
+        <SettingsRow icon="info" label="About" body="Privacy notice, Terms, Bible copyright" onPress={() => show("about")} />
       </Section>
 
       <Section title="Your data">

@@ -45,7 +45,7 @@ export default function Beta() {
       const build = Application.nativeBuildVersion;
       await api.sendFeedback({
         kind: "idea",
-        body: `Beta tester request: please add ${email ?? "this member"}${me?.displayName ? ` (${me.displayName})` : ""} to the Destiny One nightly TestFlight group.`,
+        body: `Beta tester request: please add ${email ?? "this member"}${me?.displayName ? ` (${me.displayName})` : ""} to the Destiny One nightly ${Platform.OS === "android" ? "Android" : "TestFlight"} group.`,
         appVersion: version ? (build ? `${version} (${build})` : version) : undefined,
         platform: Platform.OS,
         osVersion: Device.osVersion ?? undefined,
@@ -73,7 +73,7 @@ export default function Beta() {
         </Text>
         <Lead style={{ textAlign: "center", maxWidth: 320 }}>
           {requested
-            ? "The Destiny One team will add you to the nightly release. You'll get an invite from TestFlight by email."
+            ? `The Destiny One team will add you to the nightly release. You'll get an invite ${Platform.OS === "android" ? "" : "from TestFlight "}by email.`
             : "Move to the nightly release of Destiny One and try new features first. Nightly builds can be rough around the edges, and your feedback helps us fix things before everyone else sees them."}
         </Lead>
         <FormError message={error} />

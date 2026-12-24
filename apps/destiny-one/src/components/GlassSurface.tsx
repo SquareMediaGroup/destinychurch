@@ -1,7 +1,9 @@
 // The one surface primitive for Destiny One's chrome (tab bar, headers,
 // composer, sheets). On iOS 26+ it is Apple's Liquid Glass via
-// expo-glass-effect; on Android and older iOS it falls back to a translucent
-// solid surface so layouts look intentional everywhere rather than broken.
+// expo-glass-effect; on older iOS it falls back to a translucent surface so
+// layouts look intentional everywhere rather than broken. On Android the surface
+// is solid: elevation draws its shadow underneath, which shows through a
+// translucent one, and there is no blur to keep text behind it from competing.
 //
 // Don't animate a GlassSurface (or a parent) to opacity 0 — the glass stops
 // rendering entirely. Use glassEffectStyle's own animation instead.
@@ -41,7 +43,8 @@ export function GlassSurface({ children, style, variant = "regular", interactive
     );
   }
 
-  return <View style={[styles.fallback, dark ? (black ? styles.black : styles.dark) : styles.light, style]}>{children}</View>;
+  const solid = Platform.OS === "android" && variant === "regular" ? { backgroundColor: dark ? (black ? "#151517" : "#26190F") : "#FFFFFF" } : null;
+  return <View style={[styles.fallback, dark ? (black ? styles.black : styles.dark) : styles.light, solid, style]}>{children}</View>;
 }
 
 // RN's own typing of flatten() rejects a plain ViewStyle prop; at runtime it takes one happily.

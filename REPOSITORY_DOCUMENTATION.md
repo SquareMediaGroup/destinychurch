@@ -7294,8 +7294,11 @@ The Light / Dark choice in Settings is also passed to the window (`setWindowThem
 content-sized, so it keeps a solid fill with the glass rim (`.menubar-pop`).
 
 **Building.** `npm run tauri:dev` / `npm run tauri:build` on a Mac (Rust + Xcode command line tools).
-The build is unsigned for now; `tauri.conf.json` has the signing fields ready for when the Apple
-Developer account exists. See `apps/d1-admin/README.md`.
+The build is universal (Apple silicon and Intel) and goes out as a `.dmg` on GitHub releases, tagged
+`d1-admin-v<version>` and built by hand. It's ad-hoc signed (`signingIdentity: "-"`), which stops macOS
+calling a download "damaged", but not notarised, so the first open goes through System Settings >
+Privacy & Security. The DMG's install window is drawn in `src-tauri/dmg/background.html`
+(`npm run dmg:background` renders it to `background.tiff`). See `apps/d1-admin/README.md`.
 
 ### Destiny One app — look and feel (`apps/destiny-one/src`)
 

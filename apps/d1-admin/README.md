@@ -66,12 +66,44 @@ local website, `http://localhost:3000` is already listed: set
 npm run tauri:build
 ```
 
-The `.dmg` is in `src-tauri/target/release/bundle/dmg/` and the `.app` in
-`src-tauri/target/release/bundle/macos/`.
+The build is universal (Apple silicon and Intel), so it needs both Rust targets
+once: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`. The `.dmg` is
+in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/` and the `.app`
+in `macos/` beside it. `.env.local` must be there before you build: its values
+are baked into the app, and the download is public, so only the publishable
+Supabase key belongs in it.
 
-The build is **unsigned** for now. The first time someone opens it, macOS
-blocks it: right-click the app, choose Open, then Open again. After that it
-opens normally. Updates are by hand: install the new `.dmg` over the old app.
+The install window's artwork is `src-tauri/dmg/background.html`. After changing
+it, run `npm run dmg:background` (needs Google Chrome) and build again. The icon
+positions are in `src-tauri/tauri.conf.json`.
+
+The build is signed on this Mac only ("ad-hoc", `signingIdentity: "-"`), not
+with an Apple certificate, and isn't notarised. Keep the ad-hoc signature:
+without it, macOS can call a downloaded copy "damaged" and refuse to open it.
+
+## Installing it
+
+1. Download the `.dmg` from the
+   [releases page](https://github.com/SquareMediaGroup/destinychurch/releases)
+   (look for "D1 Admin"), open it and drag D1 Admin into Applications.
+2. Open D1 Admin. macOS blocks it the first time, because it isn't notarised.
+   Close that message.
+3. Go to System Settings > Privacy & Security, scroll down, and choose Open
+   Anyway next to D1 Admin. On macOS 14 or earlier, you can right-click the app
+   and choose Open instead.
+
+After that it opens normally. Updates are by hand: install the new `.dmg` over
+the old app. macOS may then ask once for your Mac's password so the new copy can
+read your saved sign-in.
+
+## Publishing a release
+
+Build from an up-to-date `main`, then (the tag is `d1-admin-v` plus the version
+in `tauri.conf.json`):
+
+```bash
+gh release create d1-admin-v1.2.0 D1-Admin-1.2.0.dmg --title "D1 Admin 1.2.0" --latest=false
+```
 
 ### When the Apple Developer account is ready
 

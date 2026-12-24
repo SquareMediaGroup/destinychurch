@@ -61,11 +61,14 @@
     ],
     "macOS": {
       "minimumSystemVersion": "12.0",
-      "signingIdentity": null,
+      "signingIdentity": "-",
       "providerShortName": null,
       "entitlements": null,
       "dmg": {
-        "windowSize": { "width": 540, "height": 380 }
+        "background": "dmg/background.tiff",
+        "windowSize": { "width": 660, "height": 420 },
+        "appPosition": { "x": 175, "y": 200 },
+        "applicationFolderPosition": { "x": 485, "y": 200 }
       }
     }
   }

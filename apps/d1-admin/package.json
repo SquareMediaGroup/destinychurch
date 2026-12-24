@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build --bundles app,dmg",
+    "tauri:build": "tauri build --target universal-apple-darwin --bundles app,dmg",
+    "dmg:background": "sh src-tauri/dmg/render.sh",
     "icons": "tauri icon src-tauri/icons/source.png"
   },
   "dependencies": {

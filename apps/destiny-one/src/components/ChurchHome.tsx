@@ -309,6 +309,9 @@ export function WatchAndListen({ church, episodes }: { church: D1Church; episode
           <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted }}>Videos can&apos;t load right now. See all has the podcast, so you can still listen.</Text>
         </Card>
       )}
+      <RowCard>
+        <IconRow icon="pencil" title="Sermon notes" body="Everything you've written, in one place" onPress={() => router.push("/notes")} />
+      </RowCard>
       <CarryOn episodes={episodes} />
       {earlier.length ? (
         <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
@@ -370,7 +373,7 @@ function Tile({ icon, title, body, onPress }: { icon: IconName; title: string; b
   const t = useTheme();
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${body}`} scaleTo={0.97} wrapStyle={{ width: "47%", flexGrow: 1 }} style={{ flexGrow: 1 }}>
-      <Card style={{ flexGrow: 1, minHeight: 136, padding: 16, gap: 10, justifyContent: "space-between" }}>
+      <Card style={{ flexGrow: 1, minHeight: 136, padding: 16, gap: 14 }}>
         <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
           <Icon name={icon} size={19} color="#FFFFFF" />
         </View>

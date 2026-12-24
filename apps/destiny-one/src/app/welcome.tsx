@@ -58,7 +58,7 @@ export default function Welcome() {
         </View>
         <View style={{ alignItems: "center", gap: 10 }}>
           <Text style={{ fontSize: 34, fontWeight: "700", letterSpacing: 0.3, color: t.text }}>Destiny One</Text>
-          <Lead style={{ textAlign: "center", maxWidth: 290 }}>Group chat for the teams and communities of Destiny Church.</Lead>
+          <Lead style={{ textAlign: "center", maxWidth: 290 }}>Your chats, events, sermons and serving at Destiny Church.</Lead>
         </View>
       </View>
     </AuthScreen>

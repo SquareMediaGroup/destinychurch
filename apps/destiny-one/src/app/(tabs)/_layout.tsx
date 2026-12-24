@@ -1,13 +1,12 @@
 // Chats / Church / Search / Profile, on the system tab bar (UITabBarController).
 //
 // DestinyAI is the round button at the end, from iOS 26. One tab can be drawn apart
-// from the others, and the system keeps it bottom right, level with the mini-player,
-// when the bar shrinks. On iOS 27 that's the "prominent" tab, which has to be asked
+// from the others, and the system keeps it bottom right. On iOS 27 that's the "prominent" tab, which has to be asked
 // for; on iOS 26 it's whichever has the search role. `disabled` makes it a button: the press reaches us, no tab is selected.
 // Elsewhere it floats over Chats instead (components/AskDestinyAI.tsx).
 //
-// On iOS 26 this is Apple's real Liquid Glass tab bar: it floats, shrinks as
-// you scroll and follows Reduce Transparency / Reduce Motion by itself. Screens
+// On iOS 26 this is Apple's real Liquid Glass tab bar: it floats and
+// follows Reduce Transparency / Reduce Motion by itself. It stays full size as you scroll. Screens
 // manage their own insets (automatic content insets are off) and pad the
 // bottom to clear the bar.
 //
@@ -105,7 +104,8 @@ export default function TabsLayout() {
   return (
     <>
       <NativeTabs
-        minimizeBehavior="onScrollDown"
+        // Four tabs fit, and shrinking hid three of them: changing tab took two taps.
+        minimizeBehavior="never"
         tintColor={t.tint}
         hidden={nudge}
         unstable_nativeProps={askInBar ? ASK_APART : undefined}

@@ -1,5 +1,5 @@
 // The full copyright notice for the Bible version the church uses (Profile →
-// Bible copyright, or a tap on the line under a verse). Verse cards show the
+// About → Bible copyright, or a tap on the line under a verse). Verse cards show the
 // start of it on one line: YouVersion asks for the attribution near the verses.
 
 import { ScrollView, Text, View } from "react-native";

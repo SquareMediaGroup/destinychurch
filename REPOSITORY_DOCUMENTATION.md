@@ -5214,7 +5214,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `messages/[id]` | DELETE | Soft delete (content kept for review) |
 | `messages/[id]/report`, `/reactions` | POST (+DELETE) | Report → safeguarding bell, and an email to every Safeguarding Admin (`lib/destinyOne/safeguardingEmail.server.ts`; no message content, names or group in it) |
 | `directory` | GET | Leaders only; names + adult flag, never contact details |
-| `feedback` | POST | `{ kind: "problem" \| "idea", body, appVersion?, platform?, osVersion?, device?, errorId? }` — Profile → Report a problem / Send feedback. Saved to `d1_feedback` for Destiny One Admins (bell, no text in it). Skips the consent gate, like reporting. 5 a minute |
+| `feedback` | POST | `{ kind: "problem" \| "idea", body, appVersion?, platform?, osVersion?, device?, errorId? }` — Profile → Send feedback. Saved to `d1_feedback` for Destiny One Admins (bell, no text in it). Skips the consent gate, like reporting. 5 a minute |
 
 **Sign in with ChurchSuite** (OpenID Connect, since Aug 2026 for every My ChurchSuite member,
 children included). One ChurchSuite OAuth App (Account > OAuth Apps) serves both this and the server's
@@ -8682,8 +8682,9 @@ shipping urgently, needs no new server to run and patch, and the safeguarding ru
 same database as the data rather than in a separate Synapse module.
 - **Status: every screen built on the complete backend.** Built from the Claude Design prototype
   (`DestinyOne.dc.html`, project "Destiny One") and `docs/destiny-one-ui-spec.md`. Chosen variants:
-  **1B "Cards and filters" chat list** (All / Unread / Announcements chips, one rounded card per
-  community with "See all", count badges) and **1F "Avatars" conversation** (bubbles; the sender's avatar beside the last
+  **1B "Cards and filters" chat list** (All / Unread / Favourites / News chips, one rounded card per
+  community with "See all", count badges; the community with the newest message comes first, `newestFirst` in
+  `src/lib/chatOrder.ts`, as the server sends them in no set order; Archived is the last row) and **1F "Avatars" conversation** (bubbles; the sender's avatar beside the last
   message of a run and their name above the first). Not yet run on a device: there's no Xcode on
   the dev Mac, so it has only been checked with `expo export` and a web preview on mock data.
 - **Routes (`src/app/`):** `index` (launch gate → `routeFor(me)`), `welcome` (A1), `email` (A2),
@@ -8693,14 +8694,14 @@ same database as the data rather than in a separate Synapse module.
   `group/[id]/info` (B6; leaders: rules panel, make admin / remove), `group/[id]/media` (Photos and files: a photo grid that opens the viewer and a file list, where voice messages play in place and videos open in the app's player, newest first, older pages on scroll; cached as `["media", groupId]`, kept current by the same Realtime events as the chat), `group/[id]/edit` (C4),
   `community/[id]` (B2), `new-group` (C1, modal, with its own stack: `new-group/people` is Add people), `add-people` (C2; `?groupId` adds to a group,
   `?communityId` picks for New group), `notifications` (D2 + per-group mute), `search` (full-screen search opened from a chat; the
-  Search tab `(tabs)/find` uses the same `SearchView` component), `report` + `report-sent` (B5), `feedback` (D5, Profile → Report a problem /
-  Send feedback, `?kind=problem|idea`; also reached by shaking the phone, see below), `chat-safety`,
+  Search tab `(tabs)/find` uses the same `SearchView` component), `report` + `report-sent` (B5), `feedback` (D5, Profile → Send feedback, where they pick a problem or an idea;
+  `?kind=problem|idea` picks for them; also reached by shaking the phone, see below), `chat-safety`,
   `help` (Profile → Help: short answers grouped by topic, one open at a time, with Report a problem underneath), `whats-new` (Profile → Support, or tap the version once: release notes by version, `RELEASES` in `src/lib/releases.ts`), `release` (the release splash, a full-screen modal shown once per release: every X.X release, and an X.X.X patch only if its `RELEASES` entry has `splash: true`; last-seen kept in AsyncStorage `d1.releaseSplash.seen.v1`, new members are marked seen when they accept the notices; logic in `src/lib/releaseSplash.ts`), `update-available` (optional update prompt, a fit-to-content form sheet pushed over Chats once per version when `latestVersion`'s X.X is newer than the app's; patch numbers ignored; never blocks; waits for setup and the release splash; seen-state in AsyncStorage `d1.updatePrompt.seen.v1`, marked as it opens; Update opens `storeUrl`, Not now closes), `beta` (hidden: tap the version at the bottom of Profile 10 times within 2s gaps; "Become a beta tester?" modal that sends a request to the feedback inbox so an admin adds the person's email to the nightly TestFlight group; asked-state kept on the phone in AsyncStorage `d1.betaRequested.v1`), `viewer`, `message-info`, `forward`, `share`, `events`, `send-event` (v0.8, see below), `delete-account` (D3, type DELETE), `accounts` (account switcher, a fit-to-content form sheet), `add-account` (Profile → Add account: Add child / Add admin account, a form sheet), `password` (password sign-in) and `set-password` (Profile → Password).
 - **Profile tab** (`(tabs)/profile/index.tsx`) is grouped like iOS Settings: the name card (tap the
   picture to change it, the name to open `edit-name`), then headed sections Account (email,
   password, add/switch account), Preferences (notifications, appearance, app icon), Privacy and safety
-  (blocked people, chat safety, privacy notice, terms), Support (help, report a problem, send
-  feedback) and Your data. Download my data saves a dated `.json` file to the cache folder and opens
+  (read receipts, blocked people, chat safety), Support (help, what's new, send feedback, and `about`: the privacy
+  notice, terms and Bible copyright) and Your data. Download my data saves a dated `.json` file to the cache folder and opens
   the share sheet on it (iOS); Android's share sheet can't take a file URL, so it still shares the text.
 - **Notification actions** (`src/lib/notificationActions.ts`): message pushes carry `categoryId:
   "message"`, so they offer **Reply** (a text field; needs the phone unlocked, `isAuthenticationRequired`)
@@ -8798,7 +8799,7 @@ same database as the data rather than in a separate Synapse module.
   underneath; the card and **Read** open the whole chapter (`/passage?whole=1`), with section headings and
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
-  **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Profile → Sermon notes, `app/notes/`,
+  **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Church → Watch and listen → Sermon notes, `app/notes/`,
   `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
   "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
   group** (sent as one message; its first reference gets the card); searchable list, newest first. A sermon
@@ -9271,8 +9272,8 @@ events, and messages. Search opened from a chat stays on messages and chats.
 **Getting to DestinyAI** (0.23.6, `components/AskDestinyAI.tsx`), after WhatsApp's Meta AI: easy to find, never in the way.
 
 - **The round button beside the tab bar** (iOS 26, `(tabs)/_layout.tsx`) replaces the row that was pinned above the
-  communities. The system draws one tab apart from the rest, keeps it bottom right and moves it itself, level with the
-  mini-player, when the bar shrinks. iOS 27 picks it by `prominentScreenKey`, iOS 26 by the search role; both go through
+  communities. The system draws one tab apart from the rest and keeps it bottom right. The bar doesn't shrink on scroll
+  (`minimizeBehavior="never"`, 0.23.9): shrunk, it hid three of the four tabs. iOS 27 picks it by `prominentScreenKey`, iOS 26 by the search role; both go through
   `unstable_nativeProps`, so check them after an Expo Router or react-native-screens upgrade. `disabled` stops it being selected; the press still arrives and
   opens the chat. `(tabs)/ask.tsx` only exists because every item needs a route. A badge means an unread answer.
 - **Android and before iOS 26** have no such slot, so `AskButton` floats over Chats there.

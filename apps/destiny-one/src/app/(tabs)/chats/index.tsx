@@ -1,5 +1,7 @@
-// B1 Chats — variant 1B "Cards and filters": All / Unread / Announcements
-// chips, then one card per community with "See all" to the community page.
+// B1 Chats — variant 1B "Cards and filters": All / Unread / Favourites / News
+// (announcements) chips, then one card per community, the one with the newest
+// message first (lib/chatOrder.ts), with "See all" to the community page.
+// Archived is the last row.
 //
 // Press and hold a chat to peek at it (as in WhatsApp): the system context
 // menu shows the conversation, read-only and without marking it read, with
@@ -36,6 +38,7 @@ import { WelcomeChecklist } from "@/components/WelcomeChecklist";
 import { VerseOfTheDay } from "@/components/VerseOfTheDay";
 import { Bone, Card, EmptyState, ErrorState, LargeTitle, Separator, SkeletonGroup } from "@/components/ui";
 import { anyUnread, canPin, isUnread, markChatRead, markChatUnread, readAllChats, toggleChatMute, toggleChatPin, toggleChatRead } from "@/lib/chatActions";
+import { newestFirst } from "@/lib/chatOrder";
 import { haptic } from "@/lib/haptics";
 import { currentOpenGroup, prefetchGroup, toggleChatArchive } from "@/lib/queries";
 import { useSettleList } from "@/lib/useSettleList";
@@ -50,7 +53,8 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
   { key: "favourites", label: "Favourites" },
-  { key: "announcements", label: "Announcements" },
+  // "Announcements" in full pushed this off the side of the screen.
+  { key: "announcements", label: "News" },
 ];
 
 const EMPTY: Record<Filter, { title: string; body: string }> = {
@@ -284,7 +288,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
   // A community with nothing left after filtering shows no card.
   const cards = useMemo(
     () =>
-      (communities ?? [])
+      newestFirst((communities ?? [])
         .map((c) => ({
           community: c,
           groups: orderedGroups(c, prefs.pinned)
@@ -299,7 +303,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
                     : true,
             ),
         }))
-        .filter((x) => x.groups.length > 0),
+        .filter((x) => x.groups.length > 0)),
     [communities, filter, prefs],
   );
 
@@ -478,17 +482,20 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
           })}
         </ScrollView>
       ) : null}
-      {archivedCount > 0 && filter === "all" && !selecting ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
-          <Icon name="archive" size={20} color={t.muted} />
-          <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
-          {archivedUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.tint }} /> : null}
-          <Text style={{ fontSize: 15, color: t.muted }}>{archivedCount}</Text>
-          <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
-        </Pressable>
-      ) : null}
     </View>
   );
+
+  // Below the last community, out of the way of the chats people come for.
+  const archived =
+    archivedCount > 0 && filter === "all" && !selecting ? (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Archived, ${archivedCount} chats`} onPress={() => router.push("/archived")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 10, marginHorizontal: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+        <Icon name="archive" size={20} color={t.muted} />
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Archived</Text>
+        {archivedUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.tint }} /> : null}
+        <Text style={{ fontSize: 15, color: t.muted }}>{archivedCount}</Text>
+        <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
+      </Pressable>
+    ) : null;
 
   if (!communities) {
     const waiting = communitiesError ? <ErrorState message={communitiesError} onRetry={() => void refreshCommunities()} /> : <ListSkeleton />;
@@ -528,6 +535,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
       keyExtractor={(x) => x.community.id}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
+      ListFooterComponent={archived ?? undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
       renderItem={({ item: { community: c, groups }, index }) => (
         // Cards cascade in the first time the list shows, then stay put.

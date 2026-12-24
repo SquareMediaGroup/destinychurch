@@ -1,4 +1,4 @@
-// Sermon notes (Profile → Notes): newest first, searchable, kept on this phone.
+// Sermon notes (Church tab, under Watch and listen): newest first, searchable, kept on this phone.
 
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";

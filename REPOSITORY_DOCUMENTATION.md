@@ -8805,9 +8805,19 @@ same database as the data rather than in a separate Synapse module.
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Church → Watch and listen → Sermon notes, `app/notes/`,
-  `state/notes.ts`): on the phone (and in an iPhone's iCloud backup, see **iCloud Backup**), per member, wiped on sign-out; plain text with "# " headings and
-  "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
-  group** (sent as one message; its first reference gets the card); searchable list, newest first. A sermon
+  `state/notes.ts`): on the phone (and in an iPhone's iCloud backup, see **iCloud Backup**), per member, wiped on sign-out; since 0.23.17 laid
+  out like Apple Notes: one page whose first line is the title, and a glass formatting bar over the keyboard
+  (`components/NoteToolbar.tsx`: text styles, checklist, verse, photo, bold, italic, underline, strikethrough, highlight,
+  link, lists, quote, alignment, move line up or down). The editor is the phone's own text view, from the native library
+  `react-native-enriched-html`, so adding or updating it needs a new build. It has no tables, indents or drawing. A note
+  is stored as the editor's HTML (`html`), with `title` and `body` kept beside it as plain words for the list, search, verse
+  cards and sharing; `lib/noteHtml.ts` (pure, unit-tested) reads and rewrites that HTML a line at a time. Notes from before
+  0.23.17 have no `html` and are converted when opened ("# " headings, "- " bullets), then saved with it once changed.
+  Photos (`lib/notePhotos.ts`) are shrunk, stripped of location and kept in `note-photos/<member>/` in the documents folder,
+  saved in the note by that relative path because iOS moves the app's folder; ones no note uses are deleted. A note left
+  empty isn't kept. Every reference typed shows as a verse card under the note; **Add verse** puts one under the line
+  you're on; **Share** sends the words (not photos) to a chat as one message, whose first reference gets the card. The list
+  (`app/notes/index.tsx`) is searchable and grouped by date (`lib/noteGroups.ts`); swipe left to delete. A sermon
   card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
   "Take notes" waits for the Church tab (V1).
 - **Discover groups (app).** The Search tab has a **Discover groups** row above the results
@@ -9404,7 +9414,7 @@ church, Give. Every section loads and fails on its own, and an older server only
 - **iCloud Backup** (0.23.15, `lib/backedUpStorage.ts`, rules in `lib/backupCopies.ts`): AsyncStorage keeps itself out of
   iPhone backups, and must stay out, because it also holds recent messages (locked chats' and children's included). So don't
   set `RCTAsyncStorageExcludeFromBackup`. What a member would miss and our server doesn't have is stored through
-  `backedUpStorage` instead: sermon notes, `chatPrefs`, saved sermons, listening progress and appearance. It writes to
+  `backedUpStorage` instead: sermon notes (their photos are already files in the documents folder), `chatPrefs`, saved sermons, listening progress and appearance. It writes to
   AsyncStorage as usual, plus a copy in the documents folder (`backup/<key>.json`), which backups include. On a restored
   phone each value comes back from its copy the first time it's read, once that member signs in (sign-ins never leave the old
   phone). Signing out deletes the copy too. It only helps someone who sets up an iPhone from a backup: not after deleting and

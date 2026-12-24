@@ -3,7 +3,7 @@
     "name": "Destiny One",
     "slug": "destiny-one",
     "scheme": "destinyone",
-    "version": "0.23.16",
+    "version": "0.23.17",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -144,15 +144,15 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Destiny One uses the camera so you can take a photo to send in a chat.",
+          "cameraPermission": "Destiny One uses the camera so you can take a photo to send in a chat or add to your notes.",
           "microphonePermission": "Destiny One uses the microphone when you record a voice message. It only listens while you're recording.",
-          "photosPermission": "Destiny One uses your photos so you can send one in a chat or use one as your chat wallpaper."
+          "photosPermission": "Destiny One uses your photos so you can send one in a chat, add one to your notes or use one as your chat wallpaper."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Destiny One uses the camera so you can take a photo to send in a chat.",
+          "cameraPermission": "Destiny One uses the camera so you can take a photo to send in a chat or add to your notes.",
           "microphonePermission": "Destiny One uses the microphone when you record a voice message. It only listens while you're recording.",
           "recordAudioAndroid": false
         }

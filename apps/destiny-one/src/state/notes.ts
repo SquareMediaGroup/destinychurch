@@ -3,17 +3,25 @@
 // iPhone's own iCloud backup includes them (lib/backedUpStorage.ts). Backing
 // them up to the account is a later decision (scope doc).
 //
-// A note is plain text: "# " starts a heading, "- " a bullet, and any Bible
-// reference in it shows as a verse card under the note.
+// A note's words and formatting are `html`, written by the editor
+// (lib/noteHtml.ts). `title` (its first line) and `body` are the same words
+// without the formatting, kept beside it for the list, search, verse cards and
+// sending to a chat. A note from before 0.23.17 has no `html` until it's
+// changed: "# " started a heading in those, and "- " a bullet. Photos in a note
+// are files of ours (lib/notePhotos.ts).
 
 import { useEffect, useState } from "react";
 import { activeMemberId } from "@/lib/accounts";
 import { backedUpStorage } from "@/lib/backedUpStorage";
+import { addLine, noteFromPlain, photosIn, plainNote } from "@/lib/noteHtml";
+import { forgetNotePhotos, keepOnlyPhotos } from "@/lib/notePhotos";
 
 export interface SermonNote {
   id: string;
   title: string;
   body: string;
+  /** The note with its formatting. Missing on one not changed since before 0.23.17. */
+  html?: string;
   /** The sermon it was started from, if any. */
   sermon: { videoId: string; title: string } | null;
   createdAt: string;
@@ -77,17 +85,17 @@ function newId(): string {
 }
 
 /**
- * A new note, titled with the sermon and today's date (or just the date).
+ * A new note, titled with the sermon and today's date (or just the date), or with `title`.
  * Asked twice for the same `id` (a Siri request delivered again), it returns
  * the note already made.
  */
-export async function createNote(sermon: SermonNote["sermon"] = null, id: string = newId()): Promise<SermonNote> {
+export async function createNote(sermon: SermonNote["sermon"] = null, id: string = newId(), title?: string): Promise<SermonNote> {
   const memberId = activeMemberId();
   const made = memberId ? (await load(memberId)).find((n) => n.id === id) : undefined;
   if (made) return made;
   const now = new Date();
   const date = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-  const note: SermonNote = { id, title: sermon ? `${sermon.title} (${date})` : `Sermon notes, ${date}`, body: "", sermon, createdAt: now.toISOString(), updatedAt: now.toISOString() };
+  const note: SermonNote = { id, title: title ?? (sermon ? `${sermon.title} (${date})` : `Sermon notes, ${date}`), body: "", sermon, createdAt: now.toISOString(), updatedAt: now.toISOString() };
   if (memberId) await store(memberId, [note, ...(await load(memberId))]);
   return note;
 }
@@ -97,32 +105,47 @@ export function getNote(id: string): SermonNote | null {
   return (memberId && cache.get(memberId)?.find((n) => n.id === id)) || null;
 }
 
-export async function saveNote(id: string, patch: Partial<Pick<SermonNote, "title" | "body">>): Promise<void> {
+/** The note as the editor reads it. */
+export function noteHtml(note: SermonNote): string {
+  return note.html ?? noteFromPlain(note.title, note.body);
+}
+
+export async function saveNote(id: string, html: string): Promise<void> {
   const memberId = activeMemberId();
   if (!memberId) return;
   const notes = await load(memberId);
-  await store(memberId, notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: new Date().toISOString() } : n)));
+  await store(memberId, notes.map((n) => (n.id === id ? { ...n, ...plainNote(html), html, updatedAt: new Date().toISOString() } : n)));
 }
 
-/** Adds a reference on its own line at the end (the Verse screen's "Add"). */
-export async function appendToNote(id: string, line: string): Promise<void> {
+/** Adds a reference on its own line (the Verse screen's "Add"), under line `after` or at the end. */
+export async function appendToNote(id: string, line: string, after?: number): Promise<void> {
   const note = getNote(id);
-  if (!note) return;
-  const body = note.body.replace(/\s*$/, "");
-  await saveNote(id, { body: `${body}${body ? "\n" : ""}${line}\n` });
+  if (note) await saveNote(id, addLine(noteHtml(note), line, after).html);
 }
 
 export async function deleteNote(id: string): Promise<void> {
   const memberId = activeMemberId();
   if (!memberId) return;
   await store(memberId, (await load(memberId)).filter((n) => n.id !== id));
+  await tidyNotePhotos();
+}
+
+/** Deletes the photos no note uses any more: ones taken out, or in a deleted note. */
+export async function tidyNotePhotos(): Promise<void> {
+  const memberId = activeMemberId();
+  if (memberId) keepOnlyPhotos(memberId, new Set((await load(memberId)).flatMap((n) => photosIn(n.html ?? ""))));
 }
 
 /** Signing an account out: its notes go with it. */
 export function forgetNotes(memberId: string): void {
   cache.delete(memberId);
   void backedUpStorage.removeItem(key(memberId)).catch(() => undefined);
+  forgetNotePhotos(memberId);
   notify();
+}
+
+export function noteHasPhotos(id: string): boolean {
+  return photosIn(getNote(id)?.html ?? "").length > 0;
 }
 
 /** A note as one message, for sharing to a group. */

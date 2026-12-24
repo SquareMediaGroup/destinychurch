@@ -38,10 +38,10 @@ export default function BlockSandbox() {
     /*
       Fixed overlay rather than a normal page.
 
-      Six components (ChurchHeader, SiteBanner, LiveBanner, FooterGate,
+      Several components (ChurchHeader, SiteBanner, LiveBanner,
       FloatingSmartSearch…) gate the site chrome on /admin, each with slightly
-      different rules. Adding /dev to all six to accommodate a dev-only tool
-      would mean touching six live components for no user-facing benefit — so
+      different rules. Adding /dev to all of them to accommodate a dev-only tool
+      would mean touching live components for no user-facing benefit — so
       the sandbox covers the chrome instead. It also gives the harness the same
       chrome-free, non-scrolling frame the real admin editor has.
     */

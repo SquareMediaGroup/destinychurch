@@ -40,10 +40,6 @@ export function placeholderEmail(record: { kind: string; id: number }): string {
   return `cs-${record.kind}-${record.id}@${loginEmailDomain()}`;
 }
 
-export function isPlaceholderEmail(email: string | null | undefined): boolean {
-  return Boolean(email && email.toLowerCase().endsWith(`@${loginEmailDomain().toLowerCase()}`));
-}
-
 const COLUMN = { contact: "churchsuite_contact_id", child: "churchsuite_child_id", user: "churchsuite_user_id" } as const;
 
 /** The email of the Supabase account this ChurchSuite sign-in should use. Throws ChurchSuiteUnavailable on an outage. */

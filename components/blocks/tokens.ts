@@ -43,10 +43,6 @@ export const CARD_HOVER =
 export const EYEBROW =
   "text-xs font-bold uppercase tracking-widest text-destiny-orange";
 
-/** In-card label — smaller and greyer than EYEBROW. */
-export const CARD_LABEL =
-  "text-[11.5px] font-bold uppercase tracking-[0.09em] text-destiny-grey/45";
-
 /**
  * Section heading. Pair with style={{ fontFamily: FONT_ROBOTO }} — see note 1.
  *
@@ -102,16 +98,6 @@ export const TONE_ACCENT: Record<Tone, string> = {
   blue: "text-destiny-blue",
   green: "text-destiny-green",
   purple: "text-destiny-purple",
-};
-
-/** Solid accent background, for icon chips and coloured bands. */
-export const TONE_SOLID: Record<Tone, string> = {
-  light: "bg-destiny-grey/10",
-  muted: "bg-destiny-grey/10",
-  orange: "bg-destiny-orange",
-  blue: "bg-destiny-blue",
-  green: "bg-destiny-green",
-  purple: "bg-destiny-purple",
 };
 
 export const TONE_BORDER: Record<Tone, string> = {

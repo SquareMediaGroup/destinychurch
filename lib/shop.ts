@@ -189,15 +189,6 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   refunded: "Refunded",
 };
 
-// Tone tokens matching the admin badge palette (see APPLICATION_STATUS_TONE).
-export const ORDER_STATUS_TONE: Record<OrderStatus, string> = {
-  pending: "orange",
-  paid: "blue",
-  fulfilled: "green",
-  cancelled: "red",
-  refunded: "grey",
-};
-
 /** Format integer pennies as a GBP price string, e.g. 1200 → "£12.00". */
 export function formatPrice(pennies: number, currency = "gbp"): string {
   return new Intl.NumberFormat("en-GB", {

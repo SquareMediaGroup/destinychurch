@@ -238,7 +238,7 @@ destinychurch/
 │   ├── smartSearch/               # Smart Search result cards (products, weather, maps, web)
 │   ├── LiveBanner.tsx             # "WE ARE LIVE" banner bar
 │   ├── GlassBloomTracker.tsx      # Glass-effect performance tracking
-│   ├── FooterGate.tsx / PerformanceGate.tsx / BannerSpacer.tsx  # Layout/perf gating helpers
+│   ├── PerformanceGate.tsx / BannerSpacer.tsx  # Layout/perf gating helpers
 │   ├── admin/                     # Admin-specific components
 │   │   ├── AdminSidebar.tsx       # Admin nav menu (desktop sidebar + mobile top bar)
 │   │   ├── AdminTabBar.tsx        # Mobile bottom tab bar (glass, scrolling, group sheets)
@@ -2679,7 +2679,7 @@ async function getActivePopup() {
 }
 
 // Render root HTML (simplified — the real tree also renders LiveBanner,
-// GlassBloomTracker, FooterGate/PerformanceGate wrappers, and passes a
+// GlassBloomTracker, the PerformanceGate wrapper, and passes a
 // server-seeded `live` status into Providers; see components/ for each)
 export default async function RootLayout({ children }) {
   const banner = await getActiveBanner();
@@ -3777,7 +3777,7 @@ for the registry and the "nothing is saved" guarantee the sandbox exists to keep
   `SandboxBar` while the sandbox is open.
 
 #### Admin Components (`components/admin/*`)
-- `AdminSidebar.tsx` — Admin navigation. A group with its own overview page (Destiny One, HR — `groupLanding()` in `lib/adminNav.ts`, the item named the same as the group) makes the group heading the link to it, with the chevron beside it as the expand/collapse control, instead of repeating the name as the first child. At `md`+ the full sidebar; below `md` only a slim top bar (logo, breadcrumbs, ⌘K, theme toggle, account sheet), with navigation itself handed to `AdminTabBar`
+- `AdminSidebar.tsx` — Admin navigation. A group with its own overview page (Destiny One, HR — the item named the same as the group) makes the group heading the link to it, with the chevron beside it as the expand/collapse control, instead of repeating the name as the first child. At `md`+ the full sidebar; below `md` only a slim top bar (logo, breadcrumbs, ⌘K, theme toggle, account sheet), with navigation itself handed to `AdminTabBar`
 - `AdminTabBar.tsx` — The mobile bottom tab bar: a scrolling row of Liquid Glass group tabs derived from `tabsFor()`, with a `Sheet` for multi-page groups (where a group's own landing page is listed as "Overview", highlighted only on that exact page) and a view-transitioned active pill. See "Admin navigation, search and keyboard shortcuts"
 - `AdminHeader.tsx` — Sticky desktop header for the admin shell (`md`+ only); shows the full breadcrumb trail from `breadcrumbsFor(pathname)` — every level above the current page a link — plus ⌘K, the notification bell (`AdminNotificationBell`), the theme toggle, shortcut help and a "View live site" button
 - `AdminNotificationBell.tsx` — The notification bell: an unread badge and a dropdown of the most recent notifications for whatever roles the signed-in admin holds. Data and Realtime delivery both come from `lib/useNotifications.ts` (initial `GET /api/admin/notifications`, then a private Broadcast channel per held role); marking one or all read is optimistic and reconciled on the next refresh. See the `notifications` table in Database Schema for the delivery model.
@@ -3795,7 +3795,6 @@ for the registry and the "nothing is saved" guarantee the sandbox exists to keep
   of the audit log) is small enough that hand-rolled inline SVG covers it.
   - `Sparkline` — a minimal SVG line, no axes or tooltip; the shape is the point, the number sits in
     text beside it.
-  - `TrendChip` — "▲12%"/"▼4%", reusing `MetricCard`'s existing up/down/muted tone language.
   - `MiniBarRow` — a proportional bar breakdown (by section, by action), longest first.
 - `audit/*` — **Client.** The three pieces of `/admin/audit`, split out because the page is two
   different tools sharing a filter state:
@@ -4070,7 +4069,7 @@ The tiles on `/nfc` — the "digital back of seats" page an NFC tag or QR code o
   entrance was the only transition that ever ran.
 
 **Chrome suppression.** `/nfc` is deliberately standalone. Four components carry the path check:
-`ChurchHeader.tsx`, `FooterGate.tsx`, `FloatingSmartSearch.tsx`, and both popups (`SitePopup.tsx`,
+`ChurchHeader.tsx`, `FloatingSmartSearch.tsx`, and both popups (`SitePopup.tsx`,
 `events/EventPopup.tsx`). The popups matter most — an announcement auto-opening on top of a tile
 popup, mid-service, is the one failure this page can't afford. The cookie banner and site banners
 stay: they're consent and legal, not chrome.
@@ -6167,7 +6166,7 @@ The address, phone, email and Sunday schedule, in one typed place — display st
 (`SCHEDULE.mainServiceStart` = `"11:00am"`) alongside 24-hour equivalents
 (`SCHEDULE.iso.mainServiceStart` = `"11:00"`) for JSON-LD. Also `ADDRESS_ONE_LINE`,
 `ADDRESS_LINES`, `MAPS_URL`, `DIRECTIONS_URL`, `PARKING_NOTE`, `BUS_NOTE`,
-`VISIT_FACTS`, `ACCESSIBILITY`.
+`VISIT_FACTS`.
 
 Before this file, the same handful of facts were retyped independently in the
 JSON-LD in `app/layout.tsx`, `/visit`, `/contact`, `/help`, and the `CHURCH_FACTS`
@@ -7144,7 +7143,7 @@ ticket, so it never needs a permanent URL, and spending a finite permalink on on
 would be waste. `tests/unit/design-access.spec.ts` fails the build if any route
 in the module reaches for one, and asserts this file exports no way to.
 
-The legacy `getOrCreateBoard("Design Tickets")` board still exists for the rows
+The legacy "Design Tickets" Playbook board still exists for the rows
 minted before the switch, cached per-ticket in `playbook_board_token`. No new
 Playbook assets are created, so this is history rather than an active write path.
 
@@ -7385,16 +7384,13 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   duties apply (sharing a wallpaper with other members would change that).
   A photo can't be contrast-checked like a gradient, so it is made safe two ways. The **Dim** slider
   (0 to 90%, labelled **Fade** in light mode) lays the page colour over the photo, so in dark mode it
-  darkens and in light mode it lightens; the **Blur** slider (`Image.blurRadius`, up to 24) softens
+  darkens and in light mode it lightens; the **Blur** setting (`Image.blurRadius`, up to 24) softens
   detail. And everything that would sit bare on a photo (times, sender names, the day and "New
   messages" dividers, "This message was deleted", the empty state) goes on a chip in the page colour
   at 90% opacity (`photoChip()` in `MessageBubble.tsx`, `PHOTO_CHIP_ALPHA`). The unit tests check
   that chip against pure black and pure white behind it in both modes (7:1 body, 4.5:1 muted).
-  Fade/Dim and Blur are five-step tap pickers (`src/components/PresetPicker.tsx` on the sliding
-  `Segmented` control, `src/components/Segmented.tsx`: Low, Low-Med,
-  Med, High-Med, High; `DIM_PRESETS`/`BLUR_PRESETS` in `theme/appearance.ts`), not sliders: a
-  dragged slider fought the swipe-back gesture. Stored values stay numeric; an older saved value
-  shows as its nearest step (`nearestPreset`). Screen readers get a radio group. `Backdrop` (`Wallpaper.tsx`) draws
+  Blur is an on/off switch (`BLUR_ON` in `src/app/appearance.tsx`), not a slider: a dragged slider
+  fought the swipe-back gesture. Stored values stay numeric. `Backdrop` (`Wallpaper.tsx`) draws
   whichever wallpaper is active and is used by the chat and the live preview.
 - **Three looks: Light, Dark, True dark** (Settings > Appearance > Theme; `ThemeMode` is `system | light | dark | black`). **Dark** is a warm tint of the brand orange (`#1A110A` page, `#26190F` cards). **True dark** (`black`) is near-black and neutral (`#0B0B0C` page, `#151517` cards, `#1C1C1F`/`#28282C` fills), deliberately not pure `#000` (harsh against white text); surfaces step up in small even lightness steps. True dark is a dark scheme to the phone (`applyMode`), so System still maps a dark phone to warm Dark. Page colours live in `PAGE_BG`; each wallpaper has `light`/`dark`/`black` tones and send colours reuse their `dark` tone for `black`, all covered by the contrast tests. The splash screen stays warm (it can't know the mode). **OLED black easter egg:** tapping the True dark tile 10 times in a row (each within 1.5s) toggles the persisted `oled` flag in `Appearance`; with `mode === "black"` and `oled`, `useTheme` uses `oledDark` (pure `#000` page, slightly lifted cards). Not advertised in the UI.
 - **Bubbles** (`MessageBubble.tsx`) join in runs (the corner facing the sender flattens between
@@ -8533,7 +8529,7 @@ are not rolled back with the code).
 ### Component Directory
 - **~120 components** organized by feature:
   - Global: Header, Footer, Providers, CookieBanner, Analytics, FloatingSmartSearch
-  - Admin: Sidebar, AdminHeader, AdminUI (the shared kit — PageHeader, Badge, Modal, EmptyState, SearchInput, FilterChips, ListToolbar, SortHeader, skeletons, Toggle, BulkBar; every token dark-mode aware, see "Dark mode" under Styling), AdminThemeToggle (light/dark/system control), AdminCharts (Sparkline, TrendChip, MiniBarRow — hand-rolled data viz, no charting library), AdminCommandPalette (⌘K + global shortcuts; its own fixed dark-glass surface, independent of the admin theme toggle), AdminTabBar (mobile bottom tab bar — glass, role-derived, view-transitioned),
+  - Admin: Sidebar, AdminHeader, AdminUI (the shared kit — PageHeader, Badge, Modal, EmptyState, SearchInput, FilterChips, ListToolbar, SortHeader, skeletons, Toggle, BulkBar; every token dark-mode aware, see "Dark mode" under Styling), AdminThemeToggle (light/dark/system control), AdminCharts (Sparkline, MiniBarRow — hand-rolled data viz, no charting library), AdminCommandPalette (⌘K + global shortcuts; its own fixed dark-glass surface, independent of the admin theme toggle), AdminTabBar (mobile bottom tab bar — glass, role-derived, view-transitioned),
     RichTextEditor (shared editor), Sheet (mobile bottom sheet), blocks/ (palette, inspector, outline, tools), posts/training/hr editors, audit/ (AuditAsk, AuditDetail, AuditReports)
     - `components/admin/hr/HrUI.tsx` is now a re-export shim over `AdminUI`. The kit used to live there, under a feature folder, with its page header named `HrHeader` — which Posts and Training both imported, reading as if those pages were part of HR. `HrHeader` remains as an alias for `PageHeader`; new code should import from `@/components/admin/AdminUI`.
   - Ministry-specific: Kids, Youth, Young Adults, Alpha

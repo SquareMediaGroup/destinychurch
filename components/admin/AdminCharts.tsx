@@ -112,43 +112,6 @@ export function Sparkline({
 
 /* ── Trend chip ────────────────────────────────────────────────────────────── */
 
-/**
- * "▲12%" / "▼4%" — reuses the same up/down/muted tone language MetricCard's
- * `chip` prop already exposed (app/admin/page.tsx) but that nothing ever
- * populated, so a new trend reads as the same design language rather than a
- * new one.
- */
-export function TrendChip({
-  delta,
-  suffix = "",
-  title,
-}: {
-  /** Signed change. Zero renders as "muted", not as a fake up-tick. */
-  delta: number;
-  /** Appended after the number, e.g. "%" or " today". */
-  suffix?: string;
-  title?: string;
-}) {
-  const tone = delta > 0 ? "up" : delta < 0 ? "down" : "muted";
-  const toneClass =
-    tone === "up"
-      ? "bg-success/10 text-success"
-      : tone === "down"
-        ? "bg-danger/10 text-danger"
-        : "bg-black/5 text-destiny-grey/50 dark:bg-white/10 dark:text-white/50";
-  const arrow = tone === "up" ? "▲" : tone === "down" ? "▼" : "—";
-
-  return (
-    <span
-      title={title}
-      className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${toneClass}`}
-    >
-      {arrow} {Math.abs(delta)}
-      {suffix}
-    </span>
-  );
-}
-
 /* ── Mini bar row ──────────────────────────────────────────────────────────── */
 
 const BAR_COLORS = [

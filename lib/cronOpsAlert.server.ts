@@ -10,7 +10,7 @@ import { sendEmailCard } from "@/lib/emailCard";
 import { logCronFailure, type CronFailureDetails } from "@/lib/cronOpsLog";
 
 export type { CronFailureDetails } from "@/lib/cronOpsLog";
-export { cronFailurePayload, logCronFailure } from "@/lib/cronOpsLog";
+export { logCronFailure } from "@/lib/cronOpsLog";
 
 const RECIPIENT =
   process.env.CRON_OPS_ALERT_RECIPIENT ||

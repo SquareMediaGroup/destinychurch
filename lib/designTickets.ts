@@ -201,10 +201,6 @@ export function ticketRef(ref: number): string {
   return `DT-${String(ref).padStart(4, "0")}`;
 }
 
-export function isFastTrack(ticket: { priority: DesignTicketPriority }): boolean {
-  return ticket.priority === "fast_track";
-}
-
 /* ── Shapes ────────────────────────────────────────────────────────────────── */
 
 export interface DesignTicket {

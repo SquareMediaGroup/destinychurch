@@ -122,7 +122,7 @@ export default function AdminTabBar() {
                       {item.icon}
                     </span>
                     <span className="min-w-0">
-                      {/* The group's own landing page (see groupLanding in lib/adminNav.ts)
+                      {/* The group's own landing page (the item named the same as the group)
                           would just repeat the sheet's title. */}
                       <span className="block text-sm font-bold">
                         {landing ? "Overview" : item.label}

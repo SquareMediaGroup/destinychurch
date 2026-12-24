@@ -31,13 +31,6 @@ import {
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
 
-/** The domain that gets the "sign in and we'll fast-track it" nudge. */
-export const STAFF_EMAIL_DOMAIN = "@destinytees.uk";
-
-export function isStaffEmail(email: string): boolean {
-  return email.trim().toLowerCase().endsWith(STAFF_EMAIL_DOMAIN);
-}
-
 /* ── Abuse plumbing ────────────────────────────────────────────────────────── */
 
 /**

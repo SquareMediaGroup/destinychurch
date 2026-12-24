@@ -83,9 +83,6 @@ const store = new Map<string, DemoBucket>();
 let realFetch: typeof window.fetch | null = null;
 let counter = 0;
 
-/** Every write we swallowed, for the checklist's "nothing was saved" note and tests. */
-const swallowed: { method: string; url: string }[] = [];
-
 function bucket(key: string): DemoBucket {
   let b = store.get(key);
   if (!b) {
@@ -236,7 +233,6 @@ async function demoFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   }
 
   // ── From here down the request is never sent. ───────────────────────────────
-  swallowed.push({ method, url: parsed.path });
 
   if (parsed.path.endsWith("/upload")) return fakeUpload(init);
 
@@ -287,10 +283,6 @@ async function demoFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   return json(row, 201);
 }
 
-export function isDemoMode(): boolean {
-  return realFetch !== null;
-}
-
 export function enterDemoMode(): void {
   if (typeof window === "undefined" || realFetch) return;
   realFetch = window.fetch.bind(window);
@@ -305,7 +297,6 @@ export function exitDemoMode(): void {
     realFetch = null;
   }
   store.clear();
-  swallowed.length = 0;
   clearDemoCookie();
 }
 
@@ -317,11 +308,6 @@ export function exitDemoMode(): void {
 export function clearDemoCookie(): void {
   if (typeof document === "undefined") return;
   document.cookie = `${COOKIE}=; path=/; max-age=0; SameSite=Lax`;
-}
-
-/** What the tour pretended to save. Read by the tour's closing card. */
-export function demoWrites(): { method: string; url: string }[] {
-  return [...swallowed];
 }
 
 /** Test seam — lets the unit test drive the interceptor without a browser. */

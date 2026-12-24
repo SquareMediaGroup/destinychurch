@@ -237,9 +237,3 @@ export async function readForAudit(
     return null;
   }
 }
-
-/** `“Faith Hoodie”` — the label in the quotes the summaries use, or a fallback. */
-export function labelOr(value: unknown, fallback: string): string {
-  const text = typeof value === "string" ? value.trim() : "";
-  return text.length > 0 ? text : fallback;
-}

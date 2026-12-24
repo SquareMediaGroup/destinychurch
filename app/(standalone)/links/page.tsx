@@ -1,5 +1,5 @@
 // /links — the main links page, built in /admin/links. Chrome-free like /nfc
-// (see the pathname gates in ChurchHeader, FooterGate and friends): the page
+// (see the pathname gates in ChurchHeader and friends): the page
 // is the whole interface.
 
 import type { Metadata } from "next";

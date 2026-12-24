@@ -231,89 +231,94 @@ function Editor({ note }: { note: SermonNote }) {
 
   return (
     <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== "ios"} style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView
-        // On iPhone the page runs on behind the bar and keyboard, and scrolls clear of them.
-        contentInset={{ bottom: under }}
-        scrollIndicatorInsets={{ bottom: under }}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 68, paddingHorizontal: 20, paddingBottom: Platform.OS === "ios" ? 0 : under }}
-        keyboardShouldPersistTaps="always"
-        keyboardDismissMode="interactive"
-      >
-        <EnrichedTextInput
-          ref={editor}
-          defaultValue={photosForShowing(first, Paths.document.uri)}
-          autoFocus={startsBlank || !note.body}
-          accessibilityLabel="Note"
-          scrollEnabled={false}
-          cursorColor={t.accent}
-          selectionColor={t.accent}
-          textShortcuts={SHORTCUTS}
-          mentionIndicators={[]}
-          htmlStyle={{
-            h1: { fontSize: 28, bold: true },
-            h2: { fontSize: 22, bold: true },
-            h3: { fontSize: 18, bold: true },
-            a: { color: t.tint, textDecorationLine: "underline" },
-            blockquote: { borderColor: t.accent, borderWidth: 3, gapWidth: 12, color: t.muted },
-            ul: { bulletColor: t.text, bulletSize: 6, marginLeft: 8, gapWidth: 12 },
-            ol: { markerColor: t.text, marginLeft: 8, gapWidth: 10 },
-            ulCheckbox: { boxColor: t.accent, boxSize: 22, marginLeft: 0, gapWidth: 12 },
-          }}
-          style={{ fontSize: 17, lineHeight: 25, color: t.text }}
-          onFocus={() => {
-            setFocused(true);
-            // An empty line can't be saved as a title, so a blank note is put back to one as you start it.
-            if (isBlankNote(live.current) && !state?.h1.isActive) editor.current?.toggleH1();
-          }}
-          onBlur={() => setFocused(false)}
-          onChangeHtml={(e) => changed(e.nativeEvent.value)}
-          onChangeState={(e) => setState(e.nativeEvent)}
-          onChangeSelection={(e) => setSelection(e.nativeEvent)}
-          onLinkDetected={setLink}
-          onPasteImages={(e) => {
-            const [image] = e.nativeEvent.images;
-            if (image) void insertPhoto({ uri: image.uri, mimeType: image.type }).catch(photoFailed);
-          }}
-        />
-        {refs.length ? (
-          <View style={{ gap: 6, paddingTop: 28, paddingBottom: 16 }}>
-            <SectionLabel>Verses in this note</SectionLabel>
-            {refs.map((r) => (
-              <VerseCard key={r.passageId} verse={{ passageId: r.passageId, bibleId: 0, label: r.label }} tones={{ text: t.text, soft: t.muted, panel: t.fill, name: t.tint }} />
-            ))}
+      {/* The bar is placed from the bottom of this, which stops at the keyboard on Android. */}
+      <View style={{ flex: 1 }}>
+        <ScrollView
+          // On iPhone the page runs on behind the bar and keyboard, and scrolls clear of them.
+          // Android only keeps the caret inside the page itself, so there the page ends above the bar.
+          style={{ marginBottom: Platform.OS !== "ios" && editing ? under : 0 }}
+          contentInset={{ bottom: under }}
+          scrollIndicatorInsets={{ bottom: under }}
+          contentInsetAdjustmentBehavior="never"
+          contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 68, paddingHorizontal: 20, paddingBottom: Platform.OS === "ios" || editing ? 0 : under }}
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode="interactive"
+        >
+          <EnrichedTextInput
+            ref={editor}
+            defaultValue={photosForShowing(first, Paths.document.uri)}
+            autoFocus={startsBlank || !note.body}
+            accessibilityLabel="Note"
+            scrollEnabled={false}
+            cursorColor={t.accent}
+            selectionColor={t.accent}
+            textShortcuts={SHORTCUTS}
+            mentionIndicators={[]}
+            htmlStyle={{
+              h1: { fontSize: 28, bold: true },
+              h2: { fontSize: 22, bold: true },
+              h3: { fontSize: 18, bold: true },
+              a: { color: t.tint, textDecorationLine: "underline" },
+              blockquote: { borderColor: t.accent, borderWidth: 3, gapWidth: 12, color: t.muted },
+              ul: { bulletColor: t.text, bulletSize: 6, marginLeft: 8, gapWidth: 12 },
+              ol: { markerColor: t.text, marginLeft: 8, gapWidth: 10 },
+              ulCheckbox: { boxColor: t.accent, boxSize: 22, marginLeft: 0, gapWidth: 12 },
+            }}
+            style={{ fontSize: 17, lineHeight: 25, color: t.text }}
+            onFocus={() => {
+              setFocused(true);
+              // An empty line can't be saved as a title, so a blank note is put back to one as you start it.
+              if (isBlankNote(live.current) && !state?.h1.isActive) editor.current?.toggleH1();
+            }}
+            onBlur={() => setFocused(false)}
+            onChangeHtml={(e) => changed(e.nativeEvent.value)}
+            onChangeState={(e) => setState(e.nativeEvent)}
+            onChangeSelection={(e) => setSelection(e.nativeEvent)}
+            onLinkDetected={setLink}
+            onPasteImages={(e) => {
+              const [image] = e.nativeEvent.images;
+              if (image) void insertPhoto({ uri: image.uri, mimeType: image.type }).catch(photoFailed);
+            }}
+          />
+          {refs.length ? (
+            <View style={{ gap: 6, paddingTop: 28, paddingBottom: 16 }}>
+              <SectionLabel>Verses in this note</SectionLabel>
+              {refs.map((r) => (
+                <VerseCard key={r.passageId} verse={{ passageId: r.passageId, bibleId: 0, label: r.label }} tones={{ text: t.text, soft: t.muted, panel: t.fill, name: t.tint }} />
+              ))}
+            </View>
+          ) : null}
+          {/* The rest of the page: a tap there carries on writing. */}
+          <Pressable accessible={false} onPress={() => editor.current?.focus()} style={{ flex: 1, minHeight: 80 }} />
+        </ScrollView>
+
+        <LinearGradient pointerEvents="none" colors={[t.bg, t.bg, withAlpha(t.bg, 0)]} locations={[0, 0.5, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 66 }} />
+        <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, left: insets.left + 16, right: insets.right + 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <BackButton />
+          <View pointerEvents="none" style={{ flex: 1 }} />
+          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", paddingHorizontal: 4 }, t.shadow]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share to a chat" accessibilityState={{ disabled: blank }} disabled={blank} onPress={share} style={{ width: 48, height: 44, alignItems: "center", justifyContent: "center", opacity: blank ? 0.35 : 1 }}>
+              <Icon name="share" size={22} color={t.text} strokeWidth={1.9} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={more} style={{ width: 48, height: 44, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="more" size={24} color={t.text} strokeWidth={2.6} />
+            </Pressable>
+          </GlassSurface>
+          {editing ? (
+            <PressableScale accessibilityRole="button" accessibilityLabel="Done" onPress={done} hitSlop={4} scaleTo={0.9}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: t.accent }}>
+                <Icon name="check" size={22} color={t.onAccent} strokeWidth={2.6} />
+              </View>
+            </PressableScale>
+          ) : null}
+        </View>
+
+        {editing ? (
+          <View pointerEvents="box-none" style={{ position: "absolute", left: insets.left + 8, right: insets.right + 8, bottom: barBottom }}>
+            <NoteToolbar editor={editor} state={state} selection={selection} link={link} onPhoto={photoMenu} onVerse={addVerse} onMove={move} onLinking={setLinking} />
           </View>
         ) : null}
-        {/* The rest of the page: a tap there carries on writing. */}
-        <Pressable accessible={false} onPress={() => editor.current?.focus()} style={{ flex: 1, minHeight: 80 }} />
-      </ScrollView>
-
-      <LinearGradient pointerEvents="none" colors={[t.bg, t.bg, withAlpha(t.bg, 0)]} locations={[0, 0.5, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 66 }} />
-      <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, left: insets.left + 16, right: insets.right + 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <BackButton />
-        <View pointerEvents="none" style={{ flex: 1 }} />
-        <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", paddingHorizontal: 4 }, t.shadow]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Share to a chat" accessibilityState={{ disabled: blank }} disabled={blank} onPress={share} style={{ width: 48, height: 44, alignItems: "center", justifyContent: "center", opacity: blank ? 0.35 : 1 }}>
-            <Icon name="share" size={22} color={t.text} strokeWidth={1.9} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={more} style={{ width: 48, height: 44, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="more" size={24} color={t.text} strokeWidth={2.6} />
-          </Pressable>
-        </GlassSurface>
-        {editing ? (
-          <PressableScale accessibilityRole="button" accessibilityLabel="Done" onPress={done} hitSlop={4} scaleTo={0.9}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: t.accent }}>
-              <Icon name="check" size={22} color={t.onAccent} strokeWidth={2.6} />
-            </View>
-          </PressableScale>
-        ) : null}
       </View>
-
-      {editing ? (
-        <View pointerEvents="box-none" style={{ position: "absolute", left: insets.left + 8, right: insets.right + 8, bottom: barBottom }}>
-          <NoteToolbar editor={editor} state={state} selection={selection} link={link} onPhoto={photoMenu} onVerse={addVerse} onMove={move} onLinking={setLinking} />
-        </View>
-      ) : null}
     </KeyboardAvoidingView>
   );
 }

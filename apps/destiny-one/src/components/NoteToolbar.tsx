@@ -67,7 +67,8 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
 
   const button = (key: string, label: string, on: boolean, onPress: () => void, child: ReactNode, disabled = false) => (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 50, height: TOOLBAR_HEIGHT, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.35 : pressed ? 0.5 : 1 })}>
-      <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: on ? t.accent : "transparent" }}>{child}</View>
+      {/* A new view each way: Android draws one that gains a colour later without its round corners. */}
+      <View key={on ? "on" : "off"} style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: on ? t.accent : "transparent" }}>{child}</View>
     </Pressable>
   );
   const ink = (on: boolean) => (on ? t.onAccent : t.text);

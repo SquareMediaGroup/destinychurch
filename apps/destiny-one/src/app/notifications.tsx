@@ -2,19 +2,19 @@
 // ?groupId=… shows that group's mute options at the top (from Group info).
 
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScreenParams } from "@/components/Pane";
-import { Card, FloatingBack, LargeTitle, PickRow, SectionLabel } from "@/components/ui";
+import { Card, FloatingBack, LargeTitle, PickRow, SectionLabel, Toggle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { api } from "@/lib/api";
 import { registerForPush } from "@/lib/push";
 import { keys, updateGroupSummary } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useGroupSummary, useSession } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 
 const MUTES = [
   { label: "Off", hours: 0 },
@@ -98,7 +98,7 @@ export default function NotificationSettings() {
         <View style={{ gap: 8 }}>
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Allow notifications</Text>
-            <Switch value={!!allowed} onValueChange={toggle} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel="Allow notifications" />
+            <Toggle value={!!allowed} onValueChange={toggle} accessibilityLabel="Allow notifications" />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             Message previews show the sender and first line. Announcements always notify unless muted.
@@ -108,7 +108,7 @@ export default function NotificationSettings() {
         <View style={{ gap: 8 }}>
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Daily prayer summary</Text>
-            <Switch value={!!me?.prayerSummary} onValueChange={(on) => void setPrayerSummary(on)} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel="Daily prayer summary" />
+            <Toggle value={!!me?.prayerSummary} onValueChange={(on) => void setPrayerSummary(on)} accessibilityLabel="Daily prayer summary" />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             Once a day, how many people prayed for your prayer requests. No names, and nothing from the request itself.

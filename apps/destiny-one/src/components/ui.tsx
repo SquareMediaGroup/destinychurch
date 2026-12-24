@@ -20,6 +20,7 @@ import {
   Pressable,
   StyleSheet,
   Switch,
+  type SwitchProps,
   Text,
   TextInput,
   View,
@@ -587,13 +588,20 @@ export function ConfirmDialog({
   return null;
 }
 
+/** The system switch in our colours. Left alone, Android's has a teal thumb. */
+export function Toggle({ disabled, ...props }: Pick<SwitchProps, "value" | "onValueChange" | "disabled" | "accessibilityLabel">) {
+  const t = useTheme();
+  const android = Platform.OS === "android" ? { thumbColor: "#FFFFFF", style: { opacity: disabled ? 0.5 : 1 } } : null;
+  return <Switch {...props} {...android} disabled={disabled} trackColor={{ true: ORANGE, false: t.fill2 }} />;
+}
+
 /** An on/off setting. */
 export function SwitchRow({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
       <Text style={{ flex: 1, fontSize: 17, color: t.text }}>{label}</Text>
-      <Switch value={on} onValueChange={onChange} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel={label} />
+      <Toggle value={on} onValueChange={onChange} accessibilityLabel={label} />
     </View>
   );
 }

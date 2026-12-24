@@ -9,7 +9,7 @@
 // the rest from an endpoint of their own, so an older server only leaves gaps.
 // On iOS 26 the title and the blur under it are the system's (_layout.tsx).
 
-import { Animated, RefreshControl, View, useWindowDimensions } from "react-native";
+import { Animated, Platform, RefreshControl, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { ComingUp, ForYou, GetInvolved, Give, LiveNow, NextService, OurChurch, Songs, WatchAndListen } from "@/components/ChurchHome";
@@ -101,7 +101,7 @@ function Church() {
       {content}
       <ScrollEdgeBlur background={t.grouped} title="Church" scrollY={edge.scrollY} />
       {floating ? (
-        <GlassSurface style={{ position: "absolute", left: 12, right: 12, bottom: bottomPad - 28, height: 56, borderRadius: 28, overflow: "hidden" }}>
+        <GlassSurface style={{ position: "absolute", left: 12, right: 12, bottom: Platform.OS === "android" ? insets.bottom + 10 : bottomPad - 28, height: 56, borderRadius: 28, overflow: "hidden" }}>
           <MiniPlayer />
         </GlassSurface>
       ) : null}

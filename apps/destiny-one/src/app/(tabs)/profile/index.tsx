@@ -5,7 +5,7 @@
 // blur under it are the system's (_layout.tsx).
 
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Animated, Platform, Pressable, Share, Text, View } from "react-native";
 import { ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
 import { router, type Href } from "expo-router";
 import About from "@/app/about";
@@ -29,7 +29,7 @@ import { namedVersion } from "@/lib/releases";
 import { useFearfullyMade } from "@/components/EasterEggs";
 import { liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
-import { Avatar, Card, CardButton, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
+import { Avatar, Card, CardButton, LargeTitle, SectionLabel, Separator, SettingsRow, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
 import { useComposedLayoutPrefs } from "@/lib/queries";
@@ -307,7 +307,7 @@ function Profile() {
             <Text style={{ fontSize: 17, color: t.text }}>Read receipts</Text>
             <Text style={{ fontSize: 13, color: t.muted }}>Turn off and no one sees when you&apos;ve read their messages, and you don&apos;t see theirs.</Text>
           </View>
-          <Switch value={me?.readReceipts ?? true} onValueChange={(on) => void setReadReceipts(on)} disabled={savingReceipts} trackColor={{ true: ORANGE }} accessibilityLabel="Read receipts" />
+          <Toggle value={me?.readReceipts ?? true} onValueChange={(on) => void setReadReceipts(on)} disabled={savingReceipts} accessibilityLabel="Read receipts" />
         </View>
         <Separator inset={62} />
         <SettingsRow icon="block" label="Blocked people" value={me?.blocked.length ? String(me.blocked.length) : undefined} onPress={() => show("blocked")} />

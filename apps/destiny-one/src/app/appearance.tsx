@@ -8,7 +8,7 @@
 // cross-fades in and settles, a new colour pops your bubbles.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Animated, Image, ScrollView, StyleSheet, Switch, Text, View, type ImageSourcePropType } from "react-native";
+import { ActivityIndicator, Alert, Animated, Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScreenWidth } from "@/components/Pane";
 import { RING_GAP, SelectRing, ThemeModePicker, Tick } from "@/components/AppearancePicker";
@@ -17,7 +17,7 @@ import { Icon } from "@/components/Icon";
 import { Tail, photoChip } from "@/components/MessageBubble";
 import { Appear, Pop, PressableScale, animateLayout, reduceMotion } from "@/components/Motion";
 import { Segmented } from "@/components/Segmented";
-import { Avatar, Card, FloatingBack, LargeTitle, Lead, TextButton } from "@/components/ui";
+import { Avatar, Card, FloatingBack, LargeTitle, Lead, TextButton, Toggle } from "@/components/ui";
 import { PhotoWallpaper, Wallpaper } from "@/components/Wallpaper";
 import { customWallpaperUri, deleteCustomWallpaper, pickCustomWallpaper } from "@/lib/customWallpaper";
 import { haptic } from "@/lib/haptics";
@@ -37,7 +37,7 @@ import {
   type WallpaperTone,
 } from "@/theme/appearance";
 import { photoFiles } from "@/theme/photoWallpapers";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 
 const WALL_TABS = ["Photos", "Patterns"] as const;
 /** How blurred a photo wallpaper is when Blur is on. */
@@ -230,7 +230,7 @@ export default function AppearanceScreen() {
                 {onPhoto ? (
                   <Card style={{ padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                     <Text style={{ fontSize: 16, color: t.text }}>Blur</Text>
-                    <Switch value={current.blur > 0} onValueChange={(on) => appearance.set({ blur: on ? BLUR_ON : 0 })} accessibilityLabel="Blur the photo wallpaper" />
+                    <Toggle value={current.blur > 0} onValueChange={(on) => appearance.set({ blur: on ? BLUR_ON : 0 })} accessibilityLabel="Blur the photo wallpaper" />
                   </Card>
                 ) : null}
 
@@ -250,7 +250,7 @@ export default function AppearanceScreen() {
 
         <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
           <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Verse of the day in Chats</Text>
-          <Switch value={!votdHidden} onValueChange={(on) => verseOfDay.setHidden(!on)} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel="Verse of the day in Chats" />
+          <Toggle value={!votdHidden} onValueChange={(on) => verseOfDay.setHidden(!on)} accessibilityLabel="Verse of the day in Chats" />
         </Card>
 
         {!isDefault ? (

@@ -6,7 +6,7 @@
 // Elsewhere it floats over Chats instead (components/AskDestinyAI.tsx).
 //
 // On iOS 26 this is Apple's real Liquid Glass tab bar: it floats and
-// follows Reduce Transparency / Reduce Motion by itself. It stays full size as you scroll. Screens
+// follows Reduce Transparency / Reduce Motion by itself. It shrinks as you scroll only while a sermon is playing. Screens
 // manage their own insets (automatic content insets are off) and pad the
 // bottom to clear the bar.
 //
@@ -104,8 +104,9 @@ export default function TabsLayout() {
   return (
     <>
       <NativeTabs
-        // Four tabs fit, and shrinking hid three of them: changing tab took two taps.
-        minimizeBehavior="never"
+        // Only while a sermon plays: shrunk, the bar and the mini-player share one line. With
+        // nothing playing it would just hide three tabs, so changing tab took two taps.
+        minimizeBehavior={listening ? "onScrollDown" : "never"}
         tintColor={t.tint}
         hidden={nudge}
         unstable_nativeProps={askInBar ? ASK_APART : undefined}

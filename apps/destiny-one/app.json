@@ -3,7 +3,7 @@
     "name": "Destiny One",
     "slug": "destiny-one",
     "scheme": "destinyone",
-    "version": "0.23.13",
+    "version": "0.23.15",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -235,6 +235,7 @@
         }
       ],
       "expo-asset",
+      ["./plugins/withAndroidAccent", { "light": "#B04C00", "dark": "#F58021" }],
       "expo-app-intents",
       [
         "expo-alternate-app-icons",

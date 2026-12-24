@@ -7,9 +7,18 @@
 // The folder is kept out of iCloud Backup: they can all be downloaded again.
 
 import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import { Directory, File, Paths } from "expo-file-system";
 import type { D1Episode } from "@destiny/shared";
 import { excludeFromBackup } from "@/lib/backupExclusion";
+
+/**
+ * Buzzsprout, which hosts the podcast, refuses requests from plain "okhttp": the
+ * name Android's playing and downloading go by unless the app gives its own.
+ */
+export const PODCAST_HEADERS: Record<string, string> | undefined =
+  Platform.OS === "android" ? { "User-Agent": `DestinyOne/${Constants.expoConfig?.version ?? "0"} (Android)` } : undefined;
 
 const folder = () => new Directory(Paths.document, "podcast");
 const fileFor = (id: string, ending: "mp3" | "json" = "mp3") => new File(folder(), `${id.replace(/[^A-Za-z0-9-]/g, "")}.${ending}`);
@@ -45,7 +54,7 @@ function set(id: string, state: "working" | "done" | null) {
   for (const l of listeners) l();
 }
 
-/** At launch, for a folder made before 0.23.13. */
+/** At launch, for a folder made before 0.23.15. */
 export function keepDownloadsOutOfBackup(): void {
   try {
     if (folder().exists) excludeFromBackup(folder().uri);
@@ -67,7 +76,7 @@ export async function downloadEpisode({ id, title, audioUrl }: Pick<D1Episode, "
     if (!folder().exists) folder().create({ intermediates: true });
     excludeFromBackup(folder().uri);
     if (part.exists) part.delete();
-    await File.downloadFileAsync(audioUrl, part);
+    await File.downloadFileAsync(audioUrl, part, { headers: PODCAST_HEADERS });
     await part.move(fileFor(id));
     try {
       fileFor(id, "json").write(JSON.stringify({ title }));

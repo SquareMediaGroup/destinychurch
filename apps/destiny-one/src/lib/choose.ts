@@ -1,14 +1,37 @@
 // "Which one?" after someone presses something: the system action sheet on
-// iPhone, an alert on Android (which has no action sheet of its own). Alerts on
-// iPhone are for problems and for "are you sure".
+// iPhone, our own on Android, which has none (components/ChoiceSheet.tsx).
+// Alerts are for problems and for "are you sure".
 
-import { ActionSheetIOS, Alert, Platform } from "react-native";
+import { ActionSheetIOS, Platform } from "react-native";
 
 export interface Choice {
   label: string;
   run: () => void;
   destructive?: boolean;
 }
+
+interface Menu {
+  title?: string;
+  message?: string;
+  choices: Choice[];
+}
+
+let current: Menu | null = null;
+const listeners = new Set<() => void>();
+const show = (menu: Menu | null) => {
+  current = menu;
+  listeners.forEach((l) => l());
+};
+
+/** The menu open now, for ChoiceSheet. Android only. */
+export const choiceMenu = {
+  get: () => current,
+  close: () => show(null),
+  subscribe: (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+};
 
 export function choose(title: string | undefined, choices: Choice[], message?: string) {
   if (Platform.OS === "ios") {
@@ -19,5 +42,5 @@ export function choose(title: string | undefined, choices: Choice[], message?: s
     );
     return;
   }
-  Alert.alert(title ?? "", message, [...choices.map((c) => ({ text: c.label, style: c.destructive ? ("destructive" as const) : ("default" as const), onPress: c.run })), { text: "Cancel", style: "cancel" as const }], { cancelable: true });
+  show({ title, message, choices });
 }

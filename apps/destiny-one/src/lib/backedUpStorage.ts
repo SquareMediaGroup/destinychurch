@@ -59,7 +59,7 @@ const KEPT = ["d1.notes.v1.", "d1.chatPrefs.v1.", "d1.savedSermons.v1.", "d1.lis
 
 /**
  * At launch: copies what's already saved, for every account on the phone.
- * Otherwise notes from before 0.23.13 would have no copy until someone opened them.
+ * Otherwise notes from before 0.23.15 would have no copy until someone opened them.
  */
 export async function copySavedForBackup(): Promise<void> {
   if (Platform.OS !== "ios") return;

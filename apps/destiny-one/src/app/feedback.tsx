@@ -6,7 +6,7 @@
 // reached by shaking the phone (src/lib/useShakeToReport.ts), switched off here.
 
 import { useState } from "react";
-import { Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -14,12 +14,12 @@ import * as Device from "expo-device";
 import { MAX_FEEDBACK_LENGTH, type D1FeedbackKind } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { PageSheetButtons, usePageSheetPadding } from "@/components/Sheet";
-import { Card, Field, FieldLabel, FormError, Lead, ModalHeader, ModalForm, PickRow, PrimaryButton, SecondaryButton, SectionLabel } from "@/components/ui";
+import { Card, Field, FieldLabel, FormError, Lead, ModalHeader, ModalForm, PickRow, PrimaryButton, SecondaryButton, SectionLabel, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { lastErrorId } from "@/lib/sentry";
 import { errorMessage } from "@/state/session";
 import { shakeToReport, useShakeToReport } from "@/state/shakeToReport";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 import { haptic } from "@/lib/haptics";
 
 const KINDS: { kind: D1FeedbackKind; label: string }[] = [
@@ -132,7 +132,7 @@ export default function Feedback() {
         <View style={{ gap: 8 }}>
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Shake to report a problem</Text>
-            <Switch value={shakeOn} onValueChange={shakeToReport.set} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel="Shake to report a problem" />
+            <Toggle value={shakeOn} onValueChange={shakeToReport.set} accessibilityLabel="Shake to report a problem" />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             Shake your phone anywhere in the app to come here. It asks first.

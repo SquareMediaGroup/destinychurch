@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Alert, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { Chips } from "@/components/ChurchParts";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
@@ -32,10 +32,13 @@ export default function Player() {
   const [panel, setPanel] = useState<"speed" | "sleep" | null>(null);
   const openNote = useOpenNote(episode?.videoId ?? null, episode?.title ?? "");
 
+  // Opened by a link with nothing playing. This can be the app's first screen, when `router` isn't ready yet.
+  const [nothing] = useState(!episode);
   // Stopped from somewhere else (signed out, say): there's nothing to show.
   useEffect(() => {
-    if (!episode && router.canGoBack()) router.back();
-  }, [episode]);
+    if (!episode && !nothing && router.canGoBack()) router.back();
+  }, [episode, nothing]);
+  if (!episode && nothing) return <Redirect href="/church" />;
   if (!episode) return <View style={{ flex: 1, backgroundColor: t.grouped }} />;
 
   // Smaller on a short screen (a folding phone), so the buttons under it all fit.

@@ -19,7 +19,7 @@
 // blur are the system's (_layout.tsx), and select mode's Done sits in its bar.
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { ActionSheetIOS, Alert, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActionSheetIOS, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Link, Stack, router, useIsFocused, usePathname } from "expo-router";
 import GroupChat from "@/app/group/[id]";
 import { SplitView, useTwoPane } from "@/components/Pane";
@@ -30,6 +30,7 @@ import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { CardGroupRow, useRowLabel, orderedGroups } from "@/components/GroupRows";
 import { SwipeActions, type SwipeAction } from "@/components/Swipe";
 import { HEADER_BAR, ScrollEdgeBlur, useScrollEdge } from "@/components/ScrollEdgeBlur";
+import { choose } from "@/lib/choose";
 import { AskButton } from "@/components/AskDestinyAI";
 import { Icon } from "@/components/Icon";
 import { Appear, PressableScale, animateLayout } from "@/components/Motion";
@@ -334,11 +335,7 @@ function Chats({ filter, setFilter, selecting, setSelecting, selected, setSelect
         },
       );
     } else {
-      Alert.alert("Chats", undefined, [
-        { text: "Select chats", onPress: startSelecting },
-        ...(canReadAll ? [{ text: "Read all", onPress: readAllChats }] : []),
-        { text: "Cancel", style: "cancel" as const },
-      ]);
+      choose("Chats", [{ label: "Select chats", run: startSelecting }, ...(canReadAll ? [{ label: "Read all", run: readAllChats }] : [])]);
     }
   }
 

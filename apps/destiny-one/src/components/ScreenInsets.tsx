@@ -41,6 +41,19 @@ export function TopFloor({ children }: { children: ReactNode }) {
   return <SafeAreaInsetsContext.Provider value={value}>{children}</SafeAreaInsetsContext.Provider>;
 }
 
+/** Material's bottom navigation bar, not counting the system's own bar under it. */
+const ANDROID_TAB_BAR = 80;
+
+/**
+ * Android draws tab screens underneath the tab bar and, unlike iOS, leaves it out
+ * of their safe area: anything placed by insets.bottom ended up behind it.
+ */
+function TabBarFloor({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const value = useMemo(() => (Platform.OS === "android" ? { ...insets, bottom: insets.bottom + ANDROID_TAB_BAR } : insets), [insets]);
+  return <SafeAreaInsetsContext.Provider value={value}>{children}</SafeAreaInsetsContext.Provider>;
+}
+
 /** Left/right padding that keeps content clear of the side status bar, camera and bars. */
 export function useSideInsets(): { paddingLeft: number; paddingRight: number } {
   const insets = useSafeAreaInsets();
@@ -62,7 +75,9 @@ export function withTabBarInsets<P extends object>(Screen: ComponentType<P>): Co
       <WindowInsets.Provider value={windowInsets}>
         <SafeAreaProvider>
           <TopFloor>
-            <Screen {...props} />
+            <TabBarFloor>
+              <Screen {...props} />
+            </TabBarFloor>
           </TopFloor>
         </SafeAreaProvider>
       </WindowInsets.Provider>

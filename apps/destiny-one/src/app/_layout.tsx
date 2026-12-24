@@ -25,6 +25,7 @@ import { hasSeenSetup } from "@/state/setupSeen";
 import { markUpdatePromptSeen, pendingUpdatePrompt } from "@/lib/updatePrompt";
 import { persistOptions, queryClient } from "@/lib/queryClient";
 import { SiriShortcuts } from "@/components/SiriShortcuts";
+import { ChoiceSheet } from "@/components/ChoiceSheet";
 import { SwitchBanner } from "@/components/SwitchBanner";
 import { SheetInsets, TopFloor } from "@/components/ScreenInsets";
 import { TopButtons } from "@/components/TopButtons";
@@ -309,6 +310,7 @@ function App() {
       </Stack>
       <TopButtons />
       <SwitchBanner />
+      <ChoiceSheet />
     </SessionProvider>
   );
 }
@@ -326,7 +328,7 @@ function sheetInsets({ route, options, children }: { route: { name: string }; op
 }
 
 /** Screens drawn on the grey page colour. */
-const GROUPED = ["about", "add-people", "app-icon", "appearance", "bible-copyright", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "connect-groups/[id]", "connect-groups/index", "courses", "data-choice", "discover", "event/[slug]", "events", "group/[id]/event-picker", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "library", "ministries", "my-serving", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "sermon/[id]", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "team", "tickets", "visit", "whats-new"];
+const GROUPED = ["about", "add-people", "app-icon", "appearance", "bible-copyright", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "connect-groups/[id]", "connect-groups/index", "courses", "data-choice", "discover", "event/[slug]", "events", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "library", "ministries", "my-serving", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "sermon/[id]", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "team", "tickets", "visit", "whats-new"];
 
 /**
  * Bottom sheets. On iOS 26 the system draws the glass sheet with corners that

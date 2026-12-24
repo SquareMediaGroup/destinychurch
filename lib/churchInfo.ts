@@ -119,21 +119,7 @@ export const VISIT_FACTS = [
   "Kids provision from 10:45am",
 ] as const;
 
-export const ACCESSIBILITY = {
-  stepFree: true,
-  accessibleToilets: true,
-  bslInterpretation: true,
-  hearingLoop: true,
-} as const;
-
 export const PARKING_NOTE =
   "Free parking is available on site at Destiny Centre. There's plenty of space, and our Welcome Team will be happy to point you in the right direction.";
 
 export const BUS_NOTE = "Several bus routes stop nearby on Norton Road.";
-
-/**
- * A short, render-ready summary for anywhere that wants "when + where" in one
- * sentence (a hero subtitle, a meta description) without composing it from
- * the parts above by hand.
- */
-export const VISIT_SUMMARY = `Sundays, doors ${SCHEDULE.doorsOpen} · Main service ${SCHEDULE.mainServiceStart}–${SCHEDULE.mainServiceEnd} · ${ADDRESS.venue}, ${ADDRESS.street}, ${ADDRESS.locality}`;

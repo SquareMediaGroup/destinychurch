@@ -180,22 +180,6 @@ export async function addToQueue(trackId: string) {
   throw new SpotifyError(`Spotify queue add failed (${res.status})`, "failed");
 }
 
-export async function currentlyPlaying(): Promise<{ id: string; title: string; artist: string; artwork: string | null } | null> {
-  try {
-    const token = await getUserToken();
-    const res = await fetch(`${API}/me/player/currently-playing`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (res.status !== 200) return null;
-    const json = await res.json();
-    const t = toTrack(json.item);
-    return t ? { id: t.id, title: t.title, artist: t.artist, artwork: t.artwork } : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * What is playing and what is queued on the church account, straight from
  * Spotify, so songs added in the Spotify app show up too. Null when Spotify

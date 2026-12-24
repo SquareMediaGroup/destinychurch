@@ -47,15 +47,6 @@ export function formatDate(iso: string): string {
   }
 }
 
-export function formatViews(n: string | undefined): string {
-  if (!n) return "";
-  const num = parseInt(n, 10);
-  if (isNaN(num)) return "";
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, "")}M views`;
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1).replace(/\.0$/, "")}K views`;
-  return `${num} views`;
-}
-
 export function formatDuration(iso8601: string | undefined): string {
   if (!iso8601) return "";
   const match = iso8601.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);

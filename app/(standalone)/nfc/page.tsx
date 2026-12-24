@@ -1,6 +1,6 @@
 // The "digital back of seats" page — what an NFC tag on the seat in front of
 // you opens. Deliberately standalone: no header, no footer, no auto-opening
-// site popup (suppressed in ChurchHeader / FooterGate / SitePopup / EventPopup),
+// site popup (suppressed in ChurchHeader / SitePopup / EventPopup),
 // so the first thing on screen is the thing you tapped for.
 //
 // noindex, and absent from the sitemap: this is an in-service utility, not a

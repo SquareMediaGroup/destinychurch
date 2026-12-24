@@ -18,7 +18,7 @@
 // super admin and will still let them open anything — this is a preview, not an
 // impersonation, and it must never be treated as a security boundary.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { NO_ROLES, type RoleFlags } from "@/lib/adminRoles";
 import type { OnboardedRole } from "@/lib/adminOnboarding";
 
@@ -92,10 +92,6 @@ export function setRolePreview(role: PreviewRole | null) {
     else window.sessionStorage.removeItem(PREVIEW_KEY);
   }
   for (const listener of previewListeners) listener();
-}
-
-export function getRolePreview(): PreviewRole | null {
-  return preview;
 }
 
 function fetchSession(): Promise<Fetched> {
@@ -173,9 +169,4 @@ export function clearAdminSessionCache() {
 export function refreshAdminSession() {
   cached = null;
   for (const listener of refreshListeners) listener();
-}
-
-/** Exit preview from anywhere (the preview bar, leaving /admin/onboarding). */
-export function useExitRolePreview() {
-  return useCallback(() => setRolePreview(null), []);
 }

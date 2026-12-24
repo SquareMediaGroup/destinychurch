@@ -56,42 +56,6 @@ async function pbFetch(path: string, init: RequestInit = {}): Promise<unknown> {
   if (res.status === 204) return null;
   return res.json();
 }
-/* ── Boards ────────────────────────────────────────────────────────────────── */
-
-interface PlaybookBoard {
-  id: number;
-  token: string;
-  title: string;
-}
-
-/**
- * Find a board by exact title, or create it. Playbook has no "find or create"
- * endpoint, so this lists (filtered by `query`, which is a substring match) and
- * checks for an exact title match before creating — cheap, and idempotent
- * enough that calling it twice for the same board title never creates a
- * duplicate in practice (the two calls a board's lifecycle actually makes —
- * on creation, and lazily if an older board is missing its token — are never
- * truly concurrent with each other).
- */
-export async function getOrCreateBoard(title: string): Promise<string> {
-  const list = (await pbFetch(
-    `/boards?query=${encodeURIComponent(title)}&per_page=50`,
-  )) as { data: PlaybookBoard[] };
-  const existing = list.data.find((b) => b.title === title);
-  if (existing) return existing.token;
-
-  const created = (await pbFetch("/boards", {
-    method: "POST",
-    body: JSON.stringify({ collection: { title } }),
-  })) as { data: PlaybookBoard };
-  return created.data.token;
-}
-
-/** Full details for one asset, including its size and media type. */
-export async function getAsset(assetToken: string): Promise<PlaybookAsset> {
-  const res = (await pbFetch(`/assets/${assetToken}`)) as { data: PlaybookAsset };
-  return res.data;
-}
 
 /* ── Upload (two-step: prepare, PUT bytes, complete) ─────────────────────────── */
 

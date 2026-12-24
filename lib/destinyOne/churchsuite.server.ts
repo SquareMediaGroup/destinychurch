@@ -314,11 +314,6 @@ export async function getChild(id: number): Promise<CsPerson | null> {
 
 export type CsPersonRef = { type: "addressbook_contact" | "children_child"; id: number };
 
-export const personRef = (p: { kind: "contact" | "child"; id: number }): CsPersonRef => ({
-  type: p.kind === "child" ? "children_child" : "addressbook_contact",
-  id: p.id,
-});
-
 /** A new Address Book contact. Only what the person typed: no phone, no address. */
 export async function createContact(input: {
   firstName: string;
@@ -350,18 +345,6 @@ export async function addContactToFlow(contactId: number, flow: { flowId: number
   await request("POST", "/addressbook/flow_trackings", {
     body: { flow_id: flow.flowId, stage_id: flow.stageId, person: { type: "addressbook_contact", id: contactId } },
   });
-}
-
-/** A calendar sign-up (a real RSVP in ChurchSuite). Returns the sign-up id. */
-export async function createEventSignup(eventId: number, person: CsPersonRef, ticketId?: number): Promise<number | null> {
-  const json = await request("POST", "/calendar/signups", {
-    body: { event_id: eventId, person, ...(ticketId ? { ticket_id: ticketId } : {}) },
-  });
-  return idOf(json);
-}
-
-export async function deleteEventSignup(signupId: number): Promise<void> {
-  await request("DELETE", `/calendar/signups/${signupId}`);
 }
 
 /** Adds someone to a small group, pending by default so the group leader confirms in ChurchSuite. */

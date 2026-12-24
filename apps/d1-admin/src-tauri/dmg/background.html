@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- The DMG's install window. Finder draws the two icons and their names on top,
+     at the positions in tauri.conf.json. Rebuild the image with `npm run dmg:background`.
+     Finder writes the names in black, in dark mode too, so keep a light colour behind them. -->
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; }
+  body { width: 660px; height: 420px; overflow: hidden; background: #f58220; }
+  svg { display: block; }
+  text { font-family: -apple-system, "SF Pro Display", sans-serif; fill: #0f1013; text-anchor: middle; }
+</style>
+<svg width="660" height="420" viewBox="0 0 660 420" xmlns="http://www.w3.org/2000/svg">
+  <text x="330" y="58" font-size="25" font-weight="700" letter-spacing="-.4">Drag D1 Admin into Applications</text>
+  <!-- The app's speech bubble, holding the app and its name -->
+  <path d="M104 282 L74 334 L148 312 Z" fill="#0f1013"/>
+  <circle cx="175" cy="214" r="106" fill="#fff6ec" stroke="#0f1013" stroke-width="12"/>
+  <circle cx="485" cy="214" r="106" fill="#fff6ec" stroke="#0f1013" stroke-width="12" stroke-dasharray=".01 20.803" stroke-linecap="round"/>
+  <path d="M303 214 H355 M335 193 L356 214 L335 235" fill="none" stroke="#0f1013" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

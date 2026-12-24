@@ -7426,7 +7426,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   button top left of Chats offers **Select chats** (tick several, then Read/Unread or Archive them from a
   bar above the tab bar) and **Read all**; the **+** (New group, leaders) is orange.
   **Pin** and **Mark as unread** are kept on the phone only (`src/state/chatPrefs.ts`, AsyncStorage, per
-  member, wiped on sign-out), so they don't follow you to another phone. Pinned chats sit under
+  member, wiped on sign-out), so they only follow you to an iPhone set up from a backup. Pinned chats sit under
   Announcements in their community card (`orderedGroups(c, pinned)`), at most 3 per community (a fourth
   unpins the oldest). A chat marked unread shows an orange dot, counts on the Chats tab badge and in
   the Unread filter, and clears when opened or marked read.
@@ -8805,7 +8805,7 @@ same database as the data rather than in a separate Synapse module.
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Church → Watch and listen → Sermon notes, `app/notes/`,
-  `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
+  `state/notes.ts`): on the phone (and in an iPhone's iCloud backup, see **iCloud Backup**), per member, wiped on sign-out; plain text with "# " headings and
   "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
   group** (sent as one message; its first reference gets the card); searchable list, newest first. A sermon
   card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
@@ -9401,6 +9401,15 @@ church, Give. Every section loads and fails on its own, and an older server only
   lock screen controls. The mini-player is the tab bar's accessory on iOS 26 and floats on the Church tab elsewhere.
   Position per episode and speed are kept per member (`state/memberStore.ts`), wiped on sign-out. Downloads
   (`lib/podcastDownloads.ts`) are public recordings, so every account on the phone shares them.
+- **iCloud Backup** (0.23.15, `lib/backedUpStorage.ts`, rules in `lib/backupCopies.ts`): AsyncStorage keeps itself out of
+  iPhone backups, and must stay out, because it also holds recent messages (locked chats' and children's included). So don't
+  set `RCTAsyncStorageExcludeFromBackup`. What a member would miss and our server doesn't have is stored through
+  `backedUpStorage` instead: sermon notes, `chatPrefs`, saved sermons, listening progress and appearance. It writes to
+  AsyncStorage as usual, plus a copy in the documents folder (`backup/<key>.json`), which backups include. On a restored
+  phone each value comes back from its copy the first time it's read, once that member signs in (sign-ins never leave the old
+  phone). Signing out deletes the copy too. It only helps someone who sets up an iPhone from a backup: not after deleting and
+  reinstalling the app, and not on Android, where it's plain AsyncStorage. Podcast downloads are kept out of backups by the
+  local Expo module `modules/backup-exclusion` (`lib/backupExclusion.ts`), as they can be downloaded again.
 - **Event reminders** (`state/eventReminders.ts`): notifications scheduled on the phone, never sent to the server.
 
 **What ChurchSuite allows** (API v2, checked December 2026), and why some things aren't as first drawn:

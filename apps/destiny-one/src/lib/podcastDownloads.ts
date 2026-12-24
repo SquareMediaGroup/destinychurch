@@ -5,8 +5,17 @@
 // it with no signal.
 
 import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import { Directory, File, Paths } from "expo-file-system";
 import type { D1Episode } from "@destiny/shared";
+
+/**
+ * Buzzsprout, which hosts the podcast, refuses requests from plain "okhttp": the
+ * name Android's playing and downloading go by unless the app gives its own.
+ */
+export const PODCAST_HEADERS: Record<string, string> | undefined =
+  Platform.OS === "android" ? { "User-Agent": `DestinyOne/${Constants.expoConfig?.version ?? "0"} (Android)` } : undefined;
 
 const folder = () => new Directory(Paths.document, "podcast");
 const fileFor = (id: string, ending: "mp3" | "json" = "mp3") => new File(folder(), `${id.replace(/[^A-Za-z0-9-]/g, "")}.${ending}`);
@@ -54,7 +63,7 @@ export async function downloadEpisode({ id, title, audioUrl }: Pick<D1Episode, "
   try {
     if (!folder().exists) folder().create({ intermediates: true });
     if (part.exists) part.delete();
-    await File.downloadFileAsync(audioUrl, part);
+    await File.downloadFileAsync(audioUrl, part, { headers: PODCAST_HEADERS });
     await part.move(fileFor(id));
     try {
       fileFor(id, "json").write(JSON.stringify({ title }));

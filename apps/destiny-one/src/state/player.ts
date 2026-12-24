@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from "react";
 import { createAudioPlayer, type AudioPlayer, type AudioStatus } from "expo-audio";
 import type { D1Episode } from "@destiny/shared";
-import { localEpisode } from "@/lib/podcastDownloads";
+import { PODCAST_HEADERS, localEpisode } from "@/lib/podcastDownloads";
 import { SOUND, releaseSound, takeSound } from "@/lib/sound";
 import { memberStore } from "@/state/memberStore";
 
@@ -71,7 +71,13 @@ function remember() {
 }
 
 function onStatus(s: AudioStatus) {
-  if (!state.episode) return;
+  // After a failure the player goes on sending updates that look like loading. Tapping play starts afresh.
+  if (!state.episode || state.failed) return;
+  if (s.error) {
+    set({ playing: false, loading: false, failed: true });
+    remember();
+    return;
+  }
   const stopped = state.playing && !s.playing;
   set({ playing: s.playing, loading: !s.isLoaded || s.isBuffering, position: s.currentTime || state.position, duration: s.duration || state.duration });
   if (s.didJustFinish) {
@@ -123,7 +129,7 @@ export const player = {
     const start = from ?? (unfinished(was) ? was.position : 0);
     set({ position: start, speed: held.speed });
     try {
-      const next = createAudioPlayer({ uri: localEpisode(episode.id) ?? episode.audioUrl }, { updateInterval: 500 });
+      const next = createAudioPlayer({ uri: localEpisode(episode.id) ?? episode.audioUrl, headers: PODCAST_HEADERS }, { updateInterval: 500 });
       audio = next;
       next.addListener("playbackStatusUpdate", (s) => {
         if (audio === next) onStatus(s);

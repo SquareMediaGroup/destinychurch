@@ -3,17 +3,17 @@
 // not here: only a safeguarding admin decides that.
 
 import { useState } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MAX_DISCOVER_AREA, MAX_DISCOVER_BLURB, WEEKDAYS } from "@destiny/shared";
 import { PageSheetButtons } from "@/components/Sheet";
-import { Card, Field, FieldLabel, FormError, ModalForm, ModalHeader, PickRow, PrimaryButton } from "@/components/ui";
+import { Card, Field, FieldLabel, FormError, ModalForm, ModalHeader, PickRow, PrimaryButton, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
 import { doneWithForm } from "@/lib/unsaved";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 import type { D1GroupDetail } from "@destiny/shared";
 
 export default function DiscoverSettings() {
@@ -49,7 +49,7 @@ export default function DiscoverSettings() {
         <View style={{ gap: 8 }}>
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
             <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Show in Discover</Text>
-            <Switch value={on} onValueChange={setOn} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel="Show in Discover" />
+            <Toggle value={on} onValueChange={setOn} accessibilityLabel="Show in Discover" />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
             Members of your community can see the group and ask to join. You approve each request.

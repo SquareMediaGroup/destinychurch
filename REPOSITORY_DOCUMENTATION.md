@@ -7414,7 +7414,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   conversation screen checks `useIsPreview()` and renders read-only in the peek: no read receipt,
   no `setOpenGroup`, no composer or header buttons, no receive haptic, no notification prompt.
   expo-router reuses one native preview view per row, and UIKit crashed the app if the row was held
-  again before the last preview had finished closing (fixed in 0.23.13). The fix is
+  again before the last preview had finished closing (fixed in 0.23.14). The fix is
   `patches/expo-router+58.0.23.patch`, applied by `patch-package` on `npm install` (`postinstall`).
   When upgrading expo-router, check whether Expo has fixed `PreviewViewController` in
   `LinkPreviewNativeView.swift`; if so delete the patch, otherwise recreate it with
@@ -9087,7 +9087,8 @@ same database as the data rather than in a separate Synapse module.
   `app/_layout.tsx` must not pad for them. Header buttons sit level with the top safe area (`HEADER_LIFT`); on iPhone Duo, where that is 0,
   `TopFloor` keeps them 24pt down, as Apple's apps do.
 - `src/components/GlassSurface.tsx` — Liquid Glass (`expo-glass-effect` `GlassView`) on iOS 26+, a
-  translucent solid fallback on Android / older iOS. The one surface primitive for app chrome.
+  translucent fallback on older iOS, and a solid one on Android (elevation shadows show through a
+  translucent surface there). The one surface primitive for app chrome.
   On real glass it drops any drop shadow in `style` (the glass draws its own depth), and interactive
   glass drops a pressed-state `opacity` (it has its own touch response); the fallback keeps both.
 - **iPhone Duo** (Apple HIG "Designing for iPhone Duo", Sept 2026): on the closed (outer) display,
@@ -9318,7 +9319,15 @@ documentation. What to know before changing any of it:
   form that was saved.
   Leaving a blocked screen goes through `usePreventRemove`'s `repeat()`: dispatching the action again is blocked
   again for ever on Expo Router 58, which closed the app (fixed in 0.23.0).
-- **Choices** (`lib/choose.ts`): "which one?" is an action sheet. Alerts are for problems and "are you sure".
+- **Choices** (`lib/choose.ts`): "which one?" is an action sheet. Android has none and its alerts drop every button
+  after the third, so there it is `components/ChoiceSheet.tsx`, mounted in `app/_layout.tsx`. Alerts are for problems
+  and "are you sure".
+- **Switches** are `Toggle` (`components/ui.tsx`), never React Native's `Switch` directly: Android's has a teal thumb.
+  Android's alerts and cursors get the app's tint from `plugins/withAndroidAccent.js` (needs a prebuild to change).
+- **Podcast on Android**: Buzzsprout's CDN answers 403 to the default `okhttp` user agent, so playing and downloading
+  both send `PODCAST_HEADERS` (`lib/podcastDownloads.ts`).
+- **Android tab bar**: tab screens run underneath it and Android leaves it out of the safe area, so `withTabBarInsets`
+  (`components/ScreenInsets.tsx`) adds its 80dp to `insets.bottom`.
   `ConfirmDialog` is the system alert; pass `destructive` for red. Leaving a group is `lib/leaveGroup.ts`.
 - **Haptics** are for a choice changing, not for ordinary buttons.
 - **Pull to refresh** (`lib/usePullRefresh.ts`): never tie the spinner to React Query's `isRefetching`.

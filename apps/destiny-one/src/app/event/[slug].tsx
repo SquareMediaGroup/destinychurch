@@ -6,7 +6,7 @@
 // The event comes from the events list already loaded (useEvents), so the
 // page opens with no wait. Params: slug, and webUrl from a chat's event card.
 
-import { Alert, Image, Linking, Switch, Text, View } from "react-native";
+import { Alert, Image, Linking, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import type { D1EventSummary } from "@destiny/shared";
@@ -14,13 +14,13 @@ import { ticketLabel } from "@/components/ChurchHome";
 import { ChurchPage, Pill, Tag, openIcs, openMaps } from "@/components/ChurchParts";
 import { Icon, type IconName } from "@/components/Icon";
 import { RsvpButtons } from "@/components/Rsvp";
-import { Avatar, Card, EmptyState, ErrorState, GlassIconButton, SectionLabel, Separator, SettingsRow, SkeletonRows, TextButton } from "@/components/ui";
+import { Avatar, Card, EmptyState, ErrorState, GlassIconButton, SectionLabel, Separator, SettingsRow, SkeletonRows, TextButton, Toggle } from "@/components/ui";
 import { clock12, eventDay, shortDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useChurchInfo, useEventTickets, useEvents, useRsvpPeople } from "@/lib/queries";
 import { setReminder, useReminder } from "@/state/eventReminders";
 import { errorMessage, useSession } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 
 const endsSameDay = (e: D1EventSummary) => !!e.endsAt && e.endsAt !== e.startsAt && new Date(e.endsAt).toDateString() === new Date(e.startsAt).toDateString();
 
@@ -164,7 +164,7 @@ function Reminder({ event }: { event: D1EventSummary }) {
         <Text style={{ fontSize: 17, color: t.text }}>Remind me</Text>
         <Text style={{ fontSize: 13, color: t.muted }}>The day before and one hour before</Text>
       </View>
-      <Switch value={on} onValueChange={(v) => void change(v)} trackColor={{ true: ORANGE, false: t.fill2 }} accessibilityLabel="Remind me the day before and one hour before" />
+      <Toggle value={on} onValueChange={(v) => void change(v)} accessibilityLabel="Remind me the day before and one hour before" />
     </Card>
   );
 }

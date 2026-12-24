@@ -5,14 +5,14 @@
 // switched composed layouts on.
 
 import { useState } from "react";
-import { Alert, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Card, FloatingBack, LargeTitle } from "@/components/ui";
+import { Card, FloatingBack, LargeTitle, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys, useComposedLayoutPrefs } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
-import { ORANGE, useTheme } from "@/theme/tokens";
+import { useTheme } from "@/theme/tokens";
 
 export default function ComposedLayouts() {
   const t = useTheme();
@@ -40,11 +40,10 @@ export default function ComposedLayouts() {
           <Card>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
               <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Let DestinyAI lay out answers</Text>
-              <Switch
+              <Toggle
                 value={!!prefs?.enabled}
                 disabled={busy || !prefs?.available || !!prefs?.needsGuardian}
                 onValueChange={(on) => void change(on)}
-                trackColor={{ true: ORANGE, false: t.fill2 }}
                 accessibilityLabel="Let DestinyAI lay out answers"
               />
             </View>

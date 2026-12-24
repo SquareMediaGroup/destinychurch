@@ -22,6 +22,8 @@ export interface Release {
   splash?: boolean;
   /** Only for iPhones (Siri, say): Android never sees the entry or its splash. */
   iosOnly?: boolean;
+  /** Only for Android: iPhones never see the entry or its splash. */
+  androidOnly?: boolean;
   features: Feature[];
 }
 
@@ -36,9 +38,18 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
-    version: "0.23.13",
+    version: "0.23.14",
     iosOnly: true,
     features: [{ icon: "chats", title: "Steadier chat previews", body: "Pressing and holding the same chat twice in a row no longer closes the app." }],
+  },
+  {
+    version: "0.23.13",
+    androidOnly: true,
+    features: [
+      { icon: "headphones", title: "Sermons play again", body: "Listening to a sermon, and downloading one for later, now work on Android." },
+      { icon: "sparkle", title: "DestinyAI is back in reach", body: "Its round button on Chats was hidden behind the tabs. It now sits above them." },
+      { icon: "check", title: "Clearer menus", body: "The + menu in a chat is easier to read, menus show every choice, and Back closes them." },
+    ],
   },
   {
     version: "0.23.11",
@@ -401,4 +412,4 @@ const ALL: Release[] = [
   },
 ];
 
-export const RELEASES = ALL.filter((r) => !r.iosOnly || Platform.OS === "ios");
+export const RELEASES = ALL.filter((r) => (Platform.OS === "ios" ? !r.androidOnly : !r.iosOnly));

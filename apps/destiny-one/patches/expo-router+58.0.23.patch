@@ -1,0 +1,27 @@
+diff --git a/node_modules/expo-router/ios/LinkPreview/LinkPreviewNativeView.swift b/node_modules/expo-router/ios/LinkPreview/LinkPreviewNativeView.swift
+index 1b7d9be..9c9b129 100644
+--- a/node_modules/expo-router/ios/LinkPreview/LinkPreviewNativeView.swift
++++ b/node_modules/expo-router/ios/LinkPreview/LinkPreviewNativeView.swift
+@@ -256,8 +256,20 @@ class PreviewViewController: UIViewController {
+     super.init(nibName: nil, bundle: nil)
+   }
+ 
+-  override func loadView() {
+-    self.view = linkPreviewNativePreview
++  // The same preview view is reused every time the link is held. UIKit throws if a
++  // view is the root view of two controllers, which happens when the link is held
++  // again before the last preview has finished closing. So host it as a subview: a
++  // new controller can then take it over at any time.
++  override func viewDidLoad() {
++    super.viewDidLoad()
++    view.addSubview(linkPreviewNativePreview)
++  }
++
++  override func viewDidLayoutSubviews() {
++    super.viewDidLayoutSubviews()
++    if linkPreviewNativePreview.superview === view {
++      linkPreviewNativePreview.frame = view.bounds
++    }
+   }
+ 
+   @available(*, unavailable)

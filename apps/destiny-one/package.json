@@ -63,6 +63,7 @@
     "@emnapi/runtime": "^1.11.3",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -71,7 +72,8 @@
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "postinstall": "patch-package"
   },
   "private": true,
   "description": "Destiny One — the Destiny Church members app (iOS + Android, Expo). Backend: /api/app/v1/one in the parent repo.",

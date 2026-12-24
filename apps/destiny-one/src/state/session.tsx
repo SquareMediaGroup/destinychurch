@@ -39,6 +39,8 @@ import { setReportingMember } from "@/lib/sentry";
 import { chatDrafts } from "@/state/drafts";
 import { forgetWelcome } from "@/state/welcomeChecklist";
 import { forgetNotes } from "@/state/notes";
+import { copySavedForBackup } from "@/lib/backedUpStorage";
+import { keepDownloadsOutOfBackup } from "@/lib/podcastDownloads";
 import { forgetReminders } from "@/state/eventReminders";
 import { forgetListening, player } from "@/state/player";
 import { forgetSavedSermons } from "@/state/savedSermons";
@@ -155,6 +157,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void accounts.loadAccounts().then(() => setAccountsLoaded(true));
+    void copySavedForBackup();
+    keepDownloadsOutOfBackup();
   }, []);
 
   const meQuery = useQuery({ queryKey: keys.me, queryFn: fetchMe, enabled: !!session && !restoring && !switching });

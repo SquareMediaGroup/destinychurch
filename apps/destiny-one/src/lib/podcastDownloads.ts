@@ -3,12 +3,15 @@
 //
 // Each has a small file beside it with its title, so Free up storage can name
 // it with no signal.
+//
+// The folder is kept out of iCloud Backup: they can all be downloaded again.
 
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { Directory, File, Paths } from "expo-file-system";
 import type { D1Episode } from "@destiny/shared";
+import { excludeFromBackup } from "@/lib/backupExclusion";
 
 /**
  * Buzzsprout, which hosts the podcast, refuses requests from plain "okhttp": the
@@ -51,6 +54,15 @@ function set(id: string, state: "working" | "done" | null) {
   for (const l of listeners) l();
 }
 
+/** At launch, for a folder made before 0.23.15. */
+export function keepDownloadsOutOfBackup(): void {
+  try {
+    if (folder().exists) excludeFromBackup(folder().uri);
+  } catch {
+    // No documents folder (web).
+  }
+}
+
 /** Where to play an episode from: the phone's copy, if there is one. */
 export function localEpisode(id: string): string | null {
   return scan().get(id) === "done" ? fileFor(id).uri : null;
@@ -62,6 +74,7 @@ export async function downloadEpisode({ id, title, audioUrl }: Pick<D1Episode, "
   const part = new File(folder(), `${fileFor(id).name}.part`);
   try {
     if (!folder().exists) folder().create({ intermediates: true });
+    excludeFromBackup(folder().uri);
     if (part.exists) part.delete();
     await File.downloadFileAsync(audioUrl, part, { headers: PODCAST_HEADERS });
     await part.move(fileFor(id));

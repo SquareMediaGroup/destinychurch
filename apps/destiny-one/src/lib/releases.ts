@@ -38,6 +38,12 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.15",
+    splash: true,
+    iosOnly: true,
+    features: [{ icon: "docLines", title: "Your notes, on your next iPhone", body: "Sermon notes, pinned chats, saved sermons and your chosen look are now part of your iPhone's iCloud backup. Set up a new iPhone from that backup, sign in, and they're back. Your chats are never in it." }],
+  },
+  {
     version: "0.23.14",
     iosOnly: true,
     features: [{ icon: "chats", title: "Steadier chat previews", body: "Pressing and holding the same chat twice in a row no longer closes the app." }],

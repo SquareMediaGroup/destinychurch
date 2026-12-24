@@ -1,13 +1,14 @@
-// Sermon notes: kept on this phone only, like drafts, per member (so each
-// account on a shared phone has its own), and wiped on sign-out. Nothing is
-// uploaded: backing them up to the account is a later decision (scope doc).
+// Sermon notes: kept on this phone, per member (so each account on a shared
+// phone has its own), and wiped on sign-out. Nothing is uploaded to us, but an
+// iPhone's own iCloud backup includes them (lib/backedUpStorage.ts). Backing
+// them up to the account is a later decision (scope doc).
 //
 // A note is plain text: "# " starts a heading, "- " a bullet, and any Bible
 // reference in it shows as a verse card under the note.
 
 import { useEffect, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activeMemberId } from "@/lib/accounts";
+import { backedUpStorage } from "@/lib/backedUpStorage";
 
 export interface SermonNote {
   id: string;
@@ -31,7 +32,7 @@ async function load(memberId: string): Promise<SermonNote[]> {
   if (hit) return hit;
   let notes: SermonNote[] = [];
   try {
-    const raw = await AsyncStorage.getItem(key(memberId));
+    const raw = await backedUpStorage.getItem(key(memberId));
     if (raw) notes = JSON.parse(raw) as SermonNote[];
   } catch {
     notes = [];
@@ -44,7 +45,7 @@ async function store(memberId: string, notes: SermonNote[]): Promise<void> {
   cache.set(memberId, notes);
   notify();
   try {
-    await AsyncStorage.setItem(key(memberId), JSON.stringify(notes));
+    await backedUpStorage.setItem(key(memberId), JSON.stringify(notes));
   } catch {
     // kept in memory until the app closes
   }
@@ -120,7 +121,7 @@ export async function deleteNote(id: string): Promise<void> {
 /** Signing an account out: its notes go with it. */
 export function forgetNotes(memberId: string): void {
   cache.delete(memberId);
-  void AsyncStorage.removeItem(key(memberId)).catch(() => undefined);
+  void backedUpStorage.removeItem(key(memberId)).catch(() => undefined);
   notify();
 }
 

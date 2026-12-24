@@ -1,7 +1,7 @@
 // Sermon notes (Church tab, under Watch and listen): newest first, searchable, kept on this phone.
 
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
@@ -30,7 +30,11 @@ export default function Notes() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingHorizontal: 4, gap: 6 }}>
           <LargeTitle>Notes</LargeTitle>
-          <Lead>Your sermon notes. They stay on this phone and are removed if you sign out.</Lead>
+          <Lead>
+            {Platform.OS === "ios"
+              ? "Your sermon notes. They're kept on this phone, and in its iCloud backup if you have that on. Signing out removes them from this phone."
+              : "Your sermon notes. They stay on this phone and are removed if you sign out."}
+          </Lead>
         </View>
         <PrimaryButton label="New note" onPress={() => void start()} />
         {notes && notes.length > 0 ? (

@@ -9,6 +9,7 @@ import { activeMemberId } from "@/lib/accounts";
 import { clock } from "@/lib/format";
 import { memberStore } from "@/state/memberStore";
 
+// Not backed up: a restored phone doesn't have the scheduled notifications, so it mustn't say a reminder is on.
 const store = memberStore<{ events: Record<string, { startsAt: string; ids: string[] }> }>("d1.eventReminders.v1", { events: {} });
 const HOUR = 3_600_000;
 const CHANNEL = "events";

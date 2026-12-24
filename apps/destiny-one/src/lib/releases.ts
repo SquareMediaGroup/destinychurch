@@ -36,6 +36,12 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.13",
+    splash: true,
+    iosOnly: true,
+    features: [{ icon: "docLines", title: "Your notes, on your next iPhone", body: "Sermon notes, pinned chats, saved sermons and your chosen look are now part of your iPhone's iCloud backup. Set up a new iPhone from that backup, sign in, and they're back. Your chats are never in it." }],
+  },
+  {
     version: "0.23.11",
     iosOnly: true,
     features: [{ icon: "headphones", title: "More room while you listen", body: "With a sermon playing, the bar at the bottom shrinks as you scroll and the player sits beside it. With nothing playing, it stays full size." }],

@@ -1,11 +1,14 @@
 // A small thing kept on this phone for each member (what they've saved, how
 // far they've listened): loaded once, kept in memory, wiped on sign-out.
+// `backedUp` ones also go in an iPhone's iCloud backup (lib/backedUpStorage.ts).
 
 import { useEffect, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activeMemberId } from "@/lib/accounts";
+import { backedUpStorage } from "@/lib/backedUpStorage";
 
-export function memberStore<T extends object>(prefix: string, empty: T) {
+export function memberStore<T extends object>(prefix: string, empty: T, { backedUp = false }: { backedUp?: boolean } = {}) {
+  const storage = backedUp ? backedUpStorage : AsyncStorage;
   const memory = new Map<string, T>();
   const loads = new Map<string, Promise<void>>();
   const listeners = new Set<() => void>();
@@ -23,7 +26,7 @@ export function memberStore<T extends object>(prefix: string, empty: T) {
     if (started) return started;
     const work = (async () => {
       try {
-        const raw = await AsyncStorage.getItem(key);
+        const raw = await storage.getItem(key);
         if (raw && !memory.has(key)) {
           memory.set(key, { ...empty, ...(JSON.parse(raw) as Partial<T>) });
           emit();
@@ -48,7 +51,7 @@ export function memberStore<T extends object>(prefix: string, empty: T) {
       const next = change(memory.get(key) ?? empty);
       memory.set(key, next);
       emit();
-      await AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => undefined);
+      await storage.setItem(key, JSON.stringify(next)).catch(() => undefined);
     },
     /** Signing an account out. */
     forget(memberId: string) {
@@ -56,7 +59,7 @@ export function memberStore<T extends object>(prefix: string, empty: T) {
       memory.delete(key);
       loads.delete(key);
       emit();
-      void AsyncStorage.removeItem(key).catch(() => undefined);
+      void storage.removeItem(key).catch(() => undefined);
     },
     use(): T {
       const key = keyFor(activeMemberId());

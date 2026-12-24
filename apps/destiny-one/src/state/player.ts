@@ -34,7 +34,7 @@ interface Heard {
   /** When, so the latest is offered first. */
   at: number;
 }
-const listening = memberStore<{ heard: Record<string, Heard>; speed: number }>("d1.listening.v1", { heard: {}, speed: 1 });
+const listening = memberStore<{ heard: Record<string, Heard>; speed: number }>("d1.listening.v1", { heard: {}, speed: 1 }, { backedUp: true });
 export const useListening = () => listening.use().heard;
 
 /** Started, and not finished: worth carrying on. */

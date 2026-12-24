@@ -7413,6 +7413,12 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   with Mark as read (or unread) / Pin / Mute / Group info underneath; tapping the preview opens the chat. The
   conversation screen checks `useIsPreview()` and renders read-only in the peek: no read receipt,
   no `setOpenGroup`, no composer or header buttons, no receive haptic, no notification prompt.
+  expo-router reuses one native preview view per row, and UIKit crashed the app if the row was held
+  again before the last preview had finished closing (fixed in 0.23.13). The fix is
+  `patches/expo-router+58.0.23.patch`, applied by `patch-package` on `npm install` (`postinstall`).
+  When upgrading expo-router, check whether Expo has fixed `PreviewViewController` in
+  `LinkPreviewNativeView.swift`; if so delete the patch, otherwise recreate it with
+  `npx patch-package expo-router`.
 - **Chat list actions** (0.16, `src/lib/chatActions.ts`): Read, Unread, Mute, Pin and Read all, shared by the
   swipe actions, the peek menu, the More sheet and Select mode. **More** opens `app/chat-options.tsx`, a
   form sheet like WhatsApp's (Mute, Group info, Lock chat, Add to Favourites, Pin, Mark as read/unread,

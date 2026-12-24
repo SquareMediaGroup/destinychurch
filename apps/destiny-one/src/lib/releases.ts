@@ -36,6 +36,11 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.13",
+    iosOnly: true,
+    features: [{ icon: "chats", title: "Steadier chat previews", body: "Pressing and holding the same chat twice in a row no longer closes the app." }],
+  },
+  {
     version: "0.23.11",
     iosOnly: true,
     features: [{ icon: "headphones", title: "More room while you listen", body: "With a sermon playing, the bar at the bottom shrinks as you scroll and the player sits beside it. With nothing playing, it stays full size." }],

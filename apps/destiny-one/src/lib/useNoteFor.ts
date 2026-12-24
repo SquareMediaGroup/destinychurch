@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { router } from "expo-router";
-import { createNote, saveNote, useNotes, type SermonNote } from "@/state/notes";
+import { createNote, useNotes, type SermonNote } from "@/state/notes";
 
 /** videoId is null for a podcast episode with no video: its notes are found by title. */
 export function useNoteFor(videoId: string | null | undefined, title: string): SermonNote | null {
@@ -15,11 +15,8 @@ export function useOpenNote(videoId: string | null, title: string): () => void {
   return useCallback(() => {
     if (id) return router.push(`/notes/${id}`);
     void (async () => {
-      const note = await createNote(videoId ? { videoId, title } : null);
-      if (!videoId) {
-        const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-        await saveNote(note.id, { title: `${title} (${date})` });
-      }
+      const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+      const note = await createNote(videoId ? { videoId, title } : null, undefined, `${title} (${date})`);
       router.push(`/notes/${note.id}`);
     })();
   }, [id, videoId, title]);

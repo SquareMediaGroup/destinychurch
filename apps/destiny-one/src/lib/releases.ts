@@ -38,6 +38,15 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.23.17",
+    splash: true,
+    features: [
+      { icon: "pencil", title: "Notes, made new", body: "Sermon notes are now a clean page you write straight on to. The first line is the title, and the tick at the top finishes." },
+      { icon: "checklist", title: "Make it yours", body: "A bar over the keyboard has headings, checklists, bold, highlights, links, lists and quotes. You can move a line up or down too." },
+      { icon: "photo", title: "Photos in your notes", body: "Add a photo of the slide or your Bible. Like your notes, it stays on your phone." },
+    ],
+  },
+  {
     version: "0.23.16",
     iosOnly: true,
     features: [{ icon: "chats", title: "Clearer chat previews", body: "Press and hold a chat and you always see its newest messages, with nothing covering the chat's name." }],

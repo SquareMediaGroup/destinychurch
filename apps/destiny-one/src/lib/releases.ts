@@ -36,7 +36,7 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
-    version: "0.23.10",
+    version: "0.23.11",
     iosOnly: true,
     features: [{ icon: "headphones", title: "More room while you listen", body: "With a sermon playing, the bar at the bottom shrinks as you scroll and the player sits beside it. With nothing playing, it stays full size." }],
   },

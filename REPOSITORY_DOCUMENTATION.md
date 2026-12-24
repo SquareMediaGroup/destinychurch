@@ -9268,8 +9268,9 @@ events, and messages. Search opened from a chat stays on messages and chats.
 **Getting to DestinyAI** (0.23.6, `components/AskDestinyAI.tsx`), after WhatsApp's Meta AI: easy to find, never in the way.
 
 - **The round button beside the tab bar** (iOS 26, `(tabs)/_layout.tsx`) replaces the row that was pinned above the
-  communities. The system draws one tab apart from the rest and keeps it bottom right. The bar doesn't shrink on scroll
-  (`minimizeBehavior="never"`, 0.23.9): shrunk, it hid three of the four tabs. iOS 27 picks it by `prominentScreenKey`, iOS 26 by the search role; both go through
+  communities. The system draws one tab apart from the rest and keeps it bottom right. The bar shrinks on scroll
+  only while a sermon is playing (0.23.11), when it shares a line with the mini-player; otherwise it stays full size, as
+  shrinking hides three of the four tabs. iOS 27 picks it by `prominentScreenKey`, iOS 26 by the search role; both go through
   `unstable_nativeProps`, so check them after an Expo Router or react-native-screens upgrade. `disabled` stops it being selected; the press still arrives and
   opens the chat. `(tabs)/ask.tsx` only exists because every item needs a route. A badge means an unread answer.
 - **Android and before iOS 26** have no such slot, so `AskButton` floats over Chats there.

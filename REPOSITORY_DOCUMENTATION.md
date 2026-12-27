@@ -7455,7 +7455,19 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   shared bar can't show, `HeaderButtons` draws its own in the same place: Android, older iPhones, half of a split view, and
   anything on or over a sheet, which iOS puts in a layer above the whole app. `src/lib/sheetScreens.ts` lists the sheets;
   a unit test fails if one is added to `app/_layout.tsx` and not there. Elsewhere only Chats and a chat share theirs,
-  cross-fading our icons.
+  cross-fading our icons. They change as soon as a page starts to be swiped or dragged away, and change back if it's let
+  go of (`setLeaving`, from the root stack's `screenListeners`, 0.24.2): the stack itself only drops the page once the
+  animation has settled.
+- **Zoom from cards into pages** (`src/components/Zoom.tsx`, 0.24.2, iOS 18 and later; elsewhere the page opens the usual way):
+  Apple's own zoom, through expo-router's `Link.AppleZoom` (still marked alpha). `<ZoomLink href>` hands its child an `open`
+  function, `<ZoomFrom radius background>` goes round what grows, and `<ZoomTo>` round the same picture on the page. Used by
+  sermons (the picture becomes the player, which shows that picture until YouTube has loaded), events, notes, the New note
+  button and a sermon's "My notes" card. Event cards in chats still slide. Don't use `Link asChild` round a `Pressable`
+  directly: it drops style functions and calls the button a link to VoiceOver. A note that moved to another group while it was open has no row to
+  go back to, so it fades to the middle. The note editor stops being editable while its page is leaving, or the swipe counts
+  as a tap and brings up the keyboard.
+  `patches/react-native-screens+4.30.0.patch` lets a push or pop interrupt a zoom. Without it, a card tapped just after closing
+  another waits about a second (expo/expo issue 42797). Check it again when upgrading react-native-screens.
 - **Haptics** (`src/lib/haptics.ts`, `expo-haptics`), always tied to an action: tab and filter
   changes, primary buttons, each code digit, sending, a message arriving while the chat is open,
   reacting, poll votes, a gesture reaching its threshold, opening the message menu, pull to

@@ -1,0 +1,77 @@
+diff --git a/node_modules/react-native-screens/ios/RNSScreenStack.mm b/node_modules/react-native-screens/ios/RNSScreenStack.mm
+index 5da1196..23f3d74 100644
+--- a/node_modules/react-native-screens/ios/RNSScreenStack.mm
++++ b/node_modules/react-native-screens/ios/RNSScreenStack.mm
+@@ -662,8 +662,40 @@ - (void)setModalViewControllers:(NSArray<UIViewController *> *)controllers
+   finish();
+ }
+ 
++// Apple's zoom settles for about a second after it looks finished, and is made to be interrupted: a push or
++// pop during it carries on from where it is. So the next page doesn't have to wait for it, once the finger is up.
++- (BOOL)isInterruptibleZoom:(id<UIViewControllerTransitionCoordinator>)transition
++{
++#if !TARGET_OS_TV
++  if (@available(iOS 18.0, *)) {
++    if (transition == nil || transition.isInteractive || transition.isCancelled) {
++      return NO;
++    }
++    UIViewController *from = [transition viewControllerForKey:UITransitionContextFromViewControllerKey];
++    UIViewController *to = [transition viewControllerForKey:UITransitionContextToViewControllerKey];
++    NSArray<UIViewController *> *open = _controller.viewControllers;
++    BOOL closing = from.preferredTransition != nil && ![open containsObject:from];
++    BOOL opening = to.preferredTransition != nil && open.lastObject == to && [open containsObject:from];
++    return closing || opening;
++  }
++#endif // !TARGET_OS_TV
++  return NO;
++}
++
+ - (void)setPushViewControllers:(NSArray<UIViewController *> *)controllers
+ {
++  BOOL interruptsZoom = [self isInterruptibleZoom:_controller.transitionCoordinator];
++  if (interruptsZoom) {
++    // A page dragged away is still in the JS stack until it has settled. Don't put it back.
++    UIViewController *leaving =
++        [_controller.transitionCoordinator viewControllerForKey:UITransitionContextFromViewControllerKey];
++    if (![_controller.viewControllers containsObject:leaving] && [controllers containsObject:leaving]) {
++      NSMutableArray *staying = [NSMutableArray arrayWithArray:controllers];
++      [staying removeObject:leaving];
++      controllers = staying;
++    }
++  }
++
+   // when there is no change we return immediately
+   if ([_controller.viewControllers isEqualToArray:controllers]) {
+     return;
+@@ -680,7 +712,7 @@ - (void)setPushViewControllers:(NSArray<UIViewController *> *)controllers
+   // When the transition is ongoing the property won't be updated immediatly. We therefore avoid
+   // making any updated when transition is ongoing and schedule updates for when the transition
+   // is complete.
+-  if (_controller.transitionCoordinator != nil) {
++  if (_controller.transitionCoordinator != nil && !interruptsZoom) {
+     if (!_updateScheduled) {
+       _updateScheduled = YES;
+       __weak RNSScreenStackView *weakSelf = self;
+@@ -737,7 +769,10 @@ - (void)setPushViewControllers:(NSArray<UIViewController *> *)controllers
+         }
+ #endif // !TARGET_OS_TV
+ 
+-        [_controller setViewControllers:newControllers animated:NO];
++        // Setting the same ones again would end a zoom that's still opening.
++        if (!interruptsZoom || ![_controller.viewControllers isEqualToArray:newControllers]) {
++          [_controller setViewControllers:newControllers animated:NO];
++        }
+         [_controller popViewControllerAnimated:YES];
+       }
+     } else if (![_controller.viewControllers containsObject:top]) {
+@@ -747,7 +782,9 @@ - (void)setPushViewControllers:(NSArray<UIViewController *> *)controllers
+       NSMutableArray *newControllers = [NSMutableArray arrayWithArray:controllers];
+       [newControllers removeLastObject];
+ 
+-      [_controller setViewControllers:newControllers animated:NO];
++      if (!interruptsZoom || ![_controller.viewControllers isEqualToArray:newControllers]) {
++        [_controller setViewControllers:newControllers animated:NO];
++      }
+       [_controller pushViewController:top animated:YES];
+     } else {
+       // don't really know what this case could be, but may need to handle it

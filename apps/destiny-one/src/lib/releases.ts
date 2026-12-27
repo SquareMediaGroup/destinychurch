@@ -38,8 +38,7 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
-    version: "0.23.17",
-    splash: true,
+    version: "0.24",
     features: [
       { icon: "pencil", title: "Notes, made new", body: "Sermon notes are now a clean page you write straight on to. The first line is the title, and the tick at the top finishes." },
       { icon: "checklist", title: "Make it yours", body: "A bar over the keyboard has headings, checklists, bold, highlights, links, lists and quotes. You can move a line up or down too." },

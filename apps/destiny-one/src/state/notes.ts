@@ -6,7 +6,7 @@
 // A note's words and formatting are `html`, written by the editor
 // (lib/noteHtml.ts). `title` (its first line) and `body` are the same words
 // without the formatting, kept beside it for the list, search, verse cards and
-// sending to a chat. A note from before 0.23.17 has no `html` until it's
+// sending to a chat. A note from before 0.24 has no `html` until it's
 // changed: "# " started a heading in those, and "- " a bullet. Photos in a note
 // are files of ours (lib/notePhotos.ts).
 
@@ -20,7 +20,7 @@ export interface SermonNote {
   id: string;
   title: string;
   body: string;
-  /** The note with its formatting. Missing on one not changed since before 0.23.17. */
+  /** The note with its formatting. Missing on one not changed since before 0.24. */
   html?: string;
   /** The sermon it was started from, if any. */
   sermon: { videoId: string; title: string } | null;

@@ -8805,14 +8805,14 @@ same database as the data rather than in a separate Synapse module.
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Church → Watch and listen → Sermon notes, `app/notes/`,
-  `state/notes.ts`): on the phone (and in an iPhone's iCloud backup, see **iCloud Backup**), per member, wiped on sign-out; since 0.23.17 laid
+  `state/notes.ts`): on the phone (and in an iPhone's iCloud backup, see **iCloud Backup**), per member, wiped on sign-out; since 0.24 laid
   out like Apple Notes: one page whose first line is the title, and a glass formatting bar over the keyboard
   (`components/NoteToolbar.tsx`: text styles, checklist, verse, photo, bold, italic, underline, strikethrough, highlight,
   link, lists, quote, alignment, move line up or down). The editor is the phone's own text view, from the native library
   `react-native-enriched-html`, so adding or updating it needs a new build. It has no tables, indents or drawing. A note
   is stored as the editor's HTML (`html`), with `title` and `body` kept beside it as plain words for the list, search, verse
   cards and sharing; `lib/noteHtml.ts` (pure, unit-tested) reads and rewrites that HTML a line at a time. Notes from before
-  0.23.17 have no `html` and are converted when opened ("# " headings, "- " bullets), then saved with it once changed.
+  0.24 have no `html` and are converted when opened ("# " headings, "- " bullets), then saved with it once changed.
   Photos (`lib/notePhotos.ts`) are shrunk, stripped of location and kept in `note-photos/<member>/` in the documents folder,
   saved in the note by that relative path because iOS moves the app's folder; ones no note uses are deleted. A note left
   empty isn't kept. Every reference typed shows as a verse card under the note; **Add verse** puts one under the line

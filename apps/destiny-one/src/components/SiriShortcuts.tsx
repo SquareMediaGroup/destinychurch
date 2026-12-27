@@ -21,7 +21,7 @@ import { errorMessage } from "@/state/session";
 async function run(request: SiriRequest): Promise<void> {
   switch (request.kind) {
     case "startNotes": {
-      const note = await createNote(null, request.noteId);
+      const note = await createNote(null, { id: request.noteId });
       router.push(`/notes/${note.id}`);
       return;
     }

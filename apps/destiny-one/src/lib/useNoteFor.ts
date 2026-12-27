@@ -16,7 +16,7 @@ export function useOpenNote(videoId: string | null, title: string): () => void {
     if (id) return router.push(`/notes/${id}`);
     void (async () => {
       const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-      const note = await createNote(videoId ? { videoId, title } : null, undefined, `${title} (${date})`);
+      const note = await createNote(videoId ? { videoId, title } : null, { title: `${title} (${date})` });
       router.push(`/notes/${note.id}`);
     })();
   }, [id, videoId, title]);

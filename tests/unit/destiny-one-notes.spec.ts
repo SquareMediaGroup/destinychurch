@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { groupNotes } from "../../apps/destiny-one/src/lib/noteGroups";
+import { daysLeft, groupNotes } from "../../apps/destiny-one/src/lib/noteGroups";
 import { addLine, addPhoto, editorText, isBlankNote, lineAt, lineEnd, lineStart, moveLines, noteFromPlain, photosForSaving, photosForShowing, photosIn, plainNote, readLines, sameNote, writeLines } from "../../apps/destiny-one/src/lib/noteHtml";
+import { momentAt, stampLine } from "../../apps/destiny-one/src/lib/noteMoments";
+import { placeVerse, versesIn, versesToPlace, withoutVerses } from "../../apps/destiny-one/src/lib/noteVerses";
 
 // As the editor writes it: a tag per line of the note.
 const NOTE = `<html>
@@ -108,5 +110,89 @@ test.describe("Destiny One notes", () => {
     const at = (y: number, m: number, d: number) => ({ updatedAt: new Date(y, m, d, 22).toISOString() });
     const groups = groupNotes([at(2026, 11, 24), at(2026, 11, 23), at(2026, 11, 18), at(2026, 11, 1), at(2026, 9, 4), at(2026, 9, 1), at(2025, 5, 1)], now);
     expect(groups.map((g) => [g.label, g.notes.length])).toEqual([["Today", 1], ["Yesterday", 1], ["Previous 7 days", 1], ["Previous 30 days", 1], ["October", 2], ["2025", 1]]);
+  });
+
+  test("pinned notes come first, whatever their date", () => {
+    const now = new Date(2026, 11, 24, 9);
+    const note = (d: number, pinned = false) => ({ updatedAt: new Date(2026, 11, d, 8).toISOString(), pinned });
+    expect(groupNotes([note(24), note(23), note(10, true)], now).map((g) => [g.label, g.notes.length])).toEqual([["Pinned", 1], ["Today", 1], ["Yesterday", 1]]);
+  });
+
+  test("a deleted note has 30 days", () => {
+    const now = Date.parse("2026-12-31T12:00:00Z");
+    expect(daysLeft("2026-12-31T12:00:00Z", now)).toBe(30);
+    expect(daysLeft("2026-12-01T13:00:00Z", now)).toBe(1);
+    expect(daysLeft("2026-12-01T12:00:00Z", now)).toBe(0);
+  });
+});
+
+test.describe("Destiny One notes: verses in place", () => {
+  const none = new Set<string>();
+  const found = (body: string, skip = none) => versesToPlace(noteFromPlain("Romans 8:1 title", body), skip).map((v) => [v.line, v.passageId, v.alone]);
+
+  test("finds typed verses, but not in the title, and not whole chapters or long passages", () => {
+    expect(found("John 3:16\nHe quoted Rom 8:28-30 twice\n- Psalm 23:1")).toEqual([[1, "JHN.3.16", true], [2, "ROM.8.28-30", false], [3, "PSA.23.1", true]]);
+    expect(found("Romans 8\nPsalm 119:1-40")).toEqual([]);
+    expect(found("John 3:16\nJohn 3:16")).toEqual([[1, "JHN.3.16", true]]);
+    expect(found("John 3:16", new Set(["JHN.3.16"]))).toEqual([]);
+  });
+
+  test("leaves quotes and numbered lists alone", () => {
+    expect(versesToPlace("<html>\n<h1>T</h1>\n<blockquote>\n<p>John 3:16</p>\n</blockquote>\n<ol>\n<li>John 1:1</li>\n</ol>\n</html>", none)).toEqual([]);
+  });
+
+  const verse = { words: "For God  so\nloved & gave", source: "John 3:16 NIVUK" };
+  const kept = [{ passageId: "JHN.3.16", source: verse.source, copyright: "©" }];
+
+  test("puts the words under the line, with somewhere to carry on", () => {
+    const end = placeVerse(noteFromPlain("T", "John 3:16"), 1, verse);
+    expect(editorText(end.html)).toBe("T\nJohn 3:16\nFor God so loved & gave\nJohn 3:16 NIVUK\n");
+    expect(end.next).toBe(4);
+    expect(end.html).toContain("<blockquote>\n<p>For God so loved &amp; gave</p>");
+    const middle = placeVerse(noteFromPlain("T", "John 3:16\nafter"), 1, verse);
+    expect(editorText(middle.html)).toBe("T\nJohn 3:16\nFor God so loved & gave\nJohn 3:16 NIVUK\nafter");
+    // A second one on the same line goes after the first.
+    const second = placeVerse(middle.html, 1, { words: "Jesus wept.", source: "John 11:35 NIVUK" });
+    expect(editorText(second.html).split("\n").slice(3, 6)).toEqual(["John 3:16 NIVUK", "Jesus wept.", "John 11:35 NIVUK"]);
+    // And isn't found again in its own quote.
+    expect(versesToPlace(middle.html, new Set(["JHN.3.16"]))).toEqual([]);
+  });
+
+  test("keeps the copyright only while the verse is there, and leaves the words out of a message", () => {
+    const html = placeVerse(noteFromPlain("T", "John 3:16\nafter"), 1, verse).html;
+    expect(versesIn(html, kept)).toEqual(kept);
+    expect(plainNote(withoutVerses(html, kept)).body).toBe("John 3:16\nafter");
+    expect(versesIn(withoutVerses(html, kept), kept)).toEqual([]);
+    // Someone's own quote stays.
+    const own = "<html>\n<h1>T</h1>\n<blockquote>\n<p>Mine</p>\n</blockquote>\n</html>";
+    expect(withoutVerses(own, kept)).toBe(own);
+  });
+});
+
+test.describe("Destiny One notes: sermon timestamps", () => {
+  const moment = { episodeId: "ep/1&2", at: 754.6 };
+  const note = noteFromPlain("Title", "Grace\n- point");
+
+  test("marks the line, and finds the moment from either end of the time", () => {
+    const { html, line, shift } = stampLine(note, 1, moment, "12:34");
+    expect([line, shift]).toEqual([1, 6]);
+    expect(editorText(html)).toBe("Title\n12:34 Grace\npoint");
+    const start = lineStart(editorText(html), 1);
+    for (const at of [0, 3, 5]) expect(momentAt(html, start + at)).toEqual({ episodeId: "ep/1&2", at: 754 });
+    for (const at of [-1, 6, 11, 14]) expect(momentAt(html, start + at)).toBeNull();
+  });
+
+  test("a line has one, and the title none", () => {
+    const once = stampLine(note, 2, moment, "12:34").html;
+    const twice = stampLine(once, 2, { ...moment, at: 3700 }, "1:01:40");
+    expect(editorText(twice.html)).toBe("Title\nGrace\n1:01:40 point");
+    expect(twice.shift).toBe(2);
+    const title = stampLine(noteFromPlain("Title", "Grace"), 0, moment, "12:34");
+    expect(editorText(title.html)).toBe("Title\n12:34 \nGrace");
+    expect(title.line).toBe(1);
+  });
+
+  test("an ordinary link isn't a moment", () => {
+    expect(momentAt('<html>\n<p><a href="https://destiny.org">12:34</a></p>\n</html>', 2)).toBeNull();
   });
 });

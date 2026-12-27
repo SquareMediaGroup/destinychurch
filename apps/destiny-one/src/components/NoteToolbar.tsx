@@ -26,12 +26,14 @@ export interface NoteToolbarProps {
   link: OnLinkDetected | null;
   onPhoto: () => void;
   onVerse: () => void;
+  /** Marks the line with where the sermon has got to. Null when none is open. */
+  onMoment: (() => void) | null;
   onMove: (by: -1 | 1) => void;
   /** Typing an address: the editor isn't focused, but the bar has to stay. */
   onLinking: (on: boolean) => void;
 }
 
-export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, onMove, onLinking }: NoteToolbarProps) {
+export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, onMoment, onMove, onLinking }: NoteToolbarProps) {
   const t = useTheme();
   const [styles, setStyles] = useState(false);
   const [linking, setLinking] = useState<{ start: number; end: number; text: string; url: string; existing: boolean } | null>(null);
@@ -155,6 +157,7 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
       <GlassSurface style={pill}>
         <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 4 }}>
           {letter("Aa", "Text style", styles, () => setStyles(!styles), { fontSize: 20 })}
+          {onMoment ? icon("clock", "Mark this moment in the sermon", false, onMoment) : null}
           {icon("checklist", "Checklist", Boolean(state?.checkboxList.isActive), run((e) => e.toggleCheckboxList(false)))}
           {icon("book", "Add verse", false, onVerse)}
           {icon("paperclip", "Add photo", false, onPhoto)}

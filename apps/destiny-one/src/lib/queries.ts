@@ -17,7 +17,7 @@
 // the background, only if something on screen is using it.
 
 import { useQuery } from "@tanstack/react-query";
-import { DESTINY_AI_ID, contentPreview, type D1EventRsvp, type D1EventSummary, type D1RsvpStatus, type D1CommunitySummary, type D1GroupDetail, type D1GroupSummary, type D1Me, type D1Message, type D1MessagePage, type D1ReadMark, type D1RealtimeEvent } from "@destiny/shared";
+import { DESTINY_AI_ID, contentPreview, type D1EventRsvp, type D1EventSummary, type D1RsvpStatus, type D1CommunitySummary, type D1Episode, type D1GroupDetail, type D1GroupSummary, type D1Library, type D1Me, type D1Message, type D1MessagePage, type D1ReadMark, type D1RealtimeEvent } from "@destiny/shared";
 import { activeSlot } from "@/lib/accounts";
 import { api } from "@/lib/api";
 import { forgetDownloads } from "@/lib/downloads";
@@ -481,8 +481,15 @@ export function useRecentSongs() {
 }
 
 /** Sermon videos and podcast episodes. */
+const libraryQuery = { queryKey: keys.library, queryFn: () => api.library(), staleTime: 30 * 60_000 };
 export function useLibrary() {
-  return useQuery({ queryKey: keys.library, queryFn: () => api.library(), staleTime: 30 * 60_000 });
+  return useQuery(libraryQuery);
+}
+
+/** One podcast episode, outside a screen. Null when it's gone or can't be loaded. */
+export async function getEpisode(id: string): Promise<D1Episode | null> {
+  const library = await queryClient.fetchQuery(libraryQuery).catch(() => queryClient.getQueryData<D1Library>(keys.library));
+  return library?.episodes.find((e) => e.id === id) ?? null;
 }
 
 /** My rota for the next six months, and my dates away. */

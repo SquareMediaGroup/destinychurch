@@ -55,15 +55,18 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function words(inner: string): string {
-  return inner
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (whole, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
-      if (name) return ENTITIES[name.toLowerCase()] ?? whole;
-      const code = parseInt(dec ?? hex ?? "", dec ? 10 : 16);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-    });
+export function unescapeHtml(text: string): string {
+  return text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (whole, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
+    if (name) return ENTITIES[name.toLowerCase()] ?? whole;
+    const code = parseInt(dec ?? hex ?? "", dec ? 10 : 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
 }
+
+const words = (inner: string) => unescapeHtml(inner.replace(/<[^>]*>/g, ""));
+
+/** A line's words, without its formatting. */
+export const lineText = (line: NoteLine) => words(line.inner);
 
 /** The note as the editor counts it, for places in it: a line each, and a photo as one character. */
 export function editorText(html: string): string {

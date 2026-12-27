@@ -1,54 +1,82 @@
-// Sermon notes (Church tab, under Watch and listen), after Apple Notes: newest
-// first under Today, Yesterday and so on, searchable, swipe one left to delete
-// it, and a round button to start one. Kept on this phone.
+// Sermon notes (Church tab, under Watch and listen), after Apple Notes: pinned
+// ones, then newest first under Today, Yesterday and so on. Folders are chips
+// along the top. Swipe one left to pin, move or delete it; deleted ones wait 30
+// days in Recently deleted. Kept on this phone.
 
 import { useMemo, useState } from "react";
-import { Alert, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
-import { Paths } from "expo-file-system";
+import { Alert, Platform, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Chips } from "@/components/ChurchParts";
 import { Icon } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
+import { NoteRow } from "@/components/NoteRow";
 import { SwipeActions } from "@/components/Swipe";
-import { Card, EmptyState, Field, FloatingBack, LargeTitle, SectionLabel, Separator } from "@/components/ui";
+import { Card, EmptyState, Field, FloatingBack, GlassIconButton, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
+import { HEADER_LIFT } from "@/components/ScreenInsets";
+import { choose } from "@/lib/choose";
 import { listTime, plural } from "@/lib/format";
-import { photosIn } from "@/lib/noteHtml";
+import { haptic } from "@/lib/haptics";
 import { groupNotes } from "@/lib/noteGroups";
-import { createNote, deleteNote, useNotes, type SermonNote } from "@/state/notes";
+import { useMoveNote } from "@/lib/useMoveNote";
+import { removeNoteFolder, useNoteFolders, type NoteFolder } from "@/state/noteFolders";
+import { binNote, createNote, emptyFolder, pinNote, useDeletedNotes, useNotes } from "@/state/notes";
 import { useTheme } from "@/theme/tokens";
+
+const ALL = "all";
+const NEW = "new";
 
 export default function Notes() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const notes = useNotes();
+  const deleted = useDeletedNotes();
+  const folders = useNoteFolders();
+  const move = useMoveNote();
   const [query, setQuery] = useState("");
+  const [chosen, setChosen] = useState(ALL);
+  // The folder may have been deleted since.
+  const folder = folders.find((f) => f.id === chosen) ?? null;
+  const inside = useMemo(() => (folder ? notes?.filter((n) => n.folderId === folder.id) : notes), [notes, folder]);
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return groupNotes((notes ?? []).filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)));
-  }, [notes, query]);
+    return groupNotes((inside ?? []).filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)));
+  }, [inside, query]);
 
   async function start() {
-    const note = await createNote(null, undefined, "");
+    const note = await createNote(null, { title: "", folderId: folder?.id });
     router.push(`/notes/${note.id}`);
   }
 
-  function remove(note: SermonNote) {
-    Alert.alert("Delete this note?", "It can't be brought back.", [
-      { text: "Keep it", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => void deleteNote(note.id) },
+  const newFolder = () => router.push("/notes/folder");
+  function removeFolder(f: NoteFolder) {
+    Alert.alert(`Delete ${f.name}?`, "Its notes are kept, out of any folder.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete folder", style: "destructive", onPress: () => void emptyFolder(f.id).then(() => removeNoteFolder(f.id)) },
     ]);
   }
+  const more = () =>
+    choose(folder?.name, [
+      { label: "New folder", run: newFolder },
+      ...(folder
+        ? [
+            { label: "Rename this folder", run: () => router.push({ pathname: "/notes/folder", params: { id: folder.id } }) },
+            { label: "Delete this folder", destructive: true, run: () => removeFolder(folder) },
+          ]
+        : []),
+    ]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 110, gap: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={{ paddingHorizontal: 4 }}>
           <LargeTitle>Notes</LargeTitle>
-          {notes?.length ? <Text style={{ fontSize: 15, color: t.muted }}>{plural(notes.length, "note")}</Text> : null}
+          {inside?.length ? <Text style={{ fontSize: 15, color: t.muted }}>{plural(inside.length, "note")}</Text> : null}
         </View>
         {notes?.length ? <Field value={query} onChangeText={setQuery} placeholder="Search your notes" background={t.card} leading={<Icon name="search" size={16} color={t.subtle} />} /> : null}
-        {notes && groups.length === 0 ? (
-          <EmptyState title={notes.length ? "No notes match" : "No notes yet"} body={notes.length ? "Try another word." : "Start one during a sermon. Type a reference like John 3:16 and the verse shows under your note."} />
+        {folders.length ? <Chips label="Folder" options={[{ value: ALL, label: "All" }, ...folders.map((f) => ({ value: f.id, label: f.name })), { value: NEW, label: "New folder" }]} value={folder?.id ?? ALL} onChange={(v) => (v === NEW ? newFolder() : setChosen(v))} /> : null}
+        {inside && groups.length === 0 ? (
+          <EmptyState title={inside.length ? "No notes match" : folder ? "Nothing in here yet" : "No notes yet"} body={inside.length ? "Try another word." : folder ? "Start a note here, or swipe one left in All to move it in." : "Start one during a sermon. Type a reference like John 3:16 and its words go in for you."} />
         ) : null}
         {groups.map((group) => (
           <View key={group.label} style={{ gap: 6 }}>
@@ -57,14 +85,27 @@ export default function Notes() {
               {group.notes.map((n, i) => (
                 <View key={n.id}>
                   {i > 0 ? <Separator /> : null}
-                  <SwipeActions background={t.card} actions={[{ key: "delete", label: "Delete", icon: "trash", bg: "#C9281E", onPress: () => remove(n) }]}>
-                    <NoteRow note={n} />
+                  <SwipeActions
+                    background={t.card}
+                    // All on one side: swiping right goes back.
+                    actions={[
+                      { key: "pin", label: n.pinned ? "Unpin" : "Pin", icon: "pin", bg: "#B04C00", onPress: () => void pinNote(n.id, !n.pinned) },
+                      { key: "move", label: "Move", icon: "folder", bg: "#4B5563", onPress: () => move(n.id) },
+                      { key: "delete", label: "Delete", icon: "trash", bg: "#C9281E", onPress: () => void binNote(n.id).then(haptic.success) },
+                    ]}
+                  >
+                    <NoteRow note={n} when={listTime(n.updatedAt)} folder={folder ? undefined : folders.find((f) => f.id === n.folderId)?.name} onPress={() => router.push(`/notes/${n.id}`)} />
                   </SwipeActions>
                 </View>
               ))}
             </Card>
           </View>
         ))}
+        {deleted?.length ? (
+          <Card>
+            <SettingsRow icon="trash" label="Recently deleted" value={String(deleted.length)} onPress={() => router.push("/notes/bin")} />
+          </Card>
+        ) : null}
         {notes?.length ? (
           <Text style={{ fontSize: 13, lineHeight: 18, color: t.muted, textAlign: "center", paddingHorizontal: 20 }}>
             {Platform.OS === "ios" ? "Kept on this phone, and in its iCloud backup if you have that on. Signing out removes them." : "Kept on this phone. Signing out removes them."}
@@ -72,7 +113,10 @@ export default function Notes() {
         ) : null}
       </ScrollView>
       <FloatingBack background={t.grouped} />
-      <View style={{ position: "absolute", right: insets.right + 20, bottom: insets.bottom + 16 }}>
+      <View style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, right: 16 }}>
+        <GlassIconButton icon="more" label="Folders" onPress={more} />
+      </View>
+      <View style={{ position: "absolute", right: 20, bottom: insets.bottom + 16 }}>
         <PressableScale accessibilityRole="button" accessibilityLabel="New note" feedback="tick" onPress={() => void start()} scaleTo={0.9}>
           <View style={[{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", backgroundColor: t.accent }, t.shadow]}>
             <Icon name="compose" size={26} color={t.onAccent} strokeWidth={2} />
@@ -80,23 +124,5 @@ export default function Notes() {
         </PressableScale>
       </View>
     </View>
-  );
-}
-
-function NoteRow({ note }: { note: SermonNote }) {
-  const t = useTheme();
-  const photo = photosIn(note.html ?? "")[0];
-  const line = note.body.split("\n").find((l) => l.trim())?.replace(/^(#+|-|\[[ x]\])\s+/, "");
-  return (
-    <Pressable onPress={() => router.push(`/notes/${note.id}`)} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text numberOfLines={1} style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{note.title || "New note"}</Text>
-        <Text numberOfLines={1} style={{ fontSize: 15, color: t.muted }}>
-          <Text style={{ color: t.text }}>{listTime(note.updatedAt)}</Text>
-          {`  ${line ?? (photo ? "Photo" : "No more text")}`}
-        </Text>
-      </View>
-      {photo ? <Image source={{ uri: `${Paths.document.uri.replace(/\/?$/, "/")}${photo}` }} accessibilityIgnoresInvertColors style={{ width: 44, height: 44, borderRadius: 8 }} /> : null}
-    </Pressable>
   );
 }

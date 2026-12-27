@@ -40,9 +40,11 @@ const ALL: Release[] = [
   {
     version: "0.24",
     features: [
-      { icon: "pencil", title: "Notes, made new", body: "Sermon notes are now a clean page you write straight on to. The first line is the title, and the tick at the top finishes." },
-      { icon: "checklist", title: "Make it yours", body: "A bar over the keyboard has headings, checklists, bold, highlights, links, lists and quotes. You can move a line up or down too." },
-      { icon: "photo", title: "Photos in your notes", body: "Add a photo of the slide or your Bible. Like your notes, it stays on your phone." },
+      { icon: "pencil", title: "Notes, made new", body: "Sermon notes are now a clean page you write straight on to, with headings, checklists, highlights, links and photos in a bar over the keyboard." },
+      { icon: "book", title: "Verses appear as you type", body: "Type a reference like John 3:16 and its words go in, right under the line you wrote it on." },
+      { icon: "clock", title: "Mark the moment", body: "Listening to a sermon? Tap the clock while you write to mark that moment. Tap the time later to hear it again." },
+      { icon: "folder", title: "Pins and folders", body: "Keep the notes you go back to at the top, and sort the rest into folders." },
+      { icon: "trash", title: "Recently deleted", body: "Deleted a note by mistake? It waits 30 days before it's gone for good." },
     ],
   },
   {

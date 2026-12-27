@@ -1,0 +1,149 @@
+diff --git a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h
+index 4d0e71b..04e35f6 100644
+--- a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h
++++ b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h
+@@ -41,6 +41,11 @@ NS_ASSUME_NONNULL_BEGIN
+   NSArray<NSDictionary *> *textShortcuts;
+ @public
+   BOOL preserveTypingAttributesOnNextEmptyCheck;
++@public
++  // Styling for the line a plain Return is about to start. Run once the
++  // keyboard has put the line in: putting it in ourselves and refusing the
++  // keyboard's leaves autocorrect out of step, and it eats the next words.
++  void (^afterReturn)(void);
+ }
+ - (CGSize)measureSize:(CGFloat)maxWidth;
+ + (CGSize)measureSnapshot:(NSAttributedString *)snapshot
+diff --git a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm
+index 94a9b47..5713322 100644
+--- a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm
++++ b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm
+@@ -2233,6 +2233,11 @@ - (void)textViewDidChangeSelection:(UITextView *)textView {
+ // link or starting mention with indicator doesn't fire it) so all the logic is
+ // in anyTextMayHaveBeenModified
+ - (void)textViewDidChange:(UITextView *)textView {
++  if (afterReturn != nil) {
++    void (^styleLine)(void) = afterReturn;
++    afterReturn = nil;
++    styleLine();
++  }
+   [self anyTextMayHaveBeenModified];
+ }
+ 
+diff --git a/node_modules/react-native-enriched-html/ios/styles/CheckboxListStyle.mm b/node_modules/react-native-enriched-html/ios/styles/CheckboxListStyle.mm
+index 9c2a680..f3b5340 100644
+--- a/node_modules/react-native-enriched-html/ios/styles/CheckboxListStyle.mm
++++ b/node_modules/react-native-enriched-html/ios/styles/CheckboxListStyle.mm
+@@ -163,6 +163,17 @@ - (BOOL)handleNewlinesInRange:(NSRange)range replacementText:(NSString *)text {
+   if ([self detect:self.host.textView.selectedRange] && text.length > 0 &&
+       [[NSCharacterSet newlineCharacterSet]
+           characterIsMember:[text characterAtIndex:text.length - 1]]) {
++    if (range.length == 0 && [text isEqualToString:@"\n"] &&
++        self.host.textView.markedTextRange == nil) {
++      // Leave it to the keyboard, and give the new line its own empty box.
++      ((EnrichedTextInputView *)self.host)->afterReturn = ^{
++        [self addWithChecked:NO
++                       range:self.host.textView.selectedRange
++                  withTyping:YES
++              withDirtyRange:YES];
++      };
++      return NO;
++    }
+     // do the replacement manually
+     [TextInsertionUtils replaceText:text
+                                  at:range
+diff --git a/node_modules/react-native-enriched-html/ios/styles/HeadingStyleBase.mm b/node_modules/react-native-enriched-html/ios/styles/HeadingStyleBase.mm
+index a869dfb..4820449 100644
+--- a/node_modules/react-native-enriched-html/ios/styles/HeadingStyleBase.mm
++++ b/node_modules/react-native-enriched-html/ios/styles/HeadingStyleBase.mm
+@@ -79,6 +79,13 @@ - (BOOL)handleNewlinesInRange:(NSRange)range replacementText:(NSString *)text {
+     if (range.length == 0 && range.location < string.length &&
+         [string characterAtIndex:range.location] == 0x200B) {
+       range = NSMakeRange(range.location + 1, 0);
++    } else if (range.length == 0 && [text isEqualToString:@"\n"] &&
++               self.host.textView.markedTextRange == nil) {
++      // Leave it to the keyboard, and clear the heading from the new line.
++      ((EnrichedTextInputView *)self.host)->afterReturn = ^{
++        [self remove:self.host.textView.selectedRange withDirtyRange:YES];
++      };
++      return NO;
+     }
+     // do the replacement manually
+     [TextInsertionUtils replaceText:text
+diff --git a/node_modules/react-native-enriched-html/ios/utils/TextInsertionUtils.mm b/node_modules/react-native-enriched-html/ios/utils/TextInsertionUtils.mm
+index 5419261..e4e5da6 100644
+--- a/node_modules/react-native-enriched-html/ios/utils/TextInsertionUtils.mm
++++ b/node_modules/react-native-enriched-html/ios/utils/TextInsertionUtils.mm
+@@ -22,13 +22,20 @@ + (void)insertText:(NSString *)text
+ 
+   NSAttributedString *newAttrStr =
+       [[NSAttributedString alloc] initWithString:text attributes:copiedAttrs];
++  // The keyboard has to be told about text it didn't type. Otherwise its idea of
++  // the word before the caret is out of step, and the next autocorrection
++  // replaces more than that word.
++  [textView.inputDelegate textWillChange:textView];
+   [textView.textStorage insertAttributedString:newAttrStr atIndex:index];
++  [textView.inputDelegate textDidChange:textView];
+ 
+   if (withSelection) {
+     if (![textView isFirstResponder]) {
+       [textView reactFocus];
+     }
++    [textView.inputDelegate selectionWillChange:textView];
+     textView.selectedRange = NSMakeRange(index + text.length, 0);
++    [textView.inputDelegate selectionDidChange:textView];
+   }
+ }
+ 
+@@ -43,18 +50,23 @@ + (void)replaceText:(NSString *)text
+   }
+ 
+   UITextView *textView = host.textView;
++  // See insertText: the keyboard has to be told.
++  [textView.inputDelegate textWillChange:textView];
+   [textView.textStorage replaceCharactersInRange:range withString:text];
+   if (additionalAttrs != nullptr) {
+     [textView.textStorage
+         addAttributes:additionalAttrs
+                 range:NSMakeRange(range.location, [text length])];
+   }
++  [textView.inputDelegate textDidChange:textView];
+ 
+   if (withSelection) {
+     if (![textView isFirstResponder]) {
+       [textView reactFocus];
+     }
++    [textView.inputDelegate selectionWillChange:textView];
+     textView.selectedRange = NSMakeRange(range.location + text.length, 0);
++    [textView.inputDelegate selectionDidChange:textView];
+   }
+ }
+ @end
+diff --git a/node_modules/react-native-enriched-html/ios/utils/ZeroWidthSpaceUtils.mm b/node_modules/react-native-enriched-html/ios/utils/ZeroWidthSpaceUtils.mm
+index 244ece5..b966d20 100644
+--- a/node_modules/react-native-enriched-html/ios/utils/ZeroWidthSpaceUtils.mm
++++ b/node_modules/react-native-enriched-html/ios/utils/ZeroWidthSpaceUtils.mm
+@@ -74,9 +74,11 @@ + (void)removeSpacesIfNeededinHost:(id<EnrichedViewHost>)host {
+ 
+   // fix the selection if needed
+   if ([host.textView isFirstResponder]) {
++    [host.textView.inputDelegate selectionWillChange:host.textView];
+     host.textView.selectedRange =
+         NSMakeRange(preRemoveSelection.location + postRemoveLocationOffset,
+                     preRemoveSelection.length + postRemoveLengthOffset);
++    [host.textView.inputDelegate selectionDidChange:host.textView];
+   }
+ }
+ 
+@@ -168,9 +170,11 @@ + (void)addSpacesIfNeededInHost:(id<EnrichedViewHost>)host
+ 
+   // fix the selection if needed
+   if ([host.textView isFirstResponder]) {
++    [host.textView.inputDelegate selectionWillChange:host.textView];
+     host.textView.selectedRange =
+         NSMakeRange(preAddSelection.location + postAddLocationOffset,
+                     preAddSelection.length + postAddLengthOffset);
++    [host.textView.inputDelegate selectionDidChange:host.textView];
+   }
+ }
+ 

@@ -8815,9 +8815,19 @@ same database as the data rather than in a separate Synapse module.
   0.24 have no `html` and are converted when opened ("# " headings, "- " bullets), then saved with it once changed.
   Photos (`lib/notePhotos.ts`) are shrunk, stripped of location and kept in `note-photos/<member>/` in the documents folder,
   saved in the note by that relative path because iOS moves the app's folder; ones no note uses are deleted. A note left
-  empty isn't kept. Every reference typed shows as a verse card under the note; **Add verse** puts one under the line
-  you're on; **Share** sends the words (not photos) to a chat as one message, whose first reference gets the card. The list
-  (`app/notes/index.tsx`) is searchable and grouped by date (`lib/noteGroups.ts`); swipe left to delete. A sermon
+  empty isn't kept. **Verses in place** (`lib/noteVerses.ts`): a typed reference of up to 8 verses gets its words in a quote
+  under its line, with "John 3:16 NIVUK" after them, once you leave the line or pause after a reference on its own.
+  What was placed is kept in the note's `verses` (so deleting a quote doesn't bring it back) with the copyright line,
+  which shows at the end while the quote is there. References in the title, a quote or a numbered list, longer passages,
+  and ones that can't load show as verse cards at the end instead. **Add verse** adds a reference under the line you're on.
+  **Sermon timestamps** (`lib/noteMoments.ts`): with a podcast episode open, the bar's clock puts a link like "12:34"
+  (`destinyone://player?episode=…&at=…`) at the start of the line. Tapping it while reading plays from there; while
+  editing it offers **Play from 12:34**. The mini-player shows at the foot of a note you're reading. YouTube videos
+  can't be marked. **Share** sends the words (not photos, nor the verses we put in) to a chat as one message, whose first
+  reference gets the card. The list (`app/notes/index.tsx`) is searchable, with pinned notes first and the rest grouped by
+  date (`lib/noteGroups.ts`): swipe left to pin, move or delete. **Folders** (`state/noteFolders.ts`,
+  `notes/folder` to name one) are chips along the top; deleting one keeps its notes. **Recently deleted** (`notes/bin`)
+  keeps notes 30 days (`deletedAt`), photos included. A sermon
   card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
   "Take notes" waits for the Church tab (V1).
 - **Discover groups (app).** The Search tab has a **Discover groups** row above the results

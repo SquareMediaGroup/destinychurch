@@ -10,7 +10,7 @@ import { ChurchPage, Heading, Pill, ProgressBar, Tag, Thumb } from "@/components
 import { sermonLine } from "@/components/ChurchHome";
 import { Segmented } from "@/components/Segmented";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
-import { Card, EmptyState, ErrorState, GlassIconButton, SkeletonRows } from "@/components/ui";
+import { Card, EmptyState, ErrorState, SkeletonRows } from "@/components/ui";
 import { longLength, playClock } from "@/lib/format";
 import { downloadEpisode, removeEpisode, useDownloads } from "@/lib/podcastDownloads";
 import { useChurch, useLibrary } from "@/lib/queries";
@@ -80,10 +80,12 @@ export default function Sermon() {
   return (
     <ChurchPage
       corner={
-        <>
-          <GlassIconButton icon={isSaved ? "check" : "bookmark"} label={isSaved ? "Saved. Tap to remove" : "Save for later"} onPress={() => toggleSaved(shown.id)} />
-          <GlassIconButton icon="share" label="Share" onPress={() => void Share.share({ message: `${title}\n${video ? sermonWatchUrl(video.id) : episode!.audioUrl}` }).catch(() => undefined)} />
-        </>
+        [
+          [
+            { id: "save", symbol: isSaved ? "bookmark.fill" : "bookmark", icon: isSaved ? "check" : "bookmark", label: isSaved ? "Saved. Tap to remove" : "Save for later", onPress: () => toggleSaved(shown.id) },
+            { id: "share", symbol: "square.and.arrow.up", icon: "share", label: "Share", onPress: () => void Share.share({ message: `${title}\n${video ? sermonWatchUrl(video.id) : episode!.audioUrl}` }).catch(() => undefined) },
+          ],
+        ]
       }
     >
       <View style={{ width: cardWidth, alignSelf: "center", borderRadius: 22, overflow: "hidden" }}>

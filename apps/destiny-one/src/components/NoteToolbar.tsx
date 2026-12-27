@@ -1,16 +1,20 @@
 // The formatting bar over the keyboard in a note, after Apple Notes: one glass
-// pill that scrolls sideways. "Aa" opens the paragraph styles above it, and
-// Link swaps the bar for a field to type the address in.
+// pill that scrolls sideways. "Aa" lifts the paragraph styles out of it (on iOS
+// 26 the two are one piece of glass until they part), and Link turns the same
+// pill into a field to type the address in.
 
-import { useState, type ReactNode, type RefObject } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle } from "react-native";
+import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle } from "react-native";
 import type { EnrichedTextInputInstance, OnChangeStateEvent, OnLinkDetected } from "react-native-enriched-html";
-import { GlassSurface } from "@/components/GlassSurface";
+import { GlassContainer } from "expo-glass-effect";
+import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { Icon, type IconName } from "@/components/Icon";
+import { reduceMotion, springs } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
 import { useTheme } from "@/theme/tokens";
 
 export const TOOLBAR_HEIGHT = 48;
+const GAP = 8;
 
 /** Orange, see-through enough to read ink or white words on it, so it suits light and dark. */
 const HIGHLIGHT = "rgba(245,128,33,0.36)";
@@ -94,7 +98,8 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
       </Pressable>
     );
     return (
-      <GlassSurface style={[pill, { flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 8 }]}>
+      <Glasses>
+      <GlassSurface key="bar" style={[pill, { flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 8 }]}>
         <TextInput
           autoFocus
           value={linking.url}
@@ -121,6 +126,7 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
           : action("Cancel", endLink)}
         {action("Done", saveLink, t.tint)}
       </GlassSurface>
+      </Glasses>
     );
   }
 
@@ -143,8 +149,9 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
   const body = run((e) => (heading === "h1" ? e.toggleH1() : heading === "h2" ? e.toggleH2() : heading === "h3" ? e.toggleH3() : undefined));
 
   return (
-    <View style={{ gap: 8 }}>
+    <Glasses>
       {styles ? (
+        <Lift key="styles">
         <GlassSurface style={pill}>
           <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "space-between", paddingHorizontal: 6 }}>
             {style("Title", heading === "h1", run((e) => e.toggleH1()), { fontSize: 21, fontWeight: "700" })}
@@ -153,8 +160,9 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
             {style("Body", heading === null, body, { fontSize: 16 })}
           </ScrollView>
         </GlassSurface>
+        </Lift>
       ) : null}
-      <GlassSurface style={pill}>
+      <GlassSurface key="bar" style={pill}>
         <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 4 }}>
           {letter("Aa", "Text style", styles, () => setStyles(!styles), { fontSize: 20 })}
           {onMoment ? icon("clock", "Mark this moment in the sermon", false, onMoment) : null}
@@ -176,6 +184,21 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
           {icon("lineDown", "Move line down", false, () => onMove(1))}
         </ScrollView>
       </GlassSurface>
-    </View>
+    </Glasses>
   );
+}
+
+/** Glass that joins up when pieces come closer than the gap they rest at. */
+function Glasses({ children }: { children: ReactNode }) {
+  const style = { gap: GAP };
+  return liquidGlass ? <GlassContainer spacing={GAP - 1} style={style}>{children}</GlassContainer> : <View style={style}>{children}</View>;
+}
+
+/** Rises from behind the bar below it. Never faded: glass stops drawing at no opacity. */
+function Lift({ children }: { children: ReactNode }) {
+  const [y] = useState(() => new Animated.Value(reduceMotion() ? 0 : TOOLBAR_HEIGHT + GAP));
+  useEffect(() => {
+    Animated.spring(y, { toValue: 0, ...springs.enter, useNativeDriver: true }).start();
+  }, [y]);
+  return <Animated.View style={{ transform: [{ translateY: y }] }}>{children}</Animated.View>;
 }

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { Icon, type IconName } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
-import { HEADER_LIFT } from "@/components/ScreenInsets";
+import type { HeaderGroups } from "@/state/topButtons";
 import { Card, FloatingBack, LargeTitle, TextButton } from "@/components/ui";
 import { config } from "@/lib/config";
 import { usePullRefresh } from "@/lib/usePullRefresh";
@@ -159,7 +159,7 @@ export function Thumb({ uri, width, height, radius = 12, icon = "play" }: { uri:
 }
 
 /** A page opened from the Church tab: a big title, the content, and a floating back button. */
-export function ChurchPage({ title, lead, refresh, footer, corner, children, ...scroll }: { title?: string; lead?: string; refresh?: () => Promise<unknown>; /** Pinned to the bottom. */ footer?: ReactNode; /** Buttons at the top right, level with Back. */ corner?: ReactNode; children: ReactNode } & Pick<ScrollViewProps, "keyboardShouldPersistTaps">) {
+export function ChurchPage({ title, lead, refresh, footer, corner, children, ...scroll }: { title?: string; lead?: string; refresh?: () => Promise<unknown>; /** Pinned to the bottom. */ footer?: ReactNode; /** Buttons at the top right, level with Back. */ corner?: HeaderGroups; children: ReactNode } & Pick<ScrollViewProps, "keyboardShouldPersistTaps">) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const pull = usePullRefresh(refresh ?? (async () => undefined));
@@ -175,8 +175,7 @@ export function ChurchPage({ title, lead, refresh, footer, corner, children, ...
         {children}
       </ScrollView>
       {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 10, borderTopWidth: 0.5, borderTopColor: t.sep, backgroundColor: t.grouped }}>{footer}</View> : null}
-      <FloatingBack background={t.grouped} />
-      {corner ? <View style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, right: 16, flexDirection: "row", gap: 8 }}>{corner}</View> : null}
+      <FloatingBack background={t.grouped} right={corner} />
     </View>
   );
 }

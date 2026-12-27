@@ -23,9 +23,9 @@ import { Icon } from "@/components/Icon";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { PressableScale } from "@/components/Motion";
 import { NoteToolbar, TOOLBAR_HEIGHT } from "@/components/NoteToolbar";
-import { HEADER_LIFT } from "@/components/ScreenInsets";
+import { HeaderButtons } from "@/components/HeaderButtons";
 import { VerseCard } from "@/components/VerseCard";
-import { BackButton, SectionLabel, withAlpha } from "@/components/ui";
+import { SectionLabel, withAlpha } from "@/components/ui";
 import { activeMemberId } from "@/lib/accounts";
 import { getPassage } from "@/lib/bible";
 import { choose } from "@/lib/choose";
@@ -79,9 +79,7 @@ export default function Note() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 80, paddingHorizontal: 20 }}>
       {loaded ? <Text style={{ fontSize: 16, color: t.muted }}>This note isn&apos;t on this phone any more.</Text> : null}
-      <View style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, left: 16 }}>
-        <BackButton />
-      </View>
+      <HeaderButtons />
     </View>
   );
 }
@@ -441,25 +439,16 @@ function Editor({ note }: { note: SermonNote }) {
         </ScrollView>
 
         <LinearGradient pointerEvents="none" colors={[t.bg, t.bg, withAlpha(t.bg, 0)]} locations={[0, 0.5, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 66 }} />
-        <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <BackButton />
-          <View pointerEvents="none" style={{ flex: 1 }} />
-          <GlassSurface interactive style={[{ height: 44, borderRadius: 22, flexDirection: "row", paddingHorizontal: 4 }, t.shadow]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Share to a chat" accessibilityState={{ disabled: blank }} disabled={blank} onPress={share} style={{ width: 48, height: 44, alignItems: "center", justifyContent: "center", opacity: blank ? 0.35 : 1 }}>
-              <Icon name="share" size={22} color={t.text} strokeWidth={1.9} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={more} style={{ width: 48, height: 44, alignItems: "center", justifyContent: "center" }}>
-              <Icon name="more" size={24} color={t.text} strokeWidth={2.6} />
-            </Pressable>
-          </GlassSurface>
-          {editing ? (
-            <PressableScale accessibilityRole="button" accessibilityLabel="Done" onPress={done} hitSlop={4} scaleTo={0.9}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: t.accent }}>
-                <Icon name="check" size={22} color={t.onAccent} strokeWidth={2.6} />
-              </View>
-            </PressableScale>
-          ) : null}
-        </View>
+        {/* The tick grows out of the pill as you start writing, and goes back into it when you finish. */}
+        <HeaderButtons
+          right={[
+            [
+              { id: "share", symbol: "square.and.arrow.up", icon: "share", label: "Share to a chat", disabled: blank, onPress: share },
+              { id: "more", symbol: "ellipsis", icon: "more", label: "More", onPress: more },
+            ],
+            ...(editing ? [[{ id: "done", symbol: "checkmark", icon: "check" as const, label: "Done", prominent: true, onPress: done }]] : []),
+          ]}
+        />
 
         {!editing && episode ? (
           <View style={{ position: "absolute", left: 16, right: 16, bottom: Math.max(insets.bottom, 12) + 4 }}>

@@ -14,12 +14,13 @@ import { ticketLabel } from "@/components/ChurchHome";
 import { ChurchPage, Pill, Tag, openIcs, openMaps } from "@/components/ChurchParts";
 import { Icon, type IconName } from "@/components/Icon";
 import { RsvpButtons } from "@/components/Rsvp";
-import { Avatar, Card, EmptyState, ErrorState, GlassIconButton, SectionLabel, Separator, SettingsRow, SkeletonRows, TextButton, Toggle } from "@/components/ui";
+import { Avatar, Card, EmptyState, ErrorState, SectionLabel, Separator, SettingsRow, SkeletonRows, TextButton, Toggle } from "@/components/ui";
 import { clock12, eventDay, shortDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useChurchInfo, useEventTickets, useEvents, useRsvpPeople } from "@/lib/queries";
 import { setReminder, useReminder } from "@/state/eventReminders";
 import { errorMessage, useSession } from "@/state/session";
+import type { HeaderGroups } from "@/state/topButtons";
 import { useTheme } from "@/theme/tokens";
 
 const endsSameDay = (e: D1EventSummary) => !!e.endsAt && e.endsAt !== e.startsAt && new Date(e.endsAt).toDateString() === new Date(e.startsAt).toDateString();
@@ -46,9 +47,9 @@ export default function EventPage() {
       </>
     );
 
-  const share = event ? (
-    <GlassIconButton icon="share" label="Share to a chat" onPress={() => router.push({ pathname: "/send-event", params: { seriesKey: event.seriesKey, slug: event.slug, name: event.name } })} />
-  ) : null;
+  const share: HeaderGroups | undefined = event
+    ? [[{ id: "share", symbol: "square.and.arrow.up", icon: "share", label: "Share to a chat", onPress: () => router.push({ pathname: "/send-event", params: { seriesKey: event.seriesKey, slug: event.slug, name: event.name } }) }]]
+    : undefined;
 
   return (
     <ChurchPage refresh={() => refetch()} corner={share} footer={event?.signupUrl ? <SignUp event={event} url={event.signupUrl} /> : undefined}>

@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
-  s.name           = 'NativeTopButton'
+  s.name           = 'GlassHeader'
   s.version        = '1.0.0'
-  s.summary        = 'A round Liquid Glass button whose symbol morphs when it changes.'
+  s.summary        = 'The Liquid Glass buttons along the top, which morph from screen to screen.'
   s.author         = 'Destiny Church'
   s.homepage       = 'https://destinytees.uk'
   s.platforms      = { :ios => '16.4' }

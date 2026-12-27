@@ -1,3 +1,64 @@
+diff --git a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/HtmlUtils.kt b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/HtmlUtils.kt
+index 42b2b6b..2f93d0f 100644
+--- a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/HtmlUtils.kt
++++ b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/HtmlUtils.kt
+@@ -5,3 +5,7 @@ fun isInternalHtml(text: CharSequence): Boolean {
+   val trimmed = text.trim()
+   return trimmed.startsWith("<html>") && trimmed.endsWith("</html>")
+ }
++
++// Every line of the HTML ends with a line break, the last one included. Only
++// that one goes: the others are empty lines someone left at the end.
++fun CharSequence.withoutLastLineBreak(): CharSequence = if (endsWith('\n')) subSequence(0, length - 1) else this
+diff --git a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/EnrichedTextInputView.kt b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/EnrichedTextInputView.kt
+index e56d544..9b1440f 100644
+--- a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/EnrichedTextInputView.kt
++++ b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/EnrichedTextInputView.kt
+@@ -1,5 +1,6 @@
+ package com.swmansion.enriched.textinput
+ 
++import com.swmansion.enriched.common.withoutLastLineBreak
+ import android.content.ClipData
+ import android.content.ClipboardManager
+ import android.content.Context
+@@ -537,7 +538,7 @@ class EnrichedTextInputView :
+ 
+     return try {
+       val parsed = EnrichedParser.fromHtml(normalized, htmlStyle, spannableFactory, linkRegex)
+-      parsed.trimEnd('\n')
++      parsed.withoutLastLineBreak()
+     } catch (e: Exception) {
+       Log.e(TAG, "Error parsing normalized HTML: ${e.message}")
+       text
+@@ -548,7 +549,7 @@ class EnrichedTextInputView :
+     if (isInternalHtml(text)) {
+       try {
+         val parsed = EnrichedParser.fromHtml(text.toString(), htmlStyle, spannableFactory, linkRegex)
+-        return parsed.trimEnd('\n')
++        return parsed.withoutLastLineBreak()
+       } catch (e: Exception) {
+         Log.e(TAG, "Error parsing HTML: ${e.message}")
+         return normalizeHtmlIfNeeded(text)
+diff --git a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/MeasurementStore.kt b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/MeasurementStore.kt
+index a339428..03daace 100644
+--- a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/MeasurementStore.kt
++++ b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/textinput/MeasurementStore.kt
+@@ -1,5 +1,6 @@
+ package com.swmansion.enriched.textinput
+ 
++import com.swmansion.enriched.common.withoutLastLineBreak
+ import android.content.Context
+ import android.graphics.Color
+ import android.graphics.Paint
+@@ -148,7 +149,7 @@ object MeasurementStore {
+           Color.BLACK,
+         )
+       val parsed = EnrichedParser.fromHtml(defaultValue, htmlStyle, factory)
+-      return parsed.trimEnd('\n')
++      return parsed.withoutLastLineBreak()
+     } catch (e: Exception) {
+       EnrichedLog.warn("MeasurementStore", "Error parsing initial HTML text: ${e.message}")
+       return defaultValue
 diff --git a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h
 index 4d0e71b..04e35f6 100644
 --- a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.h

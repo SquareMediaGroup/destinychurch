@@ -27,7 +27,7 @@ import { useLeftWidth, useTwoPane } from "@/components/Pane";
 import { useUnlockedChats } from "@/state/chatLock";
 import { useGroupSummary } from "@/state/session";
 import { pageUnder } from "@/lib/sheetScreens";
-import { useChatButtons, useListButtons, usePageHeaders } from "@/state/topButtons";
+import { useChatButtons, useLeavingPage, useListButtons, usePageHeaders } from "@/state/topButtons";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type Mode = "list" | "chat";
@@ -77,7 +77,10 @@ function NativeButtons() {
   const chat = useChatButtons();
   const pages = usePageHeaders();
 
-  const page = stack ? pageUnder(stack.routes, stack.index ?? stack.routes.length - 1) : null;
+  const leaving = useLeavingPage();
+
+  const top = stack ? (stack.index ?? stack.routes.length - 1) : 0;
+  const page = stack ? pageUnder(stack.routes, top > 0 && stack.routes[top].key === leaving ? top - 1 : top) : null;
   const tab = page?.name === "(tabs)" ? page.state?.routes[page.state.index ?? 0]?.name : undefined;
   const onChats = page?.name === "(tabs)" && (tab ? tab === "chats" : path === "/chats");
   const inChat = page?.name === "group/[id]/index";

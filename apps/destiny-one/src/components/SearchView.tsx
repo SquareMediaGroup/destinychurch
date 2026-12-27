@@ -21,7 +21,7 @@ import { useTabBarClearance } from "@/components/ScreenInsets";
 import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1DiscoverGroup, type D1EventSummary, type D1GroupSummary, type D1MessageHit } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
 import { useTwoPane } from "@/components/Pane";
-import { EventRow } from "@/components/EventRow";
+import { EventLink } from "@/components/EventRow";
 import { AskPill } from "@/components/AskDestinyAI";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
@@ -290,7 +290,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
             const e = item.hit;
             return (
               <View style={{ paddingHorizontal: 16 }}>
-                <EventRow event={e} onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: e.slug } })} onLongPress={() => eventActions(e)} />
+                <EventLink event={e} onLongPress={() => eventActions(e)} />
               </View>
             );
           }

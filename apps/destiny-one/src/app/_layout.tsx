@@ -30,6 +30,7 @@ import { SwitchBanner } from "@/components/SwitchBanner";
 import { SheetInsets, TopFloor } from "@/components/ScreenInsets";
 import { TopButtons } from "@/components/TopButtons";
 import { appearance } from "@/state/appearance";
+import { setLeaving } from "@/state/topButtons";
 import { dataSettings } from "@/state/dataSettings";
 import { reminderSlug } from "@/state/eventReminders";
 import { networkUsage } from "@/state/networkUsage";
@@ -245,7 +246,7 @@ function App() {
       <ReleaseSplash />
       <UpdatePrompt />
       <ShakeToReport />
-      <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }} screenLayout={sheetInsets}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }} screenLayout={sheetInsets} screenListeners={leavingListeners}>
         {/* Grey pages: the strips beside them (iPhone Duo's side bars) are grey too. */}
         {GROUPED.map((name) => (
           <Stack.Screen key={name} name={name} options={{ contentStyle: OVER_SHEETS.includes(name) ? sheet : content(t.grouped) }} />
@@ -326,6 +327,20 @@ const OVER_SHEETS = ["add-people", "invite"];
 function sheetInsets({ route, options, children }: { route: { name: string }; options: { presentation?: string }; children: ReactElement }) {
   if (options.presentation === "formSheet") return <SheetInsets fitted>{children}</SheetInsets>;
   return options.presentation === "modal" || OVER_SHEETS.includes(route.name) ? <SheetInsets>{children}</SheetInsets> : children;
+}
+
+/** Tells the shared buttons when the top page starts to go, and if it's let go of and stays. */
+function leavingListeners({ route, navigation }: { route: { key: string }; navigation: { getState: () => { index: number; routes: { key: string }[] } } }) {
+  const stays = () => setLeaving(route.key, false);
+  return {
+    transitionStart: (e: { data: { closing: boolean } }) => {
+      if (!e.data.closing) return stays();
+      // A page also disappears when another opens over it, or when Back has already taken it out.
+      const { routes, index } = navigation.getState();
+      if (routes[index]?.key === route.key) setLeaving(route.key, true);
+    },
+    gestureCancel: stays,
+  };
 }
 
 /** Screens drawn on the grey page colour. */

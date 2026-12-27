@@ -6,11 +6,12 @@ import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { D1Episode, D1LibraryVideo } from "@destiny/shared";
-import { CarryOn, openSermon } from "@/components/ChurchHome";
+import { CarryOn, sermonPage } from "@/components/ChurchHome";
 import { Chips, ProgressBar, Tag, Thumb } from "@/components/ChurchParts";
 import { Icon } from "@/components/Icon";
 import { Segmented } from "@/components/Segmented";
 import { Card, EmptyState, ErrorState, Field, FloatingBack, LargeTitle, SkeletonRows, TextButton } from "@/components/ui";
+import { ZoomFrom, ZoomLink } from "@/components/Zoom";
 import { longLength, plural, shortDay } from "@/lib/format";
 import { useDownloads } from "@/lib/podcastDownloads";
 import { useLibrary } from "@/lib/queries";
@@ -146,13 +147,19 @@ function VideoRow({ video }: { video: D1LibraryVideo }) {
   const line = [video.speaker, shortDay(video.publishedAt), video.durationSeconds ? longLength(video.durationSeconds) : null].filter(Boolean).join(" · ");
   return (
     <Card>
-      <Pressable onPress={() => openSermon(video.id)} accessibilityRole="button" accessibilityLabel={`${video.title}. ${line}`} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? t.fill : "transparent" })}>
-        <Thumb uri={video.thumbnailUrl} width={112} height={63} radius={10} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{video.title}</Text>
-          <Text numberOfLines={2} style={{ fontSize: 13, color: t.muted }}>{line}</Text>
-        </View>
-      </Pressable>
+      <ZoomLink href={sermonPage(video.id)}>
+        {(open) => (
+          <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${video.title}. ${line}`} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? t.fill : "transparent" })}>
+            <ZoomFrom radius={10}>
+              <Thumb uri={video.thumbnailUrl} width={112} height={63} radius={10} />
+            </ZoomFrom>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{video.title}</Text>
+              <Text numberOfLines={2} style={{ fontSize: 13, color: t.muted }}>{line}</Text>
+            </View>
+          </Pressable>
+        )}
+      </ZoomLink>
     </Card>
   );
 }
@@ -167,19 +174,25 @@ function EpisodeRow({ episode }: { episode: D1Episode }) {
   const line = [episode.speaker, shortDay(episode.publishedAt), longLength(episode.durationSeconds)].filter(Boolean).join(" · ");
   return (
     <Card style={{ flexDirection: "row", alignItems: "center" }}>
-      <Pressable onPress={() => openSermon(episode.id)} accessibilityRole="button" accessibilityLabel={`${episode.title}. ${line}${downloaded === "done" ? ". Downloaded" : ""}`} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, opacity: pressed ? 0.6 : 1 })}>
-        <Thumb uri={episode.imageUrl} width={56} height={56} icon="headphones" />
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{episode.title}</Text>
-          <Text numberOfLines={2} style={{ fontSize: 13, color: t.muted }}>{line}</Text>
-          {downloaded ? <Tag label={downloaded === "done" ? "Downloaded" : "Downloading"} /> : null}
-          {unfinished(heard) ? (
-            <View style={{ paddingTop: 4 }}>
-              <ProgressBar part={heard.position / heard.duration} />
+      <ZoomLink href={sermonPage(episode.id)}>
+        {(open) => (
+          <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${episode.title}. ${line}${downloaded === "done" ? ". Downloaded" : ""}`} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, opacity: pressed ? 0.6 : 1 })}>
+            <ZoomFrom radius={12}>
+              <Thumb uri={episode.imageUrl} width={56} height={56} icon="headphones" />
+            </ZoomFrom>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{episode.title}</Text>
+              <Text numberOfLines={2} style={{ fontSize: 13, color: t.muted }}>{line}</Text>
+              {downloaded ? <Tag label={downloaded === "done" ? "Downloaded" : "Downloading"} /> : null}
+              {unfinished(heard) ? (
+                <View style={{ paddingTop: 4 }}>
+                  <ProgressBar part={heard.position / heard.duration} />
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
-      </Pressable>
+          </Pressable>
+        )}
+      </ZoomLink>
       <Pressable onPress={() => (current ? player.toggle() : void player.play(episode))} accessibilityRole="button" accessibilityLabel={`${playing ? "Pause" : "Play"} ${episode.title}`} style={{ width: 52, height: 60, alignItems: "center", justifyContent: "center" }}>
         <Icon name={playing ? "pause" : "play"} size={22} color={t.text} />
       </Pressable>

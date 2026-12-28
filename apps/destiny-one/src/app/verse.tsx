@@ -1,7 +1,7 @@
 // Choose a passage and drop it in: tap a book, chapter and verse, or type a
 // reference ("John 3:16", "Rom 8:28-30", "Psalm 23"). From a chat (?groupId=) it
 // is sent as a message, which gets a verse card; from a sermon note (?note=) it
-// is added to the note.
+// is added to the note, under the line you were on (?after=).
 
 import { useState } from "react";
 import { ScrollView } from "react-native";
@@ -18,7 +18,7 @@ import { useTheme } from "@/theme/tokens";
 
 export default function VerseScreen() {
   const t = useTheme();
-  const { groupId, note } = useLocalSearchParams<{ groupId?: string; note?: string }>();
+  const { groupId, note, after } = useLocalSearchParams<{ groupId?: string; note?: string; after?: string }>();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -33,7 +33,7 @@ export default function VerseScreen() {
     // A picked passage goes as written out, so it's read back as the same one.
     const words = picked ? text : ref.label;
     if (groupId) verseDraft.set(`chat:${groupId}`, words);
-    else if (note) void appendToNote(note, words);
+    else if (note) void appendToNote(note, words, after ? Number(after) : undefined);
     router.back();
   }
 

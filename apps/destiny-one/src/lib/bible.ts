@@ -8,21 +8,31 @@ import * as WebBrowser from "expo-web-browser";
 import { useQuery } from "@tanstack/react-query";
 import { BIBLE_BOOKS, D1ApiError, type D1Passage } from "@destiny/shared";
 import { api } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
 
 /** True when this version has no such passage ("John 3:99", or Matthew 17:21 in the NIV), rather than it couldn't be loaded. */
 export function isNoSuchPassage(err: unknown): boolean {
   return err instanceof D1ApiError && err.code === "not_found";
 }
 
+const passageQuery = (passageId: string | null | undefined, bibleId?: number, layout = false) => ({
+  queryKey: ["passage", bibleId || "default", passageId, layout],
+  // 0 (or none) asks for the church's default version.
+  queryFn: () => api.passage(passageId!, bibleId || undefined, layout),
+  staleTime: 3_600_000,
+  gcTime: 6 * 3_600_000,
+});
+
+/** The same, outside a screen. Null when it can't be loaded. */
+export function getPassage(passageId: string): Promise<D1Passage | null> {
+  return queryClient.fetchQuery<D1Passage>(passageQuery(passageId)).catch(() => null);
+}
+
 /** A passage's words (with its version and copyright line). Cached for an hour on the phone. */
 export function usePassage(passageId: string | null | undefined, bibleId?: number, layout = false) {
   return useQuery<D1Passage>({
-    queryKey: ["passage", bibleId || "default", passageId, layout],
-    // 0 (or none) asks for the church's default version.
-    queryFn: () => api.passage(passageId!, bibleId || undefined, layout),
+    ...passageQuery(passageId, bibleId, layout),
     enabled: !!passageId,
-    staleTime: 3_600_000,
-    gcTime: 6 * 3_600_000,
     // Asking again won't make a verse exist.
     retry: (failures, err) => failures < 1 && !isNoSuchPassage(err),
   });

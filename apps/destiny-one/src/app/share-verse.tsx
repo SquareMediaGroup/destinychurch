@@ -11,7 +11,7 @@ import { MAX_MESSAGE_LENGTH } from "@destiny/shared";
 import { Avatar, Card, EmptyState, FloatingBack, LargeTitle, Lead, Separator } from "@/components/ui";
 import { PressableScale } from "@/components/Motion";
 import { api } from "@/lib/api";
-import { noteText } from "@/state/notes";
+import { noteHasPhotos, noteText } from "@/state/notes";
 import { errorMessage, useSession } from "@/state/session";
 import { useTheme } from "@/theme/tokens";
 
@@ -43,7 +43,7 @@ export default function ShareVerse() {
 
   /** One tap on a list that includes Announcements is too easy to get wrong, so it asks first. */
   function confirm(groupId: string, name: string, community: string) {
-    Alert.alert(`Send to ${name}?`, `${note ? "Your note" : label ?? "The passage"} will be sent to ${name} in ${community} as a message from you.`, [
+    Alert.alert(`Send to ${name}?`, `${note ? "Your note" : label ?? "The passage"} will be sent to ${name} in ${community} as a message from you.${note && noteHasPhotos(note) ? " Only the words are sent, not the photos." : ""}`, [
       { text: "Cancel", style: "cancel" },
       { text: "Send", onPress: () => void send(groupId, name) },
     ]);

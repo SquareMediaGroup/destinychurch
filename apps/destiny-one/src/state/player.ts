@@ -113,6 +113,8 @@ async function resume(player: AudioPlayer) {
 }
 
 export const player = {
+  /** Where it has got to, in seconds. */
+  position: () => state.position,
   /** Plays an episode from where it was left. The one already open just carries on. */
   async play(episode: D1Episode, from?: number): Promise<void> {
     if (audio && state.episode?.id === episode.id && !state.failed) {
@@ -198,12 +200,16 @@ export function forgetListening(memberId: string) {
   listening.forget(memberId);
 }
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
 export function usePlayer(): PlayerState {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+/** Only which episode is open, for a screen that needn't redraw as it plays. */
+export function useOpenEpisode(): D1Episode | null {
+  return useSyncExternalStore(subscribe, () => state.episode);
 }

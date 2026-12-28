@@ -55,7 +55,7 @@ function iosStorage(): KeyValue {
 export const backedUpStorage: KeyValue = Platform.OS === "ios" ? iosStorage() : AsyncStorage;
 
 /** What's kept here, by the start of its key. Add to this when something new uses backedUpStorage. */
-const KEPT = ["d1.notes.v1.", "d1.chatPrefs.v1.", "d1.savedSermons.v1.", "d1.listening.v1.", "d1.appearance.v1"];
+const KEPT = ["d1.notes.v1.", "d1.noteFolders.v1.", "d1.chatPrefs.v1.", "d1.savedSermons.v1.", "d1.listening.v1.", "d1.appearance.v1"];
 
 /**
  * At launch: copies what's already saved, for every account on the phone.

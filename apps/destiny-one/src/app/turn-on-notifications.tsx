@@ -10,7 +10,7 @@ import { ASKED_KEY } from "@/components/NotificationPrompt";
 import { SheetBody } from "@/components/Sheet";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import { registerForPush } from "@/lib/push";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 export default function TurnOnNotifications() {
   const t = useTheme();
@@ -37,7 +37,7 @@ export default function TurnOnNotifications() {
     <SheetBody ends="buttons" gap={20} style={{ paddingTop: 32 }}>
       <View style={{ alignItems: "center", gap: 16 }}>
         <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="bell" size={30} color={INK} strokeWidth={1.9} />
+          <Icon name="bell" size={30} color={t.onAccent} strokeWidth={1.9} />
         </View>
         <View style={{ gap: 6, alignItems: "center" }}>
           <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: "700", textAlign: "center", color: t.text }}>

@@ -33,7 +33,7 @@ import type { Rect } from "@/lib/menuLayout";
 import { clockDelay } from "@/lib/sendStatus";
 import { refreshAttachmentUrls, type LocalMessage } from "@/lib/useConversation";
 import { PHOTO_CHIP_ALPHA } from "@/theme/appearance";
-import { INK, ORANGE, useTheme, type Theme } from "@/theme/tokens";
+import { ORANGE, useTheme, type Theme } from "@/theme/tokens";
 
 const RADIUS = 20;
 const JOINED = 6;
@@ -755,13 +755,17 @@ function PollCard({ content, mine, sending, onVote }: { content: D1PollContent; 
               scaleTo={0.97}
               style={{ borderRadius: 10, overflow: "hidden", backgroundColor: k.track }}
             >
-              <PollBar pct={pct} color={mineVote ? k.barMine : k.bar} />
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, paddingHorizontal: 10 }}>
-                <Text numberOfLines={2} style={{ flex: 1, fontSize: 14, fontWeight: mineVote ? "700" : "400", color: k.text }}>
-                  {o.label}
-                </Text>
-                <Text style={{ fontSize: 12, color: k.soft, marginLeft: 8 }}>{count > 0 ? `${pct}%` : ""}</Text>
-              </View>
+              <PollRow
+                label={o.label}
+                share={count > 0 ? `${pct}%` : ""}
+                pct={pct}
+                bold={mineVote}
+                bar={mineVote ? k.barMine : k.bar}
+                text={k.text}
+                soft={k.soft}
+                // The orange bar takes white words; the rest of the row is too pale for them.
+                over={mineVote && !mine ? t.onAccent : undefined}
+              />
             </PressableScale>
           );
         })}
@@ -829,8 +833,8 @@ export function PrayerCard({
             scaleTo={0.94}
             style={{ minHeight: 34, borderRadius: 17, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: prayer.iPrayed ? k.barMine : k.track }}
           >
-            {prayer.iPrayed ? <Icon name="check" size={13} color={mine ? k.text : INK} strokeWidth={2.8} /> : null}
-            <Text style={{ fontSize: 14, fontWeight: "600", color: prayer.iPrayed && !mine ? INK : k.text }}>{prayer.iPrayed ? "Prayed" : "I prayed"}</Text>
+            {prayer.iPrayed ? <Icon name="check" size={13} color={mine ? k.text : t.onAccent} strokeWidth={2.8} /> : null}
+            <Text style={{ fontSize: 14, fontWeight: "600", color: prayer.iPrayed && !mine ? t.onAccent : k.text }}>{prayer.iPrayed ? "Prayed" : "I prayed"}</Text>
           </PressableScale>
         ) : null}
         <Pressable onPress={count > 0 ? onShowPrayed : undefined} disabled={count === 0 || !onShowPrayed} hitSlop={8} accessibilityRole={count > 0 ? "button" : undefined} accessibilityLabel={count > 0 ? `${countText}. Shows who.` : countText}>
@@ -860,8 +864,33 @@ function usePollClosed(closesAt: string | null, closedAt: string | null): boolea
   return !!closedAt || passed;
 }
 
+/** A poll option's words and its fill. `over`: the words' colour where the fill covers them, if not the same. */
+function PollRow({ label, share, pct, bold, bar, text, soft, over }: { label: string; share: string; pct: number; bold: boolean; bar: string; text: string; soft: string; over?: string }) {
+  const [width, setWidth] = useState(0);
+  const words = (main: string, side: string) => (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, paddingHorizontal: 10 }}>
+      <Text numberOfLines={2} style={{ flex: 1, fontSize: 14, fontWeight: bold ? "700" : "400", color: main }}>
+        {label}
+      </Text>
+      <Text style={{ fontSize: 12, color: side, marginLeft: 8 }}>{share}</Text>
+    </View>
+  );
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {over ? null : <PollBar pct={pct} color={bar} />}
+      {words(text, soft)}
+      {/* On top, with its own copy of the words laid out to the same width, so they change colour at its edge. */}
+      {over ? (
+        <PollBar pct={pct} color={bar}>
+          <View style={{ width }}>{words(over, over)}</View>
+        </PollBar>
+      ) : null}
+    </View>
+  );
+}
+
 /** A poll option's fill, springing to its new share when the votes change. */
-function PollBar({ pct, color }: { pct: number; color: string }) {
+function PollBar({ pct, color, children }: { pct: number; color: string; children?: ReactNode }) {
   const [w] = useState(() => new Animated.Value(pct));
   useEffect(() => {
     if (reduceMotion()) w.setValue(pct);
@@ -869,5 +898,5 @@ function PollBar({ pct, color }: { pct: number; color: string }) {
     else Animated.spring(w, { toValue: pct, ...springs.enter, useNativeDriver: false }).start();
   }, [pct, w]);
   const width = w.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"], extrapolate: "clamp" });
-  return <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width, backgroundColor: color }} />;
+  return <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width, overflow: "hidden", backgroundColor: color }}>{children}</Animated.View>;
 }

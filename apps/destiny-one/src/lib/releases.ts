@@ -38,6 +38,10 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.24.3",
+    features: [{ icon: "sparkle", title: "White on orange", body: "Icons and words on orange buttons are now white." }],
+  },
+  {
     version: "0.24.2",
     iosOnly: true,
     features: [{ icon: "sparkle", title: "Cards that open up", body: "Tap a sermon, an event or a note and it grows into its page. Drag the page down, or to the side, to put it back." }],

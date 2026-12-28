@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { haptic } from "@/lib/haptics";
 import { answerEvent } from "@/lib/queries";
 import { errorMessage } from "@/state/session";
-import { ORANGE, INK, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 /** "12 going · 3 maybe", or null when nobody has answered. */
 export function rsvpSummary(event: D1EventSummary): string | null {
@@ -59,8 +59,8 @@ export function RsvpButtons({ event }: { event: D1EventSummary }) {
           opacity: pressed ? 0.8 : 1,
         })}
       >
-        {on ? <Icon name="check" size={16} color={INK} strokeWidth={2.6} /> : null}
-        <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 16, fontWeight: "600", color: on ? INK : t.text }}>{label}</Text>
+        {on ? <Icon name="check" size={16} color={t.onAccent} strokeWidth={2.6} /> : null}
+        <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 16, fontWeight: "600", color: on ? t.onAccent : t.text }}>{label}</Text>
       </Pressable>
     );
   };
@@ -85,8 +85,8 @@ export function RsvpTag({ status }: { status: D1RsvpStatus }) {
   const going = status === "going";
   return (
     <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: going ? ORANGE : t.fill }}>
-      {going ? <Icon name="check" size={11} color={INK} strokeWidth={2.8} /> : null}
-      <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 12, fontWeight: "600", color: going ? INK : t.muted }}>{going ? "Going" : "Maybe"}</Text>
+      {going ? <Icon name="check" size={11} color={t.onAccent} strokeWidth={2.8} /> : null}
+      <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 12, fontWeight: "600", color: going ? t.onAccent : t.muted }}>{going ? "Going" : "Maybe"}</Text>
     </View>
   );
 }

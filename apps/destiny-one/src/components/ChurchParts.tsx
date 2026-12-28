@@ -41,7 +41,7 @@ type PillTone = "orange" | "white" | "clear" | "soft" | "card";
 /** A round-ended button. `clear` sits on photos and dark cards, `card` and `soft` on the page. */
 export function Pill({ label, icon, tone = "soft", snug, onPress, busy, disabled, accessibilityLabel, style }: { label: string; icon?: IconName; tone?: PillTone; /** Less room inside and only as wide as its share of the words, for two in a row with long labels. */ snug?: boolean; onPress: () => void; busy?: boolean; disabled?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
-  const look = { orange: [ORANGE, INK], white: ["#FFFFFF", INK], clear: ["rgba(255,255,255,0.2)", "#FFFFFF"], soft: [t.fill2, t.text], card: [t.card, t.text] }[tone];
+  const look = { orange: [ORANGE, t.onAccent], white: ["#FFFFFF", INK], clear: ["rgba(255,255,255,0.2)", "#FFFFFF"], soft: [t.fill2, t.text], card: [t.card, t.text] }[tone];
   const off = !!(busy || disabled);
   return (
     <PressableScale onPress={onPress} disabled={off} accessibilityRole="button" accessibilityState={{ disabled: off, busy: !!busy }} accessibilityLabel={accessibilityLabel ?? label} scaleTo={0.97} style={{ flexGrow: 1 }} wrapStyle={[snug && { flexGrow: 1, flexShrink: 1 }, style]}>

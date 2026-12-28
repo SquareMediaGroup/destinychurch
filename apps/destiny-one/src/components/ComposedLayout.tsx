@@ -31,7 +31,7 @@ import { haptic } from "@/lib/haptics";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage } from "@/state/session";
-import { ORANGE, INK } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 import type { CardTone } from "@/components/ChurchCards";
 
 const GAP = { small: 6, medium: 10, large: 16 } as const;
@@ -173,6 +173,7 @@ function openSite(path: string) {
 }
 
 function ActionButton({ label, action, layout, tone, done, setDone }: PartProps & { label: string; action: LayoutActionCall }) {
+  const t = useTheme();
   const [busy, setBusy] = useState(false);
   const key = `${action.id}:${action.ref ?? ""}`;
   const saved = done[key];
@@ -226,7 +227,7 @@ function ActionButton({ label, action, layout, tone, done, setDone }: PartProps 
         opacity: pressed || busy ? 0.7 : 1,
       })}
     >
-      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 15, fontWeight: "600", color: saved ? tone.text : INK }}>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 15, fontWeight: "600", color: saved ? tone.text : t.onAccent }}>
         {saved ?? label}
       </Text>
     </Pressable>

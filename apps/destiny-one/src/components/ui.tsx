@@ -35,10 +35,10 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { usePane } from "@/components/Pane";
 import { usePageSheetPadding } from "@/components/Sheet";
 import { GlassSurface } from "@/components/GlassSurface";
+import { HeaderButtons } from "@/components/HeaderButtons";
 import { Icon, type IconName } from "@/components/Icon";
 import { Appear, Pop, PressableScale, Shake } from "@/components/Motion";
 import { haptic } from "@/lib/haptics";
@@ -46,6 +46,7 @@ import { useReduceMotion } from "@/lib/systemSettings";
 import { useKeepUnsaved } from "@/lib/unsaved";
 import { useKeyboardOverlap } from "@/lib/useKeyboardOverlap";
 import { useKeyboardShown } from "@/lib/useKeyboardShown";
+import type { HeaderGroups } from "@/state/topButtons";
 import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
 // ── Beam ────────────────────────────────────────────────────────────────────
@@ -422,15 +423,13 @@ export function ModalForm({ children, unsaved = false }: { children: ReactNode; 
   );
 }
 
-/** Floating back button over a fading top edge, for grouped scroll screens. */
-export function FloatingBack({ background }: { background: string }) {
+/** Back (and the page's own buttons, if any) over a fading top edge, for grouped scroll screens. */
+export function FloatingBack({ background, right }: { background: string; right?: HeaderGroups }) {
   const insets = useSafeAreaInsets();
   return (
     <>
       <LinearGradient pointerEvents="none" colors={[background, background, withAlpha(background, 0)]} locations={[0, 0.5, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 66 }} />
-      <View style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, left: 16 }}>
-        <BackButton />
-      </View>
+      <HeaderButtons right={right} />
     </>
   );
 }

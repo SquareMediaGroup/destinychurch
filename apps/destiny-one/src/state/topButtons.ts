@@ -1,10 +1,11 @@
-// What the two round buttons along the top do on the screen underneath them.
+// What the round buttons along the top do on the screen underneath them.
 // The buttons themselves live above the navigator (components/TopButtons.tsx)
 // so they can morph between screens instead of sliding away with them; each
 // screen registers its own actions here. Same tiny-external-store pattern as
 // state/jump.ts.
 
 import { useEffect, useSyncExternalStore } from "react";
+import type { IconName } from "@/components/Icon";
 
 export interface MenuAction {
   id: string;
@@ -29,6 +30,38 @@ export interface ChatButtons {
   search?: () => void;
   /** Instead of search, a "..." for the chat's options (DestinyAI, which has no Group info to hold them). */
   options?: () => void;
+}
+
+/** A button at the right of a full screen's header (components/HeaderButtons.tsx). */
+export interface HeaderButton {
+  id: string;
+  /** SF Symbol, for iOS 26's glass. */
+  symbol: string;
+  /** Ours, for everywhere else. */
+  icon: IconName;
+  label: string;
+  /** Finishes or starts something: orange. */
+  prominent?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}
+/** Each list is one piece of glass: a circle for one button, a pill for more. */
+export type HeaderGroups = HeaderButton[][];
+
+export interface PageHeader {
+  groups: HeaderGroups;
+  back: () => void;
+}
+
+/** By route, so a page's buttons are there the moment you're back on it. */
+let pages: ReadonlyMap<string, PageHeader> = new Map();
+
+export function setPageHeader(route: string, header: PageHeader | null) {
+  const next = new Map(pages);
+  if (header) next.set(route, header);
+  else next.delete(route);
+  pages = next;
+  emit();
 }
 
 let list: ListButtons = {};
@@ -79,3 +112,4 @@ export function useRegisterChatButtons(next: ChatButtons) {
 
 export const useListButtons = () => useSyncExternalStore(subscribe, () => list);
 export const useChatButtons = () => useSyncExternalStore(subscribe, () => chat);
+export const usePageHeaders = () => useSyncExternalStore(subscribe, () => pages);

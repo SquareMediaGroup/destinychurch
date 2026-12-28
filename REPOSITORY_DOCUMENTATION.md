@@ -7446,15 +7446,16 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   masked blur, so it stacks four `BlurView` bands of falling height over a background gradient; it
   fades in over the first 16pt of scroll so the resting screen is unchanged. Android gets the gradient
   only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
-- **Morphing top buttons** (on iOS 26 each is a SwiftUI button from the local Expo module `modules/native-top-button`, using Apple's glass and symbol replace transition, 0.16.4; `src/components/TopButtons.tsx`, `src/state/topButtons.ts`, 0.16.1): the two
-  round buttons on Chats and inside a chat are drawn once, above the navigator in `_layout.tsx`, and morph
-  between the screens (as in WhatsApp): the "..." (which opens Apple's pull-down menu, 0.22.5: that button is UIKit's `UIButton`,
-  because in SwiftUI a menu and a button are different views and could not morph) becomes Back, and the orange + (a filled orange disc,
-  leaders only) becomes Search. Each screen registers what its buttons do (`useRegisterListButtons` in
-  Chats, `useRegisterChatButtons` in the chat; DestinyAI has no search) and leaves a blank slot where its
-  button was. Mode comes from `usePathname` (`/chats`, `/group/<id>`); sheets (More, accounts) keep the
-  buttons as they were; every other screen hides them. The back swipe moves the chat but the buttons only
-  morph once it completes. "Done" in select mode is still Chats' own.
+- **Morphing top buttons** (`src/components/TopButtons.tsx`, `src/state/topButtons.ts`): the round buttons along the top are
+  drawn once, above the navigator, so they stay while pages slide under them. On iOS 26 every full screen shares them
+  (0.24.1): one SwiftUI bar from the local Expo module `modules/glass-header`, a `GlassEffectContainer` whose groups keep
+  their glass IDs from page to page, so symbols replace each other, a pill splits or closes up, and new buttons grow out of
+  their neighbour. Back is a UIKit glass button, because on Chats the same button opens a menu. A page says what it wants
+  with `<HeaderButtons right={…}>` (`FloatingBack` and `ChurchPage`'s `corner` use it), keyed by its route. Where the
+  shared bar can't show, `HeaderButtons` draws its own in the same place: Android, older iPhones, half of a split view, and
+  anything on or over a sheet, which iOS puts in a layer above the whole app. `src/lib/sheetScreens.ts` lists the sheets;
+  a unit test fails if one is added to `app/_layout.tsx` and not there. Elsewhere only Chats and a chat share theirs,
+  cross-fading our icons.
 - **Haptics** (`src/lib/haptics.ts`, `expo-haptics`), always tied to an action: tab and filter
   changes, primary buttons, each code digit, sending, a message arriving while the chat is open,
   reacting, poll votes, a gesture reaching its threshold, opening the message menu, pull to

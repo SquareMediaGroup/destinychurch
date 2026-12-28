@@ -8,12 +8,12 @@ import { Alert, Platform, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Chips } from "@/components/ChurchParts";
+import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { Icon } from "@/components/Icon";
 import { PressableScale } from "@/components/Motion";
 import { NoteRow } from "@/components/NoteRow";
 import { SwipeActions } from "@/components/Swipe";
-import { Card, EmptyState, Field, FloatingBack, GlassIconButton, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
-import { HEADER_LIFT } from "@/components/ScreenInsets";
+import { Card, EmptyState, Field, FloatingBack, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
 import { choose } from "@/lib/choose";
 import { listTime, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -112,15 +112,12 @@ export default function Notes() {
           </Text>
         ) : null}
       </ScrollView>
-      <FloatingBack background={t.grouped} />
-      <View style={{ position: "absolute", top: insets.top + 6 - HEADER_LIFT, right: 16 }}>
-        <GlassIconButton icon="more" label="Folders" onPress={more} />
-      </View>
+      <FloatingBack background={t.grouped} right={[[{ id: "more", symbol: "ellipsis", icon: "more", label: "Folders", onPress: more }]]} />
       <View style={{ position: "absolute", right: 20, bottom: insets.bottom + 16 }}>
         <PressableScale accessibilityRole="button" accessibilityLabel="New note" feedback="tick" onPress={() => void start()} scaleTo={0.9}>
-          <View style={[{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", backgroundColor: t.accent }, t.shadow]}>
+          <GlassSurface interactive tintColor={t.accent} style={[{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" }, liquidGlass ? null : { backgroundColor: t.accent, borderWidth: 0 }, t.shadow]}>
             <Icon name="compose" size={26} color={t.onAccent} strokeWidth={2} />
-          </View>
+          </GlassSurface>
         </PressableScale>
       </View>
     </View>

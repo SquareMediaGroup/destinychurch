@@ -17,7 +17,7 @@ import { keys, useGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { picker, usePicked } from "@/state/picker";
 import { errorMessage, useSession } from "@/state/session";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 export default function AddPeople() {
   const t = useTheme();
@@ -158,7 +158,7 @@ export default function AddPeople() {
                 <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggle(item)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, backgroundColor: pressed ? t.fill : "transparent" })}>
                   {on ? (
                     <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" }}>
-                      <Icon name="check" size={13} color={INK} strokeWidth={3.4} />
+                      <Icon name="check" size={13} color={t.onAccent} strokeWidth={3.4} />
                     </View>
                   ) : (
                     <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: t.subtle }} />

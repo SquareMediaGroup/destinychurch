@@ -17,7 +17,7 @@ import { chatPurpose, plural } from "@/lib/format";
 import { keys, setGroup, toggleChatArchive, updateGroupSummary, useGroup } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { errorMessage, useSession } from "@/state/session";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 export default function GroupInfo() {
   const t = useTheme();
@@ -210,7 +210,7 @@ export default function GroupInfo() {
         {group.canManage && rules ? (
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: ruleOk ? t.fill : ORANGE, alignItems: "center", justifyContent: "center" }}>
-              <Icon name={ruleOk ? "check" : "alert"} size={16} color={ruleOk ? t.text : INK} strokeWidth={2.6} />
+              <Icon name={ruleOk ? "check" : "alert"} size={16} color={ruleOk ? t.text : t.onAccent} strokeWidth={2.6} />
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <Text style={{ fontSize: 16, fontWeight: "600", color: t.text }}>

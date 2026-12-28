@@ -9347,7 +9347,8 @@ documentation. What to know before changing any of it:
   out. Recording carries on with the phone locked.
 - **Accessibility**: `lib/systemSettings.ts` has Reduce Motion and Increase Contrast; `theme/tokens.ts` has the stronger
   colours. Give every `Field` an `accessibilityLabel` and every `Pressable` a role. Use `t.tint` for orange text
-  (`ORANGE` is too pale on white) and `INK` for anything drawn on orange.
+  (`ORANGE` is too pale on white). Anything drawn on orange is white (0.24.3): `t.onAccent` on `ORANGE`, `t.onTint` on
+  `t.tint`, never a fixed colour. White on `ORANGE` is only 2.6:1, so with Increase Contrast on (iPhone) both go back to ink.
 - **Forms** (`lib/unsaved.ts`): `<ModalForm unsaved={...}>` asks before closing. Call `doneWithForm()` before leaving a
   form that was saved.
   Leaving a blocked screen goes through `usePreventRemove`'s `repeat()`: dispatching the action again is blocked

@@ -292,11 +292,12 @@ export function BetaTag() {
 }
 
 export function CountBadge({ count, small }: { count: number; small?: boolean }) {
+  const t = useTheme();
   const h = small ? 20 : 22;
   return (
     <Appear from={{ scale: 0.4 }}>
       <Pop value={count} style={{ minWidth: h, height: h, borderRadius: h / 2, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center", paddingHorizontal: small ? 6 : 7 }}>
-        <Text maxFontSizeMultiplier={1.2} style={{ color: "#0E1013", fontSize: small ? 12 : 13, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{count > 99 ? "99+" : count}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ color: t.onAccent, fontSize: small ? 12 : 13, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{count > 99 ? "99+" : count}</Text>
       </Pop>
     </Appear>
   );

@@ -38,7 +38,7 @@ import { canChangeAppIcon, useAppIcon } from "@/state/appIcon";
 import { errorMessage, useSession } from "@/state/session";
 import { choose } from "@/lib/choose";
 import { haptic } from "@/lib/haptics";
-import { ORANGE, INK, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 const BETA_TAPS = 10;
 const TAP_WINDOW_MS = 2000;
@@ -279,7 +279,7 @@ function Profile() {
       </Section>
 
       <Section title="Preferences">
-        <SettingsRow icon="bell" iconBg={ORANGE} iconColor={INK} label="Notifications" onPress={() => show("notifications")} />
+        <SettingsRow icon="bell" iconBg={ORANGE} iconColor={t.onAccent} label="Notifications" onPress={() => show("notifications")} />
         <Separator inset={62} />
         <SettingsRow icon="sliders" label="Appearance" onPress={() => show("appearance")} />
         {canChangeAppIcon ? (

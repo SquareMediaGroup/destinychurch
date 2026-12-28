@@ -25,7 +25,7 @@ import { cleanImage } from "@/lib/cleanImage";
 import { cleanVideo } from "@/lib/cleanVideo";
 import { haptic } from "@/lib/haptics";
 import { dataSettings } from "@/state/dataSettings";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 /** Photos sent in one go, the same as from another app's share sheet. */
 const MAX_PHOTOS = 5;
@@ -475,7 +475,7 @@ export const Composer = forwardRef<TextInputInstance, Props>(function Composer({
                   }}
                   style={{ width: 33, height: 33, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: recording ? ORANGE : "transparent", transform: [{ scale: recording ? 1.7 : 1 }] }}
                 >
-                  <Icon name="mic" size={21} color={recording ? INK : t.subtle} strokeWidth={1.9} />
+                  <Icon name="mic" size={21} color={recording ? t.onAccent : t.subtle} strokeWidth={1.9} />
                 </View>
               </Appear>
             )}

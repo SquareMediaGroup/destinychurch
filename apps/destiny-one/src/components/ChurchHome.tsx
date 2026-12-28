@@ -21,7 +21,7 @@ import { useEventTickets } from "@/lib/queries";
 import { useOpenNote } from "@/lib/useNoteFor";
 import { errorMessage } from "@/state/session";
 import { player, unfinished, useListening, usePlayer } from "@/state/player";
-import { INK, ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
+import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
 const VENUE = { name: "Destiny Centre", place: "Destiny Centre, 395 Norton Road" };
 const londonDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso));
@@ -439,7 +439,7 @@ export function Give({ url }: { url: string }) {
     <PressableScale onPress={() => void Linking.openURL(url)} accessibilityRole="link" accessibilityLabel="Give to Destiny. Opens our giving page in your browser" scaleTo={0.98}>
       <Card shadow style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="heart" size={22} color={INK} />
+          <Icon name="heart" size={22} color={t.onAccent} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 18, fontWeight: "700", color: t.text }}>Give to Destiny</Text>

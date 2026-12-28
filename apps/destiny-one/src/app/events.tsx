@@ -5,9 +5,8 @@
 
 import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
-import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { EventRow } from "@/components/EventRow";
+import { EventLink } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
 import { EmptyState, ErrorState, Field, FloatingBack, LargeTitle, SkeletonRows } from "@/components/ui";
 import { eventActions } from "@/lib/events";
@@ -56,7 +55,7 @@ export default function Events() {
           )
         }
         renderItem={({ item }) => (
-          <EventRow event={item} onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: item.slug } })} onLongPress={() => eventActions(item)} />
+          <EventLink event={item} onLongPress={() => eventActions(item)} />
         )}
       />
       <FloatingBack background={t.grouped} />

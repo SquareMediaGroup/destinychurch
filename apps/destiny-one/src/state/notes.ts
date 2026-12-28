@@ -106,7 +106,7 @@ function useAllNotes(): SermonNote[] | undefined {
   return notes && notes.id === memberId ? notes.list : undefined;
 }
 
-function newId(): string {
+export function newNoteId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
@@ -115,7 +115,7 @@ function newId(): string {
  * Asked twice for the same `id` (a Siri request delivered again), it returns
  * the note already made.
  */
-export async function createNote(sermon: SermonNote["sermon"] = null, { id = newId(), title, folderId = null }: { id?: string; title?: string; folderId?: string | null } = {}): Promise<SermonNote> {
+export async function createNote(sermon: SermonNote["sermon"] = null, { id = newNoteId(), title, folderId = null }: { id?: string; title?: string; folderId?: string | null } = {}): Promise<SermonNote> {
   const memberId = activeMemberId();
   const made = memberId ? (await load(memberId)).find((n) => n.id === id) : undefined;
   if (made) return made;

@@ -14,13 +14,14 @@ import { PressableScale } from "@/components/Motion";
 import { NoteRow } from "@/components/NoteRow";
 import { SwipeActions } from "@/components/Swipe";
 import { Card, EmptyState, Field, FloatingBack, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
+import { ZoomFrom, ZoomLink } from "@/components/Zoom";
 import { choose } from "@/lib/choose";
 import { listTime, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { groupNotes } from "@/lib/noteGroups";
 import { useMoveNote } from "@/lib/useMoveNote";
 import { removeNoteFolder, useNoteFolders, type NoteFolder } from "@/state/noteFolders";
-import { binNote, createNote, emptyFolder, pinNote, useDeletedNotes, useNotes } from "@/state/notes";
+import { binNote, createNote, emptyFolder, newNoteId, pinNote, useDeletedNotes, useNotes } from "@/state/notes";
 import { useTheme } from "@/theme/tokens";
 
 const ALL = "all";
@@ -43,9 +44,12 @@ export default function Notes() {
     return groupNotes((inside ?? []).filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)));
   }, [inside, query]);
 
-  async function start() {
-    const note = await createNote(null, { title: "", folderId: folder?.id });
-    router.push(`/notes/${note.id}`);
+  // Picked ahead of time, so the New note button knows the page it grows into.
+  const [nextId, setNextId] = useState(newNoteId);
+  async function start(open: () => void) {
+    await createNote(null, { id: nextId, title: "", folderId: folder?.id });
+    open();
+    setNextId(newNoteId());
   }
 
   const newFolder = () => router.push("/notes/folder");
@@ -94,7 +98,13 @@ export default function Notes() {
                       { key: "delete", label: "Delete", icon: "trash", bg: "#C9281E", onPress: () => void binNote(n.id).then(haptic.success) },
                     ]}
                   >
-                    <NoteRow note={n} when={listTime(n.updatedAt)} folder={folder ? undefined : folders.find((f) => f.id === n.folderId)?.name} onPress={() => router.push(`/notes/${n.id}`)} />
+                    <ZoomLink href={`/notes/${n.id}`}>
+                      {(open) => (
+                        <ZoomFrom background={t.card}>
+                          <NoteRow note={n} when={listTime(n.updatedAt)} folder={folder ? undefined : folders.find((f) => f.id === n.folderId)?.name} onPress={open} />
+                        </ZoomFrom>
+                      )}
+                    </ZoomLink>
                   </SwipeActions>
                 </View>
               ))}
@@ -114,11 +124,17 @@ export default function Notes() {
       </ScrollView>
       <FloatingBack background={t.grouped} right={[[{ id: "more", symbol: "ellipsis", icon: "more", label: "Folders", onPress: more }]]} />
       <View style={{ position: "absolute", right: 20, bottom: insets.bottom + 16 }}>
-        <PressableScale accessibilityRole="button" accessibilityLabel="New note" feedback="tick" onPress={() => void start()} scaleTo={0.9}>
-          <GlassSurface interactive tintColor={t.accent} style={[{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" }, liquidGlass ? null : { backgroundColor: t.accent, borderWidth: 0 }, t.shadow]}>
-            <Icon name="compose" size={26} color={t.onAccent} strokeWidth={2} />
-          </GlassSurface>
-        </PressableScale>
+        <ZoomLink href={`/notes/${nextId}`}>
+          {(open) => (
+            <ZoomFrom radius={29}>
+              <PressableScale accessibilityRole="button" accessibilityLabel="New note" feedback="tick" onPress={() => void start(open)} scaleTo={0.9}>
+                <GlassSurface interactive tintColor={t.accent} style={[{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" }, liquidGlass ? null : { backgroundColor: t.accent, borderWidth: 0 }, t.shadow]}>
+                  <Icon name="compose" size={26} color={t.onAccent} strokeWidth={2} />
+                </GlassSurface>
+              </PressableScale>
+            </ZoomFrom>
+          )}
+        </ZoomLink>
       </View>
     </View>
   );

@@ -14,7 +14,7 @@ import { Alert, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, Sc
 import * as ImagePicker from "expo-image-picker";
 import { Paths } from "expo-file-system";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useRoute } from "expo-router";
 import { EnrichedTextInput, type EnrichedTextInputInstance, type HtmlStyle, type OnChangeStateEvent, type OnLinkDetected } from "react-native-enriched-html";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { findReferences } from "@destiny/shared";
@@ -41,6 +41,7 @@ import { useSettled } from "@/lib/useSettled";
 import { binNote, deleteNotes, getNote, noteHtml, pinNote, saveNote, tidyNotePhotos, useNotes, type SermonNote } from "@/state/notes";
 import { useMoveNote } from "@/lib/useMoveNote";
 import { player, useOpenEpisode } from "@/state/player";
+import { useLeavingPage } from "@/state/topButtons";
 import { useTheme } from "@/theme/tokens";
 
 const MAX_CARDS = 10;
@@ -91,6 +92,7 @@ function Editor({ note }: { note: SermonNote }) {
   const window = useWindowDimensions();
   const overlap = useKeyboardOverlap();
   const { id } = note;
+  const leaving = useLeavingPage() === useRoute().key;
   const editor = useRef<EnrichedTextInputInstance>(null);
   const [first] = useState(() => noteHtml(note));
   const [startsBlank] = useState(() => isBlankNote(first));
@@ -395,6 +397,8 @@ function Editor({ note }: { note: SermonNote }) {
             ref={editor}
             defaultValue={photosForShowing(first, Paths.document.uri)}
             autoFocus={startsBlank || !note.body}
+            // The page follows the finger that swipes it away, so the text can take that for a tap.
+            editable={!leaving}
             accessibilityLabel="Note"
             scrollEnabled={false}
             cursorColor={t.accent}

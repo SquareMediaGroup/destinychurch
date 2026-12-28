@@ -6,13 +6,37 @@ import type { D1EventSummary } from "@destiny/shared";
 import { Icon } from "@/components/Icon";
 import { RsvpTag } from "@/components/Rsvp";
 import { Card } from "@/components/ui";
+import { ZoomFrom, ZoomLink } from "@/components/Zoom";
 import { eventWhen } from "@/lib/format";
 import { useTheme } from "@/theme/tokens";
 
-export function EventRow({ event, onPress, onLongPress }: { event: D1EventSummary; onPress: () => void; onLongPress?: () => void }) {
+/** An event row that opens the event's page. */
+export function EventLink({ event, onLongPress }: { event: D1EventSummary; onLongPress?: () => void }) {
+  return (
+    <View style={{ marginBottom: 10 }}>
+      <ZoomLink href={{ pathname: "/event/[slug]", params: { slug: event.slug } }}>
+        {(open) => (
+          <ZoomFrom radius={22}>
+            <EventCard event={event} onPress={open} onLongPress={onLongPress} />
+          </ZoomFrom>
+        )}
+      </ZoomLink>
+    </View>
+  );
+}
+
+export function EventRow({ event, onPress }: { event: D1EventSummary; onPress: () => void }) {
+  return (
+    <View style={{ marginBottom: 10 }}>
+      <EventCard event={event} onPress={onPress} />
+    </View>
+  );
+}
+
+function EventCard({ event, onPress, onLongPress }: { event: D1EventSummary; onPress: () => void; onLongPress?: () => void }) {
   const t = useTheme();
   return (
-    <Card style={{ marginBottom: 10 }}>
+    <Card>
       <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? t.fill : "transparent" }]}>
         {event.thumbnailUrl ? (
           <Image accessibilityIgnoresInvertColors source={{ uri: event.thumbnailUrl }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: t.fill }} resizeMode="cover" />

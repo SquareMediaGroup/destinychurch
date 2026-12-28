@@ -64,6 +64,18 @@ export function setPageHeader(route: string, header: PageHeader | null) {
   emit();
 }
 
+/**
+ * The page being swiped or dragged away. The stack only drops it once the
+ * animation has fully settled, which is too late for the buttons to change.
+ */
+let leaving: string | null = null;
+
+export function setLeaving(route: string, away: boolean) {
+  if (away === (leaving === route)) return;
+  leaving = away ? route : null;
+  emit();
+}
+
 let list: ListButtons = {};
 // Null until a chat has registered, which is a moment after it first shows.
 let chat: ChatButtons | null = null;
@@ -112,4 +124,5 @@ export function useRegisterChatButtons(next: ChatButtons) {
 
 export const useListButtons = () => useSyncExternalStore(subscribe, () => list);
 export const useChatButtons = () => useSyncExternalStore(subscribe, () => chat);
+export const useLeavingPage = () => useSyncExternalStore(subscribe, () => leaving);
 export const usePageHeaders = () => useSyncExternalStore(subscribe, () => pages);

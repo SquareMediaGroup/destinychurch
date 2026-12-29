@@ -3,8 +3,13 @@
 // serverless — adequate for this site's volume; swap for a shared store (Redis/
 // Supabase) if true distributed limiting is ever needed.
 //
+// Questions to the AI have their own limit, without cooldowns: tooManyQuestions
+// at the end of this file.
+//
 // Keys share one store, so callers should namespace them (e.g. `contact:${ip}`)
 // to keep endpoints from tripping each other's limits.
+
+import { QUESTIONS_PER_MINUTE } from "@/lib/smartSearch";
 
 const WINDOW_MS = 60_000; // 1-minute sliding window
 const MAX_PER_WINDOW = 15; // requests allowed per window
@@ -119,6 +124,11 @@ export async function limitKey(scope: string, subject: string): Promise<string> 
  */
 export async function sharedRateLimit(key: string, max: number = MAX_PER_WINDOW, windowSeconds = 60): Promise<boolean> {
   if (windowSeconds === 60 && checkRateLimit(key, max).limited) return true;
+  return overSharedCount(key, max, windowSeconds);
+}
+
+/** Counts one hit in the database. True when that puts `key` over `max` for the window. */
+async function overSharedCount(key: string, max: number, windowSeconds: number): Promise<boolean> {
   try {
     // Imported here, not at the top: this module is also loaded where the
     // service client isn't wanted (unit tests of the in-memory limiter).
@@ -137,4 +147,39 @@ export async function sharedRateLimit(key: string, max: number = MAX_PER_WINDOW,
     console.error("⚠️ Shared rate limit unavailable:", (err as Error).message);
     return false;
   }
+}
+
+// ── Questions to the AI ─────────────────────────────────────────────────────
+
+const asked = new Map<string, number[]>();
+
+/**
+ * True when `key` already has `max` hits in the last minute. Unlike
+ * checkRateLimit there is no cooldown and a refused hit isn't counted, so the
+ * next one is allowed as soon as the oldest is a minute old: at a limit this
+ * low, people reach it just by being curious.
+ */
+export function overMinute(key: string, max: number, now = Date.now()): boolean {
+  if (asked.size > 5000) {
+    for (const [k, times] of asked) if (now - (times.at(-1) ?? 0) >= WINDOW_MS) asked.delete(k);
+  }
+  const times = (asked.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
+  const over = times.length >= max;
+  if (!over) times.push(now);
+  asked.set(key, times);
+  return over;
+}
+
+/**
+ * The limit on asking Smart Search (app/api/chat) or DestinyAI
+ * (lib/destinyOne/assistant.server.ts): QUESTIONS_PER_MINUTE for each `subject`
+ * (a member, or a browser). True means refuse, before any AI is called.
+ *
+ * This instance's memory covers any 60 seconds; the database count, which
+ * every instance shares, goes by the clock minute. If the database can't be
+ * reached, the memory count still applies.
+ */
+export async function tooManyQuestions(scope: string, subject: string): Promise<boolean> {
+  const key = await limitKey(scope, subject);
+  return overMinute(key, QUESTIONS_PER_MINUTE) || overSharedCount(key, QUESTIONS_PER_MINUTE, WINDOW_MS / 1000);
 }

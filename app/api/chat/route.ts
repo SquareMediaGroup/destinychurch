@@ -4,7 +4,7 @@ import { aiModel, getOpenAI, whileSomeoneWaits } from "@/lib/openaiClient";
 import { buildSmartSearchPrompt } from "@/lib/siteKnowledge";
 import { FALLBACK_ANSWERS } from "@/lib/smartSearch";
 import { TOOL_DEFINITIONS, executeTool, createToolContext, modelPayload } from "@/lib/smartSearch/tools";
-import { clientIp, limitKey, sharedRateLimit } from "@/lib/rateLimit";
+import { clientIp, limitKey, sharedRateLimit, tooManyQuestions } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -39,6 +39,38 @@ const NDJSON_HEADERS = {
 
 /** Messages Smart Search answers a day, site-wide. SMART_SEARCH_DAILY_LIMIT changes it. */
 const DAILY_MESSAGES = Number(process.env.SMART_SEARCH_DAILY_LIMIT) || 2000;
+
+/**
+ * Whose question it is, for the limit. A random id and nothing else, only sent
+ * back here, and gone an hour after the last question.
+ */
+const ASKER_COOKIE = "dc-asker";
+const ASKER_ID = /^[0-9a-f-]{36}$/;
+
+/**
+ * Over the limit? If not, `asker` is the id to keep in the cookie.
+ *
+ * Counted per browser, because everyone in church shares one Wi-Fi address: 5
+ * a minute for the address would be 5 for the whole room. A question with no
+ * cookie counts against its address and browser type instead, so a script that
+ * ignores cookies gets 5 a minute too. One that makes up cookies meets the
+ * address's own limit of 30, and then the daily one.
+ */
+async function askerLimit(request: NextRequest): Promise<{ limited: true } | { limited: false; asker: string }> {
+  const ip = clientIp(request);
+  const known = request.cookies.get(ASKER_COOKIE)?.value;
+  let asker: string;
+  if (known && ASKER_ID.test(known)) {
+    asker = known;
+  } else {
+    if (await tooManyQuestions("chat-new", `${ip} ${request.headers.get("user-agent") ?? ""}`)) return { limited: true };
+    asker = crypto.randomUUID();
+  }
+  // A first question counts here too, so it's one of the five.
+  if (await tooManyQuestions("chat-asker", asker)) return { limited: true };
+  if (await sharedRateLimit(await limitKey("chat", ip), 30)) return { limited: true };
+  return { limited: false, asker };
+}
 
 /** Single-line NDJSON fallback that still routes the visitor to Contact. */
 function fallbackResponse(): Response {
@@ -108,10 +140,9 @@ async function streamTurn(
 }
 
 export async function POST(request: NextRequest) {
-  // Every message spends OpenAI credit, so the count is shared across server
-  // instances. 30 a minute per address (a room on one Wi-Fi shares it).
-  const limited = await sharedRateLimit(await limitKey("chat", clientIp(request)), 30);
-  if (limited) {
+  // Every message spends OpenAI credit, so this comes before anything else.
+  const allowed = await askerLimit(request);
+  if (allowed.limited) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
@@ -221,5 +252,13 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  return new Response(body, { headers: NDJSON_HEADERS });
+  const res = new NextResponse(body, { headers: NDJSON_HEADERS });
+  res.cookies.set(ASKER_COOKIE, allowed.asker, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/api/chat",
+    maxAge: 60 * 60,
+  });
+  return res;
 }

@@ -27,6 +27,7 @@ import { checkTicket, issueTicket, newEmailCode } from "@/lib/destinyOne/emailCh
 import { OneError } from "@/lib/destinyOne/http";
 import type { AuthUser } from "@/lib/destinyOne/auth.server";
 import { sendEmailCard } from "@/lib/emailCard";
+import { setAdminRowEmail, updateEmailCopies } from "@/lib/signInEmailCopies.server";
 import { createServiceClient } from "@/utils/supabase/service";
 
 /**
@@ -71,7 +72,8 @@ export async function confirmEmailChange(user: AuthUser, ticket: string, code: s
   const email = check.email;
   if (email === user.email) return email; // already done (a retry after a lost reply)
 
-  const { error } = await createServiceClient().auth.admin.updateUserById(user.id, { email, email_confirm: true });
+  const service = createServiceClient();
+  const { error } = await service.auth.admin.updateUserById(user.id, { email, email_confirm: true });
   if (error) {
     if (error.code === "email_exists" || /already been registered|already exists/i.test(error.message)) {
       // They've just proved they own it, so it's safe to say so.
@@ -83,6 +85,18 @@ export async function confirmEmailChange(user: AuthUser, ticket: string, code: s
     console.error("⚠️ Destiny One email change failed:", error.message);
     throw new OneError("unavailable", "Couldn't change your email. Please try again.");
   }
+
+  // The same login may be a website admin's or a staff member's.
+  if (!(await setAdminRowEmail(service, user.id, email))) {
+    // Safeguarding and other alerts go to the admin_roles address, so don't
+    // leave the two disagreeing: put the sign-in email back.
+    const undone = user.email
+      ? await service.auth.admin.updateUserById(user.id, { email: user.email, email_confirm: true })
+      : null;
+    if (undone && !undone.error) throw new OneError("unavailable", "Couldn't change your email. Please try again.");
+    console.error(`⚠️ admin_roles.email is out of step with the sign-in email for ${user.id}`);
+  }
+  await updateEmailCopies(service, user.id, user.email ?? null, email);
 
   // The change is done; a failed notice mustn't make it look like it wasn't.
   if (user.email) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminCaller } from "@/lib/adminCaller.server";
 import { createServiceClient } from "@/utils/supabase/service";
+import { updateEmailCopies } from "@/lib/signInEmailCopies.server";
 import { deleteLogin, updateLoginEmail } from "@/lib/staffLogins";
 import { ADMIN_ROLES, roleList, type AdminRole } from "@/lib/adminRoles";
 import { readForAudit, recordAudit } from "@/lib/audit.server";
@@ -100,6 +101,11 @@ export async function PATCH(
   if (error) {
     const status = error.message.includes("last remaining Super Admin") ? 400 : 500;
     return NextResponse.json({ error: error.message }, { status });
+  }
+
+  // admin_roles is saved above; this carries the address to the other copies.
+  if (emailChanged) {
+    await updateEmailCopies(supabase, id, typeof before.email === "string" ? before.email : null, nextEmail);
   }
 
   // Spell the change out as gained/lost rather than leaving seven booleans in

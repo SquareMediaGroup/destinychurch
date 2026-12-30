@@ -29,7 +29,7 @@ export const BLOCKS: Record<string, { label: string; icon: IconName; start: () =
     ],
   },
   header: {
-    label: "Heading", icon: "list",
+    label: "Heading", icon: "heading",
     start: () => ({ text: "", size: "md", align: "center", color: "" }),
     fields: () => [
       { key: "text", label: "Heading", required: true, max: 80 },
@@ -53,7 +53,7 @@ export const BLOCKS: Record<string, { label: string; icon: IconName; start: () =
     ],
   },
   divider: {
-    label: "Divider", icon: "grip",
+    label: "Divider", icon: "rule",
     start: () => ({ style: "line" }),
     fields: () => [{ key: "style", label: "Looks like", type: "select", required: true, options: [["line", "A line"], ["dots", "Dots"], ["space", "A gap"]] }],
   },

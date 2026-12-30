@@ -168,7 +168,7 @@ export function NoteToolbar({ editor, state, selection, link, onPhoto, onVerse, 
           {onMoment ? icon("clock", "Mark this moment in the sermon", false, onMoment) : null}
           {icon("checklist", "Checklist", Boolean(state?.checkboxList.isActive), run((e) => e.toggleCheckboxList(false)))}
           {icon("book", "Add verse", false, onVerse)}
-          {icon("paperclip", "Add photo", false, onPhoto)}
+          {icon("photo", "Add photo", false, onPhoto)}
           {/* A heading is bold already. */}
           {letter("B", "Bold", Boolean(state?.bold.isActive), run((e) => e.toggleBold()), { fontWeight: "800" }, Boolean(state?.bold.isBlocking))}
           {letter("I", "Italic", Boolean(state?.italic.isActive), run((e) => e.toggleItalic()), { fontStyle: "italic", fontFamily: "Georgia" })}

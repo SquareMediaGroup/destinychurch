@@ -52,6 +52,7 @@ const ICONS = [
   "calendar_month",
   "celebration",
   "self_improvement",
+  "folded_hands",
 ];
 
 export function IconPicker({

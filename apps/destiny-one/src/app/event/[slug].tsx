@@ -41,7 +41,7 @@ export default function EventPage() {
         <EmptyState title="This event has finished" body="It's no longer on the church calendar." />
         {webUrl ? (
           <Card>
-            <SettingsRow icon="info" label="View it on the website" onPress={() => void WebBrowser.openBrowserAsync(webUrl)} />
+            <SettingsRow icon="external" label="View it on the website" onPress={() => void WebBrowser.openBrowserAsync(webUrl)} />
           </Card>
         ) : null}
       </>
@@ -135,7 +135,7 @@ function Details({ event }: { event: D1EventSummary }) {
       {event.summary ? <Text style={{ fontSize: 16, lineHeight: 23, color: t.text, paddingHorizontal: 4 }}>{event.summary}</Text> : null}
 
       <Card>
-        <SettingsRow icon="info" label="Full details on the website" onPress={() => void WebBrowser.openBrowserAsync(event.webUrl)} />
+        <SettingsRow icon="external" label="Full details on the website" onPress={() => void WebBrowser.openBrowserAsync(event.webUrl)} />
       </Card>
 
       {isLeader ? <WhoIsGoing event={event} /> : null}

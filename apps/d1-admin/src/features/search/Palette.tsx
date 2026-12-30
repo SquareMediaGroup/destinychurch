@@ -65,7 +65,7 @@ export function Palette() {
     })]);
     groups.push(["Messages", (messages.data ?? []).filter((m) => !locks.hidden(m.groupId)).slice(0, 5).map((m) => ({ key: `m${m.id}`, icon: "chat" as const, title: m.body, sub: m.mine ? "You" : m.sender?.displayName, area: m.groupName, open: () => nav.openGroup(m.groupId) }))]);
     const ai = assistant.data?.id;
-    if (ai) groups.push(["Ask", [{ key: "ask", icon: "smile", title: `Ask DestinyAI “${query.trim()}”`, sub: "Opens your chat with it, with the question ready to send", area: "", open: () => { sessionStorage.setItem("d1admin.ask", query.trim()); nav.openGroup(ai); } }]]);
+    if (ai) groups.push(["Ask", [{ key: "ask", icon: "sparkle", title: `Ask DestinyAI “${query.trim()}”`, sub: "Opens your chat with it, with the question ready to send", area: "", open: () => { sessionStorage.setItem("d1admin.ask", query.trim()); nav.openGroup(ai); } }]]);
   }
   const shown = groups.filter(([, hits]) => hits.length > 0);
   const flat = shown.flatMap(([, hits]) => hits);

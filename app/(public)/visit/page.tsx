@@ -84,7 +84,7 @@ const timeline = [
     image: "/img/photos/Welcome-Gift-Bags.webp",
   },
   {
-    icon: "self_improvement",
+    icon: "folded_hands",
     title: "Prayer Service (optional)",
     time: SCHEDULE.prayerServiceStart,
     body: "A quieter, shorter gathering before the main service. Come for this too, or skip straight to 11am — both are completely normal.",
@@ -125,7 +125,7 @@ const whatToExpect = [
     body: "Our sermons are Bible-based, relevant and practical. Whether you've been a Christian for decades or never opened a Bible, there's something for you.",
   },
   {
-    icon: "volunteer_activism",
+    icon: "folded_hands",
     title: "Prayer",
     body: "We believe prayer makes a difference. There's space in every service to respond — whether publicly or quietly in your own heart.",
   },

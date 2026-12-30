@@ -38,7 +38,7 @@ export function VerseCard({ verse, tones: k, style }: { verse: D1VerseRef; tones
   return (
     <View style={[{ marginTop: 6, borderRadius: 14, backgroundColor: tone.panel, padding: 10, gap: 6, minWidth: 220 }, style]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Icon name="doc" size={13} color={tone.name} strokeWidth={2.2} />
+        <Icon name="book" size={13} color={tone.name} strokeWidth={2.2} />
         <Text style={{ fontSize: 12, fontWeight: "600", color: tone.name }}>{passage.data?.reference ?? verse.label}</Text>
       </View>
       {passage.isPending ? (

@@ -275,7 +275,7 @@ export default function DesignTicketPage({ params }: { params: Promise<{ id: str
                       ) : null}
                       <div className="flex items-center gap-3">
                         <span className="material-symbols-rounded text-lg text-destiny-orange" aria-hidden="true">
-                          {file.storage_kind === "link" ? "smart_display" : "draft"}
+                          {file.storage_kind === "link" ? "link" : "draft"}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-bold text-destiny-grey dark:text-white">

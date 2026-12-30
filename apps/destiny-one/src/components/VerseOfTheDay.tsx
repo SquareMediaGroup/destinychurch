@@ -100,7 +100,7 @@ export function VerseOfTheDay() {
               </View>
             </Pressable>
             <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 12 }}>
-              <Action icon="doc" label="Read" onPress={readChapter} />
+              <Action icon="book" label="Read" onPress={readChapter} />
               <Action icon="send" label="Send" onPress={() => router.push({ pathname: "/share-verse", params: { label: v.reference } })} />
               <Action icon="share" label="Share" onPress={share} />
               <Action icon="more" label="More" onPress={hideMenu} />

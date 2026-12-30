@@ -83,7 +83,7 @@ export default function Sermon() {
       corner={
         [
           [
-            { id: "save", symbol: isSaved ? "bookmark.fill" : "bookmark", icon: isSaved ? "check" : "bookmark", label: isSaved ? "Saved. Tap to remove" : "Save for later", onPress: () => toggleSaved(shown.id) },
+            { id: "save", symbol: isSaved ? "bookmark.fill" : "bookmark", icon: isSaved ? "bookmarkCheck" : "bookmark", label: isSaved ? "Saved. Tap to remove" : "Save for later", onPress: () => toggleSaved(shown.id) },
             { id: "share", symbol: "square.and.arrow.up", icon: "share", label: "Share", onPress: () => void Share.share({ message: `${title}\n${video ? sermonWatchUrl(video.id) : episode!.audioUrl}` }).catch(() => undefined) },
           ],
         ]

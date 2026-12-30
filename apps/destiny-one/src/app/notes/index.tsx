@@ -93,7 +93,7 @@ export default function Notes() {
                     background={t.card}
                     // All on one side: swiping right goes back.
                     actions={[
-                      { key: "pin", label: n.pinned ? "Unpin" : "Pin", icon: "pin", bg: "#B04C00", onPress: () => void pinNote(n.id, !n.pinned) },
+                      { key: "pin", label: n.pinned ? "Unpin" : "Pin", icon: n.pinned ? "unpin" : "pin", bg: "#B04C00", onPress: () => void pinNote(n.id, !n.pinned) },
                       { key: "move", label: "Move", icon: "folder", bg: "#4B5563", onPress: () => move(n.id) },
                       { key: "delete", label: "Delete", icon: "trash", bg: "#C9281E", onPress: () => void binNote(n.id).then(haptic.success) },
                     ]}

@@ -71,7 +71,7 @@ export default function MyServing() {
       )}
 
       <RowCard>
-        <IconRow icon="checkCircle" title="Team checklists" onPress={() => router.push("/checklists")} />
+        <IconRow icon="checklist" title="Team checklists" onPress={() => router.push("/checklists")} />
       </RowCard>
     </ChurchPage>
   );

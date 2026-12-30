@@ -54,7 +54,7 @@ export default function ConnectCardCTAs() {
           onClick={() => setOpen("prayer")}
           className="group flex items-center gap-4 rounded-2xl border-2 border-white/25 px-7 py-4 text-left transition hover:border-destiny-orange"
         >
-          <span className="material-symbols-rounded text-2xl text-destiny-orange" aria-hidden="true">volunteer_activism</span>
+          <span className="material-symbols-rounded text-2xl text-destiny-orange" aria-hidden="true">folded_hands</span>
           <span>
             <span className="block text-sm font-black text-white">Submit a Prayer Request</span>
             <span className="block text-xs text-on-dark-muted">We&apos;d love to pray with you</span>

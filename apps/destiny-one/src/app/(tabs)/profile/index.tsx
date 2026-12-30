@@ -269,7 +269,7 @@ function Profile() {
         <Separator inset={62} />
         <SettingsRow icon="lock" label="Password" onPress={() => router.push("/set-password")} />
         <Separator inset={62} />
-        <SettingsRow icon="plus" label="Add account" onPress={() => router.push("/add-account")} />
+        <SettingsRow icon="addPerson" label="Add account" onPress={() => router.push("/add-account")} />
         {others > 0 ? (
           <>
             <Separator inset={62} />
@@ -281,7 +281,7 @@ function Profile() {
       <Section title="Preferences">
         <SettingsRow icon="bell" iconBg={ORANGE} iconColor={t.onAccent} label="Notifications" onPress={() => show("notifications")} />
         <Separator inset={62} />
-        <SettingsRow icon="sliders" label="Appearance" onPress={() => show("appearance")} />
+        <SettingsRow icon="palette" label="Appearance" onPress={() => show("appearance")} />
         {canChangeAppIcon ? (
           <>
             <Separator inset={62} />
@@ -301,7 +301,7 @@ function Profile() {
       <Section title="Privacy and safety">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, paddingHorizontal: 16 }}>
           <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: t.avatar, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="check" size={18} color="#FFFFFF" />
+            <Icon name="checks" size={18} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 17, color: t.text }}>Read receipts</Text>
@@ -318,9 +318,9 @@ function Profile() {
       <Section title="Support">
         <SettingsRow icon="help" label="Help" onPress={() => show("help")} />
         <Separator inset={62} />
-        <SettingsRow icon="sparkle" label="What's new" onPress={() => show("whats-new")} />
+        <SettingsRow icon="gift" label="What's new" onPress={() => show("whats-new")} />
         <Separator inset={62} />
-        <SettingsRow icon="megaphone" label="Send feedback" body="Report a problem or share an idea" onPress={() => router.push("/feedback")} />
+        <SettingsRow icon="chats" label="Send feedback" body="Report a problem or share an idea" onPress={() => router.push("/feedback")} />
         <Separator inset={62} />
         <SettingsRow icon="info" label="About" body="Privacy notice, Terms, Bible copyright" onPress={() => show("about")} />
       </Section>

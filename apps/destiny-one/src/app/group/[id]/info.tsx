@@ -166,10 +166,10 @@ export default function GroupInfo() {
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           <Tile icon="search" label="Search" onPress={() => router.push({ pathname: "/search", params: { groupId: group.id } })} />
-          <Tile icon="bell" label={group.muted ? "Muted" : "Mute"} onPress={() => router.push({ pathname: "/notifications", params: { groupId: group.id } })} />
+          <Tile icon="bellOff" label={group.muted ? "Muted" : "Mute"} onPress={() => router.push({ pathname: "/notifications", params: { groupId: group.id } })} />
           {group.kind === "announcements" ? null : (
             <Tile
-              icon="archive"
+              icon={group.archived ? "unarchive" : "archive"}
               label={group.archived ? "Unarchive" : "Archive"}
               onPress={() => {
                 toggleChatArchive(group);
@@ -197,7 +197,7 @@ export default function GroupInfo() {
 
         {group.canManage && group.kind === "group" && group.discover ? (
           <Card>
-            <SettingsRow icon="people" label="Discover groups" value={group.discover.on ? "On" : "Off"} onPress={() => router.push(`/group/${group.id}/discover-settings`)} />
+            <SettingsRow icon="compass" label="Discover groups" value={group.discover.on ? "On" : "Off"} onPress={() => router.push(`/group/${group.id}/discover-settings`)} />
             {group.discover.on || (group.pendingJoinRequests ?? 0) > 0 ? (
               <>
                 <Separator inset={62} />

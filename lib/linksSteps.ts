@@ -30,7 +30,7 @@ export const LINKS_STEPS: Step[] = [
     title: "Joining a Team",
     blurb: "Use your gifts and serve.",
     href: "/serve",
-    icon: "diversity_3",
+    icon: "handshake",
   },
   {
     index: "03",

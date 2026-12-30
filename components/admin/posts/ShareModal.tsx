@@ -145,7 +145,7 @@ export function ShareModal({
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  ["popup", "Site popup", "web_asset"],
+                  ["popup", "Site popup", "ad"],
                   ["banner", "Banner", "campaign"],
                 ] as const
               ).map(([target, label, icon]) => (

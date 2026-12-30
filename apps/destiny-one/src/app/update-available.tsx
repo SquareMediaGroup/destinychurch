@@ -44,7 +44,7 @@ export default function UpdateAvailable() {
           {notes.map((note) => (
             <View key={note} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
               <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
-                <Icon name="sparkle" size={14} color={t.tint} strokeWidth={2} />
+                <Icon name="check" size={14} color={t.tint} strokeWidth={2} />
               </View>
               <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, color: t.text, paddingTop: 2 }}>{note}</Text>
             </View>

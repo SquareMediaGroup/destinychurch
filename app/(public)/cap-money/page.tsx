@@ -27,7 +27,7 @@ const features = [
     body: "The CAP Money system splits your money across three simple accounts — regular payments, everyday spending and savings — so you always know where you stand.",
   },
   {
-    icon: "payments",
+    icon: "card_giftcard",
     title: "Completely free",
     body: "There is no cost to attend and nothing to sign up to afterwards. No products are sold and nobody is asked to share their bank details.",
   },

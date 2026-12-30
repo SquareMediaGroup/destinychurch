@@ -11,7 +11,7 @@ import { ICON_NAMES } from "@/lib/iconNames";
  * name outside that list would render as its literal text on the live site.
  */
 const SUGGESTED_ICONS = [
-  "church", "menu_book", "volunteer_activism", "diversity_3", "favorite",
+  "church", "folded_hands", "menu_book", "volunteer_activism", "diversity_3", "favorite",
   "handshake", "groups", "child_care", "family_restroom", "school",
   "calendar_month", "schedule", "event", "location_on", "directions_car",
   "local_parking", "accessible", "coffee", "restaurant", "music_note",

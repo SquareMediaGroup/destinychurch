@@ -42,7 +42,7 @@ export default function Notices() {
         <Lead>Please read these. You&apos;ll need to agree to them to use Destiny One.</Lead>
       </View>
       <Card style={{ marginTop: 24 }}>
-        <DocRow icon="docLines" label="Privacy notice" onPress={() => openDocument("privacy")} />
+        <DocRow icon="lock" label="Privacy notice" onPress={() => openDocument("privacy")} />
         <Separator inset={64} />
         <DocRow icon="terms" label="Terms" onPress={() => openDocument("terms")} />
         <Separator inset={64} />

@@ -169,8 +169,8 @@ export function ForYou({ serving, dates, events, group, live }: { serving: D1Ser
             onPress={() => router.push({ pathname: "/connect-groups/[id]", params: { id: String(group.id) } })}
           />
         ) : null}
-        {slots.length ? null : <IconRow key="mine" icon="clock" title="My serving" body="Your rota, and dates you're away" onPress={() => router.push("/my-serving")} />}
-        {known ? <IconRow key="lists" icon="checkCircle" title={slots.length ? "Open a different checklist" : "Team checklists"} onPress={() => router.push("/checklists")} /> : null}
+        {slots.length ? null : <IconRow key="mine" icon="calendar" title="My serving" body="Your rota, and dates you're away" onPress={() => router.push("/my-serving")} />}
+        {known ? <IconRow key="lists" icon="checklist" title={slots.length ? "Open a different checklist" : "Team checklists"} onPress={() => router.push("/checklists")} /> : null}
       </RowCard>
     </View>
   );
@@ -389,11 +389,11 @@ export function GetInvolved({ info, inGroup }: { info: D1ChurchInfo | undefined;
         </PressableScale>
       )}
       <RowCard>
-        <IconRow icon="sparkle" title="Serve on a team" onPress={() => openForm("serve")} />
+        <IconRow icon="hand" title="Serve on a team" onPress={() => openForm("serve")} />
         <IconRow icon="drop" title="Get baptised" onPress={() => openForm("baptism")} />
-        <IconRow icon="heart" title="Child dedication" onPress={() => openForm("dedication")} />
-        <IconRow icon="docLines" title="Courses" body="Alpha, Bible Course, CAP Money, 12:2" onPress={() => router.push("/courses")} />
-        <IconRow icon="chats" title="Ask for prayer" onPress={() => openForm("prayer")} />
+        <IconRow icon="baby" title="Child dedication" onPress={() => openForm("dedication")} />
+        <IconRow icon="course" title="Courses" body="Alpha, Bible Course, CAP Money, 12:2" onPress={() => router.push("/courses")} />
+        <IconRow icon="heart" title="Ask for prayer" onPress={() => openForm("prayer")} />
         <IconRow icon="person" title="I'm new here" onPress={() => openForm("new")} />
         {inGroup ? <IconRow icon="people" title="Other Connect Groups" onPress={find} /> : null}
       </RowCard>
@@ -439,7 +439,7 @@ export function Give({ url }: { url: string }) {
     <PressableScale onPress={() => void Linking.openURL(url)} accessibilityRole="link" accessibilityLabel="Give to Destiny. Opens our giving page in your browser" scaleTo={0.98}>
       <Card shadow style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="heart" size={22} color={t.onAccent} />
+          <Icon name="giving" size={22} color={t.onAccent} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 18, fontWeight: "700", color: t.text }}>Give to Destiny</Text>

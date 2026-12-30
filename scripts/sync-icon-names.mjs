@@ -81,7 +81,11 @@ const LITERAL = /["'`]([a-z][a-z0-9_]*)["'`]/g;
 const JSX_TEXT = />\s*([a-z][a-z0-9_]*)\s*</g;
 
 const valid = await loadValidNames();
-const found = new Set();
+// Icons the code no longer uses, but that the pickers used to offer: a saved
+// links page, post or tile may still name one, and it would show as raw text.
+const RETIRED = ["add_shopping_cart", "bedtime", "co_present", "link_off", "web_asset"];
+
+const found = new Set(RETIRED);
 
 for (const dir of SCAN_DIRS) {
   for await (const file of walk(path.join(ROOT, dir))) {

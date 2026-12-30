@@ -74,7 +74,7 @@ const facts = [
     note: "Norton Road, Stockton-on-Tees, TS20 2QQ",
   },
   {
-    icon: "free_cancellation",
+    icon: "card_giftcard",
     label: "Cost",
     value: "Completely free",
     note: "No registration required — just bring the kids and we'll take care of the rest.",

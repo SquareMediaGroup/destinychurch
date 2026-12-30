@@ -283,7 +283,7 @@ export default function RedirectsPage() {
         <TableSkeleton columns={3} />
       ) : redirects.length === 0 ? (
         <EmptyState
-          icon="link_off"
+          icon="alt_route"
           title="No redirects yet"
           hint="Create a short link like destinytees.uk/alpha that you can repoint whenever the sign-up form moves."
           action={

@@ -90,7 +90,7 @@ export default function ResetPasswordPage() {
               {state.rejection && (
                 <div role="alert" className="flex gap-3 rounded-2xl border border-destiny-orange/30 bg-destiny-orange/10 px-4 py-4 text-sm">
                   <span className="material-symbols-rounded text-xl text-destiny-orange" aria-hidden="true">
-                    {state.rejection.breached ? "shield" : "error"}
+                    {state.rejection.breached ? "gpp_maybe" : "error"}
                   </span>
                   <div className="flex-1">
                     <p className="font-bold text-white">{state.rejection.title}</p>

@@ -29,9 +29,9 @@ const ASK_BUTTON_SIZE = 56;
 const SUGGESTIONS: { icon: IconName; text: string }[] = [
   { icon: "calendar", text: "What's on this week?" },
   { icon: "headphones", text: "Find me a sermon about anxiety" },
-  { icon: "pin", text: "How do I get to church on Sunday?" },
+  { icon: "location", text: "How do I get to church on Sunday?" },
   { icon: "people", text: "Who leads the youth?" },
-  { icon: "heart", text: "How can I get involved?" },
+  { icon: "hand", text: "How can I get involved?" },
 ];
 
 /** Opens the chat over whichever tab you're on; unfolded, beside the chat list. */

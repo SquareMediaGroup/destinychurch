@@ -48,7 +48,7 @@ export const ANNOUNCEMENTS_CLUSTER: SidebarCluster = {
 export const COURSES_CLUSTER: SidebarCluster = {
   key: "courses",
   label: "Courses",
-  icon: "event",
+  icon: "local_library",
   hrefs: [
     "/admin/featured-course",
     "/admin/alpha",

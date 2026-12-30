@@ -6114,6 +6114,11 @@ the full font as the page's largest and render-blocking resource).
 - **Gotcha:** if an icon only ever exists in the database (not in any picker or code), it
   would drop out of the subset. Every current DB value (`nfc_tiles.icon`,
   `training_categories.icon`, `link_blocks.data.icon`) is in a picker list.
+  When code stops using an icon, add it to `RETIRED` in the script so saved content that names it still draws.
+- **One meaning each.** `folded_hands` is prayer, `volunteer_activism` is giving, `handshake` is serving,
+  `local_library` is courses, `lightbulb` is Alpha, `ad` is a popup. In Destiny One: `heart` is prayer, `giving` is
+  giving, `hand` is serving, `course` is courses, `book` is the Bible, `sparkle` is DestinyAI, `star` is Favourites.
+  An action that undoes another has its own icon (`unpin`, `unlock`, `unarchive`, `starOff`).
 
 ### `lib/alphaSession.ts`
 

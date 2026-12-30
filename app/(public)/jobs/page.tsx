@@ -55,14 +55,14 @@ const STEPS = [
 ];
 
 const PERKS = [
-  { icon: "volunteer_activism", label: "Pension Scheme" },
-  { icon: "self_improvement", label: "On-Site Prayer & Chapel" },
+  { icon: "savings", label: "Pension Scheme" },
+  { icon: "folded_hands", label: "On-Site Prayer & Chapel" },
   { icon: "diversity_1", label: "Pastoral Care & Support" },
   { icon: "school", label: "Training & Development" },
   { icon: "local_cafe", label: "On-Site Café" },
   { icon: "local_parking", label: "Free Parking" },
   { icon: "groups", label: "A Real Team Culture" },
-  { icon: "favorite", label: "Generous Holiday" },
+  { icon: "beach_access", label: "Generous Holiday" },
 ];
 
 const VALUES = [

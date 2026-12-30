@@ -399,7 +399,7 @@ export default function CourseAdminPage({ page }: { page: CourseAdminPageSlug })
                 <TogglePill
                   active={format === "in_person"}
                   onClick={() => setFormat("in_person")}
-                  icon="storefront"
+                  icon="location_on"
                   label="In-person"
                 />
                 <TogglePill

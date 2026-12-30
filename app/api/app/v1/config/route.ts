@@ -71,7 +71,7 @@ const FORMS = [
     title: "Serve",
     subtitle: "Join a team",
     url: `${CHURCHSUITE}/-/forms/cdgkeqkm`,
-    systemImage: "hands.and.sparkles",
+    systemImage: "person.badge.plus",
   },
   {
     id: "contact",

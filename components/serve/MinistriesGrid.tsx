@@ -108,7 +108,7 @@ const ministries: Ministry[] = [
   },
   {
     name: "Prayer Team",
-    icon: "volunteer_activism",
+    icon: "folded_hands",
     color: "#F58021",
     lead: "Adebowale Awojide",
     tagline: "Intercession · Ministry · Prayer ministry",
@@ -180,7 +180,7 @@ const ministries: Ministry[] = [
   },
   {
     name: "Social Media & Photography",
-    icon: "palette",
+    icon: "photo_camera",
     color: "#F58021",
     lead: "Daniel Park",
     tagline: "Design · Content · Photography",
@@ -215,7 +215,7 @@ const ministries: Ministry[] = [
   },
   {
     name: "Administration",
-    icon: "admin_panel_settings",
+    icon: "assignment",
     color: "#F58021",
     lead: "George Krezner",
     tagline: "Organisation · Operations · Planning",

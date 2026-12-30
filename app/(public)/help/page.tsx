@@ -19,10 +19,10 @@ export const metadata: Metadata = {
 
 const quickLinks = [
   { index: "01", icon: "directions_walk", label: "Plan Your Visit", href: "/visit" },
-  { index: "02", icon: "menu_book", label: "Watch Sermons", href: "/sermons" },
+  { index: "02", icon: "play_circle", label: "Watch Sermons", href: "/sermons" },
   { index: "03", icon: "child_care", label: "Destiny Kids", href: "/kids" },
   { index: "04", icon: "bolt", label: "Destiny Youth", href: "/youth" },
-  { index: "05", icon: "favorite", label: "Alpha Course", href: "/alpha" },
+  { index: "05", icon: "lightbulb", label: "Alpha Course", href: "/alpha" },
   { index: "06", icon: "handshake", label: "Serve With Us", href: "/serve" },
   { index: "07", icon: "volunteer_activism", label: "Give", href: "/give" },
   { index: "08", icon: "mail", label: "Contact Us", href: "/contact" },

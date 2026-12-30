@@ -92,13 +92,13 @@ export default function ChatOptions() {
           </>
         )}
         <Separator inset={56} />
-        <Option icon="lock" label={locked ? "Unlock chat" : "Lock chat"} onPress={() => void lock()} />
+        <Option icon={locked ? "unlock" : "lock"} label={locked ? "Unlock chat" : "Lock chat"} onPress={() => void lock()} />
         <Separator inset={56} />
-        <Option icon="heart" label={favourite ? "Remove from Favourites" : "Add to Favourites"} onPress={act(() => toggleChatFavourite(g))} />
+        <Option icon={favourite ? "starOff" : "star"} label={favourite ? "Remove from Favourites" : "Add to Favourites"} onPress={act(() => toggleChatFavourite(g))} />
         {canPin(g) ? (
           <>
             <Separator inset={56} />
-            <Option icon="pin" label={pinned ? "Unpin chat" : "Pin chat"} onPress={act(() => toggleChatPin(g))} />
+            <Option icon={pinned ? "unpin" : "pin"} label={pinned ? "Unpin chat" : "Pin chat"} onPress={act(() => toggleChatPin(g))} />
           </>
         ) : null}
         <Separator inset={56} />

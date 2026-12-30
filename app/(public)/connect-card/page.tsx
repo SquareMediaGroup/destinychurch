@@ -146,7 +146,7 @@ export default function ConnectCardPage() {
             {[
               { icon: "groups", label: "Connect Groups", sub: "Find community near you", href: "/connect" },
               { icon: "waving_hand", label: "New Here?", sub: "Everything you need to know", href: "/new-here" },
-              { icon: "volunteer_activism", label: "Serve", sub: "Join one of our teams", href: "/serve" },
+              { icon: "handshake", label: "Serve", sub: "Join one of our teams", href: "/serve" },
             ].map((item, i) => (
               <AnimateIn key={item.href} delay={i * 60}>
                 <Link

@@ -133,7 +133,7 @@ function RejectedCard({ rejection }: { rejection: PasswordRejection }) {
   return (
     <Card style={{ flexDirection: "row", gap: 12, padding: 16 }}>
       <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
-        <Icon name={rejection.breached ? "shield" : "alertCircle"} size={18} color={t.tint} strokeWidth={2.2} />
+        <Icon name={rejection.breached ? "shieldAlert" : "alertCircle"} size={18} color={t.tint} strokeWidth={2.2} />
       </View>
       <View style={{ flex: 1, gap: 4 }} accessible accessibilityRole="alert">
         <Text style={{ fontSize: 16, fontWeight: "600", color: t.text }}>{rejection.title}</Text>

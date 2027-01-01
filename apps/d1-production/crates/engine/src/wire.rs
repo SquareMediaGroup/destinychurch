@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::booth::Command;
+use crate::gear::{GearAct, GearState};
 use crate::model::*;
 
 pub fn random_hex(bytes: usize) -> String {
@@ -70,7 +71,12 @@ pub enum ToClock {
     Beat,
     /// Yes, this computer can run the clock.
     CanRun,
+    /// What the gear on this computer says.
+    Gear { state: Box<GearState> },
+    GearDone { id: u64, error: Option<String> },
     Do { id: u64, cmd: Command },
+    /// Work gear that is on another computer.
+    Work { id: u64, act: GearAct },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,6 +90,10 @@ pub enum FromClock {
     Welcome { proof: String },
     State { booth: Box<Booth>, phones: Vec<PhonePass>, now: i64 },
     Beat { now: i64 },
+    /// What all the booth's gear says.
+    Gear { state: Box<GearState> },
+    /// Work the gear on your computer.
+    GearDo { id: u64, act: GearAct },
     /// Are you able to run the clock? Asked before giving it away.
     CanYou,
     /// The clock is this computer's now.

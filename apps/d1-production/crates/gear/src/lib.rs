@@ -9,11 +9,13 @@
 //! - `titan`  Avolites Titan's web API, HTTP 4430
 //! - `gld`    Allen & Heath GLD, MIDI over TCP 51325 (protocol V1.4)
 //! - `ptz`    Datavideo cameras, VISCA inside DVIP, TCP 5002
+//! - `level`  how loud the room is, from a microphone on this computer
 //! - `fake`   a pretend version of each, for tests and for trying the app at home
 
 pub mod atem;
 pub mod fake;
 pub mod gld;
+pub mod level;
 pub mod obs;
 pub mod ptz;
 pub mod slides;
@@ -37,6 +39,32 @@ pub struct Reading<T> {
     /// When it last answered.
     pub heard_ms: i64,
     pub data: T,
+}
+
+/// Maps with number keys, kept readable inside tagged messages: serde can't
+/// turn "3" back into 3 there by itself.
+pub mod by_number {
+    use std::collections::BTreeMap;
+    use std::fmt::Display;
+    use std::str::FromStr;
+
+    use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<K: Display, V: Serialize, S: Serializer>(m: &BTreeMap<K, V>, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_map(m.iter().map(|(k, v)| (k.to_string(), v)))
+    }
+    pub fn deserialize<'de, K: FromStr + Ord, V: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<K, V>, D::Error> {
+        BTreeMap::<String, V>::deserialize(d)?.into_iter().map(|(k, v)| Ok((k.parse().map_err(|_| D::Error::custom("not a number"))?, v))).collect()
+    }
+}
+
+/// Something with a name that can be picked, as its own system lists it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pick {
+    pub id: String,
+    pub name: String,
+    pub on: bool,
+    pub colour: String,
 }
 
 pub type Answer = Result<(), String>;

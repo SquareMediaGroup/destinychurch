@@ -17,6 +17,11 @@ pub struct State {
     pub frames: u8,
     pub fading: bool,
     pub over: BTreeMap<u8, bool>,
+    pub key: bool,
+    pub still: u8,
+    pub recording: bool,
+    /// The panel was left on a wipe that takes a key with it.
+    pub transition: (u8, u8),
     /// Every command received, for the tests to look at.
     pub got: Vec<String>,
     /// Unplugged: hears nothing and says nothing.
@@ -45,7 +50,7 @@ impl FakeAtem {
     pub async fn start(port: u16) -> std::io::Result<FakeAtem> {
         let socket = Arc::new(UdpSocket::bind(("0.0.0.0", port)).await?);
         let address = SocketAddr::from(([127, 0, 0, 1], socket.local_addr()?.port()));
-        let state = Arc::new(Mutex::new(State { live: 1, next: 2, frames: 25, fading: false, over: BTreeMap::from([(0, false), (1, false)]), got: vec![], deaf: false, id: 0, client: None }));
+        let state = Arc::new(Mutex::new(State { live: 1, next: 2, frames: 25, fading: false, over: BTreeMap::from([(0, false), (1, false)]), key: false, still: 0, recording: false, transition: (2, 3), got: vec![], deaf: false, id: 0, client: None }));
         let me = Serve { socket: socket.clone(), state: state.clone() };
         let task = tokio::spawn(async move { me.run().await });
         Ok(FakeAtem { state, address, socket, _task: Arc::new(Stop(task)) })
@@ -99,6 +104,14 @@ impl Serve {
     fn layers(&self) -> Vec<u8> {
         self.state.lock().unwrap().over.iter().flat_map(|(k, on)| command("DskS", &[*k, u8::from(*on), 0, 0, 0, 0, 0, 0])).collect()
     }
+    fn more(&self) -> Vec<u8> {
+        let s = self.state.lock().unwrap();
+        let mut out = command("KeOn", &[0, 0, u8::from(s.key), 0]);
+        out.extend(command("MPCE", &[0, 1, s.still, 0]));
+        out.extend(command("TrSS", &[0, s.transition.0, s.transition.1, s.transition.0, s.transition.1, 0, 0, 0]));
+        out.extend(command("RTMS", &[0, u8::from(s.recording) | 2, 0, 0, 0, 0, 0x0E, 0x10]));
+        out
+    }
     async fn introduce(&self) {
         let mut pin = b"ATEM Television Studio 4K8 (pretend)".to_vec();
         pin.resize(44, 0);
@@ -123,6 +136,14 @@ impl Serve {
         rest.extend(command("FtbS", &[0, 0, 0, 0]));
         rest.extend(command("AuxS", &[0, 0, 0, 4]));
         rest.extend(command("MPrp", &[&[0, 0, 1, 0, 0, 7, 0, 0], b"Walk-in".as_slice(), &[0]].concat()));
+        rest.extend(self.more());
+        for (i, n) in ["Welcome.png", "Back soon.png"].iter().enumerate() {
+            let mut d = vec![0, 0, 0, i as u8, 1];
+            d.resize(23, 0);
+            d.push(n.len() as u8);
+            d.extend(n.as_bytes());
+            rest.extend(command("MPfe", &d));
+        }
         rest.extend(command("InCm", &[0; 4]));
         self.send(ACK_REQUEST, &rest, 0).await;
     }
@@ -180,13 +201,27 @@ impl Serve {
                 "CDsL" => {
                     s.over.insert(d[0], d[1] != 0);
                 }
+                "DDsA" => {
+                    s.over.insert(d[1], d[2] != 0);
+                }
+                "CKOn" => s.key = d[2] != 0,
+                "MPSS" => s.still = d[3],
+                "RcTM" => s.recording = d[0] != 0,
+                "CTTp" => {
+                    if d[0] & 1 != 0 { s.transition.0 = d[2] }
+                    if d[0] & 2 != 0 { s.transition.1 = d[3] }
+                }
                 _ => {}
             }
             s.frames
         };
         match name {
             "CPvI" | "CPgI" | "DCut" => self.say_bus().await,
-            "CDsL" => {
+            "CKOn" | "MPSS" | "RcTM" | "CTTp" => {
+                let m = self.more();
+                self.send(ACK_REQUEST, &m, 0).await;
+            }
+            "CDsL" | "DDsA" => {
                 let l = self.layers();
                 self.send(ACK_REQUEST, &l, 0).await;
             }

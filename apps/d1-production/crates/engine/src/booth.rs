@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cues::standard_for;
+use crate::gear::System;
 use crate::model::*;
 
 pub const GO_LOCK_MS: i64 = 2_000;
@@ -42,12 +43,21 @@ pub enum Command {
     /// Changes how long an item has, while it is on or before.
     SetLength { item_id: i64, seconds: i64 },
     Rehearse { on: bool },
+    /// Lets the app work a system, or only watch it.
+    Control { system: System, on: bool },
+    /// Whether Go fires it.
+    OnGo { system: System, on: bool },
+    TalkTimer { name: Option<String> },
+    SoundLimit { db: i64 },
     SetChecklist { station: Station, when: When, lines: Vec<String> },
     ClearCall,
     /// Changes what every item of a type starts with. None goes back to blank.
     SetStandardCue { kind: String, station: Station, cue: Cue },
 
     // Below: every station, for itself.
+    /// Where a desk channel comes from, or what a scene is for. Sound's own.
+    Patch { channel: i64, from: String },
+    Scene { number: i64, name: String },
     /// `item_id` is the item they are ready for, as they saw it.
     Ready { station: Station, state: Option<Ready>, item_id: i64 },
     Tick { station: Station, line: String, on: bool },
@@ -66,6 +76,7 @@ impl Command {
         match self {
             Command::Ready { station, .. } | Command::Say { station, .. } | Command::SeenCall { station, .. } | Command::Tick { station, .. } | Command::SetCue { station, .. } => Some(*station),
             Command::LookColour { .. } => Some(Station::Lights),
+            Command::Patch { .. } | Command::Scene { .. } => Some(Station::Sound),
             _ => None,
         }
     }
@@ -127,6 +138,33 @@ impl Booth {
                 }
                 self.clear_clock();
                 self.rehearsal = on;
+                Ok(())
+            }
+            Command::Control { system, on } => {
+                if on {
+                    self.control.insert(system);
+                } else {
+                    // Watch only means Go leaves it alone too.
+                    self.control.remove(&system);
+                    self.on_go.remove(&system);
+                }
+                Ok(())
+            }
+            Command::OnGo { system, on } => {
+                if on && !self.control.contains(&system) {
+                    return Err(format!("{} is watch only. Allow control first.", system.label()));
+                }
+                if on { self.on_go.insert(system) } else { self.on_go.remove(&system) };
+                Ok(())
+            }
+            Command::SoundLimit { db } => {
+                self.sound_limit = Some(db.clamp(70, 120));
+                Ok(())
+            }
+            Command::Patch { channel, from } => keep(&mut self.patch, channel, &from, 1..=48),
+            Command::Scene { number, name } => keep(&mut self.scenes, number, &name, 1..=500),
+            Command::TalkTimer { name } => {
+                self.talk_timer = name;
                 Ok(())
             }
             Command::SetChecklist { station, when, lines } => {
@@ -235,6 +273,8 @@ impl Booth {
         self.ready_for = None;
         self.call = None;
         self.calls.clear();
+        self.fired.clear();
+        self.loudest.clear();
         self.photos_held = false;
         self.rehearsal = false;
     }
@@ -330,7 +370,7 @@ impl Booth {
         let Some(plan) = self.plan.as_ref().filter(|_| !self.rehearsal && self.at.shift_ms == 0) else { return };
         let row = |d: &Done| {
             let i = plan.item(d.item_id)?;
-            Some(ReportRow { name: i.name.clone(), kind: i.kind.clone(), planned: i.seconds, took: if d.skipped { 0 } else { (d.ended_ms - d.started_ms - d.paused_ms) / 1000 }, started_ms: d.started_ms, skipped: d.skipped })
+            Some(ReportRow { name: i.name.clone(), kind: i.kind.clone(), planned: i.seconds, took: if d.skipped { 0 } else { (d.ended_ms - d.started_ms - d.paused_ms) / 1000 }, started_ms: d.started_ms, skipped: d.skipped, loudest: self.loudest.get(&d.item_id).copied() })
         };
         let ends = |i: &Item| i.planned_ms + i.seconds.unwrap_or(0) * 1000;
         // The service finishes when its last real item does, not when the
@@ -502,4 +542,14 @@ fn difference(old: &Plan, new: &Plan) -> Option<String> {
         said.push(format!("New details: {}.", names(words)));
     }
     (!said.is_empty()).then(|| said.join(" "))
+}
+
+/// Notes a few words against a number. Blank forgets it.
+fn keep(to: &mut std::collections::BTreeMap<i64, String>, n: i64, words: &str, may: std::ops::RangeInclusive<i64>) -> Result<(), String> {
+    if !may.contains(&n) {
+        return Err("The desk has no such number.".into());
+    }
+    let words: String = words.trim().chars().take(80).collect();
+    if words.is_empty() { to.remove(&n) } else { to.insert(n, words) };
+    Ok(())
 }

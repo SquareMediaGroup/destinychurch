@@ -1,6 +1,10 @@
 // A station's own screen. What to do this moment, then what is coming, and
 // one question: are you ready?
 
+import { CamerasPanel } from "../gear/Cameras.tsx";
+import { DeskPanel, LoudnessPanel } from "../gear/Desk.tsx";
+import { LightsPanel } from "../gear/Lights.tsx";
+import { SlidesPanel } from "../gear/Slides.tsx";
 import { Icon } from "../icons.tsx";
 import { act } from "../lib/bridge.ts";
 import { asksReady, cueFor, lengthOf, minutes, noteFor, readyOf, reckon, roughly, shortened } from "../lib/time.ts";
@@ -56,6 +60,11 @@ export function StationScreen({ view, station, t }: { view: View; station: Stati
   // A few-second item isn't a change. Show the one after it, which is.
   const coming = next && cueWords(b, next, station).stay && n.then ? n.then : next;
   const call = b.call && callIsFor(b, station) && b.call.seen.includes(station) ? b.call : null;
+  const g = view.gear;
+  const panel = station === "screen" && g.slides ? <SlidesPanel view={view} t={t} />
+    : station === "sound" && g.desk ? <DeskPanel view={view} />
+    : station === "cameras" && (g.switcher || g.cameras || g.stream) ? <CamerasPanel view={view} />
+    : lights && g.lights ? <LightsPanel view={view} /> : null;
   const lists = b.checklists[station];
   const quiet = b.at.phase === "ended" || (b.at.phase === "before" && !b.rehearsal);
 
@@ -66,13 +75,15 @@ export function StationScreen({ view, station, t }: { view: View; station: Stati
         <Head n={n} b={b} t={t} />
         {call && <div className="strip"><Icon name="warn" size={15} /><b>{call.text}</b></div>}
         {lights && <LightsTimeline b={b} n={n} t={t} locked={view.role !== "clock" && !b.rehearsal && (b.at.phase === "running" || !view.link.up)} />}
-        <div className="body" style={{ gap: 24 }}>
+        {station === "sound" && <LoudnessPanel view={view} />}
+        <div className={`body${panel ? " brief" : ""}`} style={panel ? undefined : { gap: 24 }}>
           {doNow && now && <div style={{ boxShadow: "inset 4px 0 0 var(--go)", paddingLeft: 16 }}>{part("Do now", now, true)}</div>}
           {coming && part(coming === next ? "Next" : `After ${next?.name}`, coming, !doNow)}
-          {!doNow && !lights && now && part("Now", now, false)}
-          {!doNow && !lights && n.then && n.then !== coming && part("Then", n.then, false)}
-          {quiet && lists && <Checklist b={b} station={station} when={b.at.phase === "ended" ? "after" : "before"} />}
+          {!doNow && !lights && !panel && now && part("Now", now, false)}
+          {!doNow && !lights && !panel && n.then && n.then !== coming && part("Then", n.then, false)}
+          {quiet && lists && !panel && <Checklist b={b} station={station} when={b.at.phase === "ended" ? "after" : "before"} />}
         </div>
+        {panel}
         <div className="foot">
           <span className="grow" />
           {ready === "yes" ? <><State tone="fine" icon="tick">You said ready</State><button type="button" className="btn big" disabled={!open} onClick={() => say("no")}>Not ready after all</button></>

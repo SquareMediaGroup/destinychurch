@@ -9,6 +9,7 @@ import { callIsFor, Hold, stationName, TopBar, useTextSize, type Tab } from "./p
 import { Checklists } from "./screens/Checklist.tsx";
 import { Cues } from "./screens/Cues.tsx";
 import { Lead } from "./screens/Lead.tsx";
+import { GearScreen } from "./screens/Gear.tsx";
 import { Report } from "./screens/Report.tsx";
 import { Setup } from "./screens/Setup.tsx";
 import { ChooseStation, FirstRun } from "./screens/Start.tsx";
@@ -55,6 +56,7 @@ function Booth({ view }: { view: View }) {
     ...(both ? [{ id: "station", name: stationName(station), icon: station } as Tab] : []),
     { id: "cues", name: "Cues", icon: "cue" },
     { id: "lists", name: clock ? "Checklists" : "Checklist", icon: "list" },
+    { id: "gear", name: "Gear", icon: "link" },
     ...(clock ? ([{ id: "report", name: "Report", icon: "report" }, { id: "setup", name: "Setup", icon: "gear" }] as Tab[]) : []),
   ];
   return (
@@ -65,6 +67,7 @@ function Booth({ view }: { view: View }) {
       {clock && !view.booth.plan && tab !== "setup" && <div className="strip soon"><Icon name="warn" size={15} /><span className="grow">{view.source.problem ?? (view.source.connected ? "Reading the plan from ChurchSuite." : "There is no plan yet. Paste its ChurchSuite link in Setup.")}</span><button type="button" className="btn main" onClick={() => setTab("setup")}>Open Setup</button></div>}
       {tab === "cues" ? <Cues view={view} station={station} lead={clock} t={t} />
         : tab === "lists" ? <Checklists b={view.booth} station={clock ? "lead" : station} lead={clock} />
+        : tab === "gear" ? <GearScreen view={view} />
         : tab === "report" && clock ? <Report b={view.booth} />
         : tab === "setup" && clock ? <Setup view={view} t={t} />
         : clock && tab !== "station" ? <Lead view={view} t={t} />

@@ -29,6 +29,7 @@ pub struct Source {
 pub struct Switcher {
     pub model: String,
     pub version: String,
+    #[serde(with = "crate::by_number")]
     pub sources: BTreeMap<u16, Source>,
     /// What is on the stream.
     pub live: u16,
@@ -37,11 +38,32 @@ pub struct Switcher {
     pub fading: Option<f32>,
     pub fade_frames: u8,
     /// Downstream keys: things over the picture.
+    #[serde(with = "crate::by_number")]
     pub over: BTreeMap<u8, bool>,
+    /// Keys on the main mix, such as picture in picture.
+    #[serde(with = "crate::by_number")]
     pub keys: BTreeMap<u8, bool>,
     pub black: bool,
+    #[serde(with = "crate::by_number")]
     pub aux: BTreeMap<u8, u16>,
+    #[serde(with = "crate::by_number")]
     pub macros: BTreeMap<u16, String>,
+    /// The macro running now.
+    pub running: Option<u16>,
+    /// Pictures kept in the switcher, and which one each player shows.
+    #[serde(with = "crate::by_number")]
+    pub stills: BTreeMap<u16, String>,
+    #[serde(with = "crate::by_number")]
+    pub players: BTreeMap<u8, u16>,
+    /// 0 mix, 1 dip, 2 wipe, 3 DVE, 4 sting.
+    pub style: u8,
+    /// What the next transition takes with it: 1 is the picture, the rest keys.
+    pub takes: u8,
+    /// Only on models that stream or record by themselves.
+    pub streaming: Option<bool>,
+    pub recording: Option<bool>,
+    /// Seconds of room left to record.
+    pub room: Option<u32>,
     /// Sources on air now, as the switcher sees it (a key's camera counts).
     pub on_air: Vec<u16>,
 }
@@ -55,6 +77,14 @@ pub enum Act {
     /// Puts a source live: next, then a cut or a fade.
     Show { source: u16, fade_frames: Option<u8> },
     Over { key: u8, on: bool },
+    /// The same, faded.
+    FadeOver { key: u8, on: bool },
+    Key { key: u8, on: bool },
+    Still { player: u8, still: u16 },
+    Style { style: u8 },
+    StopMacro,
+    Record { on: bool },
+    Stream { on: bool },
     Aux { aux: u8, source: u16 },
     Macro { index: u16 },
     FadeToBlack,
@@ -98,6 +128,9 @@ pub(crate) fn commands(body: &[u8]) -> Vec<(&str, &[u8])> {
 }
 
 impl Switcher {
+    fn minor(&self) -> u16 {
+        self.version.split('.').nth(1).and_then(|m| m.parse().ok()).unwrap_or(0)
+    }
     fn take(&mut self, name: &str, d: &[u8]) {
         let main = d.first() == Some(&0);
         match name {
@@ -136,6 +169,25 @@ impl Switcher {
                     self.macros.remove(&i);
                 }
             }
+            "MRPr" if d.len() >= 4 => self.running = (d[0] & 1 != 0).then(|| u16_at(d, 2)),
+            "MPfe" if d.len() >= 24 && d[0] == 0 => {
+                let (i, len) = (u16_at(d, 2), d[23] as usize);
+                if d[4] == 1 {
+                    let n = text(d.get(24..24 + len).unwrap_or_default());
+                    self.stills.insert(i, if n.is_empty() { format!("Still {}", i + 1) } else { n });
+                } else {
+                    self.stills.remove(&i);
+                }
+            }
+            "MPCE" if d.len() >= 4 && d[1] == 1 => {
+                self.players.insert(d[0], u16::from(d[2]));
+            }
+            "TrSS" if d.len() >= 5 && main => (self.style, self.takes) = (d[3], d[4]),
+            "StRS" if d.len() >= 2 => self.streaming = Some(u16_at(d, 0) & 0x04 != 0),
+            "RTMS" if d.len() >= 2 => {
+                self.recording = Some(u16_at(d, 0) & 1 != 0);
+                self.room = d.get(4..8).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+            }
             "TlSr" if d.len() >= 2 => {
                 self.on_air = d[2..].chunks_exact(3).take(u16_at(d, 0) as usize).filter(|c| c[2] & 1 != 0).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
             }
@@ -151,6 +203,9 @@ fn to_wire(a: &Act, now: &Switcher) -> Result<Vec<Vec<u8>>, String> {
     let next = |s: u16| src(s).map(|b| command("CPvI", &[0, 0, b[0], b[1]]));
     let cut = || command("DCut", &[0; 4]);
     let auto = || command("DAut", &[0; 4]);
+    // The panel may have been left on a wipe, or set to take a key with the next
+    // cut. Ours are always a plain cut or mix of the picture alone.
+    let plain = || if now.takes == 0 || (now.style, now.takes) == (0, 1) { vec![] } else { vec![command("CTTp", &[3, 0, 0, 1])] };
     let rate = |f: u8| command("CTMx", &[0, f.clamp(1, 250), 0, 0]);
     Ok(match a {
         Act::Next { source } => vec![next(*source)?],
@@ -158,15 +213,49 @@ fn to_wire(a: &Act, now: &Switcher) -> Result<Vec<Vec<u8>>, String> {
         Act::Fade { frames } => frames.map(rate).into_iter().chain([auto()]).collect(),
         // Already live: cutting would take it away again.
         Act::Show { source, .. } if *source == now.live && now.fading.is_none() => vec![],
-        Act::Show { source, fade_frames: None } => vec![next(*source)?, cut()],
-        Act::Show { source, fade_frames: Some(f) } => vec![next(*source)?, rate(*f), auto()],
+        Act::Show { source, fade_frames: None } => plain().into_iter().chain([next(*source)?, cut()]).collect(),
+        Act::Show { source, fade_frames: Some(f) } => plain().into_iter().chain([next(*source)?, rate(*f), auto()]).collect(),
         Act::Over { key, on } => {
             if !now.over.contains_key(key) {
                 return Err(format!("The switcher has no layer {}.", key + 1));
             }
             vec![command("CDsL", &[*key, u8::from(*on), 0, 0])]
         }
+        Act::FadeOver { key, on } => match now.over.get(key) {
+            None => return Err(format!("The switcher has no layer {}.", key + 1)),
+            // Fading a layer that is already there would take it off.
+            Some(is) if is == on => vec![],
+            // The order of the bytes changed at protocol 2.29.
+            Some(_) if now.minor() >= 29 => vec![command("DDsA", &[1, *key, u8::from(*on), 0])],
+            Some(_) => vec![command("DDsA", &[*key, 0, 0, 0])],
+        },
+        Act::Key { key, on } => {
+            if !now.keys.contains_key(key) {
+                return Err(format!("The switcher has no key {}.", key + 1));
+            }
+            vec![command("CKOn", &[0, *key, u8::from(*on), 0])]
+        }
+        Act::Still { player, still } => {
+            if !now.stills.contains_key(still) || !now.players.contains_key(player) {
+                return Err("The switcher has no such picture.".into());
+            }
+            vec![command("MPSS", &[3, *player, 1, *still as u8, 0, 0, 0, 0])]
+        }
+        Act::Style { style } if *style < 5 => vec![command("CTTp", &[1, 0, *style, 0])],
+        Act::Style { .. } => return Err("The switcher has no such transition.".into()),
+        Act::StopMacro => vec![command("MAct", &[0xFF, 0xFF, 1, 0])],
+        Act::Record { on } => {
+            if now.recording.is_none() { return Err("This switcher doesn't record.".into()) }
+            vec![command("RcTM", &[u8::from(*on), 0, 0, 0])]
+        }
+        Act::Stream { on } => {
+            if now.streaming.is_none() { return Err("This switcher doesn't stream by itself.".into()) }
+            vec![command("StrR", &[u8::from(*on), 0, 0, 0])]
+        }
         Act::Aux { aux, source } => {
+            if !now.aux.contains_key(aux) {
+                return Err(format!("The switcher has no output {}.", aux + 1));
+            }
             let b = src(*source)?;
             vec![command("CAuS", &[1, *aux, b[0], b[1]])]
         }

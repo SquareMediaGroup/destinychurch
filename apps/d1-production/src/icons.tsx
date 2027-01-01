@@ -39,9 +39,9 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
-export function Icon({ name, size = 17, className }: { name: IconName; size?: number; className?: string }) {
+export function Icon({ name, size = 17, className, turn }: { name: IconName; size?: number; className?: string; turn?: number }) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ flex: "none" }}>
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ flex: "none", transform: turn ? `rotate(${turn}deg)` : undefined }}>
       {paths[name]}
     </svg>
   );

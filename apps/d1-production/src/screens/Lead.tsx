@@ -3,10 +3,13 @@
 
 import { useEffect, useState } from "react";
 import { Grid } from "../Grid.tsx";
+import { loudTone, USUAL_LIMIT } from "../gear/Desk.tsx";
+import { health, may } from "../gear/shared.tsx";
 import { Icon, StationIcon } from "../icons.tsx";
-import { act, ask } from "../lib/bridge.ts";
+import { act, ask, work } from "../lib/bridge.ts";
+import { sameName } from "../lib/names.ts";
 import { clock, lateWords, minutes, reckon, roughly, shortened, today, ukDate, type Now } from "../lib/time.ts";
-import { STATION_NAME, TEAMS, type Booth, type View } from "../lib/types.ts";
+import { STATION_NAME, SYSTEM_NAME, TEAMS, type Booth, type Item, type View } from "../lib/types.ts";
 import { cueWords, details, Head, Lamps, Messages, MOD, useKeys } from "../parts.tsx";
 
 /** The talk, if it is on or within the next three items. */
@@ -30,23 +33,50 @@ function TalkChoice({ b, n }: { b: Booth; n: Now }) {
 }
 
 /** The sermon is nearly up, or over: somebody has to tell the preacher. */
-function Overrun({ b, n }: { b: Booth; n: Now }) {
+function Overrun({ view, b, n }: { view: View; b: Booth; n: Now }) {
   const [done, setDone] = useState<string | null>(null);
   const i = n.now;
   if (!i?.talk || n.left === null || n.left > 300) return null;
   const over = n.left <= 0;
   const key = `${i.id}-${over}`;
   const length = b.lengths[i.id] ?? i.seconds ?? 0;
-  const screen = (text: string) => act({ do: "call", text, to: ["screen"] });
+  // With ProPresenter linked it goes straight on the stage screen. Without, Screen is asked.
+  const direct = may(b, "slides") && !!view.gear.slides?.up;
+  const words = over ? "Wrap up" : "5 minutes left";
+  const show = () => (direct ? work({ system: "slides", act: { slides: "stage_message", text: words } }) : act({ do: "call", text: `Stage screen: ${words.toLowerCase()}`, to: ["screen"] }));
   const more = <button type="button" className="btn" onClick={() => act({ do: "set_length", item_id: i.id, seconds: length + 300 })}>Give 5 more minutes</button>;
   if (done === key) return null;
   return (
     <div className="strip soon" role="alert">
       <Icon name="wait" size={15} /><span className="grow">{over ? `${i.name} is over its time.` : `${i.name} has 5 minutes left.`}</span>
-      <button type="button" className="btn main" onClick={async () => { if (await screen(over ? "Stage screen: wrap up" : "Stage screen: 5 minutes left")) setDone(key); }}>{over ? "Ask Screen to show Wrap up" : "Ask Screen to show 5 minutes"}</button>
+      <button type="button" className="btn main" onClick={async () => { if (await show()) setDone(key); }}>{direct ? `Show "${words}" on the stage screen` : `Ask Screen to show "${words}"`}</button>
       {over && more}
       <button type="button" className="btn bare" onClick={() => setDone(key)}>Leave it</button>
     </div>
+  );
+}
+
+/** ProPresenter is showing a later item: somebody may have forgotten Go. */
+function MovedOn({ view, n, go, jump }: { view: View; n: Now; go: () => void; jump: (i: Item) => void }) {
+  const [left, leave] = useState("");
+  const s = view.gear.slides;
+  if (view.booth.at.phase !== "running" || !s?.up || !s.data.showing || !s.data.open_name || left === s.data.open_id) return null;
+  if (n.now && sameName(n.now.name, s.data.open_name)) return null;
+  const at = n.stops.slice(n.index + 1, n.index + 5).find((i) => sameName(i.name, s.data.open_name));
+  if (!at) return null;
+  return <div className="strip"><Icon name="screen" size={15} /><span className="grow">ProPresenter is already on <b>{at.name}</b>.</span><button type="button" className="btn main" onClick={() => (at.id === n.next?.id ? go() : jump(at))}>{at.id === n.next?.id ? "Go to it" : "Jump to it"}</button><button type="button" className="btn bare" onClick={() => leave(s.data.open_id)}>Not yet</button></div>;
+}
+
+/** What Go couldn't do, and what it will rely on next time. */
+function GearStrips({ view }: { view: View }) {
+  const b = view.booth;
+  const failed = b.fired.filter((f) => f.state === "failed");
+  const down = health(view.gear).filter((h) => !h.up && b.on_go.some((s) => s === h.system));
+  return (
+    <>
+      {failed.map((f) => <div key={f.id} className="strip act" role="alert"><Icon name="warn" size={15} /><span><b>Do this by hand:</b> {f.what}. {SYSTEM_NAME[f.system]} didn't take it. {f.why}</span></div>)}
+      {down.map((h) => <div key={h.system} className="strip soon"><Icon name="warn" size={15} /><span>{h.name} isn't answering, so Go won't work it. {h.problem}</span></div>)}
+    </>
   );
 }
 
@@ -83,6 +113,8 @@ export function Lead({ view, t }: { view: View; t: number }) {
   const go = () => {
     if (b.at.phase !== "ended" && !locked && (n.next || running)) void act({ do: "go", from: b.at.item_id });
   };
+  const loud = view.gear.loudness;
+  const limit = b.sound_limit ?? USUAL_LIMIT;
   const canUndo = !!b.undo && t <= b.undo.until_ms;
   const pause = () => act({ do: "pause", on: !b.at.paused_at });
   const step = (by: number) => {
@@ -105,10 +137,13 @@ export function Lead({ view, t }: { view: View; t: number }) {
     <>
       <Warnings view={view} t={t} />
       <TalkChoice b={b} n={n} />
-      <Overrun b={b} n={n} />
+      <Overrun view={view} b={b} n={n} />
+      <GearStrips view={view} />
+      <MovedOn view={view} n={n} go={go} jump={(i) => void act({ do: "jump", item_id: i.id })} />
       <main>
         <div className="centre">
           <header className="label"><span className="clip" style={{ color: "var(--text)" }}>{b.plan?.name ?? "No plan yet"}</span>{b.plan && <span className="dim">{ukDate(b.plan.date)}, {n.stops.length} items</span>}<span className="grow" />
+            {health(view.gear).map((h) => <span key={h.system} className={h.up ? "dim" : "act"} title={h.up ? `${h.name} is answering` : h.problem} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Icon name={h.up ? "tick" : "cross"} size={12} />{h.name}</span>)}
             {b.at.phase === "before" && b.plan && !b.rehearsal && <button type="button" className="btn bare" onClick={() => act({ do: "rehearse", on: true })}>Rehearse</button>}</header>
           <Grid b={b} n={n} picked={picked} onPick={pick} />
           <div className="foot">
@@ -124,12 +159,14 @@ export function Lead({ view, t }: { view: View; t: number }) {
         </div>
         <aside className="pane inspect" aria-label="Details">
           <Head n={n} b={b} t={t} tight />
+          {loud?.up && loud.data.checked && <div className="part-of" style={{ flexDirection: "row", alignItems: "baseline" }}><span className={`name num ${loudTone(loud.data.average, limit)}`}>{loud.data.average} dB</span><span className="soft">{loud.data.average >= limit ? `over the limit of ${limit}` : `limit ${limit}`}</span></div>}
           {own && <div className="part-of" style={{ gap: 2, background: "var(--l4)" }}><span className="label">You're {STATION_NAME[own]} too. Next:</span><b>{cueWords(b, n.next, own).text || "Nothing"}</b></div>}
           {item ? (
             <div className="part-of">
               <div className="row" style={{ alignItems: "flex-start" }}><div className="col grow" style={{ gap: 1 }}><span className="label">{chosen ? "Selected" : "Next"}</span><span className="name">{item.name}</span><span className="soft">{details(item)}</span></div>{chosen && <button type="button" className="btn bare" onClick={() => pick(null)}>Close</button>}</div>
               {canJump && <button type="button" className="btn big" disabled={locked} onClick={() => act({ do: "jump", item_id: chosen.id })}>{skips > 0 ? `Jump here, skips ${skips}` : "Jump here"}</button>}
               <div className="cues">{TEAMS.map((s) => { const c = cueWords(b, item, s); return <div key={s}><StationIcon station={s} size={15} /><span className="soft">{STATION_NAME[s]}</span><span className={c.known ? (c.stay ? "dim" : "") : "soon"}>{c.text}</span></div>; })}</div>
+              {!chosen && view.go_will.length > 0 && <div className="col" style={{ gap: 2 }}><span className="label">Go will also</span>{view.go_will.map(([s, what]) => <span key={s + what}>{what} <span className="dim">{SYSTEM_NAME[s]}</span></span>)}</div>}
               {item.comment && <p className="note lines" style={{ maxHeight: 92, overflow: "auto" }}>{item.comment}</p>}
               <label className="switch"><input type="checkbox" checked={b.photos_held} onChange={(e) => act({ do: "hold_photos", on: e.target.checked })} />Stop all photos</label>
             </div>

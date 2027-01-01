@@ -192,6 +192,8 @@ pub struct Cue {
     /// Lights only: seconds to fade into this look. None when nobody has said.
     #[serde(default)]
     pub fade: Option<u16>,
+    /// Cameras only: the ATEM input Go puts on the stream.
+    pub source: Option<u16>,
 }
 
 pub type StationCues = BTreeMap<Station, Cue>;
@@ -234,6 +236,23 @@ pub enum When {
 /// A station's list: what to do before, during and after.
 pub type Checklist = BTreeMap<When, Vec<String>>;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FiredState {
+    #[default]
+    Sending,
+    Done,
+    Failed,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Fired {
+    pub id: u64,
+    pub system: crate::gear::System,
+    pub what: String,
+    pub state: FiredState,
+    pub why: String,
+}
+
 /// How a service went, item by item. No names in it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -256,6 +275,8 @@ pub struct ReportRow {
     pub took: i64,
     pub started_ms: i64,
     pub skipped: bool,
+    /// The loudest ten seconds, in decibels.
+    pub loudest: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -332,6 +353,25 @@ pub struct Booth {
     pub ticks: BTreeMap<Station, std::collections::BTreeSet<String>>,
     #[serde(default)]
     pub reports: Vec<Report>,
+    /// Systems the app may work. All start as watch only.
+    pub control: std::collections::BTreeSet<crate::gear::System>,
+    /// Of those, the ones Go fires.
+    pub on_go: std::collections::BTreeSet<crate::gear::System>,
+    /// The ProPresenter timer the preacher sees.
+    pub talk_timer: Option<String>,
+    /// What the last Go sent, and how each part went.
+    pub fired: Vec<Fired>,
+    /// The loudest ten seconds of each item so far.
+    #[serde(with = "by_item")]
+    pub loudest: BTreeMap<i64, i64>,
+    /// The most the room should reach. None: the church's usual.
+    pub sound_limit: Option<i64>,
+    /// Where each desk channel comes from: "Snake 7, pulpit mic".
+    #[serde(with = "by_item")]
+    pub patch: BTreeMap<i64, String>,
+    /// What each scene on the desk is for, by its number.
+    #[serde(with = "by_item")]
+    pub scenes: BTreeMap<i64, String>,
     pub cues: CueBook,
     pub messages: Vec<Message>,
     pub call: Option<Call>,

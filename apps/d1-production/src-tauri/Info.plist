@@ -4,5 +4,7 @@
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
   <string>D1 Production links the booth computers and the photographers' phones over the church network.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>D1 Production measures how loud the room is, if you pick a measuring microphone in Setup. It never records.</string>
 </dict>
 </plist>

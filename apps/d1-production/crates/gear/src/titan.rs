@@ -18,19 +18,31 @@ pub struct Look {
     pub id: i64,
     pub name: String,
     pub on: bool,
+    /// "cue", "list" or "chase". A list has steps to go through.
+    pub kind: String,
 }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Lights {
     pub version: String,
     pub show: String,
     pub looks: Vec<Look>,
+    /// The desk is blacked out. None when this Titan doesn't say.
+    pub dark: Option<bool>,
+    /// The grand master, 0 to 1.
+    pub master: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "titan", rename_all = "snake_case")]
 pub enum Act {
-    Play { id: i64 },
-    Release { id: i64 },
+    /// With `fade`, a list's step takes that many seconds. Other looks keep
+    /// the time recorded in Titan, which has no other way.
+    Play { id: i64, fade: Option<f32> },
+    /// Lets a look go over this many seconds, or over its own time.
+    Release { id: i64, fade: Option<f32> },
+    /// A list's next or last step.
+    Step { id: i64, back: bool },
+    Level { id: i64, level: f32 },
 }
 
 pub type Titan = Connection<Lights, Act>;
@@ -55,44 +67,99 @@ fn looks(handles: &Value) -> Vec<Look> {
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|h| h["type"].as_str().is_some_and(|t| matches!(t, "cueHandle" | "cueListHandle" | "chaseHandle" | "playbackHandle")))
+        .filter(|h| is_look(h))
         .filter_map(|h| {
             let name = either(h, "Legend", "legend").as_str()?.split_whitespace().collect::<Vec<_>>().join(" ");
-            Some(Look { id: h["titanId"].as_i64()?, on: either(h, "Active", "active").as_bool().unwrap_or(false), name }).filter(|l| !l.name.is_empty())
+            let kind = match h["type"].as_str()? { "cueListHandle" => "list", "chaseHandle" => "chase", _ => "cue" }.to_string();
+            Some(Look { kind, id: h["titanId"].as_i64()?, on: either(h, "Active", "active").as_bool().unwrap_or(false), name }).filter(|l| !l.name.is_empty())
         })
         .collect()
 }
 
+fn is_look(h: &Value) -> bool {
+    h["type"].as_str().is_some_and(|t| matches!(t, "cueHandle" | "cueListHandle" | "chaseHandle" | "playbackHandle"))
+}
+
+struct Titan1 {
+    http: Client,
+    base: String,
+    /// The parts of the desk that hold looks. Shows differ, so it is asked.
+    groups: Vec<String>,
+}
+
 async fn run(base: String, mut line: Line<Lights, Act>) {
-    let http = Client::builder().timeout(Duration::from_secs(2)).build().unwrap_or_default();
+    let mut t = Titan1 { http: Client::builder().timeout(Duration::from_secs(3)).build().unwrap_or_default(), base, groups: vec![] };
     let mut now = Lights::default();
     let mut tick = interval(Duration::from_millis(800));
     tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut round = 0u32;
     loop {
         tokio::select! {
-            _ = tick.tick() => match look(&http, &base, &mut now).await {
-                Ok(()) => line.heard(&now),
-                Err(why) => { line.lost(why); now = Lights::default(); sleep(Duration::from_secs(1)).await; }
+            _ = tick.tick() => match t.look(&mut now, round % 20 == 0).await {
+                Ok(()) => { line.heard(&now); round += 1; }
+                Err(why) => { line.lost(why); now = Lights::default(); round = 0; sleep(Duration::from_secs(1)).await; }
             },
             Some((act, answer)) = line.asks.recv() => {
-                let (id, url) = match act {
-                    Act::Play { id } => (id, format!("{base}/script/Playbacks/FirePlaybackAtLevel?titanId={id}&level=1.0&bool=false")),
-                    Act::Release { id } => (id, format!("{base}/script/Playbacks/KillPlayback?titanId={id}")),
-                };
-                let done = if now.looks.iter().any(|l| l.id == id) { get(&http, url).await.map(drop) } else { Err("That look isn't in Titan any more.".into()) };
-                if done.is_ok() && look(&http, &base, &mut now).await.is_ok() { line.heard(&now) }
+                let done = t.obey(&now, act).await;
+                if done.is_ok() && t.look(&mut now, false).await.is_ok() { line.heard(&now) }
                 let _ = answer.send(done);
             }
         }
     }
 }
 
-async fn look(http: &Client, base: &str, now: &mut Lights) -> Answer {
-    if now.version.is_empty() {
-        now.version = get(http, format!("{base}/get/System/SoftwareVersion")).await?.trim_matches('"').to_string();
+impl Titan1 {
+    async fn get(&self, path: &str) -> Result<String, String> {
+        get(&self.http, format!("{}{path}", self.base)).await
     }
-    now.show = get(http, format!("{base}/get/Show/ShowName")).await?.trim_matches('"').to_string();
-    let h = get(http, format!("{base}/handles/Playbacks")).await?;
-    now.looks = looks(&serde_json::from_str(&h).map_err(|_| "Titan's list of looks made no sense.".to_string())?);
-    Ok(())
+    async fn handles(&self, group: &str) -> Result<Value, String> {
+        serde_json::from_str(&self.get(&format!("/handles{group}")).await?).map_err(|_| "Titan's list of looks made no sense.".to_string())
+    }
+    async fn look(&mut self, now: &mut Lights, slow: bool) -> Answer {
+        if now.version.is_empty() {
+            now.version = self.get("/get/System/SoftwareVersion").await?.trim_matches('"').to_string();
+        }
+        if slow || self.groups.is_empty() {
+            now.show = self.get("/get/Show/ShowName").await?.trim_matches('"').to_string();
+            let all = self.handles("").await?;
+            self.groups.clear();
+            for h in all.as_array().into_iter().flatten().filter(|h| is_look(h)) {
+                let g = h["handleLocation"]["group"].as_str().unwrap_or_default();
+                // Only ever a plain word in an address.
+                if !g.is_empty() && g.chars().all(|c| c.is_ascii_alphanumeric()) && !self.groups.iter().any(|x| x == g) {
+                    self.groups.push(g.to_string());
+                }
+            }
+            now.looks = looks(&all);
+            // Older versions don't have these two.
+            now.dark = self.get("/get/2/Masters/IsDeskBlackedOut").await.ok().and_then(|b| b.trim().to_lowercase().parse().ok());
+            now.master = self.get("/get/2/Masters/GrandMasterOutputLevel").await.ok().and_then(|b| b.trim().parse().ok());
+            return Ok(());
+        }
+        let mut all = vec![];
+        for g in &self.groups {
+            all.extend(looks(&self.handles(&format!("/{g}")).await?));
+        }
+        now.looks = all;
+        Ok(())
+    }
+    async fn obey(&self, now: &Lights, act: Act) -> Answer {
+        let (Act::Play { id, .. } | Act::Release { id, .. } | Act::Step { id, .. } | Act::Level { id, .. }) = act;
+        let l = now.looks.iter().find(|l| l.id == id).ok_or("That look isn't in Titan any more.")?;
+        let secs = |f: f32| f.clamp(0.0, 60.0);
+        let sent = match act {
+            Act::Play { fade: Some(f), .. } if l.kind == "list" => self.get(&format!("/script/2/CueLists/PlayWithTime?handle_titanId={id}&time={}", secs(f))).await,
+            Act::Play { .. } if l.kind == "list" && l.on => self.get(&format!("/script/2/CueLists/Play?handle_titanId={id}")).await,
+            Act::Play { .. } => self.get(&format!("/script/Playbacks/FirePlaybackAtLevel?titanId={id}&level=1.0&bool=false")).await,
+            Act::Release { fade, .. } => {
+                let r = self.get(&format!("/script/2/Playbacks/ReleasePlayback?handle_titanId={id}&fadeTime={}&useMasterReleaseTime={}", secs(fade.unwrap_or(2.0)), fade.is_none())).await;
+                // An older Titan only has the sudden way.
+                if r.is_err() { self.get(&format!("/script/Playbacks/KillPlayback?titanId={id}")).await } else { r }
+            }
+            Act::Step { .. } if l.kind != "list" => Err("Only a cue list has steps.".into()),
+            Act::Step { back, .. } => self.get(&format!("/script/2/CueLists/{}?handle_titanId={id}", if back { "GoBack" } else { "Play" })).await,
+            Act::Level { level, .. } => self.get(&format!("/script/2/Playbacks/SetPlaybackLevel?srcHandle_titanId={id}&level_level={}", level.clamp(0.0, 1.0))).await,
+        };
+        sent.map(drop)
+    }
 }

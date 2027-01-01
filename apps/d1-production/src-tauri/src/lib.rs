@@ -18,7 +18,10 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 struct Keychain;
 impl Keychain {
     fn entry() -> Result<keyring::Entry, String> {
-        keyring::Entry::new("uk.destinychurch.d1production", "churchsuite").map_err(|e| e.to_string())
+        Self::named("churchsuite")
+    }
+    fn named(what: &str) -> Result<keyring::Entry, String> {
+        keyring::Entry::new("uk.destinychurch.d1production", what).map_err(|e| e.to_string())
     }
 }
 impl Vault for Keychain {
@@ -36,6 +39,17 @@ impl Vault for Keychain {
         }
         .map_err(|e| format!("This computer couldn't keep the ChurchSuite keys: {e}"))
     }
+    fn read_stream(&self) -> Option<String> {
+        Self::named("obs").ok()?.get_password().ok()
+    }
+    fn write_stream(&self, password: &str) -> Result<(), String> {
+        let entry = Self::named("obs")?;
+        if password.is_empty() {
+            let _ = entry.delete_credential();
+            return Ok(());
+        }
+        entry.set_password(password).map_err(|e| format!("This computer couldn't keep the OBS password: {e}"))
+    }
 }
 
 /// Set once someone has said yes to closing during a service.
@@ -51,6 +65,12 @@ fn view(node: State<'_, Arc<Node>>) -> View {
 async fn ask_node(node: State<'_, Arc<Node>>, ask_for: Ask) -> Result<(), String> {
     let node = node.inner().clone();
     ask(&node, ask_for).await
+}
+
+#[tauri::command]
+async fn slide_picture(node: State<'_, Arc<Node>>, deck: String, at: usize) -> Result<tauri::ipc::Response, String> {
+    let node = node.inner().clone();
+    node.slide_picture(&deck, at).await.map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]
@@ -115,7 +135,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .manage(MayClose::default())
-        .invoke_handler(tauri::generate_handler![view, ask_node, close_anyway, plan_page::open_plan_link]);
+        .invoke_handler(tauri::generate_handler![view, ask_node, close_anyway, plan_page::open_plan_link, slide_picture]);
     // Windows keeps Cut, Copy and Paste without a menu bar.
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu).on_menu_event(|app, e| {

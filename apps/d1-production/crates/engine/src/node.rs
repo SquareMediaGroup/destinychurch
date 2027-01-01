@@ -22,6 +22,7 @@ use tokio_tungstenite::tungstenite::Message as Out;
 
 use crate::booth::Command;
 use crate::churchsuite::{london_date, pick_plan, ChurchSuite, Keys, PlanName};
+use crate::gear::{self, ByDevice, GearAct, GearSetup, GearState, Gearbox};
 use crate::model::*;
 use crate::plan_link::{self, PlanLink};
 use crate::wire::*;
@@ -44,6 +45,18 @@ pub type Assets = Arc<dyn Fn(&str) -> Option<(String, Vec<u8>)> + Send + Sync>;
 pub trait Vault: Send + Sync {
     fn read(&self) -> Option<Keys>;
     fn write(&self, keys: Option<&Keys>) -> Result<(), String>;
+    /// OBS's password.
+    fn read_stream(&self) -> Option<String> {
+        None
+    }
+    fn write_stream(&self, _password: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+enum Errand {
+    Do(Command),
+    Work(GearAct),
 }
 
 pub struct Config {
@@ -81,6 +94,8 @@ struct Me {
     /// Where the other computers were. Kept apart from the service, so a
     /// damaged copy of that doesn't leave this one lost.
     known: Vec<String>,
+    /// The gear set up on this computer.
+    gear: GearSetup,
     /// It ran the clock last, so a person may have it run again.
     was_clock: bool,
 }
@@ -157,6 +172,13 @@ pub struct View {
     /// Whether the Screen computer could be reached if it had to take over.
     /// None when there isn't one, or it hasn't been tried yet.
     pub stand_in_ready: Option<bool>,
+    /// All the booth's gear, and what is set up on this computer.
+    pub gear: GearState,
+    pub gear_setup: GearSetup,
+    /// What the next Go will send, in words. On the clock only.
+    pub go_will: Vec<(gear::System, String)>,
+    /// Sound inputs here, once asked for.
+    pub inputs: Vec<String>,
 }
 
 struct WaitingPhone {
@@ -166,6 +188,7 @@ struct WaitingPhone {
 }
 
 type Reply = oneshot::Sender<Result<(), String>>;
+type GearLine = mpsc::UnboundedSender<(GearAct, Reply)>;
 
 struct Inner {
     me: Me,
@@ -179,10 +202,16 @@ struct Inner {
     /// Clocks heard on the network, by device.
     heard: HashMap<String, (Beacon, String, i64)>,
     /// Commands on their way to the clock.
-    to_clock: Option<mpsc::UnboundedSender<(Command, Reply)>>,
+    to_clock: Option<mpsc::UnboundedSender<(Errand, Reply)>>,
     /// The computer about to be given the clock.
     hand_to: Option<(String, std::time::Instant)>,
     stand_in_ready: Option<bool>,
+    /// Every computer's gear, on the clock. On the others, one entry: the lot.
+    gear: ByDevice,
+    gear_rev: u64,
+    inputs: Vec<String>,
+    /// To ask another computer to work its gear.
+    gear_lines: HashMap<String, GearLine>,
     /// Open connections by device: a phone may have two tabs.
     open: HashMap<String, usize>,
 }
@@ -196,6 +225,7 @@ pub struct Node {
     turn: watch::Sender<u64>,
     refresh: tokio::sync::Notify,
     saver: store::Saver,
+    gearbox: Mutex<Gearbox>,
 }
 
 fn no<T>(why: &str) -> Result<T, String> {
@@ -252,6 +282,9 @@ impl Node {
             booth.checklists = crate::cues::usual_checklists();
         }
         booth.devices.iter_mut().for_each(|d| d.online = false);
+        if !me.gear.stream.is_empty() {
+            me.gear.stream_password = cfg.vault.read_stream().unwrap_or_default();
+        }
         let source = Source { connected: me.churchsuite, link: me.link.clone(), read_ms: booth.plan.as_ref().map(|p| p.read_ms), ..Default::default() };
         let node = Node {
             inner: Mutex::new(Inner {
@@ -266,6 +299,10 @@ impl Node {
                 to_clock: None,
                 hand_to: None,
                 stand_in_ready: None,
+                gear: ByDevice::new(),
+                gear_rev: 0,
+                inputs: vec![],
+                gear_lines: HashMap::new(),
                 open: HashMap::new(),
                 me,
             }),
@@ -274,6 +311,7 @@ impl Node {
             turn: watch::channel(0).0,
             refresh: tokio::sync::Notify::new(),
             saver: store::Saver::default(),
+            gearbox: Mutex::default(),
         };
         node.save_me(&node.lock());
         Arc::new(node)
@@ -285,6 +323,7 @@ impl Node {
             tokio::spawn(self.clone().listen_for_clocks(port));
         }
         tokio::spawn(self.clone().serve());
+        tokio::spawn(self.clone().mind_gear());
         let mut turn = self.turn.subscribe();
         loop {
             // Both under one lock, as every change of turn is made under it:
@@ -371,6 +410,10 @@ impl Node {
             can_take_over: Self::may_take_over(&i).is_ok(),
             not_saving: self.saver.failing(),
             stand_in_ready: if clock { i.stand_in_ready } else { None },
+            gear: Self::all_gear(&i),
+            gear_setup: i.me.gear.clone(),
+            inputs: i.inputs.clone(),
+            go_will: if clock { Self::go_will(&i, now) } else { vec![] },
         }
     }
 
@@ -481,26 +524,45 @@ impl Node {
         put_device(&mut i.booth, mine);
     }
 
-    pub async fn act(&self, cmd: Command) -> Result<(), String> {
+    pub async fn act(self: &Arc<Self>, cmd: Command) -> Result<(), String> {
+        let moves = matches!(cmd, Command::Go { .. } | Command::Jump { .. } | Command::UndoGo);
+        let onward = !matches!(cmd, Command::UndoGo);
+        let longer = if let Command::SetLength { item_id, seconds } = cmd { Some((item_id, seconds)) } else { None };
         let wait = {
             let mut i = self.lock();
             match i.me.role {
                 Role::New => return no("This computer isn't part of a booth yet."),
                 Role::Clock => {
                     let who = i.me.person.clone();
+                    let was = longer.and_then(|(id, _)| i.booth.lengths.get(&id).copied().or_else(|| i.booth.plan.as_ref()?.item(id)?.seconds));
                     i.booth.apply(cmd, &who, true, now_ms())?;
                     self.shared_change(&mut i);
-                    return Ok(());
+                    let on_now = longer.is_some_and(|(id, _)| i.booth.at.item_id == Some(id));
+                    let timer = i.booth.talk_timer.clone().filter(|_| on_now && i.booth.on_go.contains(&gear::System::Slides));
+                    let timer = timer.and_then(|name| Self::all_gear(&i).slides?.data.timers.iter().find(|t| t.name == name).map(|t| t.id.clone()));
+                    drop(i);
+                    if moves {
+                        self.fire(onward);
+                    }
+                    match (timer, was, longer) {
+                        (Some(id), Some(was), Some((_, to))) => Err(GearAct::Slides(d1p_gear::slides::Act::AddTime { id, seconds: to - was })),
+                        _ => return Ok(()),
+                    }
                 }
                 Role::Follow => {
                     let (tx, rx) = oneshot::channel();
-                    let sent = i.to_clock.as_ref().is_some_and(|c| c.send((cmd, tx)).is_ok());
+                    let sent = i.to_clock.as_ref().is_some_and(|c| c.send((Errand::Do(cmd), tx)).is_ok());
                     if !sent {
                         return no("The Tech Lead's computer isn't answering.");
                     }
-                    rx
+                    Ok(rx)
                 }
             }
+        };
+        let wait = match wait {
+            Ok(rx) => rx,
+            // The preacher's own timer gets the extra minutes too.
+            Err(timer) => return self.work_gear(timer).await.map_err(|e| format!("The time is changed here, but not on the stage screen. {e}")),
         };
         match timeout(Duration::from_secs(3), wait).await {
             Ok(Ok(answer)) => answer,
@@ -629,6 +691,217 @@ impl Node {
         Ok(())
     }
 
+    // ── Gear ────────────────────────────────────────────────────────────────
+
+    fn all_gear(i: &Inner) -> GearState {
+        let mut all = GearState::default();
+        i.gear.values().cloned().for_each(|g| all.take(g));
+        all
+    }
+
+    fn go_will(i: &Inner, now: i64) -> Vec<(gear::System, String)> {
+        if i.booth.on_go.is_empty() {
+            return vec![];
+        }
+        // Asked of a copy, so it is always exactly what Go would do.
+        let mut b = i.booth.clone();
+        b.go_locked_until = 0;
+        if b.apply(Command::Go { from: b.at.item_id }, "", true, now).is_err() {
+            return vec![];
+        }
+        let Some(item) = b.at.item_id.and_then(|id| b.plan.as_ref()?.item(id).cloned()) else { return vec![] };
+        gear::fires(&b, &Self::all_gear(i), &item, true).into_iter().map(|f| (f.act.system(), f.what)).collect()
+    }
+
+    pub fn set_gear(&self, mut setup: GearSetup) -> Result<(), String> {
+        let mut i = self.lock();
+        // The view never shows the password, so blank means as it was.
+        if setup.stream_password.is_empty() && !setup.stream.trim().is_empty() {
+            setup.stream_password = i.me.gear.stream_password.clone();
+        }
+        if setup.stream_password != i.me.gear.stream_password {
+            self.cfg.vault.write_stream(&setup.stream_password)?;
+        }
+        // Another microphone, or another socket, is another level.
+        if (&setup.meter, setup.meter_channel) != (&i.me.gear.meter, i.me.gear.meter_channel) {
+            setup.meter_offset = None;
+        }
+        i.me.gear = setup;
+        self.save_me(&i);
+        self.tell();
+        Ok(())
+    }
+
+    pub async fn find_inputs(&self) -> Result<(), String> {
+        let found = tokio::task::spawn_blocking(d1p_gear::level::inputs).await.map_err(|e| e.to_string())?;
+        self.lock().inputs = found;
+        self.tell();
+        Ok(())
+    }
+
+    pub fn line_up(&self, reads: f32) -> Result<(), String> {
+        let offset = self.gearbox.lock().unwrap_or_else(|e| e.into_inner()).line_up(reads)?;
+        let mut i = self.lock();
+        i.me.gear.meter_offset = Some(offset);
+        self.save_me(&i);
+        self.tell();
+        Ok(())
+    }
+
+    /// A slide's picture, on the computer ProPresenter is set up on.
+    pub async fn slide_picture(&self, deck: &str, at: usize) -> Result<Vec<u8>, String> {
+        let host = self.lock().me.gear.slides.clone();
+        if host.trim().is_empty() {
+            return no("ProPresenter isn't set up on this computer.");
+        }
+        d1p_gear::slides::picture(&host, deck, at).await
+    }
+
+    /// On the clock: keeps the loudest ten seconds of each item, for the report.
+    fn note_loudness(&self, i: &mut Inner) {
+        let Some(item) = i.booth.at.item_id.filter(|_| i.me.role == Role::Clock && i.booth.at.phase == Phase::Running) else { return };
+        // The first ten seconds still hold the item before.
+        if now_ms() - i.booth.at.started_ms < 10_000 {
+            return;
+        }
+        let Some(l) = Self::all_gear(i).loudness.filter(|r| r.up && r.data.checked) else { return };
+        let db = l.data.average as i64;
+        if i.booth.loudest.get(&item).is_none_or(|was| db > *was) {
+            i.booth.loudest.insert(item, db);
+            self.shared_change(i);
+        }
+    }
+
+    /// Keeps this computer's gear connected, and passes on what it says. Each
+    /// computer does its own, so losing the clock cuts nobody off from theirs.
+    async fn mind_gear(self: Arc<Self>) {
+        let mut tick = interval(Duration::from_millis(120));
+        tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut lit: Vec<(bool, bool)> = vec![];
+        loop {
+            tick.tick().await;
+            let (wanted, control) = {
+                let i = self.lock();
+                (i.me.gear.clone(), i.booth.control.clone())
+            };
+            let (now, hands) = {
+                let mut g = self.gearbox.lock().unwrap_or_else(|e| e.into_inner());
+                if g.setup != wanted {
+                    g.set(wanted);
+                }
+                let now = g.state();
+                (now, self.tally(&g, &control, &mut lit))
+            };
+            for h in hands {
+                tokio::spawn(h);
+            }
+            let mut i = self.lock();
+            let device = i.me.device.clone();
+            let empty = now == GearState::default();
+            let same = i.gear.get(&device).map_or(empty, |was| *was == now);
+            if !same {
+                if empty {
+                    i.gear.remove(&device);
+                } else {
+                    i.gear.insert(device, now);
+                }
+                i.gear_rev += 1;
+                self.tell();
+            }
+            self.note_loudness(&mut i);
+        }
+    }
+
+    /// The light on each camera follows the switcher: on the stream, or next.
+    fn tally(&self, g: &Gearbox, control: &std::collections::BTreeSet<gear::System>, lit: &mut Vec<(bool, bool)>) -> Vec<std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>>> {
+        let s = g.state();
+        let (Some(sw), Some(cams)) = (s.switcher.filter(|r| r.up), s.cameras) else { return vec![] };
+        if !control.contains(&gear::System::Cameras) {
+            lit.clear();
+            return vec![];
+        }
+        let want: Vec<(bool, bool)> = cams.iter().map(|c| (c.input == sw.data.live || sw.data.on_air.contains(&c.input), c.input == sw.data.next)).collect();
+        let out = want.iter().enumerate().filter(|(n, w)| lit.get(*n) != Some(w) && cams[*n].reading.up).filter_map(|(n, w)| g.hand(GearAct::Cameras(n, d1p_gear::ptz::Act::Tally { live: w.0, next: w.1 })).ok()).collect();
+        *lit = want;
+        out
+    }
+
+    /// Works a piece of gear, wherever it is plugged in.
+    pub async fn work_gear(&self, act: GearAct) -> Result<(), String> {
+        let system = act.system();
+        enum Way {
+            Here,
+            There(oneshot::Receiver<Result<(), String>>),
+        }
+        let way = {
+            let i = self.lock();
+            let lead = i.me.role == Role::Clock;
+            if !lead && !gear::may(i.me.station, system) {
+                return no("That is another station's to work.");
+            }
+            if !i.booth.control.contains(&system) {
+                return Err(format!("{} is watch only. The Tech Lead can allow control in Setup.", system.label()));
+            }
+            let (tx, rx) = oneshot::channel();
+            if i.gear.get(&i.me.device).is_some_and(|g| g.has(system)) {
+                Way::Here
+            } else if lead {
+                let line = i.gear.iter().find(|(_, g)| g.has(system)).and_then(|(d, _)| i.gear_lines.get(d)).ok_or_else(|| format!("{} isn't set up on any computer that is here.", system.label()))?;
+                line.send((act.clone(), tx)).map_err(|_| "That computer has gone.")?;
+                Way::There(rx)
+            } else {
+                let sent = i.to_clock.as_ref().is_some_and(|c| c.send((Errand::Work(act.clone()), tx)).is_ok());
+                if !sent {
+                    return no("The Tech Lead's computer isn't answering, and that gear is on another computer.");
+                }
+                Way::There(rx)
+            }
+        };
+        let wait = match way {
+            Way::Here => {
+                let hand = self.gearbox.lock().unwrap_or_else(|e| e.into_inner()).hand(act)?;
+                return hand.await;
+            }
+            Way::There(rx) => rx,
+        };
+        match timeout(Duration::from_secs(5), wait).await {
+            Ok(Ok(r)) => r,
+            _ => no("That computer didn't answer."),
+        }
+    }
+
+    /// After a Go: sends each system what the new item needs, all at once, and
+    /// notes how each went. One failing never stops the others.
+    fn fire(self: &Arc<Self>, slides: bool) {
+        let list: Vec<(u64, GearAct)> = {
+            let mut i = self.lock();
+            let all = Self::all_gear(&i);
+            let item = i.booth.at.item_id.and_then(|id| i.booth.plan.as_ref()?.item(id).cloned());
+            let list = item.map(|item| gear::fires(&i.booth, &all, &item, slides)).unwrap_or_default();
+            i.booth.fired.clear();
+            let mut out = vec![];
+            for f in list {
+                let id = i.booth.id();
+                i.booth.fired.push(Fired { id, system: f.act.system(), what: f.what, state: FiredState::Sending, why: String::new() });
+                out.push((id, f.act));
+            }
+            self.shared_change(&mut i);
+            out
+        };
+        for (id, act) in list {
+            let me = self.clone();
+            tokio::spawn(async move {
+                let r = me.work_gear(act).await;
+                let mut i = me.lock();
+                if let Some(f) = i.booth.fired.iter_mut().find(|f| f.id == id) {
+                    f.state = if r.is_ok() { FiredState::Done } else { FiredState::Failed };
+                    f.why = r.err().unwrap_or_default();
+                    me.shared_change(&mut i);
+                }
+            });
+        }
+    }
+
     // ── ChurchSuite, on the clock only ──────────────────────────────────────
 
     /// Tries the keys before keeping them.
@@ -748,6 +1021,10 @@ impl Node {
             i.link = Link { up: true, since_ms: now_ms(), problem: None };
             i.offset_ms = 0;
             i.open.clear();
+            i.gear_lines.clear();
+            let device = i.me.device.clone();
+            i.gear.retain(|d, _| *d == device);
+            i.gear_rev += 1;
             i.me.was_clock = false;
             i.stand_in_ready = None;
             self.note_myself(&mut i);
@@ -973,7 +1250,9 @@ impl Node {
         let (mut out, mut inn) = ws.split();
         let say = |m: &ToClock| Out::text(serde_json::to_string(m).unwrap_or_default());
         let mine = random_hex(16);
-        let (tx, mut rx) = mpsc::unbounded_channel::<(Command, Reply)>();
+        let (tx, mut rx) = mpsc::unbounded_channel::<(Errand, Reply)>();
+        let (gear_tx, mut gear_rx) = mpsc::unbounded_channel::<(u64, Option<String>)>();
+        let mut gear_told: Option<GearState> = None;
         let mut asked: HashMap<u64, Reply> = HashMap::new();
         let mut next = 0u64;
         let mut trusted = false;
@@ -1054,6 +1333,25 @@ impl Node {
                                 self.tell();
                             }
                         }
+                        FromClock::Gear { state } if trusted => {
+                            let mut i = self.lock();
+                            let device = i.me.device.clone();
+                            // Mine stays mine: it is fresher here.
+                            i.gear.retain(|d, _| *d == device);
+                            i.gear.insert(String::new(), *state);
+                            drop(i);
+                            self.tell();
+                        }
+                        FromClock::GearDo { id, act } if trusted => {
+                            // Allowed by the same list here, whoever asks.
+                            let ok = self.lock().booth.control.contains(&act.system());
+                            let hand = if ok { self.gearbox.lock().unwrap_or_else(|e| e.into_inner()).hand(act) } else { no("That is watch only.") };
+                            let done = gear_tx.clone();
+                            tokio::spawn(async move {
+                                let error = match hand { Ok(h) => h.await.err(), Err(e) => Some(e) };
+                                let _ = done.send((id, error));
+                            });
+                        }
                         FromClock::CanYou if trusted => out.send(say(&ToClock::CanRun)).await.map_err(|_| quiet())?,
                         FromClock::YouRunIt if trusted => {
                             let mut i = self.lock();
@@ -1075,15 +1373,21 @@ impl Node {
                         _ => {}
                     }
                 }
+                Some((id, error)) = gear_rx.recv() => out.send(say(&ToClock::GearDone { id, error })).await.map_err(|_| quiet())?,
                 _ = beat.tick(), if trusted => out.send(say(&ToClock::Beat)).await.map_err(|_| quiet())?,
                 Some((cmd, reply)) = rx.recv() => {
                     next += 1;
                     asked.insert(next, reply);
-                    out.send(say(&ToClock::Do { id: next, cmd })).await.map_err(|_| quiet())?;
+                    let errand = match cmd { Errand::Do(cmd) => ToClock::Do { id: next, cmd }, Errand::Work(act) => ToClock::Work { id: next, act } };
+                    out.send(say(&errand)).await.map_err(|_| quiet())?;
                 }
                 _ = changed.changed(), if trusted => {
                     // This computer moved to another station, or someone else sat down.
-                    let me = { let i = self.lock(); (i.me.station, i.me.person.clone()) };
+                    let (me, mine) = { let i = self.lock(); ((i.me.station, i.me.person.clone()), i.gear.get(&i.me.device).cloned().unwrap_or_default()) };
+                    if gear_told.as_ref() != Some(&mine) {
+                        out.send(say(&ToClock::Gear { state: Box::new(mine.clone()) })).await.map_err(|_| quiet())?;
+                        gear_told = Some(mine);
+                    }
                     if told.as_ref() != Some(&me) {
                         told = Some(me.clone());
                         out.send(say(&ToClock::Me { station: me.0, person: me.1 })).await.map_err(|_| quiet())?;
@@ -1134,6 +1438,10 @@ impl Node {
         });
         if left.unwrap_or(0) == 0 {
             i.open.remove(id);
+            i.gear_lines.remove(id);
+            if i.gear.remove(id).is_some() {
+                i.gear_rev += 1;
+            }
             if let Some(d) = i.booth.devices.iter_mut().find(|d| d.id == id) {
                 d.online = false;
             }
@@ -1158,10 +1466,16 @@ impl Node {
         Ok(())
     }
 
-    async fn computer(&self, ws: &mut WebSocket, device: String) {
+    async fn computer(self: &Arc<Self>, ws: &mut WebSocket, device: String) {
         let mut changed = self.changed.subscribe();
         let mut beat = interval(Duration::from_secs(1));
         let mut sent = None;
+        let mut sent_gear = None;
+        let (line, mut to_work) = mpsc::unbounded_channel::<(GearAct, Reply)>();
+        self.lock().gear_lines.insert(device.clone(), line);
+        let mut working: HashMap<u64, Reply> = HashMap::new();
+        let mut job = 0u64;
+        let (worked, mut results) = mpsc::unbounded_channel::<(u64, Option<String>)>();
         let mut asked = false;
         let mut heard = std::time::Instant::now();
         loop {
@@ -1174,6 +1488,18 @@ impl Node {
             };
             if let Some(s) = state {
                 if send(ws, &s).await.is_err() {
+                    return;
+                }
+            }
+            let gear = {
+                let i = self.lock();
+                (sent_gear != Some(i.gear_rev)).then(|| {
+                    sent_gear = Some(i.gear_rev);
+                    FromClock::Gear { state: Box::new(Self::all_gear(&i)) }
+                })
+            };
+            if let Some(g) = gear {
+                if send(ws, &g).await.is_err() {
                     return;
                 }
             }
@@ -1191,9 +1517,31 @@ impl Node {
                 return;
             }
             tokio::select! {
+                Some((act, reply)) = to_work.recv() => {
+                    job += 1;
+                    working.insert(job, reply);
+                    if send(ws, &FromClock::GearDo { id: job, act }).await.is_err() {
+                        return;
+                    }
+                }
+                Some((id, error)) = results.recv() => if send(ws, &FromClock::Done { id, error }).await.is_err() { return },
                 _ = changed.changed() => {}
                 _ = beat.tick() => if send(ws, &FromClock::Beat { now: now_ms() }).await.is_err() { return },
                 m = receive(ws) => { heard = std::time::Instant::now(); match m {
+                    Some(ToClock::Gear { state }) => {
+                        let mut i = self.lock();
+                        if *state == GearState::default() {
+                            i.gear.remove(&device);
+                        } else {
+                            i.gear.insert(device.clone(), *state);
+                        }
+                        i.gear_rev += 1;
+                        drop(i);
+                        self.tell();
+                    }
+                    Some(ToClock::GearDone { id, error }) => if let Some(r) = working.remove(&id) {
+                        let _ = r.send(error.map_or(Ok(()), Err));
+                    },
                     Some(ToClock::CanRun) => {
                         let now = self.lock().hand_to.as_ref().is_some_and(|(d, at)| *d == device && at.elapsed() < Duration::from_secs(4));
                         if now && send(ws, &FromClock::YouRunIt).await.is_ok() {
@@ -1204,6 +1552,14 @@ impl Node {
                     Some(ToClock::Do { id, cmd }) => {
                         let error = self.from_afar(&device, cmd).err();
                         if send(ws, &FromClock::Done { id, error }).await.is_err() { return }
+                    }
+                    Some(ToClock::Work { id, act }) => {
+                        let station = self.lock().booth.devices.iter().find(|d| d.id == device).and_then(|d| d.station);
+                        let (me, worked) = (self.clone(), worked.clone());
+                        tokio::spawn(async move {
+                            let r = if gear::may(station, act.system()) { me.work_gear(act).await } else { no("That is another station's to work.") };
+                            let _ = worked.send((id, r.err()));
+                        });
                     }
                     Some(ToClock::Me { station, person }) => {
                         let mut i = self.lock();
@@ -1462,7 +1818,7 @@ async fn socket(Shared(n): Shared<Arc<Node>>, ConnectInfo(from): ConnectInfo<Soc
     let of = |h: header::HeaderName| headers.get(h).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
     let origin = of(header::ORIGIN);
     let same_site = origin.strip_prefix("http://").is_some_and(|o| o == of(header::HOST));
-    up.max_message_size(64 * 1024).on_upgrade(move |ws| {
+    up.max_message_size(512 * 1024).on_upgrade(move |ws| {
         let gone = n.turn.subscribe();
         async move {
             let mut gone = gone;

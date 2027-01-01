@@ -40,6 +40,21 @@ async fn the_atem() {
     assert!(a.act(atem::Act::Next { source: 77 }).await.is_err());
     assert!(a.act(atem::Act::Over { key: 9, on: true }).await.is_err());
 
+    // The panel was left on a wipe that takes a key along. Ours doesn't.
+    assert_eq!((a.now().data.style, a.now().data.takes), (0, 1), "put right before the first cut");
+    a.act(atem::Act::FadeOver { key: 0, on: false }).await.unwrap();
+    until("words off", || !a.now().data.over[&0]).await;
+    a.act(atem::Act::Key { key: 0, on: true }).await.unwrap();
+    until("key on", || a.now().data.keys[&0]).await;
+    assert_eq!(a.now().data.stills[&1], "Back soon.png");
+    a.act(atem::Act::Still { player: 0, still: 1 }).await.unwrap();
+    until("still picked", || a.now().data.players[&0] == 1).await;
+    a.act(atem::Act::Record { on: true }).await.unwrap();
+    until("recording", || a.now().data.recording == Some(true)).await;
+    assert_eq!(a.now().data.room, Some(3600));
+    assert!(a.act(atem::Act::Stream { on: true }).await.is_err(), "this one can't stream");
+    assert!(a.act(atem::Act::Key { key: 3, on: true }).await.is_err());
+
     // Somebody uses the panel: we follow.
     fake.press_panel(5).await;
     until("follows the panel", || a.now().data.live == 5).await;
@@ -74,6 +89,29 @@ async fn propresenter() {
     assert_eq!(fake.lock().unwrap().stage, "Wrap up");
     p.act(slides::Act::ClearStage).await.unwrap();
     assert_eq!(fake.lock().unwrap().stage, "");
+
+    until("the lists", || p.now().data.messages.len() == 1).await;
+    let d = p.now().data;
+    assert_eq!((d.looks.len(), d.looks[0].on, d.macros[0].name.as_str(), d.stage[0].layout.as_str()), (2, true, "House lights", "layout-1"));
+    assert_eq!(d.messages[0].blanks, ["Number"]);
+    p.act(slides::Act::Look { id: "look-2".into() }).await.unwrap();
+    assert!(p.now().data.looks[1].on, "follows at once");
+    p.act(slides::Act::Prop { id: "prop-1".into(), on: true }).await.unwrap();
+    assert!(p.now().data.props[0].on);
+    p.act(slides::Act::Macro { id: "macro-1".into() }).await.unwrap();
+    p.act(slides::Act::StageLayout { screen: "stage-1".into(), layout: "layout-2".into() }).await.unwrap();
+    assert_eq!(p.now().data.stage[0].layout, "layout-2");
+    p.act(slides::Act::Message { id: "message-1".into(), words: vec![("Number".into(), "42".into()), ("Sneaky".into(), "x".into())] }).await.unwrap();
+    assert_eq!(fake.lock().unwrap().message.as_ref().unwrap()[0]["text"]["text"], "42");
+    assert_eq!(fake.lock().unwrap().message.as_ref().unwrap().as_array().unwrap().len(), 1, "only blanks it has");
+    p.act(slides::Act::HideMessage { id: "message-1".into() }).await.unwrap();
+    p.act(slides::Act::AddTime { id: "timer-1".into(), seconds: 300 }).await.unwrap();
+    assert_eq!(p.now().data.timers[0].time, "00:30:00");
+    for bad in [slides::Act::Look { id: "../x".into() }, slides::Act::Macro { id: "no".into() }, slides::Act::StageLayout { screen: "stage-1".into(), layout: "no".into() }] {
+        assert!(p.act(bad).await.is_err());
+    }
+    assert_eq!(slides::picture(&at.to_string(), "deck-a", 1).await.unwrap(), b"jpeg of deck-a 1");
+    assert!(slides::picture(&at.to_string(), "../../x", 1).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -98,11 +136,15 @@ async fn avolites() {
     until("connects", || t.now().up).await;
     let d = t.now().data;
     assert_eq!((d.version.as_str(), d.looks.len(), d.looks[0].name.as_str()), ("19.2", 8, "Worship 1"));
-    t.act(titan::Act::Play { id: 1700 }).await.unwrap();
+    assert_eq!((d.dark, d.master, d.looks[1].kind.as_str()), (Some(false), Some(1.0), "list"));
+    t.act(titan::Act::Play { id: 1700, fade: None }).await.unwrap();
     assert!(t.now().data.looks[0].on);
-    t.act(titan::Act::Release { id: 1700 }).await.unwrap();
+    t.act(titan::Act::Play { id: 1701, fade: Some(4.0) }).await.unwrap();
+    t.act(titan::Act::Step { id: 1701, back: true }).await.unwrap();
+    assert!(t.act(titan::Act::Step { id: 1700, back: false }).await.is_err(), "a plain look has no steps");
+    t.act(titan::Act::Release { id: 1700, fade: Some(3.0) }).await.unwrap();
     assert!(!t.now().data.looks[0].on);
-    assert!(t.act(titan::Act::Play { id: 5 }).await.is_err());
+    assert!(t.act(titan::Act::Play { id: 5, fade: None }).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -112,15 +154,24 @@ async fn the_desk() {
     until("names", || g.now().data.inputs.get(&20).is_some_and(|c| c.name == "Click")).await;
     let ch = |n: u8| g.now().data.inputs[&n].clone();
     assert_eq!((ch(14).name.as_str(), ch(14).muted, ch(14).db), ("Host", None, None), "not known until it moves");
+    until("groups, colours and 48 volts", || { let d = g.now().data; d.dcas.get(&1).is_some_and(|c| c.name == "Band") && d.mixes.get(&1).is_some_and(|c| c.name == "Main") && ch(14).colour == 2 && d.sockets.get(&3).is_some_and(|s| s.phantom == Some(true) && s.name == "Snake 4") }).await;
+    let fader = |db: f32| gld::Act::Fader { part: gld::Part::Input, number: 14, db };
+    assert!(g.act(fader(-20.0)).await.unwrap_err().contains("once first"), "never moves a fader from nobody knows where");
     fake.press_mute(14, true);
     fake.move_fader(14, 0x7F);
     fake.recall(300);
     until("hears the desk", || ch(14).muted == Some(true) && ch(14).db == Some(10.0) && g.now().data.scene == Some(300)).await;
-    g.act(gld::Act::Mute { input: 14, on: false }).await.unwrap();
+    g.act(gld::Act::Mute { part: gld::Part::Input, number: 14, on: false }).await.unwrap();
     until("desk told", || fake.got.lock().unwrap().contains(&vec![0x90, 0x2D, 0x3F])).await;
+    g.act(fader(-3.0)).await.unwrap();
+    assert_eq!(ch(14).db, Some(-3.0));
+    until("fader told", || fake.got.lock().unwrap().ends_with(&[vec![0xB0, 0x63, 0x2D], vec![0xB0, 0x62, 0x17], vec![0xB0, 0x06, 101]])).await;
+    assert!(g.act(fader(4.0)).await.is_err(), "not above 0 dB");
+    g.act(fader(-30.0)).await.unwrap();
+    assert!(g.act(fader(-10.0)).await.is_err(), "no big jumps up");
     g.act(gld::Act::Scene { number: 129 }).await.unwrap();
     until("scene told", || fake.got.lock().unwrap().ends_with(&[vec![0xB0, 0, 1], vec![0xC0, 0]])).await;
-    assert!(g.act(gld::Act::Mute { input: 99, on: true }).await.is_err());
+    assert!(g.act(gld::Act::Mute { part: gld::Part::Input, number: 99, on: true }).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]

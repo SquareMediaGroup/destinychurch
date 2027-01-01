@@ -1,10 +1,13 @@
 //! What a computer's own window can ask its node for. The app and the
 //! development bridge (examples/bridge.rs) both come through here.
 
+use std::sync::Arc;
+
 use serde::Deserialize;
 
 use crate::booth::Command;
 use crate::churchsuite::Keys;
+use crate::gear::{GearAct, GearSetup};
 use crate::model::Station;
 use crate::node::Node;
 
@@ -24,9 +27,15 @@ pub enum Ask {
     ConnectChurchsuite { id: String, secret: String },
     RefreshPlan,
     ChoosePlan { id: i64 },
+    Gear { act: GearAct },
+    GearSetup { setup: GearSetup },
+    /// Lists this computer's sound inputs in its view.
+    FindInputs,
+    /// A real sound meter next to the microphone shows this.
+    LineUp { reads: f32 },
 }
 
-pub async fn ask(node: &Node, ask: Ask) -> Result<(), String> {
+pub async fn ask(node: &Arc<Node>, ask: Ask) -> Result<(), String> {
     match ask {
         Ask::Do { cmd } => node.act(cmd).await,
         Ask::StartBooth => node.start_booth(),
@@ -44,5 +53,9 @@ pub async fn ask(node: &Node, ask: Ask) -> Result<(), String> {
             Ok(())
         }
         Ask::ChoosePlan { id } => node.choose_plan(id),
+        Ask::Gear { act } => node.work_gear(act).await,
+        Ask::GearSetup { setup } => node.set_gear(setup),
+        Ask::FindInputs => node.find_inputs().await,
+        Ask::LineUp { reads } => node.line_up(reads),
     }
 }

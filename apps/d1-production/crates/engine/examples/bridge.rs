@@ -68,6 +68,12 @@ async fn main() {
                     m = inn.next() => {
                         let Some(Ok(m)) = m else { return };
                         let Ok(v) = serde_json::from_str::<Value>(m.to_text().unwrap_or_default()) else { continue };
+                        if let Some(p) = v.get("picture") {
+                            let got = node.slide_picture(p["deck"].as_str().unwrap_or_default(), p["at"].as_u64().unwrap_or(0) as usize).await;
+                            let got = got.map(|b| base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b));
+                            if out.send(Message::text(json!({ "id": v["id"], "error": got.as_ref().err(), "data": got.as_ref().ok() }).to_string())).await.is_err() { return }
+                            continue;
+                        }
                         let answer = match serde_json::from_value::<Ask>(v["ask"].clone()) {
                             Ok(a) => ask(&node, a).await.err(),
                             Err(e) => Some(e.to_string()),

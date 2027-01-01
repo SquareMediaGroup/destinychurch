@@ -15,6 +15,10 @@ pub struct Pro {
     pub slide: Option<usize>,
     pub timer: (i64, &'static str),
     pub stage: String,
+    pub look: String,
+    pub prop: bool,
+    pub layout: String,
+    pub message: Option<Value>,
     pub got: Vec<String>,
 }
 type Shared = Arc<Mutex<Pro>>;
@@ -27,6 +31,16 @@ const DECKS: [(&str, &str, &[(&str, &[&str])]); 3] = [
 
 fn index(p: &Pro) -> Value {
     json!({"presentation_index": p.slide.map(|i| json!({"index": i, "presentation_id": {"uuid": DECKS[p.entry].0, "name": DECKS[p.entry].1, "index": 0}}))})
+}
+fn id(uuid: &str, name: &str) -> Value {
+    json!({"uuid": uuid, "name": name, "index": 0})
+}
+async fn post(State(s): State<Shared>, Path(path): Path<String>, Json(body): Json<Value>) -> StatusCode {
+    if path != "message/message-1/trigger" {
+        return StatusCode::NOT_FOUND;
+    }
+    s.lock().unwrap().message = Some(body);
+    StatusCode::NO_CONTENT
 }
 fn count(p: &Pro) -> usize {
     DECKS[p.entry].2.iter().map(|g| g.1.len()).sum()
@@ -80,6 +94,37 @@ async fn any(State(s): State<Shared>, Path(path): Path<String>) -> Response {
             };
             ok
         }
+        ["timer", "timer-1", "increment", by] => {
+            p.timer.0 += by.parse::<i64>().unwrap_or(0);
+            ok
+        }
+        ["looks"] => Json(json!([{"id": id("look-1", "Everywhere"), "screens": []}, {"id": id("look-2", "Stream words only"), "screens": []}])).into_response(),
+        ["look", "current"] => Json(json!({"id": id("live", &p.look), "screens": []})).into_response(),
+        ["look", which, "trigger"] => {
+            p.look = if *which == "look-1" { "Everywhere" } else { "Stream words only" }.into();
+            ok
+        }
+        ["macros"] => Json(json!([{"id": id("macro-1", "House lights"), "color": {"red": 1, "green": 0, "blue": 0, "alpha": 1}, "actions": []}])).into_response(),
+        ["macro", "macro-1", "trigger"] => ok,
+        ["props"] => Json(json!([{"id": id("prop-1", "Logo"), "is_active": p.prop, "auto_clear_enabled": false}])).into_response(),
+        ["prop", "prop-1", what] => {
+            p.prop = *what == "trigger";
+            ok
+        }
+        ["clear", "groups"] => Json(json!([{"id": id("clear-1", "Words"), "layers": ["presentation"]}])).into_response(),
+        ["stage", "layouts"] => Json(json!([{"id": id("layout-1", "Words and next")}, {"id": id("layout-2", "Preacher")}])).into_response(),
+        ["stage", "layout_map"] => Json(json!([{"screen": id("stage-1", "Stage"), "layout": id(&p.layout, "")}])).into_response(),
+        ["stage", "screen", "stage-1", "layout", l] => {
+            p.layout = l.to_string();
+            ok
+        }
+        ["video_inputs"] => Json(json!([{"id": id("input-1", "Camera")}])).into_response(),
+        ["messages"] => Json(json!([{"id": id("message-1", "Kids call"), "message": "Parent of {Number}, please come to Kids", "tokens": [{"name": "Number", "text": {"text": ""}}]}])).into_response(),
+        ["message", "message-1", "clear"] => {
+            p.message = None;
+            ok
+        }
+        ["presentation", deck, "thumbnail", at] => format!("jpeg of {deck} {at}").into_response(),
         ["stage", "message"] => Json(Value::String(p.stage.clone())).into_response(),
         ["status", "audience_screens"] => Json(json!(true)).into_response(),
         ["status", "layers"] => Json(json!({"slide": p.slide.is_some()})).into_response(),
@@ -108,10 +153,10 @@ async fn delete(State(s): State<Shared>, Path(path): Path<String>) -> StatusCode
 }
 
 pub async fn start(port: u16) -> std::io::Result<(Shared, std::net::SocketAddr)> {
-    let state: Shared = Arc::new(Mutex::new(Pro { entry: 0, slide: None, timer: (300, "stopped"), stage: String::new(), got: vec![] }));
+    let state: Shared = Arc::new(Mutex::new(Pro { entry: 0, slide: None, timer: (300, "stopped"), stage: String::new(), look: "Everywhere".into(), prop: false, layout: "layout-1".into(), message: None, got: vec![] }));
     let app = Router::new()
         .route("/version", get(|| async { Json(json!({"name": "Pretend", "platform": "mac", "host_description": "ProPresenter (pretend)", "api_version": "v1"})) }))
-        .route("/v1/{*path}", get(any).put(put).delete(delete))
+        .route("/v1/{*path}", get(any).put(put).delete(delete).post(post))
         .with_state(state.clone());
     let l = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let at = l.local_addr()?;

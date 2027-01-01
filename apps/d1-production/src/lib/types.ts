@@ -60,6 +60,8 @@ export interface Cue {
   no_photos: boolean;
   /** Lights: seconds to fade into this look. */
   fade: number | null;
+  /** Cameras: the ATEM input Go puts on the stream. */
+  source?: number | null;
 }
 export type StationCues = Partial<Record<Station, Cue>>;
 export interface Message {
@@ -85,7 +87,7 @@ export interface Report {
   date: string;
   planned_finish_ms: number;
   finished_ms: number;
-  rows: { name: string; kind: string; planned: number | null; took: number; started_ms: number; skipped: boolean }[];
+  rows: { name: string; kind: string; planned: number | null; took: number; started_ms: number; skipped: boolean; loudest: number | null }[];
   calls: [number, string][];
 }
 export interface Device {
@@ -113,6 +115,15 @@ export interface Booth {
   checklists: Partial<Record<Station, Checklist>>;
   ticks: Partial<Record<Station, string[]>>;
   reports: Report[];
+  /** Systems the app may work, and of those the ones Go fires. */
+  control: System[];
+  on_go: System[];
+  talk_timer: string | null;
+  fired: { id: number; system: System; what: string; state: "sending" | "done" | "failed"; why: string }[];
+  loudest: Record<string, number>;
+  sound_limit: number | null;
+  patch: Record<string, string>;
+  scenes: Record<string, string>;
   cues: { standard: Record<string, StationCues>; this_plan: Record<string, StationCues>; look_colours: Record<string, number>; last_time: Record<string, StationCues> };
   messages: Message[];
   call: Call | null;
@@ -153,6 +164,10 @@ export interface View {
   not_saving: boolean;
   /** Null when there is no Screen computer, or it hasn't been tried yet. */
   stand_in_ready: boolean | null;
+  gear: Gear;
+  gear_setup: GearSetup;
+  go_will: [System, string][];
+  inputs: string[];
 }
 
 export type Command =
@@ -168,6 +183,12 @@ export type Command =
   | { do: "call"; text: string; to: Station[] }
   | { do: "set_length"; item_id: number; seconds: number }
   | { do: "rehearse"; on: boolean }
+  | { do: "control"; system: System; on: boolean }
+  | { do: "on_go"; system: System; on: boolean }
+  | { do: "talk_timer"; name: string | null }
+  | { do: "sound_limit"; db: number }
+  | { do: "patch"; channel: number; from: string }
+  | { do: "scene"; number: number; name: string }
   | { do: "set_checklist"; station: Station; when: When; lines: string[] }
   | { do: "tick"; station: Station; line: string; on: boolean }
   | { do: "clear_call" }
@@ -191,7 +212,128 @@ export type Ask =
   | { ask: "remove_phone"; id: string }
   | { ask: "connect_churchsuite"; id: string; secret: string }
   | { ask: "refresh_plan" }
-  | { ask: "choose_plan"; id: number };
+  | { ask: "choose_plan"; id: number }
+  | { ask: "gear"; act: GearAct }
+  | { ask: "gear_setup"; setup: GearSetup }
+  | { ask: "find_inputs" }
+  | { ask: "line_up"; reads: number };
+
+// ── Gear (crates/gear, crates/engine/src/gear.rs) ───────────────────────────
+
+export type System = "slides" | "switcher" | "cameras" | "stream" | "lights" | "desk";
+export const SYSTEM_NAME: Record<System, string> = { slides: "ProPresenter", switcher: "ATEM", cameras: "PTZ cameras", stream: "OBS", lights: "Avolites", desk: "GLD-80" };
+export const SYSTEMS = Object.keys(SYSTEM_NAME) as System[];
+export interface Reading<T> { up: boolean; problem: string | null; data: T }
+export interface Pick { id: string; name: string; on: boolean; colour: string }
+export interface Slides {
+  version: string;
+  open_id: string;
+  open_name: string;
+  slides: { text: string; group: string; colour: string; enabled: boolean; notes: string }[];
+  at: number | null;
+  playlist_name: string;
+  playlist: { id: string; name: string; kind: string; opens: string }[];
+  timers: { id: string; name: string; time: string; state: string }[];
+  stage_message: string;
+  screens_on: boolean;
+  showing: boolean;
+  layers: string[];
+  video: { name: string; seconds: number; at: number; playing: boolean } | null;
+  looks: Pick[];
+  macros: Pick[];
+  props: Pick[];
+  clears: Pick[];
+  inputs: Pick[];
+  messages: { id: string; name: string; text: string; blanks: string[] }[];
+  stage: { id: string; name: string; layout: string }[];
+  layouts: Pick[];
+}
+export interface Switcher {
+  model: string;
+  sources: Record<string, { name: string; short: string }>;
+  live: number;
+  next: number;
+  fading: number | null;
+  fade_frames: number;
+  over: Record<string, boolean>;
+  keys: Record<string, boolean>;
+  black: boolean;
+  aux: Record<string, number>;
+  macros: Record<string, string>;
+  running: number | null;
+  stills: Record<string, string>;
+  players: Record<string, number>;
+  on_air: number[];
+  streaming: boolean | null;
+  recording: boolean | null;
+  room: number | null;
+}
+export interface Stream { live: boolean; reconnecting: boolean; live_seconds: number; kbps: number; lost: number; recording: boolean; record_seconds: number; disk_gb: number; cpu: number }
+export interface Look { id: number; name: string; on: boolean; kind: "cue" | "list" | "chase" }
+export interface Lights { version: string; show: string; looks: Look[]; dark: boolean | null; master: number | null }
+export interface Channel { name: string; muted: boolean | null; db: number | null; colour: number }
+export type Part = "input" | "dca" | "mix" | "fx_send" | "fx_return";
+export interface Desk {
+  inputs: Record<string, Channel>;
+  dcas: Record<string, Channel>;
+  mixes: Record<string, Channel>;
+  fx_sends: Record<string, Channel>;
+  fx_returns: Record<string, Channel>;
+  sockets: Record<string, { name: string; phantom: boolean | null; pad: boolean | null }>;
+  scene: number | null;
+}
+export interface Loudness { now: number; average: number; clipping: boolean; checked: boolean }
+export interface Gear {
+  slides: Reading<Slides> | null;
+  switcher: Reading<Switcher> | null;
+  stream: Reading<Stream> | null;
+  lights: Reading<Lights> | null;
+  desk: Reading<Desk> | null;
+  cameras: { name: string; input: number; shots: string[]; reading: Reading<{ moving: boolean; shot: number | null }> }[] | null;
+  loudness: Reading<Loudness> | null;
+}
+export interface GearSetup {
+  slides: string;
+  switcher: string;
+  stream: string;
+  stream_password?: string;
+  lights: string;
+  desk: string;
+  desk_midi: number;
+  cameras: { name: string; host: string; input: number; shots: string[] }[];
+  meter: string;
+  meter_channel: number;
+  meter_offset: number | null;
+}
+export type Layer = "audio" | "props" | "messages" | "announcements" | "slide" | "media" | "video_input";
+export type SlidesAct =
+  | { slides: "next" | "back" | "clear_stage" | "clear_slide" }
+  | { slides: "slide"; at: number }
+  | { slides: "play"; entry: string }
+  | { slides: "timer" | "add_time"; id: string; seconds: number }
+  | { slides: "stop_timer" | "clear_group" | "look" | "macro" | "hide_message" | "input"; id: string }
+  | { slides: "stage_message"; text: string }
+  | { slides: "clear"; layer: Layer }
+  | { slides: "prop"; id: string; on: boolean }
+  | { slides: "message"; id: string; words: [string, string][] }
+  | { slides: "stage_layout"; screen: string; layout: string }
+  | { slides: "video"; play: boolean };
+export type SwitcherAct =
+  | { atem: "next"; source: number }
+  | { atem: "cut" | "fade_to_black" | "stop_macro" }
+  | { atem: "fade"; frames: number | null }
+  | { atem: "fade_over" | "key"; key: number; on: boolean }
+  | { atem: "still"; player: number; still: number }
+  | { atem: "macro"; index: number }
+  | { atem: "aux"; aux: number; source: number }
+  | { atem: "record" | "stream"; on: boolean };
+export type GearAct =
+  | { system: "slides"; act: SlidesAct }
+  | { system: "switcher"; act: SwitcherAct }
+  | { system: "stream"; act: { obs: "start_stream" | "end_stream" | "start_recording" | "stop_recording" } }
+  | { system: "lights"; act: { titan: "play" | "release"; id: number; fade: number | null } | { titan: "step"; id: number; back: boolean } | { titan: "level"; id: number; level: number } }
+  | { system: "desk"; act: { gld: "mute"; part: Part; number: number; on: boolean } | { gld: "fader"; part: Part; number: number; db: number } | { gld: "scene"; number: number } }
+  | { system: "cameras"; act: [number, { ptz: "move"; pan: number; tilt: number; zoom: number } | { ptz: "shot" | "save_shot"; number: number } | { ptz: "auto_focus"; on: boolean } | { ptz: "focus"; near: boolean } | { ptz: "focus_stop" | "home" }] };
 
 export interface PhoneItem {
   id: number;

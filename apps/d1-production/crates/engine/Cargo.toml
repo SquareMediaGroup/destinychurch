@@ -9,6 +9,7 @@ publish = false
 axum = { version = "0.8", features = ["ws"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 chrono-tz = "0.10"
+d1p-gear = { path = "../gear" }
 futures-util = "0.3"
 hex = "0.4"
 hmac = "0.12"
@@ -21,3 +22,6 @@ sha2 = "0.10"
 socket2 = { version = "0.5", features = ["all"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = "0.26"
+
+[dev-dependencies]
+base64 = "0.22"

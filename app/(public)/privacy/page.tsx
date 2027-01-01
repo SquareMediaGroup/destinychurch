@@ -29,7 +29,7 @@ const sections = [
   },
   {
     title: "Smart Search and AI Answers",
-    content: `Some features on our website, such as Smart Search and the questions box on our Alpha page, use AI to write an answer. When you use them, what you type is sent through Vercel, which hosts our website, to OpenAI, which writes the answer. If Smart Search needs to look something up on the web, the search words are sent to Tavily. These companies are based in the USA.\n\nPlease don't include sensitive personal information in your questions. Answers can be wrong, so please check anything important with us.`,
+    content: `Some features on our website, such as Smart Search and the questions box on our Alpha page, use AI to write an answer. When you use them, what you type is sent through Vercel, which hosts our website, to OpenAI, which writes the answer. If Smart Search needs to look something up on the web, the search words are sent to Tavily. These companies are based in the USA.\n\nTo limit how many questions can be asked a minute, Smart Search sets a cookie holding a random ID. It is used for nothing else and expires an hour after your last question.\n\nPlease don't include sensitive personal information in your questions. Answers can be wrong, so please check anything important with us.`,
   },
   {
     title: "Data Security",

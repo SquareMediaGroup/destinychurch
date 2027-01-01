@@ -2510,7 +2510,7 @@ is `lib/destinyOne/assistant.server.ts`, run from `after()` in `POST groups/[id]
 and tools as Smart Search (`lib/smartSearch/tools.ts`, `CHURCH_FACTS` — including its `find_events`, the live
 ChurchSuite calendar), plus `share_event` (attaches one event card to the answer, taking the `slug` +
 `seriesKey` from a `find_events` result). It broadcasts "DestinyAI is typing…" while it works, is limited to
-6 questions a minute per member, has a safeguarding section in its prompt (999, Childline, Samaritans,
+5 questions a minute per member across their own chat and every group (`tooManyQuestions`, `lib/rateLimit.ts`), has a safeguarding section in its prompt (999, Childline, Samaritans,
 the Safeguarding Lead), and says sorry in the chat rather than going quiet if anything fails. In its own
 chat it re-reads the last 16 messages for follow-ups, and only reads text (the composer is text-only there).
 
@@ -3496,7 +3496,7 @@ through the site's normal nav and the "New Here?" page/link, which were never pa
 - **Feature:** the widget runs if the `smart_search` service is enabled
 - **Behavior:**
   - Click button → pill expands, chat thread opens
-  - User types query → full history sent to `/api/chat` (`gpt-4.1-mini`). The endpoint is protected by a per-IP rate limit (20 requests/minute) and strict message-shape validation rather than a bot-challenge gate.
+  - User types query → full history sent to `/api/chat` (`gpt-4.1-mini`). The endpoint is protected by a limit of 5 questions a minute per browser (see `lib/rateLimit.ts`) and strict message-shape validation rather than a bot-challenge gate.
   - The route uses **tool-calling** and streams **NDJSON** events (`text`, `tool_call`, `tool_result`, `done`). Prose is still parsed for the trailing `OPTION:`/`PAGE:`/`CTA:` lines (clarifying chips + a navigation CTA). Each `tool_call` event shows a short status line ("Searching the web…", "Reading the page…", etc.) while that tool runs.
   - **Tools** (`lib/smartSearch/tools.ts`): `find_products` (searches published shop products via `getPublishedProducts()` + fuse.js, returns cards), `get_weather` (Open-Meteo, no key), `get_directions` (Google Maps embed), `search_web` (Tavily search, `search_depth: "advanced"`), `extract_page` (Tavily extract — reads the full content of one URL a prior `search_web` call actually returned; rejects any URL not in that request's `seenUrls` set, so the model can't be steered into fetching arbitrary pages).
   - **Result cards** (`components/smartSearch/ResultCards.tsx`) render below the prose in Smart Search's glass style. The product card offers inline size/colour selection and **add-to-cart** (via `useCart()`), so a visitor can buy without leaving the conversation.
@@ -4865,7 +4865,8 @@ alone. An end before the start is a 400.
 // Response: NDJSON stream of { type: "text" | "tool_call" | "tool_result" | "done" | "error", ... }
 
 // Logic:
-// 1. Rate limit: 20 requests per IP per minute (429 on excess)
+// 1. Rate limit (429 on excess): 5 questions a minute per browser (`dc-asker`
+//    cookie; with no cookie, per IP + user agent), and 30 a minute per IP
 // 2. Validate messages: user/assistant roles only (blocks injected system turns),
 //    <=2000 chars each, last must be user <=300 chars (else 400)
 // 3. getOpenAI() null-check → NDJSON fallback routing to /contact
@@ -6510,7 +6511,7 @@ export function cooldownAnswer(): SmartSearchResult {
 **Key Security:**
 
 1. **Allowlist validation** — Page URLs must be in `PAGE_INTENTS`; any hallucinated links are dropped
-2. **Rate limiting** — Max 5 searches per IP per minute
+2. **Rate limiting** — Max 5 questions per browser per minute (`QUESTIONS_PER_MINUTE`, shared with DestinyAI)
 3. **Fallback answers** — If service unavailable, still show a friendly response (never "error")
 
 ---
@@ -6774,7 +6775,15 @@ use it.
 
 ### `lib/rateLimit.ts`
 
-Two limiters. `sharedRateLimit(key, max, windowSeconds)` counts in the database
+**Questions to the AI** have their own limit, `tooManyQuestions(scope, subject)`: 5 in any minute
+(`QUESTIONS_PER_MINUTE` in `lib/smartSearch.ts`), for Smart Search and DestinyAI alike, checked before any
+AI is called. There is no cooldown: the next question is allowed once the oldest is a minute old. DestinyAI
+counts per member. Smart Search counts per browser, by a random id in the `dc-asker` cookie (httpOnly,
+`/api/chat` only, an hour), because everyone in church shares one Wi-Fi address; a request without the
+cookie counts against its IP and user agent, and each IP also has a limit of 30 a minute. Counted in memory over
+any 60 seconds, and in the database (`rate_limit_hit`) per clock minute across every instance.
+
+For everything else there are two limiters. `sharedRateLimit(key, max, windowSeconds)` counts in the database
 (`rate_limit_hit` / `rate_limits`, `20261216_01_shared_rate_limit.sql`), which
 every serverless instance shares; the public forms that send email, spend money
 or guard a password use it (contact, hire, jobs, design request, bug report,
@@ -7884,8 +7893,8 @@ server-side limits instead:
   login rate limit (`lib/loginRateLimit.ts`) checked inside `signInCore()` before any
   `signInWithPassword` call — repeated failures from one IP are throttled with a
   "try again in N minutes" message, and successful sign-ins reset the counter.
-- **Smart Search** (`FloatingSmartSearch.tsx` → `POST /api/chat`) is protected by a per-IP
-  rate limit (20 requests/minute → 429) and strict message-shape validation: only
+- **Smart Search** (`FloatingSmartSearch.tsx` → `POST /api/chat`) is protected by a
+  limit of 5 questions a minute per browser (30 per IP, 429 past either) and strict message-shape validation: only
   `user`/`assistant` roles are accepted (blocks injected `system` turns), each message is
   capped at 2000 chars, and the final message must be a user turn ≤300 chars. The
   per-request `ToolContext` also confines `extract_page` to URLs a prior `search_web` call

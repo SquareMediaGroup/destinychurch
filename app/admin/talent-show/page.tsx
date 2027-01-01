@@ -1,8 +1,7 @@
 "use client";
 
 // Talent show audience voting: the acts, the open/close and reveal switches,
-// live totals and the QR code. Separate from the judges' buzzers
-// (apps/talent-buzzer), which run on the LAN and never touch the website.
+// live totals and the QR code. The judges' X's are typed in by an admin.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";

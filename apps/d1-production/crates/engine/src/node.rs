@@ -190,6 +190,23 @@ pub struct View {
     pub by_hand: Vec<(gear::System, String)>,
     /// Sound inputs here, once asked for.
     pub inputs: Vec<String>,
+    /// NDI sources, once asked for, and why there are none.
+    pub pictures: Vec<String>,
+    pub pictures_problem: Option<String>,
+    pub model: Model,
+}
+
+/// The speech model on this computer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Model {
+    /// This build can't listen.
+    #[default]
+    Never,
+    Missing,
+    /// So many per cent of the way.
+    Coming(u8),
+    Ready,
 }
 
 struct WaitingPhone {
@@ -226,6 +243,10 @@ struct Inner {
     /// What was live when Go last cut, for Undo.
     live_before: Option<u16>,
     inputs: Vec<String>,
+    pictures: Vec<String>,
+    pictures_problem: Option<String>,
+    model: Model,
+    following: Option<d1p_gear::Reading<gear::Following>>,
     /// To ask another computer to work its gear.
     gear_lines: HashMap<String, GearLine>,
     /// Open connections by device: a phone may have two tabs.
@@ -319,6 +340,10 @@ impl Node {
                 gear: ByDevice::new(),
                 gear_rev: 0,
                 inputs: vec![],
+                pictures: vec![],
+                pictures_problem: None,
+                model: Model::default(),
+                following: None,
                 looks_sent: HashMap::new(),
                 live_before: None,
                 gear_lines: HashMap::new(),
@@ -344,6 +369,8 @@ impl Node {
         }
         tokio::spawn(self.clone().serve());
         tokio::spawn(self.clone().mind_gear());
+        #[cfg(feature = "hear")]
+        tokio::spawn(self.clone().mind_singing());
         let mut turn = self.turn.subscribe();
         loop {
             // Both under one lock, as every change of turn is made under it:
@@ -451,6 +478,9 @@ impl Node {
             gear: Self::all_gear(&i),
             gear_setup: i.me.gear.clone(),
             inputs: i.inputs.clone(),
+            pictures: i.pictures.clone(),
+            pictures_problem: i.pictures_problem.clone(),
+            model: i.model,
             go_will,
             by_hand,
         }
@@ -802,6 +832,145 @@ impl Node {
         Ok(())
     }
 
+    pub async fn find_pictures(&self) -> Result<(), String> {
+        // The first look starts NDI listening, which takes a moment to hear anyone.
+        let mut found = Ok(vec![]);
+        for _ in 0..8 {
+            found = tokio::task::spawn_blocking(d1p_gear::ndi::sources).await.map_err(|e| e.to_string())?;
+            if !matches!(&found, Ok(f) if f.is_empty()) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        let mut i = self.lock();
+        i.pictures_problem = match &found {
+            Ok(f) if f.is_empty() => Some("No NDI cameras were found on this network.".into()),
+            Ok(_) => None,
+            Err(why) => Some(why.clone()),
+        };
+        i.pictures = found.unwrap_or_default();
+        self.tell();
+        Ok(())
+    }
+
+    /// A camera's latest picture. Only ones somebody has set up.
+    pub async fn camera_picture(&self, source: &str) -> Result<Arc<Vec<u8>>, String> {
+        let known = Self::all_gear(&self.lock()).pictures.is_some_and(|p| p.iter().any(|p| p.source == source));
+        if !known {
+            return no("That camera isn't set up in Gear.");
+        }
+        let source = source.to_string();
+        tokio::task::spawn_blocking(move || d1p_gear::ndi::picture(&source)).await.map_err(|e| e.to_string())?
+    }
+
+    #[cfg(not(feature = "hear"))]
+    pub async fn get_model(self: &Arc<Self>) -> Result<(), String> {
+        no("This version can't listen to singing.")
+    }
+    #[cfg(feature = "hear")]
+    pub async fn get_model(self: &Arc<Self>) -> Result<(), String> {
+        {
+            let mut i = self.lock();
+            if matches!(i.model, Model::Coming(_) | Model::Ready) {
+                return Ok(());
+            }
+            i.model = Model::Coming(0);
+        }
+        self.tell();
+        let me = self.clone();
+        let done = d1p_gear::hear::fetch(&self.cfg.dir, move |p| {
+            let mut i = me.lock();
+            if i.model != Model::Coming(p) {
+                i.model = Model::Coming(p);
+                drop(i);
+                me.tell();
+            }
+        })
+        .await;
+        self.lock().model = if done.is_ok() { Model::Ready } else { Model::Missing };
+        self.tell();
+        done
+    }
+
+    /// Listens only while it has been switched on, here or from the Tech
+    /// Lead's computer, and only on the computer the vocal comes into.
+    #[cfg(feature = "hear")]
+    async fn mind_singing(self: Arc<Self>) {
+        use d1p_gear::hear::{listen, Listening, Song, Tell, MODEL};
+        let model = self.cfg.dir.join(MODEL);
+        self.lock().model = if model.exists() { Model::Ready } else { Model::Missing };
+        let (song, _) = watch::channel(None::<Song>);
+        let mut on: Option<(Listening, (String, u16, bool))> = None;
+        let mut again = std::time::Instant::now();
+        let mut tick = interval(Duration::from_millis(150));
+        tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            tick.tick().await;
+            let (want, open) = {
+                let i = self.lock();
+                let want = (i.booth.follow != Follow::Off && i.model == Model::Ready && !i.me.gear.vocal.trim().is_empty()).then(|| (i.me.gear.vocal.clone(), i.me.gear.vocal_channel, i.booth.follow == Follow::On));
+                let singing = i.booth.at.phase != Phase::Running || i.booth.at.item_id.and_then(|id| i.booth.plan.as_ref()?.item(id)).is_some_and(|i| {
+                    let k = i.kind.to_lowercase();
+                    ["song", "worship", "carol", "hymn", "music"].iter().any(|w| k.contains(w))
+                });
+                let open = if want.is_some() && singing { Self::all_gear(&i).slides.filter(|r| r.up).map(|r| Song { deck: r.data.open_id, at: r.data.at.filter(|_| r.data.showing), slides: r.data.slides.into_iter().map(|s| s.text).collect() }) } else { None };
+                (want, open.filter(|s| !s.deck.is_empty()))
+            };
+            song.send_if_modified(|s| { let new = *s != open; if new { *s = open.clone() } new });
+            if on.as_ref().map(|o| &o.1) != want.as_ref() {
+                on = None;
+                if let Some(w) = want.clone().filter(|_| again <= std::time::Instant::now()) {
+                    on = Some((listen(&w.0, w.1, model.clone(), song.subscribe(), w.2), w));
+                }
+            }
+            let mut news = vec![];
+            if let Some((l, _)) = &mut on {
+                while let Ok(t) = l.tells.try_recv() {
+                    news.push(t);
+                }
+            }
+            if want.is_none() {
+                self.lock().following = None;
+                continue;
+            }
+            let mut change = None;
+            {
+                let mut i = self.lock();
+                let f = i.following.get_or_insert_with(Default::default);
+                f.data.song = open.is_some();
+                if on.is_some() && f.problem.is_none() {
+                    f.up = true;
+                }
+                for t in news {
+                    match t {
+                        Tell::Heard { text, slide } => (f.up, f.problem, f.data.heard, f.data.slide) = (true, None, text, slide),
+                        Tell::Change { to } => {
+                            f.data.to = Some(to);
+                            f.data.changes += 1;
+                            change = Some(to);
+                        }
+                        Tell::Problem(why) => {
+                            (f.up, f.problem) = (false, Some(why));
+                            on = None;
+                            again = std::time::Instant::now() + d1p_gear::hear::TRY_AGAIN;
+                        }
+                    }
+                }
+            }
+            // Only if that is still the song that is up, and it may.
+            if let (Some(at), Some((_, true)), Some(_)) = (change, want.map(|w| (w.0, w.2)), &open) {
+                let (sent, me) = (self.start_work(GearAct::Slides(d1p_gear::slides::Act::Slide { at })), self.clone());
+                // Waited for elsewhere: a request nobody waits for is dropped.
+                tokio::spawn(async move {
+                    let r = match sent { Ok(h) => h.await, Err(e) => Err(e) };
+                    if let (Err(why), Some(f)) = (r, &mut me.lock().following) {
+                        (f.up, f.problem) = (false, Some(why));
+                    }
+                });
+            }
+        }
+    }
+
     pub fn line_up(&self, reads: f32) -> Result<(), String> {
         let offset = self.gearbox.lock().unwrap_or_else(|e| e.into_inner()).line_up(reads)?;
         let mut i = self.lock();
@@ -862,6 +1031,8 @@ impl Node {
                 tokio::spawn(h);
             }
             let mut i = self.lock();
+            let mut now = now;
+            now.following = i.following.clone();
             let device = i.me.device.clone();
             let empty = now == GearState::default();
             let same = i.gear.get(&device).map_or(empty, |was| *was == now);

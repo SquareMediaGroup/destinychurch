@@ -10,6 +10,7 @@
 //! - `gld`    Allen & Heath GLD, MIDI over TCP 51325 (protocol V1.4)
 //! - `ptz`    Datavideo cameras, VISCA inside DVIP, TCP 5002
 //! - `level`  how loud the room is, from a microphone on this computer
+//! - `follow` where in a song the singer is; `hear` listens, with a speech model
 //! - `ndi`    small moving pictures from cameras
 //! - `fake`   a pretend version of each, for tests and for trying the app at home
 
@@ -17,10 +18,14 @@ pub mod atem;
 pub mod fake;
 pub mod follow;
 pub mod gld;
+#[cfg(feature = "hear")]
+pub mod hear;
 pub mod level;
 pub mod ndi;
 pub mod obs;
 pub mod ptz;
+#[cfg(any(feature = "hear", test))]
+mod resample;
 pub mod slides;
 pub mod titan;
 

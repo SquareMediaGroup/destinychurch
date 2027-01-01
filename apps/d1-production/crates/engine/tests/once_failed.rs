@@ -4,7 +4,7 @@ mod common;
 use std::sync::{Arc, Mutex, atomic::{AtomicUsize, Ordering::SeqCst}};
 use std::time::{Duration, Instant};
 use common::*;
-use d1p_engine::{booth::Command, churchsuite::Keys, gear::*, model::*, node::*, wire::*};
+use d1p_engine::{booth::Command, churchsuite::Keys, gear::*, model::*, node::*};
 use d1p_gear::{atem, fake, gld, ptz, slides, titan, Reading};
 async fn nap(ms: u64) { tokio::time::sleep(Duration::from_millis(ms)).await }
 type Up = (Arc<Node>, Arc<Node>, tokio::task::JoinHandle<()>, tokio::task::JoinHandle<()>);

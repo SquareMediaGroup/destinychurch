@@ -4,9 +4,11 @@
 import { useEffect, useState } from "react";
 import { Grid } from "../Grid.tsx";
 import { loudTone, USUAL_LIMIT } from "../gear/Desk.tsx";
+import { LivePicture, pictureOf } from "../gear/LivePicture.tsx";
 import { health, may } from "../gear/shared.tsx";
 import { Icon, StationIcon } from "../icons.tsx";
 import { act, ask, work } from "../lib/bridge.ts";
+import { tidy } from "../lib/kinds.ts";
 import { sameName } from "../lib/names.ts";
 import { clock, lateWords, minutes, reckon, roughly, shortened, today, ukDate, type Now } from "../lib/time.ts";
 import { STATION_NAME, SYSTEM_NAME, TEAMS, type Booth, type Item, type View } from "../lib/types.ts";
@@ -64,17 +66,19 @@ function MovedOn({ view, n, go, jump }: { view: View; n: Now; go: () => void; ju
   if (n.now && sameName(n.now.name, s.data.open_name)) return null;
   const at = n.stops.slice(n.index + 1, n.index + 5).find((i) => sameName(i.name, s.data.open_name));
   if (!at) return null;
-  return <div className="strip"><Icon name="screen" size={15} /><span className="grow">ProPresenter is already on <b>{at.name}</b>.</span><button type="button" className="btn main" onClick={() => (at.id === n.next?.id ? go() : jump(at))}>{at.id === n.next?.id ? "Go to it" : "Jump to it"}</button><button type="button" className="btn bare" onClick={() => leave(s.data.open_id)}>Not yet</button></div>;
+  return <div className="strip"><Icon name="screen" size={15} /><span className="grow">ProPresenter is already on <b>{at.name}</b>.</span><button type="button" className={`btn${at.id === n.next?.id ? " main" : ""}`} onClick={() => (at.id === n.next?.id ? go() : jump(at))}>{at.id === n.next?.id ? "Go to it" : "Jump to it"}</button><button type="button" className="btn bare" onClick={() => leave(s.data.open_id)}>Not yet</button></div>;
 }
 
 /** What Go couldn't do, and what it will rely on next time. */
 function GearStrips({ view }: { view: View }) {
   const b = view.booth;
+  const stage = view.gear.slides?.up ? view.gear.slides.data.stage_message : "";
   const failed = b.fired.filter((f) => f.state === "failed");
   const down = health(view.gear).filter((h) => !h.up && b.on_go.some((s) => s === h.system));
   return (
     <>
       {failed.map((f) => <div key={f.id} className="strip act" role="alert"><Icon name="warn" size={15} /><span><b>Do this by hand:</b> {f.what}. {SYSTEM_NAME[f.system]} didn't take it. {f.why}</span></div>)}
+      {stage && may(b, "slides") && <div className="strip"><Icon name="screen" size={15} /><span className="grow">The stage screen says <b>{stage}</b>.</span><button type="button" className="btn" onClick={() => work({ system: "slides", act: { slides: "clear_stage" } })}>Clear it</button></div>}
       {down.map((h) => <div key={h.system} className="strip soon"><Icon name="warn" size={15} /><span>{h.name} isn't answering, so Go won't work it. {h.problem}</span></div>)}
     </>
   );
@@ -93,7 +97,7 @@ function Warnings({ view, t }: { view: View; t: number }) {
       {b.plan && b.plan.date !== today(t) && b.at.phase === "before" && !b.rehearsal && <div className="strip soon"><Icon name="warn" size={15} /><span>This plan is for {ukDate(b.plan.date)}, not today. Running it is practice.</span></div>}
       {b.rehearsal && <div className="strip"><Icon name="undo" size={15} /><span className="grow">Rehearsal. Cues stay open, and everything but them is wiped when it ends.</span><button type="button" className="btn" onClick={() => act({ do: "rehearse", on: false })}>End rehearsal</button></div>}
       {view.waiting.map((w) => (
-        <div className="strip" key={w.number}><Icon name="phone" size={15} /><span className="grow">{w.name}'s phone wants to join. It should show <b className="num">{w.number}</b>.</span>
+        <div className="strip" key={w.number}><Icon name="phone" size={15} /><span className="grow">{w.name} wants to join {w.host ? "as the online host" : "with a phone, for photography"}. It should show <b className="num">{w.number}</b>.</span>
           <button type="button" className="btn" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: false })}>No</button>
           <button type="button" className="btn main" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: true })}>Let them in</button></div>
       ))}
@@ -113,9 +117,12 @@ export function Lead({ view, t }: { view: View; t: number }) {
   const go = () => {
     if (b.at.phase !== "ended" && !locked && (n.next || running)) void act({ do: "go", from: b.at.item_id });
   };
+  const onStream = view.gear.switcher?.up ? pictureOf(view, view.gear.switcher.data.live) : null;
   const loud = view.gear.loudness;
   const limit = b.sound_limit ?? USUAL_LIMIT;
   const canUndo = !!b.undo && t <= b.undo.until_ms;
+  const went = b.at.done.filter((d) => !d.skipped).at(-1);
+  const before = went ? (n.stops.find((i) => i.id === went.item_id) ?? null) : null;
   const pause = () => act({ do: "pause", on: !b.at.paused_at });
   const step = (by: number) => {
     const at = n.stops.findIndex((i) => i.id === (picked ?? n.now?.id ?? n.next?.id));
@@ -143,34 +150,38 @@ export function Lead({ view, t }: { view: View; t: number }) {
       <main>
         <div className="centre">
           <header className="label"><span className="clip" style={{ color: "var(--text)" }}>{b.plan?.name ?? "No plan yet"}</span>{b.plan && <span className="dim">{ukDate(b.plan.date)}, {n.stops.length} items</span>}<span className="grow" />
-            {health(view.gear).map((h) => <span key={h.system} className={h.up ? "dim" : "act"} title={h.up ? `${h.name} is answering` : h.problem} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Icon name={h.up ? "tick" : "cross"} size={12} />{h.name}</span>)}
+            {health(view.gear).map((h) => <span key={h.system} className={h.up ? "dim" : "act"} title={h.up ? `${h.name} is answering` : h.problem} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Icon name={h.up ? "tick" : "cross"} size={12} /><span className={h.up ? "fits" : ""}>{h.name}</span></span>)}
             {b.at.phase === "before" && b.plan && !b.rehearsal && <button type="button" className="btn bare" onClick={() => act({ do: "rehearse", on: true })}>Rehearse</button>}</header>
           <Grid b={b} n={n} picked={picked} onPick={pick} />
           <div className="foot">
-            {canUndo ? <button type="button" className="btn big" onClick={() => act({ do: "undo_go" })}>Undo Go<span className="key">{MOD} Z</span></button>
-              : <button type="button" className="btn big" disabled={!b.at.done.some((d) => !d.skipped)} onClick={() => act({ do: "back" })}>Back</button>}
+            <button type="button" className="btn big" disabled={!canUndo} onClick={() => act({ do: "undo_go" })}>Undo<span className="key">{MOD} Z</span></button>
+            <button type="button" className="btn big back" disabled={!before || locked} title={before ? `Back to ${before.name}` : undefined} onClick={() => act({ do: "back" })}><span className="clip">{before ? `Back to ${tidy(before.name).name}` : "Back"}</span></button>
             <button type="button" className="btn big" disabled={!running} onClick={pause}>{b.at.paused_at ? "Start clock" : "Pause"}</button>
             <span className="grow" />
             {b.at.phase !== "ended" && <>
               <Lamps b={b} n={n} />
-              <button type="button" className="go" disabled={locked || (!n.next && !running)} onClick={go}><b>Go</b><span className="grow clip" style={{ textAlign: "left" }}>{n.next?.name ?? (running ? "Finish the service" : "No plan")}</span><span className="key">{MOD} Enter</span></button>
+              <button type="button" className="go" disabled={locked || (!n.next && !running)} onClick={go}><b>Go</b><span className="grow clip" style={{ textAlign: "left" }}>{n.next ? tidy(n.next.name).name : running ? "Finish the service" : "No plan"}</span><span className="key">{MOD} Enter</span></button>
             </>}
           </div>
         </div>
         <aside className="pane inspect" aria-label="Details">
+          <div className="upper">
           <Head n={n} b={b} t={t} tight />
+          {onStream && <div className="part-of onstream"><LivePicture source={onStream} label="What is on the stream" /><span><span className="label">On the stream</span><br />{view.gear.switcher?.data.sources[view.gear.switcher.data.live]?.name}</span></div>}
           {loud?.up && loud.data.checked && <div className="part-of" style={{ flexDirection: "row", alignItems: "baseline" }}><span className={`name num ${loudTone(loud.data.average, limit)}`}>{loud.data.average} dB</span><span className="soft">{loud.data.average >= limit ? `over the limit of ${limit}` : `limit ${limit}`}</span></div>}
           {own && <div className="part-of" style={{ gap: 2, background: "var(--l4)" }}><span className="label">You're {STATION_NAME[own]} too. Next:</span><b>{cueWords(b, n.next, own).text || "Nothing"}</b></div>}
           {item ? (
             <div className="part-of">
-              <div className="row" style={{ alignItems: "flex-start" }}><div className="col grow" style={{ gap: 1 }}><span className="label">{chosen ? "Selected" : "Next"}</span><span className="name">{item.name}</span><span className="soft">{details(item)}</span></div>{chosen && <button type="button" className="btn bare" onClick={() => pick(null)}>Close</button>}</div>
+              <div className="row" style={{ alignItems: "flex-start" }}><div className="col grow" style={{ gap: 1 }}><span className="label">{chosen ? "Selected" : "Next"}</span><span className="name" title={item.name}>{tidy(item.name).name}</span><span className="soft">{details(item)}</span></div>{chosen && <button type="button" className="btn bare" onClick={() => pick(null)}>Close</button>}</div>
               {canJump && <button type="button" className="btn big" disabled={locked} onClick={() => act({ do: "jump", item_id: chosen.id })}>{skips > 0 ? `Jump here, skips ${skips}` : "Jump here"}</button>}
               <div className="cues">{TEAMS.map((s) => { const c = cueWords(b, item, s); return <div key={s}><StationIcon station={s} size={15} /><span className="soft">{STATION_NAME[s]}</span><span className={c.known ? (c.stay ? "dim" : "") : "soon"}>{c.text}</span></div>; })}</div>
               {!chosen && view.go_will.length > 0 && <div className="col" style={{ gap: 2 }}><span className="label">Go will also</span>{view.go_will.map(([s, what]) => <span key={s + what}>{what} <span className="dim">{SYSTEM_NAME[s]}</span></span>)}</div>}
+              {!chosen && view.by_hand.length > 0 && <div className="col" style={{ gap: 2 }}><span className="label soon">By hand, Go can't do these</span>{view.by_hand.map(([s, what]) => <span key={s}>{what} <span className="dim">{SYSTEM_NAME[s]}</span></span>)}</div>}
               {item.comment && <p className="note lines" style={{ maxHeight: 92, overflow: "auto" }}>{item.comment}</p>}
               <label className="switch"><input type="checkbox" checked={b.photos_held} onChange={(e) => act({ do: "hold_photos", on: e.target.checked })} />Stop all photos</label>
             </div>
           ) : b.at.phase === "ended" && <div className="part-of"><span className="soft">{last && n.plannedFinish ? `Finished ${clock(last.ended_ms)}, ${lateWords((last.ended_ms - n.plannedFinish) / 1000).toLowerCase()}.` : "The service has finished."}</span></div>}
+          </div>
           <Messages view={view} station="lead" />
         </aside>
       </main>

@@ -33,6 +33,7 @@ fn a_full_booth_survives_the_trip() {
         on_go: std::collections::BTreeSet::from([System::Switcher]),
         talk_timer: Some("Segment".into()),
         fired: vec![Fired { id: 1, system: System::Lights, what: "a".into(), state: FiredState::Failed, why: "b".into() }],
+        follow: Follow::Practice,
         loudest: BTreeMap::from([(2, 95)]),
         sound_limit: Some(98),
         patch: BTreeMap::from([(14, "Snake 7".into())]),

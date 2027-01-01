@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/lib/*.test.ts",
-    "test:engine": "cargo test -p d1p-engine",
+    "test:engine": "cargo test -p d1p-gear -p d1p-engine",
     "bridge": "cargo run -q -p d1p-engine --example bridge --",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

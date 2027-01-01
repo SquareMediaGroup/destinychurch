@@ -74,6 +74,12 @@ async fn slide_picture(node: State<'_, Arc<Node>>, deck: String, at: usize) -> R
 }
 
 #[tauri::command]
+async fn camera_picture(node: State<'_, Arc<Node>>, source: String) -> Result<tauri::ipc::Response, String> {
+    let node = node.inner().clone();
+    node.camera_picture(&source).await.map(|p| tauri::ipc::Response::new(p.as_ref().clone()))
+}
+
+#[tauri::command]
 fn close_anyway(app: AppHandle, may: State<'_, MayClose>) {
     may.0.store(true, Ordering::Relaxed);
     app.state::<Arc<Node>>().close();
@@ -135,7 +141,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .manage(MayClose::default())
-        .invoke_handler(tauri::generate_handler![view, ask_node, close_anyway, plan_page::open_plan_link, slide_picture]);
+        .invoke_handler(tauri::generate_handler![view, ask_node, close_anyway, plan_page::open_plan_link, slide_picture, camera_picture]);
     // Windows keeps Cut, Copy and Paste without a menu bar.
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu).on_menu_event(|app, e| {

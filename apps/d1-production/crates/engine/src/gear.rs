@@ -55,6 +55,18 @@ pub struct GearSetup {
     /// Added to the input's own number to give real decibels. None until
     /// somebody has held a real meter next to it.
     pub meter_offset: Option<f32>,
+    /// The lead vocal on its own, for slides that follow the singing.
+    pub vocal: String,
+    pub vocal_channel: u16,
+    /// Cameras whose pictures can be seen over NDI.
+    pub pictures: Vec<PictureSetup>,
+}
+/// An NDI source, and the switcher input it is the same picture as.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PictureSetup {
+    pub source: String,
+    pub input: u16,
 }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -96,6 +108,24 @@ pub struct GearState {
     pub desk: Option<Reading<gld::Desk>>,
     pub cameras: Option<Vec<CameraReading>>,
     pub loudness: Option<Reading<Loudness>>,
+    /// Which NDI source is which camera. Each computer fetches its own pictures.
+    pub pictures: Option<Vec<PictureSetup>>,
+    pub following: Option<Reading<Following>>,
+}
+
+/// How following the singing is going.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Following {
+    /// The last few words it thinks it heard.
+    pub heard: String,
+    /// The slide they belong to.
+    pub slide: Option<usize>,
+    /// The slide it would change to, or just has.
+    pub to: Option<usize>,
+    /// How many of its changes there have been, so a screen can tell them apart.
+    pub changes: u32,
+    /// False while nobody should be singing.
+    pub song: bool,
 }
 impl GearState {
     /// Takes another computer's gear into the whole booth's.
@@ -116,6 +146,10 @@ impl GearState {
         put(&mut self.lights, from.lights);
         put(&mut self.desk, from.desk);
         put(&mut self.loudness, from.loudness);
+        put(&mut self.following, from.following);
+        if from.pictures.is_some() {
+            self.pictures = from.pictures;
+        }
     }
     pub fn up(&self, s: System) -> bool {
         match s {
@@ -217,6 +251,8 @@ impl Gearbox {
             stream: self.stream.as_ref().map(|c| still(c.now())),
             lights: self.lights.as_ref().map(|c| still(c.now())),
             desk: self.desk.as_ref().map(|c| still(c.now())),
+            following: None,
+            pictures: (!self.setup.pictures.is_empty()).then(|| self.setup.pictures.clone()),
             loudness: self.meter.as_ref().map(|c| {
                 let mut r = still(c.now());
                 if r.up && r.data.silent {

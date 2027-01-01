@@ -41,12 +41,31 @@ export const lengthOf = (b: Booth, i: Item): number | null => b.lengths[i.id] ??
 /** When an item should end by the plan. With no length, when the next one starts. */
 const plannedEnd = (i: Item, next: Item | null) => (i.seconds === null && next ? next.planned_ms : i.planned_ms + (i.seconds ?? 0) * 1000);
 
-/** Where Go starts: the item planned nearest to now, or the first outside the plan's own times. As in model.rs. */
+/** Before the service really begins. As in model.rs: change both. */
+const setUp = (i: Item) => {
+  const starts = (s: string, ...w: string[]) => w.some((x) => s.toLowerCase().replaceAll("-", " ").startsWith(x));
+  return starts(i.kind, "pre service", "countdown") || starts(i.name, "pre service", "countdown") || starts(i.cue_kind ?? "", "before the service", "countdown");
+};
+
+/** The first real item: after anything set-up, and after the last long gap before the talk. */
+function opens(stops: Item[]): number {
+  const talk = stops.findIndex((i) => i.talk);
+  let from = 0;
+  stops.slice(0, talk < 0 ? undefined : talk + 1).forEach((i, n) => {
+    const before = stops[n - 1];
+    if (before && !i.after && i.planned_ms - plannedEnd(before, null) >= 10 * 60_000) from = n;
+  });
+  return stops.findIndex((i, n) => n >= from && !setUp(i) && !i.after);
+}
+
+/** Where Go starts: the set-up item planned nearest to now, and never past the first real one. As in model.rs. */
 function starting(stops: Item[], end: number, t: number): number {
   const first = stops[0];
   if (!first || t < first.planned_ms || t > end) return 0;
   const away = stops.map((i) => Math.abs(i.planned_ms - t));
-  return away.indexOf(Math.min(...away));
+  const near = away.indexOf(Math.min(...away));
+  const opening = opens(stops);
+  return opening >= 0 && opening < near ? opening : near;
 }
 
 export function reckon(b: Booth, t: number): Now {

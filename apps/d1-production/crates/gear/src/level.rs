@@ -137,9 +137,24 @@ async fn run(input: String, channel: u16, line: Line<Level, ()>) {
     }
 }
 
+fn listen(name: &str, channel: u16, tx: mpsc::UnboundedSender<Result<Level, String>>, until: std::sync::mpsc::Receiver<()>) {
+    let bad = tx.clone();
+    let each = move |rate: f64| {
+        let mut l = Listener::new(rate);
+        Box::new(move |x: f32| {
+            if let Some(level) = l.hear(x) {
+                let _ = tx.send(Ok(level));
+            }
+        }) as Box<dyn FnMut(f32) + Send>
+    };
+    sound::take(name, channel, each, move |why| drop(bad.send(Err(why))), &until);
+}
+
+/// One channel of one sound input, a number at a time.
 #[cfg(any(target_os = "macos", windows))]
-mod sound {
-    use super::*;
+pub(crate) mod sound {
+    use std::sync::mpsc::Receiver;
+
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 
@@ -147,31 +162,36 @@ mod sound {
         cpal::default_host().input_devices().map(|d| d.filter_map(|d| d.name().ok()).collect()).unwrap_or_default()
     }
 
-    fn start<S: SizedSample>(d: &cpal::Device, c: &cpal::StreamConfig, channel: u16, tx: mpsc::UnboundedSender<Result<Level, String>>) -> Result<cpal::Stream, cpal::BuildStreamError>
+    /// Development only: a sound file at the speed it would be sung, over and over.
+    #[cfg(debug_assertions)]
+    fn play(path: &str, mut each: Each, until: &Receiver<()>) {
+        let Ok(all) = std::fs::read(path) else { return };
+        for bit in all.chunks_exact(4 * 1600).cycle() {
+            bit.chunks_exact(4).for_each(|b| each(f32::from_le_bytes([b[0], b[1], b[2], b[3]])));
+            if until.recv_timeout(std::time::Duration::from_millis(100)) != Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                return;
+            }
+        }
+    }
+
+    type Each = Box<dyn FnMut(f32) + Send>;
+    fn start<S: SizedSample>(d: &cpal::Device, c: &cpal::StreamConfig, channel: u16, mut each: Each, bad: impl Fn(String) + Send + 'static) -> Result<cpal::Stream, cpal::BuildStreamError>
     where
         f32: FromSample<S>,
     {
-        let mut l = Listener::new(f64::from(c.sample_rate.0));
         let (wide, at) = (usize::from(c.channels), usize::from(channel - 1));
-        let bad = tx.clone();
-        d.build_input_stream(
-            c,
-            move |data: &[S], _: &_| {
-                for frame in data.chunks_exact(wide) {
-                    if let Some(level) = l.hear(f32::from_sample(frame[at])) {
-                        let _ = tx.send(Ok(level));
-                    }
-                }
-            },
-            move |e| {
-                let _ = bad.send(Err(format!("The measuring microphone stopped: {e}")));
-            },
-            None,
-        )
+        d.build_input_stream(c, move |data: &[S], _: &_| data.chunks_exact(wide).for_each(|f| each(f32::from_sample(f[at]))), move |e| bad(format!("The sound input stopped: {e}")), None)
     }
 
-    pub fn listen(name: &str, channel: u16, tx: mpsc::UnboundedSender<Result<Level, String>>, until: std::sync::mpsc::Receiver<()>) {
-        let go = || -> Result<cpal::Stream, String> {
+    /// Runs until the other end of `until` is dropped. `each` is made once the
+    /// input's rate is known.
+    pub fn take(name: &str, channel: u16, each: impl FnOnce(f64) -> Each, bad: impl Fn(String) + Send + Clone + 'static, until: &Receiver<()>) {
+        #[cfg(debug_assertions)]
+        if let Some(path) = name.strip_prefix("file:") {
+            return play(path, each(16_000.0), until);
+        }
+        let b = bad.clone();
+        let go = move || -> Result<cpal::Stream, String> {
             let host = cpal::default_host();
             let d = if name == "default" { host.default_input_device() } else { host.input_devices().ok().and_then(|mut d| d.find(|d| d.name().is_ok_and(|n| n == name))) };
             let d = d.ok_or(format!("The sound input \"{name}\" isn't plugged in."))?;
@@ -180,12 +200,12 @@ mod sound {
                 return Err(format!("That input has {} channels, so there is no channel {channel}.", c.channels()));
             }
             let (format, c) = (c.sample_format(), c.config());
-            let t = tx.clone();
+            let each = each(f64::from(c.sample_rate.0));
             let s = match format {
-                SampleFormat::F32 => start::<f32>(&d, &c, channel, t),
-                SampleFormat::I16 => start::<i16>(&d, &c, channel, t),
-                SampleFormat::I32 => start::<i32>(&d, &c, channel, t),
-                SampleFormat::U16 => start::<u16>(&d, &c, channel, t),
+                SampleFormat::F32 => start::<f32>(&d, &c, channel, each, b),
+                SampleFormat::I16 => start::<i16>(&d, &c, channel, each, b),
+                SampleFormat::I32 => start::<i32>(&d, &c, channel, each, b),
+                SampleFormat::U16 => start::<u16>(&d, &c, channel, each, b),
                 _ => return Err("That input sends sound in a way the app can't read.".into()),
             }
             .map_err(|e| format!("That input wouldn't start: {e}"))?;
@@ -193,26 +213,20 @@ mod sound {
             Ok(s)
         };
         match go() {
-            Ok(_stream) => {
-                let _ = until.recv(); // until the other end is dropped
-            }
-            Err(why) => {
-                let _ = tx.send(Err(why));
-            }
+            Ok(_stream) => drop(until.recv()),
+            Err(why) => bad(why),
         }
     }
 }
 #[cfg(not(any(target_os = "macos", windows)))]
-mod sound {
-    use super::*;
+pub(crate) mod sound {
     pub fn inputs() -> Vec<String> {
         vec![]
     }
-    pub fn listen(_: &str, _: u16, tx: mpsc::UnboundedSender<Result<Level, String>>, _: std::sync::mpsc::Receiver<()>) {
-        let _ = tx.send(Err("Measuring sound works on a Mac or Windows.".into()));
+    pub fn take(_: &str, _: u16, _: impl FnOnce(f64) -> Box<dyn FnMut(f32) + Send>, bad: impl Fn(String) + Send + Clone + 'static, _: &std::sync::mpsc::Receiver<()>) {
+        bad("Listening works on a Mac or Windows.".into());
     }
 }
-use sound::listen;
 /// The sound inputs on this computer.
 pub use sound::inputs;
 

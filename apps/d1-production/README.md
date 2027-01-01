@@ -48,6 +48,10 @@ Each system is set up on **one** computer, in Gear. The others get it from there
 | Avolites Titan | Play and release looks, step through cue lists. Never makes or changes one | Titan open on the lighting PC |
 | GLD-80 | Mutes, small fader moves, scenes. Shows names, colours and 48 volts | Its address and MIDI channel |
 
+**Camera pictures over NDI.** Cameras sees each camera's picture before it goes live, and the Tech Lead sees what is on the stream. Each computer takes the pictures straight from the network, a small copy only, and only while somebody is looking. Every computer that shows them needs the free NDI Tools from ndi.video: NDI's licence doesn't let other apps include it.
+
+**Slides that follow the singing.** On the Screen computer, with the lead vocal on a channel of its own. It already knows the words, so a badly heard line is still found. Practice says when it would change and changes nothing: start there. Pressing a slide yourself always wins. It runs only during songs, never goes past the last slide, and needs a 148 MB speech model (whisper.cpp's base.en, fetched once from Gear and checked). Nothing is recorded or sent anywhere.
+
 - **Watch first.** Everything starts as watch only. The Tech Lead allows control system by system, then chooses which of ProPresenter, ATEM and Avolites Go works. The screen says what Go will send before it is pressed, and what failed after.
 - **Names join things up.** Go opens the playlist entry with the item's name, and plays the look with the Lights cue's name. The camera is chosen on the item's Cameras cue.
 - **Guard rails.** A camera on the stream can't be sent to a saved shot and only creeps. A fader can't rise above 0 dB or by more than 6 dB at once, and can't be moved at all until the desk has said where it is. Go never releases a look that isn't in anybody's cue, such as the BSL light. Phantom power is shown, never switched.
@@ -66,6 +70,8 @@ npm run test:engine    # the rules, linked computers over real sockets, and ever
 npm run tauri:dev      # the app
 npm run tauri:mac      # universal .app and .dmg
 ```
+
+The app itself needs `cmake` to build (`brew install cmake`), for the speech engine. The engine tests don't.
 
 The Windows installer is made on a Windows PC with `npm run tauri:windows`.
 
@@ -106,7 +112,7 @@ Reading through ChurchSuite's API is also built (Setup > Connect with API keys i
 | Path | What's in it |
 |---|---|
 | `crates/engine` | Everything that matters, with no window: `booth.rs` (the rules), `cues.rs`, `plan_link.rs`, `churchsuite.rs` (the API), `node.rs` (running or following the clock), `wire.rs` (what is said between computers) |
-| `crates/gear` | One file per system, and `fake/`, a pretend version of each |
+| `crates/gear` | One file per system, and `fake/`, a pretend version of each. `follow.rs` works out where in a song the singer is, `hear.rs` listens |
 | `src-tauri` | The window, the plan page window, the keychain and closing safely |
 | `src` | The screens (React). `main.tsx` is the app, `phone.tsx` the photographers' page |
 

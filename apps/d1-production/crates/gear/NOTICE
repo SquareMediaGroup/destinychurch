@@ -12,3 +12,12 @@ companion-module-datavideo-visca, Bitfocus AS and contributors
 https://github.com/bitfocus/companion-module-datavideo-visca
 Licensed under the MIT License
 Consulted for: src/ptz.rs (the DVIP framing and VISCA command bytes).
+
+NDI
+`src/ndi.rs` loads NDI's library from NDI's own installer and includes none of
+it. NDI is a registered trademark of Vizrt NDI AB. https://ndi.video
+
+Speech
+`src/hear.rs` uses whisper.cpp (MIT, Copyright The ggml authors) through
+whisper-rs, and can fetch OpenAI's Whisper base.en model (MIT) as converted by
+the whisper.cpp project.

@@ -31,6 +31,10 @@ pub enum Ask {
     GearSetup { setup: GearSetup },
     /// Lists this computer's sound inputs in its view.
     FindInputs,
+    /// Lists the cameras NDI can see, in this computer's view.
+    FindPictures,
+    /// Fetches the speech model for following the singing.
+    GetModel,
     /// A real sound meter next to the microphone shows this.
     LineUp { reads: f32 },
 }
@@ -56,6 +60,8 @@ pub async fn ask(node: &Arc<Node>, ask: Ask) -> Result<(), String> {
         Ask::Gear { act } => node.work_gear(act).await,
         Ask::GearSetup { setup } => node.set_gear(setup),
         Ask::FindInputs => node.find_inputs().await,
+        Ask::FindPictures => node.find_pictures().await,
+        Ask::GetModel => node.get_model().await,
         Ask::LineUp { reads } => node.line_up(reads),
     }
 }

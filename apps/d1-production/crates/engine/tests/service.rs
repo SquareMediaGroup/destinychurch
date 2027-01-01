@@ -315,3 +315,32 @@ fn choosing_the_full_talk_after_going_back_gives_it_back() {
     go(&mut b, 19 * MIN).unwrap();
     assert!(!b.lengths.contains_key(&6));
 }
+
+#[test]
+fn a_service_that_starts_late_still_starts_at_its_start() {
+    const MIN: i64 = 60_000;
+    let item = |id: i64, mins: i64, at: i64, kind: &str, name: &str| Item { id, name: name.into(), kind: kind.into(), seconds: Some(mins * 60), planned_ms: at * MIN, ..Default::default() };
+    let labelled = Plan { items: vec![item(1, 15, 0, "Pre-service", "Arrive"), item(2, 5, 25, "Video", "Countdown"), item(3, 5, 30, "MC", "Welcome"), item(4, 5, 35, "Song", "Song"), item(5, 30, 40, "Talk", "Sermon")], ..Default::default() };
+    let first = |p: &Plan, m: i64| p.starting_stop(m * MIN).unwrap().id;
+    assert_eq!([2, 24, 29, 36, 50].map(|m| first(&labelled, m)), [1, 2, 3, 3, 3]);
+    let unlabelled = Plan { items: vec![item(1, 60, 0, "MC", "Sound check"), item(2, 5, 145, "MC", "Welcome"), item(3, 5, 150, "Song", "Song"), item(4, 30, 155, "Talk", "Sermon")], ..Default::default() };
+    assert_eq!([-10, 20, 144, 149, 400].map(|m| first(&unlabelled, m)), [1, 1, 2, 2, 1], "the same as src/lib/time.test.ts");
+}
+
+#[test]
+fn a_mistaken_back_can_be_undone() {
+    let item = |id: i64| Item { id, name: format!("Item {id}"), kind: "MC".into(), seconds: Some(300), ..Default::default() };
+    let mut b = Booth { plan: Some(Plan { items: (1..=6).map(item).collect(), ..Default::default() }), ..Default::default() };
+    let mut t = 1_000_000_000_000;
+    let mut press = |b: &mut Booth, c: Command, after: i64| { t += after; b.apply(c, "", true, t) };
+    press(&mut b, Command::Go { from: None }, 0).unwrap();
+    press(&mut b, Command::Jump { item_id: 5 }, 5000).unwrap();
+    press(&mut b, Command::UndoGo, 500).unwrap();
+    assert!(press(&mut b, Command::UndoGo, 200).unwrap_err().contains("nothing to undo"), "a double click does nothing more");
+    press(&mut b, Command::Jump { item_id: 5 }, 5000).unwrap();
+    assert!(press(&mut b, Command::Back, 300).is_err(), "not straight after a press");
+    press(&mut b, Command::Back, 5000).unwrap();
+    assert_eq!(b.at.item_id, Some(1));
+    press(&mut b, Command::UndoGo, 1000).unwrap();
+    assert_eq!(b.at.item_id, Some(5));
+}

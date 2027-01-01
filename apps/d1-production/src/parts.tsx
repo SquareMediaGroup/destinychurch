@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, StationIcon, type IconName } from "./icons.tsx";
 import { act, inApp, onMac } from "./lib/bridge.ts";
-import { kindOf } from "./lib/kinds.ts";
+import { kindOf, tidy } from "./lib/kinds.ts";
 import { asksReady, clock, clockSeconds, cueFor, lateWords, minutes, readyOf, ridingWith, roughly, stays, type Now } from "./lib/time.ts";
 import { STATION_NAME, TEAMS, type Booth, type Item, type Station, type View } from "./lib/types.ts";
 
@@ -87,7 +87,7 @@ export function TopBar({ view, t, tabs, tab, size, onTab, onStation }: { view: V
       {view.link.problem ? <State tone="act" icon="cross">{view.role === "clock" ? view.link.problem : "Not connected"}</State>
         : view.link.up ? <span className="dim">{here === 1 ? "Only this computer" : `${here} connected`}</span>
         : <State tone="act" icon="cross">Not connected</State>}
-      <SizeSlider size={size} />
+      <label className="row" title="Text size"><span className="soft" aria-hidden="true">Text</span><SizeSlider size={size} /></label>
       <button type="button" className="btn bare" onClick={onStation} title="Change station">{view.station && <StationIcon station={view.station} size={15} />}<span style={{ color: "var(--text)" }}>{stationName(view.station)}</span>{view.person}</button>
       <span className="name num">{clockSeconds(t)}</span>
     </div>
@@ -109,7 +109,7 @@ export function OrderPane({ b, n }: { b: Booth; n: Now }) {
           const d = done.get(i.id);
           return (
             <div key={i.id} ref={now || (!n.now && i.id === n.next?.id) ? here : undefined} title={i.name}>
-              <div className={`item${now ? " now" : ""}${d ? " done" : ""}`} style={{ "--kind": kindOf(i).colour } as React.CSSProperties}><span className="t num">{clock(i.planned_ms)}</span><span className="grow clip">{i.name}</span><span className="dim num">{d?.skipped ? "skipped" : i.seconds ? minutes(i.seconds) : ""}</span></div>
+              <div className={`item${now ? " now" : ""}${d ? " done" : ""}`} style={{ "--kind": kindOf(i).colour } as React.CSSProperties}><span className="t num">{clock(i.planned_ms)}</span><span className="grow clip">{tidy(i.name).name}</span><span className="dim num">{d?.skipped ? "skipped" : i.seconds ? minutes(i.seconds) : ""}</span></div>
               {ridingWith(b, i).map((c) => <div key={c.id} className="rider clip">{c.name}</div>)}
             </div>
           );
@@ -129,8 +129,8 @@ export function Head({ n, b, t, tight }: { n: Now; b: Booth; t: number; tight?: 
     <div className={tight ? "part-of" : "head"} style={tight ? { flexDirection: "row", alignItems: "flex-end", gap: 12 } : undefined}>
       <div className="col grow" style={{ gap: 2 }}>
         <span className="label">{phase === "ended" ? "Finished" : n.now ? "Now" : "Not started"}{phase === "running" && (b.rehearsal ? ", rehearsal" : b.at.shift_ms !== 0 ? ", practice" : "")}</span>
-        <span className={`name${tight ? "" : " clip"}`}>{n.now?.name ?? b.plan?.name ?? "No plan yet"}</span>
-        <span className="soft">{n.now && !n.now.after ? <><span className={n.late >= 30 ? "soon" : ""}>{lateWords(n.late)}</span>, finishes {n.finish === null ? "" : clock(n.finish)}</> : n.now ? "After the service" : n.next && !soon ? `Starts ${clock(n.next.planned_ms)}` : soon ? `until ${n.next?.name}` : ""}</span>
+        <span className={`name${tight ? "" : " clip"}`}>{n.now ? tidy(n.now.name).name : (b.plan?.name ?? "No plan yet")}</span>
+        <span className="soft">{n.now && !n.now.after ? <><span className={n.late >= 30 ? "soon" : ""}>{lateWords(n.late)}</span>, finishes {n.finish === null ? "" : clock(n.finish)}</> : n.now ? "After the service" : n.next && !soon ? (until < 0 && until > -6 * 3600 ? <span className="soon">{`Was due to start at ${clock(n.next.planned_ms)}`}</span> : `Starts ${clock(n.next.planned_ms)}`) : soon ? `until ${tidy(n.next?.name ?? "").name}` : ""}</span>
       </div>
       {(n.now ? n.left !== null : soon) && <div className="col" style={{ gap: 2, alignItems: "flex-end" }}>
         <span className={`clock num${over ? " soon" : ""}`}>{minutes(Math.abs(n.now ? n.left! : until))}</span>

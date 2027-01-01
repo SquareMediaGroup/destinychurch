@@ -10,6 +10,8 @@ interface Bridge {
   openPlan(link: string): Promise<void>;
   /** A slide's picture, as something an img can show. */
   picture(deck: string, at: number): Promise<string>;
+  /** A camera's latest picture over NDI. */
+  camera(source: string): Promise<string>;
   watch(on: Listener): void;
   onClosing(f: () => void): void;
   closeAnyway(): void;
@@ -35,6 +37,12 @@ function tauri(): Bridge {
     },
     async picture(deck, at) {
       const bytes = await (await core).invoke<ArrayBuffer>("slide_picture", { deck, at });
+      return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+    },
+    async camera(source) {
+      const bytes = await (await core).invoke<ArrayBuffer>("camera_picture", { source }).catch((e: unknown) => {
+        throw new Error(String(e));
+      });
       return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     },
     async watch(on) {
@@ -81,6 +89,11 @@ function development(): Bridge {
       new Promise((yes, no) => {
         waiting.set(++n, (error, data) => (error || !data ? no(new Error(error ?? "")) : yes(`data:image/jpeg;base64,${data}`)));
         ws.send(JSON.stringify({ id: n, picture: { deck, at } }));
+      }),
+    camera: (source) =>
+      new Promise((yes, no) => {
+        waiting.set(++n, (error, data) => (error || !data ? no(new Error(error ?? "")) : yes(`data:image/jpeg;base64,${data}`)));
+        ws.send(JSON.stringify({ id: n, picture: { source } }));
       }),
     openPlan: () => Promise.reject(new Error("Plan links open in the app, not in a browser.")),
     watch: (on) => {

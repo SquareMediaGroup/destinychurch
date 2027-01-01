@@ -58,6 +58,8 @@ pub enum Command {
     /// Where a desk channel comes from, or what a scene is for. Sound's own.
     Patch { channel: i64, from: String },
     Scene { number: i64, name: String },
+    /// Slides that follow the singing. Screen's own.
+    Follow { mode: Follow },
     /// `item_id` is the item they are ready for, as they saw it.
     Ready { station: Station, state: Option<Ready>, item_id: i64 },
     Tick { station: Station, line: String, on: bool },
@@ -77,6 +79,7 @@ impl Command {
             Command::Ready { station, .. } | Command::Say { station, .. } | Command::SeenCall { station, .. } | Command::Tick { station, .. } | Command::SetCue { station, .. } => Some(*station),
             Command::LookColour { .. } => Some(Station::Lights),
             Command::Patch { .. } | Command::Scene { .. } => Some(Station::Sound),
+            Command::Follow { .. } => Some(Station::Screen),
             _ => None,
         }
     }
@@ -147,6 +150,9 @@ impl Booth {
                     // Watch only means Go leaves it alone too.
                     self.control.remove(&system);
                     self.on_go.remove(&system);
+                    if system == System::Slides && self.follow == Follow::On {
+                        self.follow = Follow::Off;
+                    }
                 }
                 Ok(())
             }
@@ -163,6 +169,13 @@ impl Booth {
             }
             Command::Patch { channel, from } => keep(&mut self.patch, channel, &from, 1..=48),
             Command::Scene { number, name } => keep(&mut self.scenes, number, &name, 1..=500),
+            Command::Follow { mode } => {
+                if mode == Follow::On && !self.control.contains(&System::Slides) {
+                    return Err("ProPresenter is watch only. The Tech Lead can allow control in Gear. Practice works without it.".into());
+                }
+                self.follow = mode;
+                Ok(())
+            }
             Command::TalkTimer { name } => {
                 self.talk_timer = name;
                 Ok(())

@@ -5,6 +5,9 @@ description = "D1 Production: the plan, the clock, Go, and the link between boot
 edition = "2021"
 publish = false
 
+[features]
+hear = ["d1p-gear/hear"]
+
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

@@ -33,7 +33,7 @@ function LookEditor({ b, item, locked, close }: { b: Booth; item: Item; locked: 
   );
 }
 
-export function LightsTimeline({ b, n, t, locked }: { b: Booth; n: Now; t: number; locked: boolean }) {
+export function LightsTimeline({ b, n, t, locked, bsl }: { b: Booth; n: Now; t: number; locked: boolean; /** What Titan says: null when it has no such look. */ bsl: boolean | null }) {
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem(KEY)) || 26);
   const [picked, pick] = useState<number | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -76,7 +76,7 @@ export function LightsTimeline({ b, n, t, locked }: { b: Booth; n: Now; t: numbe
               </button>
             );
           })}</div>
-          <div className="tl-bsl">{b.bsl && <div style={{ width: after }}><span>BSL light</span></div>}</div>
+          <div className="tl-bsl">{b.bsl && <div className={bsl === false ? "off" : ""} style={{ width: after }}><span>{bsl === false ? "BSL light is OFF" : bsl ? "BSL light is on" : "Keep the BSL light on"}</span></div>}</div>
           {line.head !== null && <div className="tl-now" style={{ left: line.head }} />}
         </div>
       </div>

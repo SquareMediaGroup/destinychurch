@@ -111,9 +111,19 @@ impl Plan {
         if now < first.planned_ms || now > end {
             return Some(first);
         }
-        let opening = stops.clone().find(|i| !i.set_up() && !i.after);
+        let opening = self.opens();
         let near = stops.find(|i| (i.planned_ms - now).abs() == self.nearest(now))?;
         Some(opening.filter(|o| o.planned_ms < near.planned_ms).unwrap_or(near))
+    }
+    /// The first real item: after anything set-up, and after the last long gap
+    /// before the talk, as a sound check isn't always labelled as one.
+    fn opens(&self) -> Option<&Item> {
+        const GAP_MS: i64 = 10 * 60 * 1000;
+        let stops: Vec<&Item> = self.items.iter().filter(|i| !i.cue).collect();
+        let talk = stops.iter().position(|i| i.talk).map_or(stops.len(), |t| t + 1);
+        let end = |i: &Item| i.planned_ms + i.seconds.unwrap_or(0) * 1000;
+        let from = (1..talk).rev().find(|n| !stops[*n].after && stops[*n].planned_ms - end(stops[*n - 1]) >= GAP_MS).unwrap_or(0);
+        stops[from..].iter().find(|i| !i.set_up() && !i.after).copied()
     }
     /// How far planned times move if `item` starts now: not at all near the
     /// service itself, all the way when it is nowhere near.
@@ -247,6 +257,17 @@ pub enum When {
 /// A station's list: what to do before, during and after.
 pub type Checklist = BTreeMap<When, Vec<String>>;
 
+/// Slides that follow the singing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Follow {
+    #[default]
+    Off,
+    /// Listens and says when it would change the slide, and changes nothing.
+    Practice,
+    On,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FiredState {
@@ -372,6 +393,7 @@ pub struct Booth {
     pub talk_timer: Option<String>,
     /// What the last Go sent, and how each part went.
     pub fired: Vec<Fired>,
+    pub follow: Follow,
     /// The loudest ten seconds of each item so far.
     #[serde(with = "by_item")]
     pub loudest: BTreeMap<i64, i64>,

@@ -1,4 +1,4 @@
-//! A pretend ProPresenter: one playlist, two songs and a video, two timers.
+//! A pretend ProPresenter (its song is two old hymns, long out of copyright): one playlist, two songs and a video, two timers.
 
 use std::sync::{Arc, Mutex};
 
@@ -24,7 +24,7 @@ pub struct Pro {
 type Shared = Arc<Mutex<Pro>>;
 
 const DECKS: [(&str, &str, &[(&str, &[&str])]); 3] = [
-    ("deck-a", "Song one", &[("Verse 1", &["First line of the first verse", "Second line of the first verse"]), ("Chorus", &["Words of the chorus"]), ("Verse 2", &["First line of the second verse", "Second line of the second verse"])]),
+    ("deck-a", "Song one", &[("Verse 1", &["Amazing grace how sweet the sound\nThat saved a wretch like me", "I once was lost but now am found\nWas blind but now I see"]), ("Chorus", &["Praise God from whom all blessings flow\nPraise Him all creatures here below"]), ("Verse 2", &["'Twas grace that taught my heart to fear\nAnd grace my fears relieved", "How precious did that grace appear\nThe hour I first believed"])]),
     ("deck-b", "Church news", &[("", &["Church news"])]),
     ("deck-c", "Sermon", &[("", &["Title", "Point one", "Point two", "Point three"])]),
 ];

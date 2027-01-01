@@ -13,7 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-d1p-engine = { path = "../crates/engine" }
+d1p-engine = { path = "../crates/engine", features = ["hear"] }
 gethostname = "1"
 serde_json = "1"
 tauri = { version = "2", features = [] }

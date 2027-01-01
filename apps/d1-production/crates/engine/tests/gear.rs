@@ -15,7 +15,7 @@ fn names_match_the_way_people_write_them() {
     for (plan, other) in [("Carol: O Holy Night (Someone) - F", "O Holy Night"), ("Item: The King (A. Writer) - C", "The King"), ("Church News", "church news"), ("Way Maker - E", "Way Maker (Live)")] {
         assert!(same_name(plan, other), "{plan} / {other}");
     }
-    for (plan, other) in [("Luke 2:1-7", "1-7"), ("Welcome", "Welcome home"), ("", ""), ("(Instrumental)", "")] {
+    for (plan, other) in [("Luke 2:1-7", "1-7"), ("Welcome", "Welcome home"), ("", ""), ("(Instrumental)", ""), ("Prayer (Offering)", "Prayer (Healing)")] {
         assert!(!same_name(plan, other), "{plan} / {other}");
     }
 }

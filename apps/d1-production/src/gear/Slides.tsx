@@ -1,7 +1,7 @@
 // ProPresenter, from the Screen station. Songs are still made and fixed in it.
 
 import { useEffect, useRef, useState } from "react";
-import { bridge, work } from "../lib/bridge.ts";
+import { act, bridge, work } from "../lib/bridge.ts";
 import { lengthOf, minutes, reckon } from "../lib/time.ts";
 import type { Layer, Slides, SlidesAct, View } from "../lib/types.ts";
 import { Icon } from "../icons.tsx";
@@ -47,12 +47,16 @@ function Deck({ d, can, here }: { d: Slides; can: boolean; here: boolean }) {
   );
 }
 
-function Message({ m, can }: { m: Slides["messages"][number]; can: boolean }) {
+// ProPresenter says that a message is up, not which, so remember what we showed.
+let shown: string | null = null;
+
+function Message({ m, can, up }: { m: Slides["messages"][number]; can: boolean; up: boolean }) {
+  const mine = up && shown === m.id;
   const [words, set] = useState<Record<string, string>>({});
   const ready = m.blanks.every((k) => words[k]?.trim());
   return (
-    <form className="col box" onSubmit={(e) => { e.preventDefault(); if (ready) void press({ slides: "message", id: m.id, words: m.blanks.map((k) => [k, words[k]!.trim()]) }); }}>
-      <div className="row"><b className="grow">{m.name}</b><button type="submit" className="btn main" disabled={!can || !ready}>Show</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "hide_message", id: m.id })}>Hide</button></div>
+    <form className="col box" onSubmit={(e) => { e.preventDefault(); if (ready) { shown = m.id; void press({ slides: "message", id: m.id, words: m.blanks.map((k) => [k, words[k]!.trim()]) }); } }}>
+      <div className="row"><b className="grow">{m.name}</b>{mine && <span className="fine">On the hall screens now</span>}<button type="submit" className="btn main" disabled={!can || !ready}>Show</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "hide_message", id: m.id })}>Hide</button></div>
       <span className="soft">{m.text}</span>
       {m.blanks.map((k) => <label key={k} className="field">{k}<input value={words[k] ?? ""} maxLength={60} onChange={(e) => set({ ...words, [k]: e.target.value })} /></label>)}
     </form>
@@ -84,7 +88,21 @@ function Stage({ view, d, can, t }: { view: View; d: Slides; can: boolean; t: nu
   );
 }
 
-const TABS = [["slides", "Slides"], ["playlist", "Playlist"], ["stage", "Stage"], ["messages", "Messages"], ["more", "Looks"]] as const;
+/** Slides that follow the singing. Practice says what it would do and does nothing. */
+function Following({ view, can }: { view: View; can: boolean }) {
+  const f = view.gear.following;
+  const mode = view.booth.follow;
+  if (!view.gear_setup.vocal && !f) return null;
+  const d = f?.data;
+  const words = mode === "off" ? "Off. You change the slides." : !f ? "Starting." : !f.up ? (f.problem ?? "Starting.") : !d!.song ? "Waiting for a song." : d!.heard ? `Hears "${d!.heard}"${d!.slide !== null ? `, slide ${d!.slide + 1}` : ""}` : "Listening.";
+  return (
+    <div className="row under wrap"><span>Follow the singing</span><Seg of={[["off", "Off"], ["practice", "Practice"], ["on", "On"]]} now={mode} pick={(m) => void act({ do: "follow", mode: m })} />
+      <span className={`grow clip ${f && !f.up && f.problem && mode !== "off" ? "soon" : "soft"}`}>{words}</span>
+      {mode === "practice" && d?.to != null && <span>It would be on slide {d.to + 1}</span>}{mode === "on" && !can && <span className="soon">ProPresenter is watch only</span>}</div>
+  );
+}
+
+const TABS = [["slides", "Slides"], ["playlist", "Playlist"], ["stage", "Stage"], ["messages", "Hall messages"], ["more", "Looks"]] as const;
 
 export function SlidesPanel({ view, t }: { view: View; t: number }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("slides");
@@ -98,10 +116,10 @@ export function SlidesPanel({ view, t }: { view: View; t: number }) {
             {d.video && <span className={d.video.seconds - d.video.at <= 30 ? "soon num" : "soft num"}>Video {minutes(d.video.seconds - d.video.at)} left</span>}
             {!d.screens_on && <span className="soon">Hall screens are off</span>}
           </header>
-          {tab === "slides" ? <><div className="row under"><b className="grow clip">{d.open_name}</b><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "back" })}>Back</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "next" })}>Next slide</button></div><Deck d={d} can={can} here={!!view.gear_setup.slides} /></>
+          {tab === "slides" ? <><Following view={view} can={can} /><div className="row under"><b className="grow clip">{d.open_name}</b><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "back" })}>Back</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "next" })}>Next slide</button></div><Deck d={d} can={can} here={!!view.gear_setup.slides} /></>
             : tab === "playlist" ? <div className="body" style={{ gap: 2 }}><span className="label">{d.playlist_name || "No playlist is open"}</span>{d.playlist.map((e) => e.kind === "header" ? <span key={e.id} className="label" style={{ paddingTop: 12 }}>{e.name}</span> : <button key={e.id} type="button" className={`item${e.opens === d.open_id ? " now" : ""}`} style={{ minHeight: 34 }} disabled={!can} onClick={() => press({ slides: "play", entry: e.id })}><span className="grow clip">{e.name}</span></button>)}</div>
             : tab === "stage" ? <Stage view={view} d={d} can={can} t={t} />
-            : tab === "messages" ? <div className="body"><span className="soft">Messages made in ProPresenter, such as a call to a parent. Use a number, never a child's name.</span>{d.messages.map((m) => <Message key={m.id} m={m} can={can} />)}{d.messages.length === 0 && <span className="dim">None yet. Make one in ProPresenter under Messages, with a Text token for the number.</span>}</div>
+            : tab === "messages" ? <div className="body"><span className="soft">Messages made in ProPresenter, such as a call to a parent. Use a number, never a child's name.</span>{d.messages.map((m) => <Message key={m.id} m={m} can={can} up={d.layers.includes("messages")} />)}{d.messages.length === 0 && <span className="dim">None yet. Make one in ProPresenter under Messages, with a Text token for the number.</span>}</div>
             : <div className="body" style={{ gap: 20 }}>
                 {([["Looks", d.looks, "look"], ["Macros", d.macros, "macro"], ["Cameras and inputs", d.inputs, "input"]] as const).map(([name, list, kind]) => list.length > 0 && <section key={name} className="col"><span className="label">{name}</span><div className="chips">{list.map((p) => <button key={p.id} type="button" className={`btn big${p.on ? " on" : ""}`} disabled={!can} onClick={() => press({ slides: kind, id: p.id })}>{p.colour && <i className="dot" style={{ background: p.colour }} />}{p.name}</button>)}</div></section>)}
                 {d.props.length > 0 && <section className="col"><span className="label">Props</span><div className="chips">{d.props.map((p) => <button key={p.id} type="button" className={`btn big${p.on ? " on" : ""}`} aria-pressed={p.on} disabled={!can} onClick={() => press({ slides: "prop", id: p.id, on: !p.on })}>{p.name}{p.on ? ", on" : ""}</button>)}</div></section>}

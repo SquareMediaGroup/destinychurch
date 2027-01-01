@@ -42,19 +42,19 @@ struct RecvCreate {
     recv_name: *const c_char,
 }
 #[repr(C)]
-struct Video {
-    xres: c_int,
-    yres: c_int,
-    fourcc: u32,
-    frame_rate_n: c_int,
-    frame_rate_d: c_int,
-    picture_aspect_ratio: f32,
-    frame_format_type: c_int,
-    timecode: i64,
-    data: *mut u8,
-    line_stride_in_bytes: c_int,
-    metadata: *const c_char,
-    timestamp: i64,
+pub(crate) struct Video {
+    pub xres: c_int,
+    pub yres: c_int,
+    pub fourcc: u32,
+    pub frame_rate_n: c_int,
+    pub frame_rate_d: c_int,
+    pub picture_aspect_ratio: f32,
+    pub frame_format_type: c_int,
+    pub timecode: i64,
+    pub data: *mut u8,
+    pub line_stride_in_bytes: c_int,
+    pub metadata: *const c_char,
+    pub timestamp: i64,
 }
 
 const RGBX: c_int = 2;
@@ -63,7 +63,7 @@ const LOWEST: c_int = 0;
 const GOT_VIDEO: c_int = 1;
 const GOT_ERROR: c_int = 4;
 
-type Create<T> = unsafe extern "C" fn(*const T) -> *mut c_void;
+pub(crate) type Create<T> = unsafe extern "C" fn(*const T) -> *mut c_void;
 type Destroy = unsafe extern "C" fn(*mut c_void);
 
 struct Ndi {
@@ -122,6 +122,10 @@ fn load() -> Option<Ndi> {
 fn ndi() -> Option<&'static Ndi> {
     static NDI: OnceLock<Option<Ndi>> = OnceLock::new();
     NDI.get_or_init(load).as_ref()
+}
+
+pub(crate) fn library() -> Option<&'static Library> {
+    ndi().map(|n| &n._lib)
 }
 
 /// Every NDI source heard of so far. Ask again a few seconds after the first time.
@@ -277,27 +281,7 @@ mod tests {
         if std::env::var("NDI_LIB").is_err() {
             return;
         }
-        #[repr(C)]
-        struct SendCreate {
-            name: *const c_char,
-            groups: *const c_char,
-            clock_video: bool,
-            clock_audio: bool,
-        }
-        let n = ndi().expect("the library loads");
-        let ours = CString::new("D1P test picture").unwrap();
-        std::thread::spawn(move || unsafe {
-            let create: Create<SendCreate> = *n._lib.get(b"NDIlib_send_create\0").unwrap();
-            let send: unsafe extern "C" fn(*mut c_void, *const Video) = *n._lib.get(b"NDIlib_send_send_video_v2\0").unwrap();
-            let s = create(&SendCreate { name: ours.as_ptr(), groups: ptr::null(), clock_video: true, clock_audio: false });
-            assert!(!s.is_null());
-            // Solid orange, so the colours prove the byte order.
-            let mut px: Vec<u8> = [245, 128, 33, 255].repeat(1280 * 720);
-            let v = Video { xres: 1280, yres: 720, fourcc: u32::from_le_bytes(*b"RGBA"), frame_rate_n: 25, frame_rate_d: 1, picture_aspect_ratio: 0.0, frame_format_type: 1, timecode: i64::MAX, data: px.as_mut_ptr(), line_stride_in_bytes: 1280 * 4, metadata: ptr::null(), timestamp: 0 };
-            loop {
-                send(s, &v);
-            }
-        });
+        crate::fake::ndi::start("D1P test picture", [245, 128, 33]).unwrap();
         let until = Instant::now() + Duration::from_secs(20);
         let full = loop {
             if let Some(f) = sources().unwrap().into_iter().find(|s| s.contains("D1P test picture")) {

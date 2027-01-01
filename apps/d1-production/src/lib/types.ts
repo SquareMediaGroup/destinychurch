@@ -120,6 +120,7 @@ export interface Booth {
   on_go: System[];
   talk_timer: string | null;
   fired: { id: number; system: System; what: string; state: "sending" | "done" | "failed"; why: string }[];
+  follow: Follow;
   loudest: Record<string, number>;
   sound_limit: number | null;
   patch: Record<string, string>;
@@ -147,7 +148,7 @@ export interface View {
   offset_ms: number;
   link: { up: boolean; since_ms: number; problem: string | null };
   code: { code: string; until_ms: number } | null;
-  waiting: { number: string; name: string }[];
+  waiting: { number: string; name: string; host: boolean }[];
   phones: [string, string][];
   address: string | null;
   source: {
@@ -167,7 +168,13 @@ export interface View {
   gear: Gear;
   gear_setup: GearSetup;
   go_will: [System, string][];
+  /** Cues Go was set to do, and can't. */
+  by_hand: [System, string][];
   inputs: string[];
+  /** NDI sources this computer has heard of, and why there are none. */
+  pictures: string[];
+  pictures_problem: string | null;
+  model: "never" | "missing" | "ready" | { coming: number };
 }
 
 export type Command =
@@ -188,6 +195,7 @@ export type Command =
   | { do: "talk_timer"; name: string | null }
   | { do: "sound_limit"; db: number }
   | { do: "patch"; channel: number; from: string }
+  | { do: "follow"; mode: Follow }
   | { do: "scene"; number: number; name: string }
   | { do: "set_checklist"; station: Station; when: When; lines: string[] }
   | { do: "tick"; station: Station; line: string; on: boolean }
@@ -215,7 +223,7 @@ export type Ask =
   | { ask: "choose_plan"; id: number }
   | { ask: "gear"; act: GearAct }
   | { ask: "gear_setup"; setup: GearSetup }
-  | { ask: "find_inputs" }
+  | { ask: "find_inputs" | "find_pictures" | "get_model" }
   | { ask: "line_up"; reads: number };
 
 // ── Gear (crates/gear, crates/engine/src/gear.rs) ───────────────────────────
@@ -291,7 +299,12 @@ export interface Gear {
   desk: Reading<Desk> | null;
   cameras: { name: string; input: number; shots: string[]; reading: Reading<{ moving: boolean; shot: number | null }> }[] | null;
   loudness: Reading<Loudness> | null;
+  pictures: PictureSetup[] | null;
+  following: Reading<Following> | null;
 }
+export interface PictureSetup { source: string; input: number }
+export type Follow = "off" | "practice" | "on";
+export interface Following { heard: string; slide: number | null; to: number | null; changes: number; song: boolean }
 export interface GearSetup {
   slides: string;
   switcher: string;
@@ -304,6 +317,9 @@ export interface GearSetup {
   meter: string;
   meter_channel: number;
   meter_offset: number | null;
+  vocal: string;
+  vocal_channel: number;
+  pictures: PictureSetup[];
 }
 export type Layer = "audio" | "props" | "messages" | "announcements" | "slide" | "media" | "video_input";
 export type SlidesAct =
@@ -341,6 +357,8 @@ export interface PhoneItem {
   planned_ms: number;
   shot: string;
   no_photos: boolean;
+  kind: string;
+  seconds: number | null;
 }
 export interface PhoneView {
   phase: Phase;
@@ -356,4 +374,7 @@ export interface PhoneView {
   /** Stopped by hand, so it won't clear by itself. */
   held: boolean;
   others: string[];
+  /** The online host's page, and whether the stream is up if anybody linked it. */
+  host: boolean;
+  stream: boolean | null;
 }

@@ -23,6 +23,12 @@ export function Grid({ b, n, picked, onPick, teams = TEAMS }: { b: Booth; n: Now
   useEffect(() => {
     if (Date.now() - looking.current > LOOKING_MS) live.current?.scrollIntoView({ block: "center" });
   }, [mark, b.plan?.id]);
+  useEffect(() => {
+    // A smaller window can push the live tile out of sight without a scroll.
+    const o = new ResizeObserver(() => Date.now() - looking.current > LOOKING_MS && live.current?.scrollIntoView({ block: "nearest" }));
+    if (box.current) o.observe(box.current);
+    return () => o.disconnect();
+  }, []);
   const check = () => {
     const [r, l] = [box.current?.getBoundingClientRect(), live.current?.getBoundingClientRect()];
     setAway(!!r && !!l && (l.bottom < r.top + 20 || l.top > r.bottom - 20));

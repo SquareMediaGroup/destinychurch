@@ -6,6 +6,7 @@ import "@fontsource-variable/geist";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, type IconName } from "./icons.tsx";
+import { tidy } from "./lib/kinds.ts";
 import { clock, minutes } from "./lib/time.ts";
 import type { Command, PhoneItem, PhoneView } from "./lib/types.ts";
 import "./styles.css";
@@ -63,8 +64,8 @@ function useClock() {
     const connect = () => {
       // Every other try goes to another booth computer, in case one took over.
       const k = tries++;
-      const host = pass.current && others.length && k % 2 === 1 ? others[((k - 1) / 2) % others.length]! : location.host;
-      const s = new WebSocket(`ws://${host}/ws`);
+      const where = pass.current && others.length && k % 2 === 1 ? others[((k - 1) / 2) % others.length]! : location.host;
+      const s = new WebSocket(`ws://${where}/ws`);
       ws.current = s;
       const listen = () => {
         clearTimeout(quiet);
@@ -131,8 +132,8 @@ function Host({ c, v, t }: { c: ReturnType<typeof useClock>; v: PhoneView; t: nu
       {!c.up && <div className="strip act" style={{ borderRadius: 10 }} role="alert"><Icon name="warn" /><span>This page lost the booth. What you see may be old.</span></div>}
       {v.stream === false && v.phase === "running" && <div className="strip soon" style={{ borderRadius: 10 }}><Icon name="warn" /><span>The stream isn't live.</span></div>}
       {v.call && <div className="call" style={{ borderRadius: 10 }}><b className="name">{v.call.text}</b></div>}
-      <div className="row"><div className="col grow" style={{ gap: 2 }}><span className="label">{v.phase === "ended" ? "Finished" : v.now ? "Now" : "Not started yet"}</span><h1>{v.now?.name ?? ""}</h1></div>{left !== null && <span className={`clock num ${left < 0 ? "soon" : ""}`}>{minutes(Math.abs(left))}</span>}</div>
-      <div className="col" style={{ gap: 6 }}>{[v.next, ...v.later].map((i, n) => i && <div key={i.id} className="item" style={{ minHeight: 44 }}><span className="t num">{clock(i.planned_ms)}</span><span className={`grow clip ${n ? "" : "strong"}`}>{i.name}</span><span className="dim num">{i.seconds ? minutes(i.seconds) : ""}</span></div>)}</div>
+      <div className="row"><div className="col grow" style={{ gap: 2 }}><span className="label">{v.phase === "ended" ? "Finished" : v.now ? "Now" : "Not started yet"}</span><h1>{v.now ? tidy(v.now.name).name : ""}</h1></div>{left !== null && <span className={`clock num ${left < 0 ? "soon" : ""}`}>{minutes(Math.abs(left))}</span>}</div>
+      <div className="col" style={{ gap: 6 }}>{[v.next, ...v.later].map((i, n) => i && <div key={i.id} className="item" style={{ minHeight: 44 }}><span className="t num">{clock(i.planned_ms)}</span><span className={`grow clip ${n ? "" : "strong"}`}>{tidy(i.name).name}</span><span className="dim num">{i.seconds ? minutes(i.seconds) : ""}</span></div>)}</div>
       <div className="col" style={{ gap: 4 }}><span className="label">Messages</span>{v.messages.slice(-8).map((m) => <div key={m.id}><span className="dim num">{clock(m.at_ms)}</span> <b>{m.who || "Booth"}</b> {m.text}</div>)}</div>
       <form className="row ask" onSubmit={(e) => { e.preventDefault(); if (text.trim() && c.act({ do: "say", station: "photography", text }) !== false) setText(""); }}><input value={text} maxLength={280} onChange={(e) => setText(e.target.value)} placeholder="Tell the booth" aria-label="Tell the booth" /><button type="submit" className="btn main" disabled={!text.trim() || !c.up}>Send</button></form>
     </div>

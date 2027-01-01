@@ -62,6 +62,38 @@ function Meter({ view, now, save }: { view: View; now: GearSetup; save: (g: Gear
   );
 }
 
+function Inputs({ view, now, pick, label }: { view: View; now: string; pick: (name: string) => void; label: string }) {
+  return <select value={now} onFocus={() => void ask({ ask: "find_inputs" })} onChange={(e) => pick(e.target.value)} aria-label={label}><option value="">None</option>{[...new Set([now, ...view.inputs])].filter(Boolean).map((n) => <option key={n} value={n}>{n === "default" ? "This computer's usual input" : n}</option>)}</select>;
+}
+
+function Singing({ view, save }: { view: View; save: (g: GearSetup) => void }) {
+  const now = view.gear_setup;
+  const m = view.model;
+  return (
+    <div className="col">
+      <span className="soft">Changes the slides as a song is sung. It listens to the lead vocal on its own channel, on this computer: nothing is recorded or sent. Set it up on the Screen computer. Use Practice for a few weeks first, and press a slide yourself any time: it carries on from there.</span>
+      <div className="row"><span style={{ width: 110, flex: "none" }}>Lead vocal</span><Inputs view={view} now={now.vocal} pick={(vocal) => save({ ...now, vocal })} label="Lead vocal input" /><button type="button" className="btn" onClick={() => void ask({ ask: "find_inputs" })}>Look for inputs</button>{now.vocal && <label className="row"><span className="soft">Channel</span><input style={{ width: 54 }} inputMode="numeric" value={now.vocal_channel || 1} onChange={(e) => save({ ...now, vocal_channel: Number(e.target.value.replace(/\D/g, "")) || 1 })} /></label>}</div>
+      <div className="row"><span style={{ width: 110, flex: "none" }}>Speech model</span>{m === "ready" ? <State tone="fine" icon="tick">Ready on this computer</State> : m === "missing" ? <><span className="soft grow">148 MB from huggingface.co, once.</span><button type="button" className="btn" onClick={() => void ask({ ask: "get_model" })}>Get it</button></> : m === "never" ? <span className="soft">This version can't listen.</span> : <span className="num">Getting it, {m.coming}%</span>}</div>
+    </div>
+  );
+}
+
+function Pictures({ view, save }: { view: View; save: (g: GearSetup) => void }) {
+  const now = view.gear_setup;
+  const sources = pickable(view.gear.switcher?.data.sources ?? {});
+  const [looking, setLooking] = useState(false);
+  const set = (source: string, input: number) => save({ ...now, pictures: [...now.pictures.filter((p) => p.source !== source), ...(input ? [{ source, input }] : [])] });
+  const names = [...new Set([...now.pictures.map((p) => p.source), ...view.pictures])];
+  return (
+    <div className="col">
+      <span className="soft">Small live pictures on the Cameras screen, and what is on the stream for the Tech Lead. Say which switcher input each one is. Every computer that shows them needs the free NDI Tools from ndi.video.</span>
+      {names.map((s) => <div key={s} className="row"><span className="grow clip">{s}</span><select style={{ width: 200 }} value={now.pictures.find((p) => p.source === s)?.input ?? 0} onChange={(e) => set(s, Number(e.target.value))} aria-label={`Which input is ${s}`}><option value={0}>Not shown</option>{(sources.length ? sources : Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `Input ${i + 1}` }))).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>)}
+      {view.pictures_problem && <span className="soon">{view.pictures_problem}</span>}
+      <div><button type="button" className="btn" disabled={looking} onClick={() => { setLooking(true); void ask({ ask: "find_pictures" }).finally(() => setLooking(false)); }}>{looking ? "Looking" : "Look for NDI cameras"}</button></div>
+    </div>
+  );
+}
+
 const PLACES: [keyof GearSetup & ("slides" | "switcher" | "stream" | "lights" | "desk"), string, string][] = [
   ["slides", "ProPresenter", "Settings, Network, turn it on. Type its address and port, or localhost and the port if it is on this computer."],
   ["switcher", "ATEM", "The switcher's address, from ATEM Setup."],
@@ -72,8 +104,10 @@ const PLACES: [keyof GearSetup & ("slides" | "switcher" | "stream" | "lights" | 
 
 function Here({ view }: { view: View }) {
   const [now, set] = useState<GearSetup>(view.gear_setup);
-  // Lining the microphone up changes the saved copy underneath.
-  useEffect(() => set((n) => ({ ...n, meter: view.gear_setup.meter, meter_channel: view.gear_setup.meter_channel, meter_offset: view.gear_setup.meter_offset })), [view.gear_setup.meter, view.gear_setup.meter_channel, view.gear_setup.meter_offset]);
+  // These are saved as they are picked, so the saved copy changes underneath.
+  const { meter, meter_channel, meter_offset, vocal, vocal_channel, pictures } = view.gear_setup;
+  const live = JSON.stringify({ meter, meter_channel, meter_offset, vocal, vocal_channel, pictures });
+  useEffect(() => set((n) => ({ ...n, ...(JSON.parse(live) as Partial<GearSetup>) })), [live]);
   const sources = pickable(view.gear.switcher?.data.sources ?? {});
   const changed = JSON.stringify({ ...now, meter_offset: null }) !== JSON.stringify({ ...view.gear_setup, meter_offset: null });
   const save = (g: GearSetup) => ask({ ask: "gear_setup", setup: g });
@@ -91,6 +125,8 @@ function Here({ view }: { view: View }) {
         <div><button type="button" className="btn" onClick={() => set({ ...now, cameras: [...now.cameras, { name: "", host: "", input: 0, shots: [] }] })}>Add a camera</button></div></div>
       <div className="row"><button type="submit" className="btn main" disabled={!changed}>Save</button>{changed && <button type="button" className="btn" onClick={() => set(view.gear_setup)}>Cancel</button>}</div>
       <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Sound level</span><Meter view={view} now={view.gear_setup} save={(g) => void save(g)} /></div>
+      <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Camera pictures</span><Pictures view={view} save={(g) => void save(g)} /></div>
+      <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Follow the singing</span><Singing view={view} save={(g) => void save(g)} /></div>
     </form>
   );
 }

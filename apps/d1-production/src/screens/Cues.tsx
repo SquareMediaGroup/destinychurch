@@ -1,7 +1,7 @@
 // Each team's cues, on the same tiles as Live. Saving is for this service.
 // Changing every service is out of the way, asks first, and is the Tech Lead's.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Grid } from "../Grid.tsx";
 import { StationIcon } from "../icons.tsx";
 import { act } from "../lib/bridge.ts";
@@ -32,6 +32,12 @@ function CueRow({ view, b, item, station, lead, locked }: { view: View; b: Booth
   const sources = station === "cameras" ? pickable(view.gear.switcher?.data.sources ?? {}) : [];
   const fades = station === "lights" || (station === "cameras" && source !== null);
   const unknown = looks.length > 0 && now.text && !looks.some((l) => l.name.toLowerCase() === now.text.toLowerCase());
+  // Picking another tile keeps what was typed, for this service.
+  const leaving = useRef<() => void>(() => {});
+  leaving.current = () => {
+    if (changed && !locked) void act({ do: "set_cue", item_id: item.id, station, cue: now });
+  };
+  useEffect(() => () => leaving.current(), []);
   const own = ownCue(b, item, station);
   const note = noteFor(item, station);
   const past = b.cues.last_time[item.name.trim().toLowerCase()]?.[station];
@@ -48,6 +54,7 @@ function CueRow({ view, b, item, station, lead, locked }: { view: View; b: Booth
         {sources.length > 0 && <select disabled={locked} value={source ?? ""} onChange={(e) => setSource(e.target.value ? Number(e.target.value) : null)} aria-label="What Go puts on the stream"><option value="">Go doesn't cut</option>{sources.map((s) => <option key={s.id} value={s.id}>Go to {s.name}</option>)}</select>}
         {fades && <select style={{ width: 130 }} disabled={locked} value={fade ?? ""} onChange={(e) => setFade(e.target.value ? Number(e.target.value) : null)} aria-label="Fade"><option value="">{station === "lights" ? "Its own fade" : "Cut"}</option>{[1, 2, 3, 4, 5, 8, 10].map((s) => <option key={s} value={s}>{s} second fade</option>)}</select>}
       </div>}
+      {stays(b, item, station) && !own && <span className="dim">Too short to change for, so Live says &quot;Stay as you are&quot;. Save a cue here to change that.</span>}
       {station === "photography" && <label className="switch"><input type="checkbox" disabled={locked} checked={noPhotos} onChange={(e) => setNoPhotos(e.target.checked)} />No photos</label>}
       {note && <span className="soft lines">In ChurchSuite: {note}</span>}
       {!locked && !own && !changed && past && past.text !== was.text && <div className="row"><span className="soft grow">Last time: {past.text}</span><button type="button" className="btn" onClick={() => act({ do: "set_cue", item_id: item.id, station, cue: past })}>Use it</button></div>}
@@ -61,7 +68,8 @@ function CueRow({ view, b, item, station, lead, locked }: { view: View; b: Booth
 export function Cues({ view, station, lead, t }: { view: View; station: Station; lead: boolean; t: number }) {
   const b = view.booth;
   const n = reckon(b, t);
-  const [id, pick] = useState<number | null>(null);
+  // Starts on what is next, then stays where it is put.
+  const [id, pick] = useState<number | null>(n.next?.id ?? null);
   const item = n.stops.find((i) => i.id === id) ?? n.next ?? n.stops[0];
   const locked = !lead && !b.rehearsal && (b.at.phase === "running" || !view.link.up);
   const teams = lead ? TEAMS : ([station] as const);
@@ -75,7 +83,7 @@ export function Cues({ view, station, lead, t }: { view: View; station: Station;
       <aside className="pane inspect" aria-label="Cues for this item">
         {!item ? <p className="soft" style={{ padding: 12 }}>Cues go with a plan, and there isn't one yet.</p> : <div className="in" style={{ padding: "10px 12px" }}>
           <div className="col" style={{ gap: 1, paddingBottom: 10 }}><span className="name">{item.name}</span><span className="soft">{details(item)}</span>{locked && <span className="soft">{view.link.up ? "Locked while the service is running." : "Waiting for the Tech Lead's computer."}</span>}</div>
-          {teams.map((s) => <CueRow key={s} view={view} b={b} item={item} station={s} lead={lead} locked={locked} />)}
+          {teams.map((s) => <CueRow key={`${item.id}-${s}`} view={view} b={b} item={item} station={s} lead={lead} locked={locked} />)}
           {item.comment && <p className="note lines" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>{item.comment}</p>}
         </div>}
       </aside>

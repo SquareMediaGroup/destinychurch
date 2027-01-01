@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "D1 Production",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "uk.destinychurch.d1production",
   "build": {
     "beforeDevCommand": "npm run dev",

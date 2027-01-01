@@ -7,14 +7,19 @@ It stands alone: it doesn't use the website, Supabase or Destiny One. The booth
 computers talk to each other over the production network, and one of them reads
 the plan from its public ChurchSuite page.
 
-**Status: part one** (stage 2 of the scope). Go moves the plan on. It doesn't
-touch any gear yet: every change is made by hand.
+**Status: not yet used on a Sunday.** Gear control is built and tested against
+pretend gear only. Every system starts as watch only, so on the day it can sit
+next to the real gear and touch nothing until the Tech Lead says so.
 
 ## What it does
 
-- **Tech Lead** has the only Go, with Undo, Back, Pause and Jump. Sees who is ready, how far behind the service is and when it will finish.
+- **Tech Lead** sees the service as tiles and has the only Go, with Undo, Back, Pause and Jump. Sees who is ready, how far behind the service is and when it will finish.
 - **Sound, Screen, Cameras, Lights** each see their own next change and press I'm ready. Teams edit their own cues until the service starts.
 - **The Lights timeline**: the whole service as one connected strip, a segment for each item. Looks run into each other with their fades drawn on the join, over a row for the BSL light. It waits for Go rather than running to a clock.
+- **Gear** (below): one Go can open the song, cut the camera and change the lights, from whichever computers they are on.
+- **The room's sound** against the limit (98 dB unless changed), from a measuring microphone on the Sound computer. The loudest ten seconds of each item go in the report. It never records.
+- **Checklists** before, during and after for each team, a **rehearsal** that wipes itself, and a **report** of planned against actual for each service.
+- **The online host** has a page of their own on a phone or laptop: what is on, what is next, how long is left, and a way to write to the booth.
 - **Call to everyone**: an on-the-spot change ("last verse twice") fills every screen until that station presses Got it. The Tech Lead sees who hasn't.
 - **A late sermon**: the Tech Lead gives it its full time, or shortens it to finish on time. Screen is told which timer to set in ProPresenter.
 - **Photography** is a page on a phone, with a black "No photos" screen that stays up even if the Wi-Fi drops.
@@ -30,12 +35,34 @@ touch any gear yet: every change is made by hand.
 
 Macs ask to allow the local network, and Windows asks about the firewall: say yes, for **private** networks.
 
+## Gear
+
+Each system is set up on **one** computer, in Gear. The others get it from there, so Sound can work the desk even if another computer is the one connected to it.
+
+| System | What the app can do | Needs |
+|---|---|---|
+| ProPresenter | Slides and playlist, stage message, timers, stage layouts, messages (a call to a parent), looks, macros, props, clearing | Settings > Network on |
+| ATEM | Next, cut, fade, overlays, keys, stills, macros, record. Follows the panel | Its address |
+| PTZ cameras (DVIP) | Saved shots, moving, zoom, focus, tally light | Each address and its ATEM input |
+| OBS | Start and end the stream and recording, and how healthy it is | WebSocket server on, with its password |
+| Avolites Titan | Play and release looks, step through cue lists. Never makes or changes one | Titan open on the lighting PC |
+| GLD-80 | Mutes, small fader moves, scenes. Shows names, colours and 48 volts | Its address and MIDI channel |
+
+- **Watch first.** Everything starts as watch only. The Tech Lead allows control system by system, then chooses which of ProPresenter, ATEM and Avolites Go works. The screen says what Go will send before it is pressed, and what failed after.
+- **Names join things up.** Go opens the playlist entry with the item's name, and plays the look with the Lights cue's name. The camera is chosen on the item's Cameras cue.
+- **Guard rails.** A camera on the stream can't be sent to a saved shot and only creeps. A fader can't rise above 0 dB or by more than 6 dB at once, and can't be moved at all until the desk has said where it is. Go never releases a look that isn't in anybody's cue, such as the BSL light. Phantom power is shown, never switched.
+- **The GLD can't be asked what is muted.** It only says so when something moves, so a channel reads "Not moved yet" until then.
+
+**Avolites:** set it up on the lighting PC itself, as `localhost`. To check Titan is ready, open `http://localhost:4430/titan/get/System/SoftwareVersion` in a browser there: it should show a version number. (Learnt from the talent show buzzers, since removed.)
+
+To try it with no gear, run `cargo run -p d1p-gear --example pretend` and use the addresses it lists at the top of its file.
+
 ## Working on it
 
 ```bash
 npm install
 npm test               # the timing on screen
-npm run test:engine    # the rules, ChurchSuite, and linked computers over real sockets
+npm run test:engine    # the rules, linked computers over real sockets, and every gear connection against pretend gear
 npm run tauri:dev      # the app
 npm run tauri:mac      # universal .app and .dmg
 ```
@@ -55,7 +82,10 @@ npm run dev                                     # http://localhost:1440/?bridge=
 
 ## How it should look
 
-ProPresenter is the standard (Kai, 2027-01-01): flat panes, thin lines, plain small text, and one orange outline for what is live. One running order on the left, one job in the middle, messages on the right.
+ProPresenter is the standard (Kai, 2027-01-01): things you can see and press in the middle, in colour, with stepped greys around them, plain small text, and one orange outline for what is live.
+
+- Six greys, darkest to lightest: lines, wells, bars, panes and tiles, buttons, chosen. A pane is told apart by its grey, not by a border.
+- A tile's colour is its type (Song, Talk, Video...), from `src/lib/kinds.ts`.
 
 - Five text sizes, set once at the top of `src/styles.css`. Don't add a sixth, and don't bold for emphasis.
 - Orange is Go and the current item, nothing else.
@@ -76,6 +106,7 @@ Reading through ChurchSuite's API is also built (Setup > Connect with API keys i
 | Path | What's in it |
 |---|---|
 | `crates/engine` | Everything that matters, with no window: `booth.rs` (the rules), `cues.rs`, `plan_link.rs`, `churchsuite.rs` (the API), `node.rs` (running or following the clock), `wire.rs` (what is said between computers) |
+| `crates/gear` | One file per system, and `fake/`, a pretend version of each |
 | `src-tauri` | The window, the plan page window, the keychain and closing safely |
 | `src` | The screens (React). `main.tsx` is the app, `phone.tsx` the photographers' page |
 
@@ -87,5 +118,6 @@ One computer runs the clock. The others follow it over a WebSocket (TCP 47810) a
 - Only the computer that runs the clock can press Go. Other computers can only speak for their own station.
 - Phones need the Tech Lead's yes, and are signed out when the next service's plan opens. They are sent shots and times, never names or comments.
 - Only first names are kept from ChurchSuite.
-- ChurchSuite API keys, if ever used, live in the Mac's keychain or Windows' credentials, on the clock computer only.
+- A station can work its own gear and no other. The Tech Lead's computer checks every request, and so does the computer the gear is on.
+- ChurchSuite API keys, if ever used, and the OBS password live in the Mac's keychain or Windows' credentials. They are never in a file or sent to another computer.
 - **The link isn't encrypted**, so the booth must be on a private network. Destiny's production network is one: guests are on a separate one that can't reach it.

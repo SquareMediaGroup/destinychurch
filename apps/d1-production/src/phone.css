@@ -16,3 +16,6 @@ body { --t: 16px; --t-label: 13px; --t-name: 20px; --t-cue: 30px; --pane: var(--
 .nope { position: fixed; inset: 0; background: #000; color: var(--dim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center; }
 .nope h1 { font-size: 46px; color: var(--soft); }
 .nope button { position: absolute; bottom: 40px; }
+.ph .seg button { min-height: 44px; }
+.ph.host { max-width: 760px; padding-bottom: 0; } .ph.host .clock { font-size: 46px; } .ph.host .label { font-size: 13px; }
+.ph.host .ask { position: sticky; bottom: 0; background: var(--ink); padding: 10px 0 max(14px, env(safe-area-inset-bottom)); margin-top: auto; }

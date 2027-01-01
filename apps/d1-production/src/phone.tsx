@@ -1,5 +1,6 @@
-// The page a photographer opens on their phone. The computer that runs the
-// clock serves it over the church Wi-Fi. It is sent shots and times only.
+// The page a photographer or the online host opens, on a phone or a laptop.
+// The computer that runs the clock serves it over the production network. It
+// is sent shots and times only.
 
 import "@fontsource-variable/geist";
 import { StrictMode, useEffect, useRef, useState } from "react";
@@ -20,7 +21,7 @@ type FromClock =
   | { t: "no"; why: string };
 
 const KEY = "d1p-phone";
-interface Saved { name: string; pass: string; view: PhoneView | null }
+interface Saved { name: string; pass: string; host?: boolean; view: PhoneView | null }
 const read = (): Saved | null => {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
@@ -40,6 +41,7 @@ const write = (s: Saved | null) => {
 function useClock() {
   const first = useRef(read());
   const [name, setName] = useState(first.current?.name ?? "");
+  const [host, setHost] = useState(first.current?.host ?? new URLSearchParams(location.search).has("host"));
   const [asking, setAsking] = useState(!!first.current);
   const [number, setNumber] = useState<string | null>(null);
   // The last thing we were told survives a reload: "No photos" must not
@@ -74,7 +76,7 @@ function useClock() {
       s.onmessage = (e) => {
         listen();
         const m = JSON.parse(e.data as string) as FromClock;
-        if (m.t === "hello") s.send(JSON.stringify({ t: "phone", name, pass: pass.current }));
+        if (m.t === "hello") s.send(JSON.stringify({ t: "phone", name, pass: pass.current, host }));
         else if (m.t === "wait") setNumber(m.number);
         else if (m.t === "phone_in") {
           pass.current = m.pass;
@@ -84,7 +86,7 @@ function useClock() {
           setView(m.view);
           setTold(Date.now());
           setUp(true);
-          if (pass.current) write({ name, pass: pass.current, view: m.view });
+          if (pass.current) write({ name, pass: pass.current, host, view: m.view });
         } else if (m.t === "no") {
           stop = true;
           pass.current = null;
@@ -117,7 +119,24 @@ function useClock() {
     setWhy(null);
     setAsking(true);
   };
-  return { name, setName, asking, number, view, told, up, why, act, ask };
+  return { name, setName, host, setHost, asking, number, view, told, up, why, act, ask };
+}
+
+/** What the online host needs to talk people through the service. */
+function Host({ c, v, t }: { c: ReturnType<typeof useClock>; v: PhoneView; t: number }) {
+  const [text, setText] = useState("");
+  const left = v.left_ms === null ? null : (v.left_ms - (v.paused || !c.told ? 0 : t - c.told)) / 1000;
+  return (
+    <div className="ph host">
+      {!c.up && <div className="strip act" style={{ borderRadius: 10 }} role="alert"><Icon name="warn" /><span>This page lost the booth. What you see may be old.</span></div>}
+      {v.stream === false && v.phase === "running" && <div className="strip soon" style={{ borderRadius: 10 }}><Icon name="warn" /><span>The stream isn't live.</span></div>}
+      {v.call && <div className="call" style={{ borderRadius: 10 }}><b className="name">{v.call.text}</b></div>}
+      <div className="row"><div className="col grow" style={{ gap: 2 }}><span className="label">{v.phase === "ended" ? "Finished" : v.now ? "Now" : "Not started yet"}</span><h1>{v.now?.name ?? ""}</h1></div>{left !== null && <span className={`clock num ${left < 0 ? "soon" : ""}`}>{minutes(Math.abs(left))}</span>}</div>
+      <div className="col" style={{ gap: 6 }}>{[v.next, ...v.later].map((i, n) => i && <div key={i.id} className="item" style={{ minHeight: 44 }}><span className="t num">{clock(i.planned_ms)}</span><span className={`grow clip ${n ? "" : "strong"}`}>{i.name}</span><span className="dim num">{i.seconds ? minutes(i.seconds) : ""}</span></div>)}</div>
+      <div className="col" style={{ gap: 4 }}><span className="label">Messages</span>{v.messages.slice(-8).map((m) => <div key={m.id}><span className="dim num">{clock(m.at_ms)}</span> <b>{m.who || "Booth"}</b> {m.text}</div>)}</div>
+      <form className="row ask" onSubmit={(e) => { e.preventDefault(); if (text.trim() && c.act({ do: "say", station: "photography", text }) !== false) setText(""); }}><input value={text} maxLength={280} onChange={(e) => setText(e.target.value)} placeholder="Tell the booth" aria-label="Tell the booth" /><button type="submit" className="btn main" disabled={!text.trim() || !c.up}>Send</button></form>
+    </div>
+  );
 }
 
 const Shot = ({ i }: { i: PhoneItem }) => <>{i.no_photos ? "No photos" : i.shot || "Your choice"}</>;
@@ -145,13 +164,16 @@ function Phone() {
           <><span className="soft">Now wait for a yes.</span><div className="number"><span className="soft">Read this number to the Tech Lead</span><b className="num">{c.number}</b></div><div className="item" style={{ minHeight: 52 }}><Icon name="wait" /><span className="strong">Waiting for the Tech Lead</span></div></>
         ) : c.asking ? <span className="soft">Looking for the booth. Check this phone is on the production network, not the guest Wi-Fi.</span> : (
           <form className="col" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (c.name.trim()) c.ask(); }}>
-            <span className="soft">For photographers serving today. The Tech Lead says yes to each phone. Turn Auto-Lock off first, so the screen stays on.</span>
+            <div className="seg" role="group" aria-label="What you are doing">{([[false, "Taking photos"], [true, "Hosting online"]] as const).map(([h, words]) => <button key={words} type="button" className="grow" aria-pressed={c.host === h} onClick={() => c.setHost(h)}>{words}</button>)}</div>
+            <span className="soft">The Tech Lead says yes to each person. On a phone, turn Auto-Lock off first, so the screen stays on.</span>
             <input value={c.name} maxLength={30} onChange={(e) => c.setName(e.target.value)} placeholder="Your first name" aria-label="Your first name" autoComplete="given-name" />
             <button type="submit" className="btn main" disabled={!c.name.trim()}>Ask to join</button>
           </form>
         )}
       </div>
     );
+
+  if (v.host) return <Host c={c} v={v} t={t} />;
 
   if (stopped && !peek)
     return (

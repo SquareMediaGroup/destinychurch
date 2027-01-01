@@ -100,7 +100,10 @@ async fn run(base: String, mut line: Line<Lights, Act>) {
                 Err(why) => { line.lost(why); now = Lights::default(); round = 0; sleep(Duration::from_secs(1)).await; }
             },
             Some((act, answer)) = line.asks.recv() => {
-                let done = t.obey(&now, act).await;
+                let mut done = t.obey(&now, act.clone()).await;
+                // A missed look is worse than a slightly late one. A step is
+                // never sent twice: it could move two.
+                if done.is_err() && !matches!(act, Act::Step { .. }) { done = t.obey(&now, act).await }
                 if done.is_ok() && t.look(&mut now, false).await.is_ok() { line.heard(&now) }
                 let _ = answer.send(done);
             }
@@ -150,11 +153,11 @@ impl Titan1 {
         let sent = match act {
             Act::Play { fade: Some(f), .. } if l.kind == "list" => self.get(&format!("/script/2/CueLists/PlayWithTime?handle_titanId={id}&time={}", secs(f))).await,
             Act::Play { .. } if l.kind == "list" && l.on => self.get(&format!("/script/2/CueLists/Play?handle_titanId={id}")).await,
-            Act::Play { .. } => self.get(&format!("/script/Playbacks/FirePlaybackAtLevel?titanId={id}&level=1.0&bool=false")).await,
+            Act::Play { .. } => self.get(&format!("/script/2/Playbacks/FirePlaybackAtLevel?handle_titanId={id}&level_level=1&alwaysRefire=false")).await,
             Act::Release { fade, .. } => {
                 let r = self.get(&format!("/script/2/Playbacks/ReleasePlayback?handle_titanId={id}&fadeTime={}&useMasterReleaseTime={}", secs(fade.unwrap_or(2.0)), fade.is_none())).await;
                 // An older Titan only has the sudden way.
-                if r.is_err() { self.get(&format!("/script/Playbacks/KillPlayback?titanId={id}")).await } else { r }
+                if r.is_err() { self.get(&format!("/script/2/Playbacks/KillPlayback?handle_titanId={id}")).await } else { r }
             }
             Act::Step { .. } if l.kind != "list" => Err("Only a cue list has steps.".into()),
             Act::Step { back, .. } => self.get(&format!("/script/2/CueLists/{}?handle_titanId={id}", if back { "GoBack" } else { "Play" })).await,

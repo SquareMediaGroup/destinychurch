@@ -65,7 +65,13 @@ pub enum ToClock {
     /// Every time after. `proof` signs the clock's number.
     Enter { device: String, name: String, station: Option<Station>, person: String, port: u16, nonce: String, proof: String },
     /// A phone. With a pass it comes straight back in.
-    Phone { name: String, pass: Option<String> },
+    Phone {
+        name: String,
+        pass: Option<String>,
+        /// Hosting online, rather than taking photos.
+        #[serde(default)]
+        host: bool,
+    },
     Me { station: Option<Station>, person: String },
     /// Once a second, so a computer that has gone quiet isn't shown as here.
     Beat,
@@ -112,9 +118,12 @@ pub struct PhonePass {
     pub id: String,
     pub name: String,
     pub digest: String,
+    #[serde(default)]
+    pub host: bool,
 }
 
-/// All a photographer's phone is sent: no other names, comments or cues.
+/// All a phone is sent: no other names, comments or cues. The online host's
+/// has no shots, and says whether the stream is up.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhoneView {
     pub phase: Phase,
@@ -132,6 +141,9 @@ pub struct PhoneView {
     pub messages: Vec<Message>,
     /// Where to look if this computer goes quiet, likeliest first.
     pub others: Vec<String>,
+    pub host: bool,
+    /// None when nobody has linked the stream.
+    pub stream: Option<bool>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhoneItem {
@@ -140,13 +152,15 @@ pub struct PhoneItem {
     pub planned_ms: i64,
     pub shot: String,
     pub no_photos: bool,
+    pub kind: String,
+    pub seconds: Option<i64>,
 }
 
-pub fn phone_view(b: &Booth, now: i64, others: Vec<String>) -> PhoneView {
+pub fn phone_view(b: &Booth, now: i64, others: Vec<String>, host: bool, stream: Option<bool>) -> PhoneView {
     let stops: Vec<&Item> = b.plan.iter().flat_map(|p| p.items.iter()).filter(|i| !i.cue).collect();
     let show = |i: &&Item| {
-        let cue = b.cue(i, Station::Photography);
-        PhoneItem { id: i.id, name: i.name.clone(), planned_ms: i.planned_ms + b.at.shift_ms, shot: cue.map(|c| c.text.clone()).unwrap_or_default(), no_photos: cue.is_some_and(|c| c.no_photos) }
+        let cue = b.cue(i, Station::Photography).filter(|_| !host);
+        PhoneItem { id: i.id, name: i.name.clone(), planned_ms: i.planned_ms + b.at.shift_ms, shot: cue.map(|c| c.text.clone()).unwrap_or_default(), no_photos: cue.is_some_and(|c| c.no_photos), kind: i.kind.clone(), seconds: b.lengths.get(&i.id).copied().or(i.seconds) }
     };
     let at = b.at.item_id.and_then(|id| stops.iter().position(|i| i.id == id));
     let rest = match (b.at.phase, at) {
@@ -165,10 +179,12 @@ pub fn phone_view(b: &Booth, now: i64, others: Vec<String>) -> PhoneView {
         next: rest.first().map(show),
         later: rest.iter().skip(1).map(show).collect(),
         left_ms,
-        no_photos: b.no_photos(),
-        call: b.call.clone().filter(|c| c.to.is_empty() || c.to.contains(&Station::Photography)),
-        held: b.photos_held,
-        ready: b.ready.get(&Station::Photography).copied(),
+        no_photos: !host && b.no_photos(),
+        call: b.call.clone().filter(|c| c.to.is_empty() || (!host && c.to.contains(&Station::Photography))),
+        held: !host && b.photos_held,
+        ready: b.ready.get(&Station::Photography).copied().filter(|_| !host),
+        host,
+        stream: stream.filter(|_| host),
         // By station, not by name: phones aren't sent who is serving.
         messages: b.messages.iter().rev().take(30).rev().map(|m| Message { who: m.from.map_or(m.who.clone(), |s| s.label().into()), ..m.clone() }).collect(),
         others,

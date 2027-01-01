@@ -263,6 +263,12 @@ impl Booth {
         self.messages.drain(..extra);
     }
 
+    pub fn say_from_host(&mut self, name: &str, text: &str, now: i64) -> Outcome {
+        let text = clean(text)?;
+        self.say(None, &format!("{name}, online host"), text, now);
+        Ok(())
+    }
+
     fn clear_clock(&mut self) {
         self.at = Position::default();
         self.undo = None;

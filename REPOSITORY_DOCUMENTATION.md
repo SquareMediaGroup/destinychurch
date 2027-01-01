@@ -9202,7 +9202,9 @@ A standalone **macOS app** (not part of the website deploy) that turns NDI audio
 
 ### D1 Production (booth app, macOS + Windows) — `apps/d1-production/`
 
-Runs a service from the booth: the running order, one clock, one Go, and each station's next change. Part one is stage 2 of the scope, so **Go moves the plan and fires nothing**; gear control comes later.
+Runs a service from the booth: the running order as tiles, one clock, one Go, each station's next change and the gear it works. Gear control has only been tested against pretend gear, and **every system starts as watch only**.
+
+- **Gear** (`crates/gear`, joined up in `crates/engine/src/gear.rs`): ProPresenter's network API, ATEM (UDP 9910), PTZ cameras (VISCA in DVIP), obs-websocket, Avolites Titan's web API and the GLD-80 (MIDI over TCP 51325), plus an A-weighted sound level from a microphone (`level.rs`). Each system is set up on one computer; readings are shared with the booth and requests are routed to that computer. The Tech Lead allows control per system, then chooses which of ProPresenter, ATEM and Avolites Go works. `src/gear/` holds each station's controls.
 
 - **Stands alone, by Kai's decision (2027-01-01).** It doesn't use the website's API, Supabase or Destiny One. The Tech Lead pastes the plan's public ChurchSuite link; the app opens that page in a window and reads it there (`src-tauri/src/plan_page.rs`, `crates/engine/src/plan_link.rs`), so no API or keys are used. An API route with its own OAuth App is built but unused, by Kai's choice. `lib/destinyOne/servicePlan.ts` and `rota.ts` do a similar job for the phone app and are deliberately not shared.
 - **One computer runs the clock** (the Tech Lead's). The others follow over a WebSocket (TCP 47810), found by a signed UDP call (47811), and each keeps a full copy on disk. If the clock stops, a person holds "take over" on the Screen computer. It is never automatic, so two computers can't both have Go. A `term` number settles which clock is newest when an old one returns.

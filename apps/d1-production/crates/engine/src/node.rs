@@ -119,6 +119,7 @@ pub struct Code {
 pub struct Waiting {
     pub number: String,
     pub name: String,
+    pub host: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -184,6 +185,7 @@ pub struct View {
 struct WaitingPhone {
     number: String,
     name: String,
+    host: bool,
     answer: oneshot::Sender<bool>,
 }
 
@@ -402,7 +404,7 @@ impl Node {
             offset_ms: i.offset_ms,
             link: i.link.clone(),
             code: i.code.clone().filter(|c| clock && c.until_ms > now),
-            waiting: i.waiting.iter().map(|w| Waiting { number: w.number.clone(), name: w.name.clone() }).collect(),
+            waiting: i.waiting.iter().map(|w| Waiting { number: w.number.clone(), name: w.name.clone(), host: w.host }).collect(),
             phones: if clock { i.phones.iter().map(|p| (p.id.clone(), p.name.clone())).collect() } else { vec![] },
             address: if clock { my_ip().map(|ip| format!("{ip}:{}", self.cfg.port)) } else { None },
             source: i.source.clone(),
@@ -1455,6 +1457,13 @@ impl Node {
     fn from_afar(&self, id: &str, cmd: Command) -> Result<(), String> {
         let mut i = self.lock();
         let d = i.booth.devices.iter().find(|d| d.id == id).cloned().ok_or("This device was taken off the booth.")?;
+        // The online host looks, and can write. Nothing else.
+        if d.phone && d.station.is_none() {
+            let Command::Say { text, .. } = cmd else { return no("The online host's page can't do that.") };
+            i.booth.say_from_host(&d.person, &text, now_ms())?;
+            self.shared_change(&mut i);
+            return Ok(());
+        }
         if cmd.station().is_none() || cmd.station() != d.station {
             return no("Only the Tech Lead can do that.");
         }
@@ -1583,7 +1592,7 @@ impl Node {
         all.iter().map(|d| format!("{}:{}", d.address, d.port)).take(8).collect()
     }
 
-    async fn phone(&self, ws: &mut WebSocket, id: String) {
+    async fn phone(&self, ws: &mut WebSocket, id: String, host: bool) {
         let mut changed = self.changed.subscribe();
         let mut beat = interval(Duration::from_secs(1));
         let mut sent = None;
@@ -1599,9 +1608,10 @@ impl Node {
             let view = {
                 let i = self.lock();
                 let now = now_ms();
-                (sent != Some(i.booth.rev)).then(|| {
-                    sent = Some(i.booth.rev);
-                    FromClock::PhoneState { view: Box::new(phone_view(&i.booth, now, self.others(&i))), now }
+                let stream = if host { Self::all_gear(&i).stream.map(|r| r.up && r.data.live) } else { None };
+                (sent != Some((i.booth.rev, stream))).then(|| {
+                    sent = Some((i.booth.rev, stream));
+                    FromClock::PhoneState { view: Box::new(phone_view(&i.booth, now, self.others(&i), host, stream)), now }
                 })
             };
             if let Some(v) = view {
@@ -1630,7 +1640,7 @@ impl Node {
     }
 
     /// Shows a number on the phone and waits for the Tech Lead's yes.
-    async fn let_phone_in(&self, ws: &mut WebSocket, name: &str) -> Option<PhonePass> {
+    async fn let_phone_in(&self, ws: &mut WebSocket, name: &str, host: bool) -> Option<PhonePass> {
         let (tx, mut answer) = oneshot::channel();
         let number = {
             let mut i = self.lock();
@@ -1641,7 +1651,7 @@ impl Node {
                         break n;
                     }
                 };
-                i.waiting.push(WaitingPhone { number: number.clone(), name: name.into(), answer: tx });
+                i.waiting.push(WaitingPhone { number: number.clone(), name: name.into(), host, answer: tx });
                 number
             })
         };
@@ -1667,7 +1677,7 @@ impl Node {
             return None;
         }
         let pass = random_hex(24);
-        let p = PhonePass { id: random_hex(8), name: name.into(), digest: digest(&pass) };
+        let p = PhonePass { id: random_hex(8), name: name.into(), digest: digest(&pass), host };
         self.lock().phones.push(p.clone());
         send(ws, &FromClock::PhoneIn { pass }).await.ok()?;
         Some(p)
@@ -1704,7 +1714,7 @@ impl Node {
                 self.computer(&mut ws, device.clone()).await;
                 self.went_away(&device);
             }
-            ToClock::Phone { name, pass } => {
+            ToClock::Phone { name, pass, host } => {
                 let name: String = name.trim().chars().take(30).collect();
                 let known = pass.and_then(|p| {
                     let d = digest(&p);
@@ -1714,13 +1724,13 @@ impl Node {
                     Some(p) => p,
                     // A new phone has to have come through our own page.
                     None if !same_site || name.is_empty() => return,
-                    None => match self.let_phone_in(&mut ws, &name).await {
+                    None => match self.let_phone_in(&mut ws, &name, host).await {
                         Some(p) => p,
                         None => return,
                     },
                 };
-                self.came_online(Device { id: p.id.clone(), name: "Phone".into(), station: Some(Station::Photography), person: p.name.clone(), phone: true, online: true, address: from.ip().to_string(), port: 0 });
-                self.phone(&mut ws, p.id.clone()).await;
+                self.came_online(Device { id: p.id.clone(), name: "Phone".into(), station: (!p.host).then_some(Station::Photography), person: p.name.clone(), phone: true, online: true, address: from.ip().to_string(), port: 0 });
+                self.phone(&mut ws, p.id.clone(), p.host).await;
                 self.went_away(&p.id);
             }
             _ => {}

@@ -153,7 +153,7 @@ async fn phones_need_a_yes_and_see_very_little() {
     lead.take_plan(plan()).unwrap();
     until("listening", || std::net::TcpStream::connect(("127.0.0.1", p)).is_ok()).await;
     let home = format!("http://127.0.0.1:{p}");
-    let phone = |pass: Option<String>| ToClock::Phone { name: "Cy".into(), pass };
+    let phone = |pass: Option<String>| ToClock::Phone { name: "Cy".into(), pass, host: false };
 
     // Another website open in someone's browser gets nowhere.
     let mut other = browser(p, "https://example.com").await;
@@ -238,4 +238,42 @@ async fn a_stranger_cannot_follow_or_pose_as_the_clock() {
     sound.heard_clock(b, IpAddr::V4(Ipv4Addr::LOCALHOST));
     assert!(sound.view().found.is_empty());
     assert!(sound.view().link.up);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_online_host_looks_and_writes_and_nothing_else() {
+    let p = port();
+    let (lead, _t) = open("Lead Mac", p, folder());
+    lead.start_booth().unwrap();
+    lead.take_plan(plan()).unwrap();
+    until("listening", || std::net::TcpStream::connect(("127.0.0.1", p)).is_ok()).await;
+    let mut s = browser(p, &format!("http://127.0.0.1:{p}")).await;
+    tell(&mut s, ToClock::Phone { name: "Dee".into(), pass: None, host: true }).await;
+    let Some(FromClock::Wait { number }) = hear(&mut s).await else { panic!() };
+    assert!(lead.view().waiting[0].host);
+    lead.answer_phone(&number, true).unwrap();
+    let Some(FromClock::PhoneIn { .. }) = hear(&mut s).await else { panic!() };
+    let Some(FromClock::PhoneState { view, .. }) = hear(&mut s).await else { panic!() };
+    let seen = serde_json::to_string(&view).unwrap();
+    assert!(view.host && !seen.contains("Ann") && !seen.contains("Private note"));
+
+    // Prayers stop photographers, not the host, and nothing counts a host as one.
+    lead.act(Command::Jump { item_id: 3 }).await.unwrap();
+    assert!(lead.view().booth.devices.iter().all(|d| d.station != Some(Station::Photography)));
+    let mut ask = async |id: u64, cmd: Command| {
+        tell(&mut s, ToClock::Do { id, cmd }).await;
+        loop {
+            match hear(&mut s).await {
+                Some(FromClock::Done { id: got, error }) if got == id => return error,
+                Some(FromClock::PhoneState { view, .. }) => assert!(!view.no_photos),
+                Some(_) => {}
+                None => panic!("hung up"),
+            }
+        }
+    };
+    assert!(ask(1, Command::Go { from: Some(3) }).await.is_some());
+    assert!(ask(2, Command::Ready { station: Station::Photography, state: Some(Ready::Yes), item_id: 3 }).await.is_some());
+    assert!(ask(3, Command::Say { station: Station::Sound, text: "No sound online".into() }).await.is_none());
+    let m = lead.view().booth.messages.last().cloned().unwrap();
+    assert_eq!((m.from, m.who.as_str(), m.text.as_str()), (None, "Dee, online host", "No sound online"), "never as another station");
 }

@@ -277,3 +277,22 @@ async fn the_online_host_looks_and_writes_and_nothing_else() {
     let m = lead.view().booth.messages.last().cloned().unwrap();
     assert_eq!((m.from, m.who.as_str(), m.text.as_str()), (None, "Dee, online host", "No sound online"), "never as another station");
 }
+
+#[tokio::test]
+async fn a_plan_saved_by_an_older_version_finds_its_cues() {
+    let dir = folder();
+    std::fs::create_dir_all(&dir).unwrap();
+    {
+        let (n, _t) = open("Lead", port(), dir.clone());
+        n.start_booth().unwrap();
+        let mut old = plan();
+        old.items.iter_mut().for_each(|i| i.cue_kind.clear());
+        n.take_plan(old).unwrap();
+        n.flush();
+    }
+    let (n, _t) = open("Lead", port(), dir);
+    let b = n.view().booth;
+    let song = b.plan.as_ref().unwrap().item(2).unwrap().clone();
+    assert_eq!(song.cue_kind, "Song");
+    assert!(b.cue(&song, Station::Sound).is_some());
+}

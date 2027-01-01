@@ -320,6 +320,11 @@ impl Node {
             booth.checklists = crate::cues::usual_checklists();
         }
         booth.devices.iter_mut().for_each(|d| d.online = false);
+        // Plans saved before 0.4 don't say which usual cues an item takes.
+        for item in booth.plan.iter_mut().flat_map(|p| &mut p.items).filter(|i| i.cue_kind.is_empty()) {
+            item.cue_kind = crate::cues::cue_kind(&item.kind, &item.name, item.talk);
+            booth.cues.standard.entry(item.cue_kind.to_lowercase()).or_insert_with(|| crate::cues::standard_for(&item.cue_kind));
+        }
         if !me.gear.stream.is_empty() {
             me.gear.stream_password = cfg.vault.read_stream().unwrap_or_default();
         }

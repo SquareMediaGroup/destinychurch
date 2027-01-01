@@ -81,3 +81,8 @@ test("a service that starts late still starts at its start", () => {
   const b = booth({ plan: { ...booth().plan!, items }, at: { phase: "before", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] } });
   assert.deepEqual([2, 24, 29, 36, 50].map((m) => reckon(b, m * MIN).next?.id), [1, 2, 3, 3, 3]);
 });
+
+test("another day's plan isn't 27,000 minutes behind", () => {
+  assert.equal(lateWords(27_764 * 60), "Not today's times");
+  assert.equal(lateWords(90 * 60), "90 min behind");
+});

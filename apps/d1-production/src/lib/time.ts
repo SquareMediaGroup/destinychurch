@@ -101,6 +101,8 @@ export function shortened(talk: Item, late: number): number {
 }
 
 export function lateWords(late: number): string {
+  // A plan for another day, started as if it were today.
+  if (Math.abs(late) > 6 * 3600) return "Not today's times";
   if (Math.abs(late) < 30) return "On time";
   return `${roughly(Math.abs(late))} ${late > 0 ? "behind" : "ahead"}`;
 }

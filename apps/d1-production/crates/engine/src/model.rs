@@ -166,6 +166,7 @@ pub struct Undo {
     pub until_ms: i64,
     pub position: Position,
     pub ready: BTreeMap<Station, Ready>,
+    #[serde(with = "by_item")]
     pub lengths: BTreeMap<i64, i64>,
 }
 
@@ -175,6 +176,9 @@ pub struct Cue {
     /// Photography only: nobody may take photos during this item.
     #[serde(default)]
     pub no_photos: bool,
+    /// Lights only: seconds to fade into this look. None when nobody has said.
+    #[serde(default)]
+    pub fade: Option<u16>,
 }
 
 pub type StationCues = BTreeMap<Station, Cue>;
@@ -184,7 +188,11 @@ pub struct CueBook {
     /// By type, lower case: what every Song or Talk starts with.
     pub standard: BTreeMap<String, StationCues>,
     /// By item, for this plan only.
+    #[serde(with = "by_item")]
     pub this_plan: BTreeMap<i64, StationCues>,
+    /// The colour Lights picked for a look, by its name in lower case.
+    #[serde(default)]
+    pub look_colours: BTreeMap<String, u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -234,8 +242,10 @@ pub struct Booth {
     pub go_locked_until: i64,
     pub undo: Option<Undo>,
     /// Lengths changed on the day, by item (a shortened talk).
+    #[serde(with = "by_item")]
     pub lengths: BTreeMap<i64, i64>,
     /// What the Tech Lead picked for a talk that will start late.
+    #[serde(with = "by_item")]
     pub talk_choice: BTreeMap<i64, TalkLength>,
     pub ready: BTreeMap<Station, Ready>,
     pub cues: CueBook,
@@ -247,4 +257,20 @@ pub struct Booth {
     pub bsl: bool,
     pub devices: Vec<Device>,
     pub next_id: u64,
+}
+
+/// Maps keyed by item. JSON keys are text, and inside a tagged message serde
+/// won't turn them back into numbers by itself: without this, other computers
+/// can't read any update once one item has a cue of its own.
+mod by_item {
+    use std::collections::BTreeMap;
+
+    use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer, V: Serialize>(map: &BTreeMap<i64, V>, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_map(map)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>, V: Deserialize<'de>>(d: D) -> Result<BTreeMap<i64, V>, D::Error> {
+        BTreeMap::<String, V>::deserialize(d)?.into_iter().map(|(k, v)| Ok((k.parse().map_err(D::Error::custom)?, v))).collect()
+    }
 }

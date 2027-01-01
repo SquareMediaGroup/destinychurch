@@ -837,7 +837,14 @@ impl Node {
                 m = timeout(QUIET, inn.next()) => {
                     let m = m.map_err(|_| quiet())?.ok_or_else(quiet)?.map_err(|_| quiet())?;
                     let Ok(t) = m.to_text() else { continue };
-                    let Ok(m) = serde_json::from_str::<FromClock>(t) else { continue };
+                    if t.is_empty() {
+                        continue;
+                    }
+                    // Never carry on quietly with old information.
+                    let m = serde_json::from_str::<FromClock>(t).map_err(|e| {
+                        eprintln!("⚠️ unreadable update: {e}");
+                        "This computer can't read the Tech Lead's updates. Put the same version of D1 Production on both.".to_string()
+                    })?;
                     match m {
                         FromClock::Hello { nonce } => {
                             let enter = {

@@ -56,6 +56,8 @@ export interface Position {
 export interface Cue {
   text: string;
   no_photos: boolean;
+  /** Lights: seconds to fade into this look. */
+  fade: number | null;
 }
 export type StationCues = Partial<Record<Station, Cue>>;
 export interface Message {
@@ -90,7 +92,7 @@ export interface Booth {
   lengths: Record<string, number>;
   talk_choice: Record<string, TalkLength>;
   ready: Partial<Record<Station, Ready>>;
-  cues: { standard: Record<string, StationCues>; this_plan: Record<string, StationCues> };
+  cues: { standard: Record<string, StationCues>; this_plan: Record<string, StationCues>; look_colours: Record<string, number> };
   messages: Message[];
   call: Call | null;
   photos_held: boolean;
@@ -145,6 +147,7 @@ export type Command =
   | { do: "ready"; station: Station; state: Ready | null }
   | { do: "say"; station: Station; text: string }
   | { do: "seen_call"; station: Station }
+  | { do: "look_colour"; look: string; colour: number }
   | { do: "set_cue"; item_id: number; station: Station; cue: Cue | null };
 
 export type Ask =

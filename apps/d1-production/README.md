@@ -14,6 +14,7 @@ touch any gear yet: every change is made by hand.
 
 - **Tech Lead** has the only Go, with Undo, Back, Pause and Jump. Sees who is ready, how far behind the service is and when it will finish.
 - **Sound, Screen, Cameras, Lights** each see their own next change and press I'm ready. Teams edit their own cues until the service starts.
+- **The Lights timeline**: the whole service as one connected strip, a segment for each item. Looks run into each other with their fades drawn on the join, over a row for the BSL light. It waits for Go rather than running to a clock.
 - **Call to everyone**: an on-the-spot change ("last verse twice") fills every screen until that station presses Got it. The Tech Lead sees who hasn't.
 - **A late sermon**: the Tech Lead gives it its full time, or shortens it to finish on time. Screen is told which timer to set in ProPresenter.
 - **Photography** is a page on a phone, with a black "No photos" screen that stays up even if the Wi-Fi drops.

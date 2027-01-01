@@ -107,6 +107,14 @@ async fn a_booth_from_setup_to_take_over() {
     assert!(sound.act(Command::Go { from: Some(1) }).await.is_err());
     assert!(sound.set_me(Some(Station::Lead), "").is_err());
 
+    // A cue, a look's colour and a sermon choice for single items all arrive.
+    let cue = Cue { text: "Two vocals".into(), ..Default::default() };
+    lead.act(Command::SetCue { item_id: 2, station: Station::Sound, cue: Some(cue.clone()) }).await.unwrap();
+    lead.act(Command::TalkLength { item_id: 3, choice: TalkLength::OnTime }).await.unwrap();
+    lead.act(Command::LookColour { look: "Blue".into(), colour: 3 }).await.unwrap();
+    until("single items arrive", || [&screen, &sound].iter().all(|n| n.view().booth == lead.view().booth)).await;
+    assert_eq!(sound.view().booth.cues.this_plan[&2][&Station::Sound], cue);
+
     // Nobody takes over while the clock answers.
     assert!(screen.take_over().is_err());
     assert!(!screen.view().can_take_over);

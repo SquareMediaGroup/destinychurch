@@ -20,7 +20,7 @@ function CueRow({ b, item, station, lead, locked }: { b: Booth; item: Item; stat
     setSure(false);
     // Only when what is saved changes, so typing is never wiped.
   }, [item.id, was.text, was.no_photos]); // eslint-disable-line react-hooks/exhaustive-deps
-  const now = { text: text.trim(), no_photos: noPhotos };
+  const now = { text: text.trim(), no_photos: noPhotos, fade: cue?.fade ?? null };
   const changed = now.text !== was.text || now.no_photos !== was.no_photos;
   const own = ownCue(b, item, station);
   const note = noteFor(item, station);

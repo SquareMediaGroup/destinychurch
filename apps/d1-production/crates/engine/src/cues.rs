@@ -4,13 +4,13 @@
 use crate::model::{Cue, Station, StationCues};
 
 fn set(sound: &str, screen: &str, cameras: &str, lights: &str, photo: &str, no_photos: bool) -> StationCues {
-    let cue = |t: &str| Cue { text: t.into(), no_photos: false };
+    let cue = |t: &str| Cue { text: t.into(), ..Default::default() };
     StationCues::from([
         (Station::Sound, cue(sound)),
         (Station::Screen, cue(screen)),
         (Station::Cameras, cue(cameras)),
         (Station::Lights, cue(lights)),
-        (Station::Photography, Cue { text: photo.into(), no_photos }),
+        (Station::Photography, Cue { text: photo.into(), no_photos, fade: None }),
     ])
 }
 

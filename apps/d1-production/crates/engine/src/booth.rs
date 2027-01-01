@@ -40,6 +40,8 @@ pub enum Command {
     Ready { station: Station, state: Option<Ready> },
     Say { station: Station, text: String },
     SeenCall { station: Station },
+    /// Lights: the colour a look is drawn in, 0 to 7.
+    LookColour { look: String, colour: u8 },
     /// Changes one item for this plan. None goes back to the standard cue.
     SetCue { item_id: i64, station: Station, cue: Option<Cue> },
 }
@@ -49,6 +51,7 @@ impl Command {
     pub fn station(&self) -> Option<Station> {
         match self {
             Command::Ready { station, .. } | Command::Say { station, .. } | Command::SeenCall { station } | Command::SetCue { station, .. } => Some(*station),
+            Command::LookColour { .. } => Some(Station::Lights),
             _ => None,
         }
     }
@@ -119,6 +122,11 @@ impl Booth {
                         c.seen.push(station);
                     }
                 }
+                Ok(())
+            }
+            Command::LookColour { look, colour } => {
+                let look = clean(&look)?.to_lowercase();
+                self.cues.look_colours.insert(look, colour.min(7));
                 Ok(())
             }
             Command::SetCue { item_id, station, cue } => {

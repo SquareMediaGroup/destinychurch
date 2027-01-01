@@ -702,7 +702,7 @@ dependencies = [
 
 [[package]]
 name = "d1-production"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "d1p-engine",
  "gethostname",

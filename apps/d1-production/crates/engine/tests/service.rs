@@ -148,7 +148,7 @@ fn cues_start_standard_change_for_one_item_and_lock() {
     let mut b = booth();
     let song = b.plan.as_ref().unwrap().items[1].clone();
     assert_eq!(b.cue(&song, Station::Screen).unwrap().text, "Song words");
-    let mine = Cue { text: "Verse 2 first".into(), no_photos: false };
+    let mine = Cue { text: "Verse 2 first".into(), ..Default::default() };
     let set = |cue| Command::SetCue { item_id: 2, station: Station::Screen, cue };
     b.apply(set(Some(mine)), "", false, 0).unwrap();
     assert_eq!(b.cue(&song, Station::Screen).unwrap().text, "Verse 2 first");
@@ -173,7 +173,7 @@ fn a_call_shows_who_has_seen_it() {
 #[test]
 fn a_newer_plan_says_what_changed_and_keeps_cues() {
     let mut b = booth();
-    b.apply(Command::SetCue { item_id: 2, station: Station::Lights, cue: Some(Cue { text: "Blue".into(), no_photos: false }) }, "", false, 0).unwrap();
+    b.apply(Command::SetCue { item_id: 2, station: Station::Lights, cue: Some(Cue { text: "Blue".into(), ..Default::default() }) }, "", false, 0).unwrap();
     let mut p = plan();
     p.items.push(item(8, "Notices", "MC", Some(1), 43));
     p.items.remove(4);
@@ -185,4 +185,15 @@ fn a_newer_plan_says_what_changed_and_keeps_cues() {
     assert_eq!(b.take_plan(b.plan.clone().unwrap(), 2).unwrap(), None, "nothing to say when nothing changed");
     go(&mut b, 3).unwrap();
     assert!(b.take_plan(plan(), 4).is_err(), "locked while running");
+}
+
+#[test]
+fn a_look_keeps_its_colour_and_fade() {
+    let mut b = booth();
+    b.apply(Command::LookColour { look: " Blue ".into(), colour: 99 }, "", false, 0).unwrap();
+    assert_eq!(b.cues.look_colours.get("blue"), Some(&7));
+    let cue = Cue { text: "Blue".into(), fade: Some(4), ..Default::default() };
+    b.apply(Command::SetCue { item_id: 2, station: Station::Lights, cue: Some(cue) }, "", false, 0).unwrap();
+    let song = b.plan.as_ref().unwrap().items[1].clone();
+    assert_eq!(b.cue(&song, Station::Lights).unwrap().fade, Some(4));
 }

@@ -1,47 +1,18 @@
-// The Tech Lead's live screen: what is on, what is next, who is ready, and the
+// The Tech Lead's screen: the running order, what each team does next, and the
 // only Go in the building. At this stage Go moves the plan and fires nothing.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon, StationIcon } from "../icons.tsx";
 import { act, ask } from "../lib/bridge.ts";
-import { clock, lateWords, minutes, reckon, ridingWith, roughly, shortened, type Now } from "../lib/time.ts";
+import { clock, lateWords, minutes, reckon, roughly, shortened, type Now } from "../lib/time.ts";
 import { STATION_NAME, TEAMS, type Booth, type Station, type View } from "../lib/types.ts";
-import { cueWords, Messages, MOD, NowPanel, Progress, State, stationsHere, useKeys } from "../parts.tsx";
+import { cueWords, details, Head, Messages, MOD, OrderPane, State, stationsHere, useKeys, type TextSize } from "../parts.tsx";
 
-function TeamCard({ view, n, station }: { view: View; n: Now; station: Station }) {
-  const b = view.booth;
-  const at = b.devices.filter((d) => d.station === station && d.online);
+function ReadyState({ b, station }: { b: Booth; station: Station }) {
   const ready = b.ready[station];
-  const cue = cueWords(b, n.next, station);
-  const who = at.map((d) => d.person).filter(Boolean).join(", ") || b.plan?.people[station]?.join(", ");
-  return (
-    <div className={`team${at.length && ready !== "yes" ? " ask" : ""}`}>
-      <div className="row" style={{ gap: 6 }}><StationIcon station={station} /><span className="small strong">{STATION_NAME[station]}</span></div>
-      {ready === "yes" ? <State tone="fine" icon="tick">Ready</State>
-        : ready === "no" ? <State tone="soon" icon="warn">Not ready</State>
-        : at.length ? <State tone="soon" icon="wait">No answer</State>
-        : <State icon="none">Not here</State>}
-      <p className={cue.known ? "" : "soft"}>{cue.text}</p>
-      <div className="row small soft" style={{ gap: 5 }}><Icon name="hand" size={15} /><span className="clip">{who ? `${who}, by hand` : "By hand"}</span></div>
-    </div>
-  );
-}
-
-function GoButton({ view, n, t, go }: { view: View; n: Now; t: number; go: () => void }) {
-  const b = view.booth;
-  const locked = t < b.go_locked_until;
-  const here = stationsHere(b);
-  const waiting = here.filter((s) => b.ready[s] !== "yes");
-  const label = b.at.phase === "before" ? "Start with" : n.next ? "Go to" : "Finish";
-  const last = b.at.phase === "running" && !n.next;
-  if (b.at.phase === "ended") return <div className="go" style={{ background: "var(--card)", color: "var(--text)" }}><small>Service finished</small><b>Well done, everyone</b></div>;
-  return (
-    <button type="button" className="go" disabled={locked || (!n.next && !last)} onClick={go}>
-      <span className="row" style={{ width: "100%" }}><small className="grow">{locked ? "Locked for 2 seconds" : label}</small>{!locked && <span className="key">{MOD} Enter</span>}</span>
-      <b>{last ? "The service" : (n.next?.name ?? "No plan")}</b>
-      <small>{last ? "This is the last item." : waiting.length === 0 ? (here.length ? "Everyone here is ready." : "Moves the plan on.") : waiting.length === 1 ? `${STATION_NAME[waiting[0]!]} ${waiting[0] === "lights" || waiting[0] === "cameras" ? "are" : "is"} not ready.` : `${waiting.length} teams not ready.`}</small>
-    </button>
-  );
+  if (ready === "yes") return <State tone="fine" icon="tick">Ready</State>;
+  if (ready === "no") return <State tone="soon" icon="warn">Not ready</State>;
+  return stationsHere(b).includes(station) ? <State tone="soon" icon="wait">Waiting</State> : <span className="dim">Not here</span>;
 }
 
 /** Before a talk that will start late: give it all its time, or finish on time. */
@@ -54,120 +25,78 @@ function TalkChoice({ b, n }: { b: Booth; n: Now }) {
   const pick = (c: "full" | "on_time") => act({ do: "talk_length", item_id: talk.id, choice: c });
   return (
     <div className="strip soon" role="group" aria-label="How long is the talk?">
-      <Icon name="warn" className="soon" />
-      <div className="grow"><div className="strong">{talk.name} will start {roughly(n.late)} late. How long should it be?</div><div className="soft small">Screen is told which timer to set in ProPresenter when you press Go.</div></div>
+      <Icon name="warn" size={15} /><span className="grow">{talk.name} will start {roughly(n.late)} late.</span>
       <button type="button" className={`btn${choice === "full" ? " on" : ""}`} aria-pressed={choice === "full"} onClick={() => pick("full")}>Full {minutes(talk.seconds)}, finish {clock(planned + n.late * 1000)}</button>
-      <button type="button" className={`btn${choice === "on_time" ? " on" : ""}`} aria-pressed={choice === "on_time"} onClick={() => pick("on_time")}>Shorten to about {roughly(short)}, finish {clock(planned + (n.late - (talk.seconds - short)) * 1000)}</button>
+      <button type="button" className={`btn${choice === "on_time" ? " on" : ""}`} aria-pressed={choice === "on_time"} onClick={() => pick("on_time")}>About {roughly(short)}, finish {clock(planned + (n.late - (talk.seconds - short)) * 1000)}</button>
     </div>
   );
 }
 
-function CallPanel({ b }: { b: Booth }) {
-  const [text, set] = useState("");
-  const here = stationsHere(b);
-  const call = (words: string) => act({ do: "call", text: words });
-  return (
-    <section className="panel" aria-label="Call to everyone" style={{ flex: "none" }}>
-      <header><Icon name="warn" /><h2>Call to everyone</h2><span className="soft small">Fills every screen until they press Got it</span></header>
-      <div className="in" style={{ overflow: "visible" }}>
-        {b.call && (
-          <div className="row" style={{ flexWrap: "wrap", gap: 12 }}>
-            <span className="strong" style={{ fontSize: 20 }}>{b.call.text}</span>
-            {here.map((s) => b.call!.seen.includes(s) ? <State key={s} tone="fine" icon="tick">{STATION_NAME[s]}</State> : <State key={s} tone="soon" icon="wait">{STATION_NAME[s]}</State>)}
-            <span className="grow" /><button type="button" className="btn" onClick={() => act({ do: "clear_call" })}>Clear it</button>
-          </div>
-        )}
-        <form className="row" onSubmit={async (e) => { e.preventDefault(); if (text.trim() && (await call(text))) set(""); }}>
-          <input value={text} maxLength={120} onChange={(e) => set(e.target.value)} placeholder="Such as: put John 3:16 up" aria-label="Call to everyone" />
-          <button type="submit" className="btn main" disabled={!text.trim()}>Call it</button>
-          {["Last verse twice", "Chorus again", "Straight on"].map((q) => <button key={q} type="button" className="btn" onClick={() => void call(q)}>{q}</button>)}
-        </form>
-      </div>
-    </section>
-  );
-}
-
-export function Lead({ view, t, openOrder }: { view: View; t: number; openOrder: () => void }) {
+export function Lead({ view, t, size }: { view: View; t: number; size: TextSize }) {
   const b = view.booth;
   const n = reckon(b, t);
+  const [picked, pick] = useState<number | null>(null);
+  useEffect(() => pick(null), [b.at.item_id, b.plan?.id]);
+  const running = b.at.phase === "running";
+  const locked = t < b.go_locked_until;
   const go = () => {
-    if (b.at.phase !== "ended" && t >= b.go_locked_until && (n.next || b.at.phase === "running")) void act({ do: "go", from: b.at.item_id });
+    if (b.at.phase !== "ended" && !locked && (n.next || running)) void act({ do: "go", from: b.at.item_id });
   };
   const canUndo = !!b.undo && t <= b.undo.until_ms;
   const pause = () => act({ do: "pause", on: !b.at.paused_at });
-  const running = b.at.phase === "running";
-  useKeys({ "mod+enter": go, "mod+z": canUndo ? () => void act({ do: "undo_go" }) : undefined, p: running ? () => void pause() : undefined });
-  const here = stationsHere(b);
-  const cols = [["NOW", n.now], ["NEXT", n.next], ["THEN", n.then]] as const;
+  useKeys({ "mod+enter": go, "mod+z": canUndo ? () => void act({ do: "undo_go" }) : undefined, p: running ? () => void pause() : undefined, escape: () => pick(null) });
+
+  const chosen = n.stops.find((i) => i.id === picked) ?? null;
+  const item = chosen ?? n.next ?? n.now;
+  const to = chosen ? n.stops.indexOf(chosen) : -1;
+  const from = running ? n.index : n.next ? n.stops.indexOf(n.next) - 1 : -1;
+  const skips = to > from + 1 ? to - from - 1 : 0;
+  const canJump = chosen && chosen.id !== n.now?.id && chosen.id !== n.next?.id && b.at.phase !== "ended";
+  const waiting = stationsHere(b).filter((s) => b.ready[s] !== "yes");
+  const last = b.at.done.at(-1);
+
   return (
     <>
-      <div className="nowbar">
-        <div className="row">
-          <div style={{ flex: "0 0 250px" }}><NowPanel n={n} booth={b} t={t} big /></div>
-          <div className="col" style={{ flex: "0 0 150px" }}>
-            {canUndo ? <button type="button" className="btn main grow" onClick={() => act({ do: "undo_go" })}>Undo Go<span className="key">{MOD} Z</span></button>
-              : <button type="button" className="btn grow" disabled={!b.at.done.some((d) => !d.skipped)} onClick={() => act({ do: "back" })}><Icon name="back" />Back</button>}
-            <button type="button" className="btn grow" disabled={!running} onClick={pause}><Icon name={b.at.paused_at ? "play" : "pause"} size={16} />{b.at.paused_at ? "Start clock" : "Pause clock"}</button>
-          </div>
-          <div className="col grow" style={{ gap: 7 }}>
-            <div className="row">
-              <span className="strong soft">Next</span><span className="strong clip" style={{ fontSize: 17 }}>{n.next?.name ?? "Nothing after this"}</span>
-              {n.next && <span className="soft small clip">{[n.next.kind, n.next.seconds ? minutes(n.next.seconds) : null, `planned ${clock(n.next.planned_ms)}`].filter(Boolean).join(", ")}</span>}
-              <span className="grow" />
-              {here.length > 0 && <span className={`strong ${here.every((s) => b.ready[s] === "yes") ? "fine" : "soon"}`}>{here.filter((s) => b.ready[s] === "yes").length} of {here.length} teams ready</span>}
-            </div>
-            <div className="row grow" style={{ gap: 7, alignItems: "stretch" }}>{TEAMS.map((s) => <TeamCard key={s} view={view} n={n} station={s} />)}</div>
-          </div>
-          <GoButton view={view} n={n} t={t} go={go} />
-        </div>
-        <Progress n={n} booth={b} />
-      </div>
-
       {view.waiting.map((w) => (
-        <div className="strip" key={w.number}>
-          <Icon name="phone" /><div className="grow"><span className="strong">{w.name}</span> wants to join. Their phone should show <span className="strong num">{w.number}</span>.</div>
+        <div className="strip" key={w.number}><Icon name="phone" size={15} /><span className="grow">{w.name}'s phone wants to join. It should show <b className="num">{w.number}</b>.</span>
           <button type="button" className="btn" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: false })}>No</button>
-          <button type="button" className="btn main" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: true })}>Yes, let them in</button>
-        </div>
+          <button type="button" className="btn main" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: true })}>Let them in</button></div>
       ))}
       <TalkChoice b={b} n={n} />
-
       <main>
-        <section className="panel" aria-label="Running order" style={{ flex: "0 0 262px" }}>
-          <header><Icon name="lead" /><h2>Running order</h2></header>
-          <div className="in">
-            {n.stops.slice(Math.max(0, n.index), Math.max(0, n.index) + 7).map((i) => (
-              <div key={i.id} className="col" style={{ gap: 4 }}>
-                <div className={`item${i.id === n.now?.id ? " now" : i.id === n.next?.id ? " next" : ""}`}><span className="t num">{clock(i.planned_ms)}</span><span className="grow strong two">{i.name}</span>{i.id === n.now?.id ? <span className="tag now">NOW</span> : i.id === n.next?.id ? <span className="tag next">NEXT</span> : <span className="soft small">{i.seconds ? roughly(i.seconds) : ""}</span>}</div>
-                {ridingWith(b, i).map((c) => <div key={c.id} className="rider"><span className="clip">{c.name}</span></div>)}
-              </div>
-            ))}
-            <span className="grow" />
-            <button type="button" className="btn" onClick={openOrder}>Whole running order</button>
+        <OrderPane b={b} n={n} size={size} picked={picked} onPick={pick} />
+        <div className="centre">
+          <Head n={n} b={b} t={t} />
+          <div className="body">
+            {b.at.phase === "ended" && !chosen ? <p className="soft">{last && n.plannedFinish ? `Finished ${clock(last.ended_ms)}, ${lateWords((last.ended_ms - n.plannedFinish) / 1000).toLowerCase()}.` : "The service has finished."}</p> : item && (
+              <>
+                <div className="row">
+                  <div className="col grow" style={{ gap: 2 }}><span className="label">{chosen ? "Selected" : n.next ? "Next" : "Now"}</span><span className="name">{item.name}</span><span className="soft">{details(item)}</span></div>
+                  {canJump && <div className="row">{skips > 0 && <span className="soft">Skips {skips}</span>}<button type="button" className="btn big" disabled={locked} onClick={() => act({ do: "jump", item_id: chosen.id })}>Jump here</button></div>}
+                </div>
+                <div className="teams">
+                  {TEAMS.map((s) => {
+                    const c = cueWords(b, item, s);
+                    return (
+                      <div key={s}><span className="row"><StationIcon station={s} size={15} />{STATION_NAME[s]}</span><span className={c.known ? "" : "dim"}>{c.text}</span>
+                        <span className="row">{s === "photography" && <button type="button" className={`btn bare${b.photos_held ? " act" : ""}`} aria-pressed={b.photos_held} onClick={() => act({ do: "hold_photos", on: !b.photos_held })}>{b.photos_held ? "Photos stopped" : "Stop photos"}</button>}{!chosen && <ReadyState b={b} station={s} />}</span></div>
+                    );
+                  })}
+                </div>
+                {item.comment && <p className="note lines">{item.comment}</p>}
+              </>
+            )}
           </div>
-        </section>
-
-        <div className="col grow" style={{ gap: 9 }}>
-          <CallPanel b={b} />
-          <section className="panel grow" aria-label="What each team is doing">
-            <header><Icon name="people" /><h2>What each team is doing</h2>
-              <label className="switch small strong" style={{ minHeight: 0 }}><input type="checkbox" checked={b.photos_held} onChange={(e) => act({ do: "hold_photos", on: e.target.checked })} />Stop all photos</label>
-            </header>
-            <div className="in">
-              <div className="matrix">
-                <div className="head" />
-                {cols.map(([tag, i]) => <div key={tag} className="head">{i && <><span className={`tag ${tag === "NOW" ? "now" : "next"}`}>{tag}</span><span className="clip">{i.name}</span></>}</div>)}
-                {TEAMS.map((s) => [
-                  <div key={s} className="row strong" style={{ gap: 7 }}><StationIcon station={s} />{STATION_NAME[s]}</div>,
-                  ...cols.map(([tag, i]) => { const c = cueWords(b, i, s); return <div key={s + tag} className={`cell${tag === "NOW" && i ? " now" : ""}${c.known ? "" : " soft"}`}>{c.text}</div>; }),
-                ])}
-              </div>
-              {[n.now, n.next].map((i) => i && (i.comment || i.people.length > 0) ? (
-                <div key={i.id} className="msg app lines"><span className="strong">{i.name}</span>{i.people.length > 0 && <span className="soft">, {i.people.join(", ")}</span>}{i.comment && `\n${i.comment}`}</div>
-              ) : null)}
-              {b.at.phase === "ended" && n.plannedFinish && b.at.done.length > 0 && <div className="soft">Finished {clock(b.at.done.at(-1)!.ended_ms)}, {lateWords((b.at.done.at(-1)!.ended_ms - n.plannedFinish) / 1000).toLowerCase()}.</div>}
-            </div>
-          </section>
+          <div className="foot">
+            {canUndo ? <button type="button" className="btn big" onClick={() => act({ do: "undo_go" })}>Undo Go<span className="key">{MOD} Z</span></button>
+              : <button type="button" className="btn big" disabled={!b.at.done.some((d) => !d.skipped)} onClick={() => act({ do: "back" })}>Back</button>}
+            <button type="button" className="btn big" disabled={!running} onClick={pause}>{b.at.paused_at ? "Start clock" : "Pause"}</button>
+            <span className="grow" />
+            {b.at.phase !== "ended" && <>
+              {waiting.length > 0 && <span className="soft clip">{waiting.length === 1 ? `Waiting for ${STATION_NAME[waiting[0]!]}` : `Waiting for ${waiting.length} teams`}</span>}
+              <button type="button" className="go" disabled={locked || (!n.next && !running)} onClick={go}><b>Go</b><span className="grow clip" style={{ textAlign: "left" }}>{n.next?.name ?? (running ? "Finish the service" : "No plan")}</span><span className="key">{MOD} Enter</span></button>
+            </>}
+          </div>
         </div>
         <Messages view={view} station="lead" />
       </main>

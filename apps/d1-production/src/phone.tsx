@@ -155,7 +155,7 @@ function Phone() {
         <Icon name="nophotos" size={64} /><h1>No photos</h1>
         {c.up ? <span>Camera down, please. This clears by itself.</span> : <span>Still in place. This phone lost the booth. Look at the booth before you shoot.</span>}
         {c.up && v.next && !v.next.no_photos && <span>Next: {v.next.name}</span>}
-        {c.up && v.call && !v.call.seen.includes("photography") && <span style={{ color: "var(--text)", fontSize: 22 }}>{v.call.text}</span>}
+        {c.up && v.call && !v.call.seen.includes("photography") && <span className="name" style={{ color: "var(--text)" }}>{v.call.text}</span>}
         {c.up && <button type="button" className="btn" onClick={() => setPeek(true)}>Messages</button>}
       </div>
     );
@@ -165,15 +165,15 @@ function Phone() {
   const at = stopped ? "chat" : tab;
   return (
     <div className="ph">
-      {!c.up && <div className="strip act" style={{ margin: 0 }} role="alert"><Icon name="warn" className="act" /><span>This phone lost the booth. What you see may be old.</span></div>}
-      {v.call && !v.call.seen.includes("photography") && <div className="call" role="alert"><b>{v.call.text}</b><button type="button" className="btn" onClick={() => c.act({ do: "seen_call", station: "photography" })}>Got it</button></div>}
+      {!c.up && <div className="strip act" style={{ borderRadius: 10 }} role="alert"><Icon name="warn" className="act" /><span>This phone lost the booth. What you see may be old.</span></div>}
+      {v.call && !v.call.seen.includes("photography") && <div className="call" role="alert" style={{ borderRadius: 10 }}><b className="cue">{v.call.text}</b><button type="button" className="btn" onClick={() => c.act({ do: "seen_call", station: "photography" })}>Got it</button></div>}
       {at === "now" && (
         <>
-          {v.now ? <div className="item" style={{ minHeight: 48 }}><span className="tag now">NOW</span><span className="grow strong clip" style={{ fontSize: 17 }}>{v.now.name}</span>{left !== null && <span className={`num strong ${left < 0 ? "soon" : ""}`} style={{ fontSize: 24 }}>{minutes(Math.abs(left))}</span>}</div>
+          {v.now ? <div className="item" style={{ minHeight: 48 }}><span className="tag now">NOW</span><span className="grow strong clip">{v.now.name}</span>{left !== null && <span className={`num name ${left < 0 ? "soon" : ""}`}>{minutes(Math.abs(left))}</span>}</div>
             : <h1>{v.phase === "ended" ? "Service finished" : "Not started yet"}</h1>}
           {v.now && <><span className="soft strong">Shoot now</span><div className="shot"><Shot i={v.now} /></div></>}
           <span className="grow" />
-          {v.next && <div className="item" style={{ minHeight: 56 }}><span className="col grow" style={{ gap: 0 }}><span className="soft small">Next, {clock(v.next.planned_ms)}, {v.next.name}</span><span className="strong" style={{ fontSize: 16 }}><Shot i={v.next} /></span></span></div>}
+          {v.next && <div className="item" style={{ minHeight: 56 }}><span className="col grow" style={{ gap: 0 }}><span className="soft small">Next, {clock(v.next.planned_ms)}, {v.next.name}</span><span className="strong"><Shot i={v.next} /></span></span></div>}
           {v.next && <button type="button" className={`btn ${v.ready === "yes" ? "" : "main"}`} disabled={!c.up} onClick={() => c.act({ do: "ready", station: "photography", state: v.ready === "yes" ? null : "yes" })}>{v.ready === "yes" ? <><Icon name="tick" className="fine" />You said ready</> : "I'm ready"}</button>}
         </>
       )}

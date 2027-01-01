@@ -61,7 +61,7 @@ async fn main() {
             let Ok(ws) = tokio_tungstenite::accept_async(tcp).await else { return };
             let (mut out, mut inn) = ws.split();
             let mut changes = node.changes();
-            changes.mark_changed();
+            if out.send(Message::text(json!({ "view": node.view() }).to_string())).await.is_err() { return }
             loop {
                 tokio::select! {
                     _ = changes.changed() => if out.send(Message::text(json!({ "view": node.view() }).to_string())).await.is_err() { return },

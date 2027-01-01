@@ -52,6 +52,16 @@ npm run dev                                     # http://localhost:1440/?bridge=
 
 `plan.json` is a `Plan` from `crates/engine/src/model.rs`. Never commit a real one: this repository is public.
 
+## How it should look
+
+ProPresenter is the standard (Kai, 2027-01-01): flat panes, thin lines, plain small text, and one orange outline for what is live. One running order on the left, one job in the middle, messages on the right.
+
+- Five text sizes, set once at the top of `src/styles.css`. Don't add a sixth, and don't bold for emphasis.
+- Orange is Go and the current item, nothing else.
+- Say a thing once. If the running order shows it, no other panel repeats it.
+- Something that matters only sometimes appears only then.
+- The Text size slider (or Cmd/Ctrl with + and -) scales all of it, and is remembered on each computer.
+
 ## How it fits together
 
 ### Where the plan comes from

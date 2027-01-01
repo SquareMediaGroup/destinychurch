@@ -16,15 +16,15 @@ export function FirstRun({ view }: { view: View }) {
   const [busy, setBusy] = useState(false);
   const to = address || (view.found.length === 1 ? view.found[0]!.address : "");
   return (
-    <div className="frame"><Strip /><div className="scroll"><div className="page" style={{ maxWidth: 860 }}>
-      <h1>{joining ? "Join the booth" : "Set up this computer"}</h1>
+    <div className="frame"><Strip /><div className="scroll"><div className="page" >
+      <h1 className="name">{joining ? "Join the booth" : "Set up this computer"}</h1>
       {!joining ? (
-        <div className="stations" style={{ gridTemplateColumns: "1fr 1fr" }}>
-          <button type="button" className="station" onClick={() => ask({ ask: "start_booth" })}><div className="row"><StationIcon station="lead" size={20} /><h2>Tech Lead</h2></div>This computer runs the clock and has Go. Set this one up first, and only one.</button>
-          <button type="button" className="station" onClick={() => setJoining(true)}><div className="row"><Icon name="link" size={20} /><h2>Any other station</h2></div>Sound, Screen, Cameras or Lights. You need a code from the Tech Lead's computer.</button>
+        <div className="stations">
+          <button type="button" className="station" onClick={() => ask({ ask: "start_booth" })}><StationIcon station="lead" size={16} /><span>Tech Lead</span><span className="soft">Runs the clock and has Go. Set up first, and only one.</span></button>
+          <button type="button" className="station" onClick={() => setJoining(true)}><Icon name="link" size={16} /><span>Another station</span><span className="soft">Needs a code from the Tech Lead's computer.</span></button>
         </div>
       ) : (
-        <form className="col" style={{ gap: 14, maxWidth: 440 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ask({ ask: "join", address: to, code }); setBusy(false); }}>
+        <form className="col" style={{ gap: 14 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ask({ ask: "join", address: to, code }); setBusy(false); }}>
           <span className="soft">On the Tech Lead's computer, open Setup and press Add a computer.</span>
           {view.found.map((f) => <button key={f.address} type="button" className={`item${to === f.address ? " picked" : ""}`} aria-pressed={to === f.address} onClick={() => setAddress(f.address)}><Icon name="screen" /><span className="grow strong">{f.name}</span><State tone="fine" icon="tick">Found</State></button>)}
           {view.found.length === 0 && <State icon="wait">Looking for the Tech Lead's computer</State>}
@@ -38,12 +38,12 @@ export function FirstRun({ view }: { view: View }) {
 }
 
 const WHAT: Record<Station, string> = {
-  lead: "Runs the service. The only one with Go, Pause and Jump.",
-  sound: "What to mute, what to turn on, and who has a mic.",
-  screen: "Slides and timers. Takes over the clock if the Tech Lead's computer stops.",
+  lead: "Runs the service.",
+  sound: "The desk and the mics.",
+  screen: "Slides and timers. The stand-in for the Tech Lead.",
   cameras: "The stream and the shots.",
-  lights: "Which look is next, and the BSL light.",
-  photography: "Opens on a phone. Scan the code on the Tech Lead's Setup page.",
+  lights: "Looks, and the BSL light.",
+  photography: "On a phone. Scan the code in the Tech Lead's Setup.",
 };
 
 export function ChooseStation({ view, close }: { view: View; close: () => void }) {
@@ -57,11 +57,11 @@ export function ChooseStation({ view, close }: { view: View; close: () => void }
   };
   return (
     <div className="frame"><Strip /><div className="scroll"><div className="page">
-      <div className="col" style={{ gap: 5 }}><h1>Who is on this computer?</h1><span className="soft">{view.computer}. {clock ? "This computer runs the clock." : "The Tech Lead's computer runs the clock."}</span></div>
+      <div className="col" style={{ gap: 5 }}><h1 className="name">Who is on this computer?</h1><span className="soft">{view.computer}. {clock ? "This computer runs the clock." : "The Tech Lead's computer runs the clock."}</span></div>
       <div className="stations">
         {(Object.keys(WHAT) as Station[]).map((s) => (
           <button key={s} type="button" className="station" aria-pressed={station === s} disabled={!can(s)} onClick={() => { setStation(s); setPerson(view.booth.plan?.people[s]?.[0] ?? ""); }}>
-            <div className="row"><StationIcon station={s} size={20} /><h2 className="grow">{STATION_NAME[s]}</h2><span className="soft small clip">{view.booth.plan?.people[s]?.join(", ")}</span></div>{WHAT[s]}
+            <StationIcon station={s} size={16} /><span>{STATION_NAME[s]}</span><span className="soft">{WHAT[s]}</span><span className="soft clip">{view.booth.plan?.people[s]?.join(", ")}</span>
           </button>
         ))}
       </div>

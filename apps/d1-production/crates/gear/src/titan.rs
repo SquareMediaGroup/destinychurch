@@ -52,12 +52,30 @@ pub fn connect(host: &str) -> Titan {
     open(move |line| run(base, line))
 }
 
-async fn get(http: &Client, url: String) -> Result<String, String> {
-    let r = http.get(url).send().await.map_err(|_| "Titan isn't answering. Check it is open on the lighting PC.".to_string())?;
+/// Why a request failed, which decides whether it is safe to send again.
+enum Bad {
+    /// It never left: nothing can have happened.
+    NotSent,
+    /// It left, and nothing came back: it may well have happened.
+    Silent,
+    /// Titan refused it.
+    No(String),
+}
+impl From<Bad> for String {
+    fn from(b: Bad) -> String {
+        match b {
+            Bad::No(why) => why,
+            _ => "Titan isn't answering. Check it is open on the lighting PC.".into(),
+        }
+    }
+}
+
+async fn get(http: &Client, url: String) -> Result<String, Bad> {
+    let r = http.get(url).send().await.map_err(|e| if e.is_connect() { Bad::NotSent } else { Bad::Silent })?;
     let ok = r.status().is_success();
     let body = r.text().await.unwrap_or_default();
     // Titan explains itself in the body of a refusal.
-    if ok { Ok(body) } else { Err(format!("Titan said no. {}", body.chars().take(120).collect::<String>()).trim().to_string()) }
+    if ok { Ok(body) } else { Err(Bad::No(format!("Titan said no. {}", body.chars().take(120).collect::<String>()).trim().to_string())) }
 }
 
 /// Playbacks are the looks. Titan calls the same field Legend or legend, by version.
@@ -97,13 +115,10 @@ async fn run(base: String, mut line: Line<Lights, Act>) {
         tokio::select! {
             _ = tick.tick() => match t.look(&mut now, round % 20 == 0).await {
                 Ok(()) => { line.heard(&now); round += 1; }
-                Err(why) => { line.lost(why); now = Lights::default(); round = 0; sleep(Duration::from_secs(1)).await; }
+                Err(why) => { line.lost(why); line.refuse_all("Titan isn't answering."); now = Lights::default(); round = 0; sleep(Duration::from_secs(1)).await; }
             },
-            Some((act, answer)) = line.asks.recv() => {
-                let mut done = t.obey(&now, act.clone()).await;
-                // A missed look is worse than a slightly late one. A step is
-                // never sent twice: it could move two.
-                if done.is_err() && !matches!(act, Act::Step { .. }) { done = t.obey(&now, act).await }
+            Some((act, answer)) = line.ask() => {
+                let done = t.obey(&now, act).await;
                 if done.is_ok() && t.look(&mut now, false).await.is_ok() { line.heard(&now) }
                 let _ = answer.send(done);
             }
@@ -112,8 +127,16 @@ async fn run(base: String, mut line: Line<Lights, Act>) {
 }
 
 impl Titan1 {
-    async fn get(&self, path: &str) -> Result<String, String> {
+    async fn get(&self, path: &str) -> Result<String, Bad> {
         get(&self.http, format!("{}{path}", self.base)).await
+    }
+    /// Once more, only if the first can't have arrived. Sending a step twice
+    /// would move two.
+    async fn press(&self, path: &str) -> Result<String, Bad> {
+        match self.get(path).await {
+            Err(Bad::NotSent) => self.get(path).await,
+            r => r,
+        }
     }
     async fn handles(&self, group: &str) -> Result<Value, String> {
         serde_json::from_str(&self.get(&format!("/handles{group}")).await?).map_err(|_| "Titan's list of looks made no sense.".to_string())
@@ -151,18 +174,18 @@ impl Titan1 {
         let l = now.looks.iter().find(|l| l.id == id).ok_or("That look isn't in Titan any more.")?;
         let secs = |f: f32| f.clamp(0.0, 60.0);
         let sent = match act {
-            Act::Play { fade: Some(f), .. } if l.kind == "list" => self.get(&format!("/script/2/CueLists/PlayWithTime?handle_titanId={id}&time={}", secs(f))).await,
-            Act::Play { .. } if l.kind == "list" && l.on => self.get(&format!("/script/2/CueLists/Play?handle_titanId={id}")).await,
-            Act::Play { .. } => self.get(&format!("/script/2/Playbacks/FirePlaybackAtLevel?handle_titanId={id}&level_level=1&alwaysRefire=false")).await,
+            Act::Play { fade: Some(f), .. } if l.kind == "list" => self.press(&format!("/script/2/CueLists/PlayWithTime?handle_titanId={id}&time={}", secs(f))).await,
+            Act::Play { .. } if l.kind == "list" && l.on => self.press(&format!("/script/2/CueLists/Play?handle_titanId={id}")).await,
+            Act::Play { .. } => self.press(&format!("/script/2/Playbacks/FirePlaybackAtLevel?handle_titanId={id}&level_level=1&alwaysRefire=false")).await,
             Act::Release { fade, .. } => {
-                let r = self.get(&format!("/script/2/Playbacks/ReleasePlayback?handle_titanId={id}&fadeTime={}&useMasterReleaseTime={}", secs(fade.unwrap_or(2.0)), fade.is_none())).await;
+                let r = self.press(&format!("/script/2/Playbacks/ReleasePlayback?handle_titanId={id}&fadeTime={}&useMasterReleaseTime={}", secs(fade.unwrap_or(2.0)), fade.is_none())).await;
                 // An older Titan only has the sudden way.
-                if r.is_err() { self.get(&format!("/script/2/Playbacks/KillPlayback?handle_titanId={id}")).await } else { r }
+                if matches!(r, Err(Bad::No(_))) { self.press(&format!("/script/2/Playbacks/KillPlayback?handle_titanId={id}")).await } else { r }
             }
-            Act::Step { .. } if l.kind != "list" => Err("Only a cue list has steps.".into()),
-            Act::Step { back, .. } => self.get(&format!("/script/2/CueLists/{}?handle_titanId={id}", if back { "GoBack" } else { "Play" })).await,
-            Act::Level { level, .. } => self.get(&format!("/script/2/Playbacks/SetPlaybackLevel?srcHandle_titanId={id}&level_level={}", level.clamp(0.0, 1.0))).await,
+            Act::Step { .. } if l.kind != "list" => Err(Bad::No("Only a cue list has steps.".into())),
+            Act::Step { back, .. } => self.press(&format!("/script/2/CueLists/{}?handle_titanId={id}", if back { "GoBack" } else { "Play" })).await,
+            Act::Level { level, .. } => self.press(&format!("/script/2/Playbacks/SetPlaybackLevel?srcHandle_titanId={id}&level_level={}", level.clamp(0.0, 1.0))).await,
         };
-        sent.map(drop)
+        sent.map(drop).map_err(String::from)
     }
 }

@@ -82,7 +82,13 @@ pub enum ToClock {
     GearDone { id: u64, error: Option<String> },
     Do { id: u64, cmd: Command },
     /// Work gear that is on another computer.
-    Work { id: u64, act: GearAct },
+    Work {
+        id: u64,
+        act: GearAct,
+        /// By the clock's time, so one that got held up is dropped, not done late.
+        #[serde(default)]
+        at: i64,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,7 +105,12 @@ pub enum FromClock {
     /// What all the booth's gear says.
     Gear { state: Box<GearState> },
     /// Work the gear on your computer.
-    GearDo { id: u64, act: GearAct },
+    GearDo {
+        id: u64,
+        act: GearAct,
+        #[serde(default)]
+        at: i64,
+    },
     /// Are you able to run the clock? Asked before giving it away.
     CanYou,
     /// The clock is this computer's now.

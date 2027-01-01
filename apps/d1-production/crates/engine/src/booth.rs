@@ -420,13 +420,17 @@ impl Booth {
                 self.go_locked_until = 0;
                 Ok(())
             }
-            _ => Err("It is too late to undo. Use Back.".into()),
+            _ => Err("There is nothing to undo.".into()),
         }
     }
 
     /// Goes to the item before, and picks up its clock where it was: Back is
     /// for a Go that should not have happened.
     fn back(&mut self, now: i64) -> Outcome {
+        if self.go_locked(now) {
+            return Err("Back is locked for 2 seconds after each press.".into());
+        }
+        let was = Undo { until_ms: now + UNDO_MS, position: self.at.clone(), ready: self.ready.clone(), lengths: self.lengths.clone() };
         let pos = self.at.done.iter().rposition(|d| !d.skipped).ok_or("There is nothing to go back to.")?;
         let last = self.at.done[pos].clone();
         // A length worked out at that Go goes with it.
@@ -441,7 +445,8 @@ impl Booth {
         self.at.paused_ms = last.paused_ms;
         self.at.paused_at = None;
         self.ready.clear();
-        self.undo = None;
+        // A mistaken Back can throw the service a long way.
+        self.undo = Some(was);
         self.go_locked_until = now + GO_LOCK_MS;
         Ok(())
     }
@@ -507,7 +512,7 @@ impl Booth {
             .get(&item.id)
             .and_then(|r| r.get(&station))
             .or_else(|| self.cues.standard.get(&item.cue_kind.to_lowercase()).and_then(|r| r.get(&station)))
-            .filter(|c| !c.text.is_empty() || c.no_photos)
+            .filter(|c| !c.text.is_empty() || c.no_photos || c.source.is_some())
     }
 
     pub fn no_photos(&self) -> bool {

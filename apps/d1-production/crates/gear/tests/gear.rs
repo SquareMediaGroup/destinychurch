@@ -157,9 +157,10 @@ async fn the_desk() {
     until("groups, colours and 48 volts", || { let d = g.now().data; d.dcas.get(&1).is_some_and(|c| c.name == "Band") && d.mixes.get(&1).is_some_and(|c| c.name == "Main") && ch(14).colour == 2 && d.sockets.get(&3).is_some_and(|s| s.phantom == Some(true) && s.name == "Snake 4") }).await;
     let fader = |db: f32| gld::Act::Fader { part: gld::Part::Input, number: 14, db };
     assert!(g.act(fader(-20.0)).await.unwrap_err().contains("once first"), "never moves a fader from nobody knows where");
+    // A scene first: it makes every place unknown again until it moves.
+    fake.recall(300);
     fake.press_mute(14, true);
     fake.move_fader(14, 0x7F);
-    fake.recall(300);
     until("hears the desk", || ch(14).muted == Some(true) && ch(14).db == Some(10.0) && g.now().data.scene == Some(300)).await;
     g.act(gld::Act::Mute { part: gld::Part::Input, number: 14, on: false }).await.unwrap();
     until("desk told", || fake.got.lock().unwrap().contains(&vec![0x90, 0x2D, 0x3F])).await;

@@ -23,10 +23,11 @@ fn names_match_the_way_people_write_them() {
 #[test]
 fn a_camera_on_the_stream_never_swings() {
     use d1p_gear::ptz::Act;
-    assert!(on_stream_rule(Act::Shot { number: 1 }, true).is_err());
-    assert!(on_stream_rule(Act::Home, true).is_err());
-    assert!(on_stream_rule(Act::Shot { number: 1 }, false).is_ok());
-    let Ok(Act::Move { pan, .. }) = on_stream_rule(Act::Move { pan: 1.0, tilt: 0.0, zoom: 0.0 }, true) else { panic!() };
+    assert!(on_stream_rule(Act::Shot { number: 1 }, Some(true)).is_err());
+    assert!(on_stream_rule(Act::Home, Some(true)).is_err());
+    assert!(on_stream_rule(Act::Shot { number: 1 }, Some(false)).is_ok());
+    assert!(on_stream_rule(Act::Shot { number: 1 }, None).is_err(), "not when nobody can tell");
+    let Ok(Act::Move { pan, .. }) = on_stream_rule(Act::Move { pan: 1.0, tilt: 0.0, zoom: 0.0 }, Some(true)) else { panic!() };
     assert!(pan < 0.2);
 }
 

@@ -10,12 +10,15 @@
 //! - `gld`    Allen & Heath GLD, MIDI over TCP 51325 (protocol V1.4)
 //! - `ptz`    Datavideo cameras, VISCA inside DVIP, TCP 5002
 //! - `level`  how loud the room is, from a microphone on this computer
+//! - `ndi`    small moving pictures from cameras
 //! - `fake`   a pretend version of each, for tests and for trying the app at home
 
 pub mod atem;
 pub mod fake;
+pub mod follow;
 pub mod gld;
 pub mod level;
+pub mod ndi;
 pub mod obs;
 pub mod ptz;
 pub mod slides;
@@ -83,18 +86,22 @@ impl<T, A> Drop for Connection<T, A> {
     }
 }
 
-impl<T: Clone, A> Connection<T, A> {
+impl<T: Clone, A: Send + 'static> Connection<T, A> {
     pub fn now(&self) -> Reading<T> {
         self.reading.borrow().clone()
     }
-    /// Sends one thing and says whether the system took it.
-    pub async fn act(&self, what: A) -> Answer {
+    /// Sends one thing and says whether the system took it. It is in line
+    /// before this returns, so presses arrive in the order they were made.
+    pub fn act(&self, what: A) -> impl std::future::Future<Output = Answer> + Send + 'static {
         let (tx, rx) = oneshot::channel();
-        let gone = || "It isn't answering.".to_string();
-        self.asks.send((what, tx)).map_err(|_| gone())?;
-        match tokio::time::timeout(std::time::Duration::from_secs(4), rx).await {
-            Ok(Ok(answer)) => answer,
-            _ => Err(gone()),
+        let sent = self.asks.send((what, tx));
+        async move {
+            let gone = || "It isn't answering.".to_string();
+            sent.map_err(|_| gone())?;
+            match tokio::time::timeout(std::time::Duration::from_secs(4), rx).await {
+                Ok(Ok(answer)) => answer,
+                _ => Err(gone()),
+            }
         }
     }
 }
@@ -102,6 +109,24 @@ impl<T: Clone, A> Connection<T, A> {
 pub(crate) struct Line<T, A> {
     pub out: watch::Sender<Reading<T>>,
     pub asks: mpsc::UnboundedReceiver<Ask<A>>,
+}
+
+impl<T, A> Line<T, A> {
+    /// The next request somebody is still waiting for. One that was given up
+    /// on is dropped: they have been told it failed, so it must not happen later.
+    pub async fn ask(&mut self) -> Option<Ask<A>> {
+        loop {
+            let ask = self.asks.recv().await?;
+            if !ask.1.is_closed() {
+                return Some(ask);
+            }
+        }
+    }
+    pub fn refuse_all(&mut self, why: &str) {
+        while let Ok((_, answer)) = self.asks.try_recv() {
+            let _ = answer.send(Err(why.into()));
+        }
+    }
 }
 
 impl<T: Clone + PartialEq + Default, A> Line<T, A> {
@@ -125,7 +150,6 @@ impl<T: Clone + PartialEq + Default, A> Line<T, A> {
             r.problem = Some(why);
             change
         });
-        // Whoever was waiting is told now, not left to time out.
     }
 }
 

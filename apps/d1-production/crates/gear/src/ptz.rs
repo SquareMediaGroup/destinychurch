@@ -74,10 +74,23 @@ async fn run(to: String, mut line: Line<Camera, Act>) {
     loop {
         let why = session(&to, &mut line).await.err().unwrap_or_default();
         line.lost(why);
-        while let Ok((_, answer)) = line.asks.try_recv() {
-            let _ = answer.send(Err("The camera isn't answering.".into()));
-        }
+        line.refuse_all("The camera isn't answering.");
         sleep(Duration::from_secs(2)).await;
+    }
+}
+
+/// However this connection ends, a moving camera is told to stop.
+struct LastWord {
+    line: std::net::TcpStream,
+    moving: bool,
+}
+impl Drop for LastWord {
+    fn drop(&mut self) {
+        if self.moving {
+            for m in messages(&Act::Move { pan: 0.0, tilt: 0.0, zoom: 0.0 }) {
+                let _ = std::io::Write::write_all(&mut self.line, &packet(&m));
+            }
+        }
     }
 }
 
@@ -85,7 +98,12 @@ async fn session(to: &str, line: &mut Line<Camera, Act>) -> Answer {
     let quiet = || format!("The camera at {to} isn't answering.");
     let tcp = timeout(Duration::from_secs(3), TcpStream::connect(to)).await.map_err(|_| quiet())?.map_err(|_| quiet())?;
     let _ = tcp.set_nodelay(true);
-    let (mut rx, mut tx) = tcp.into_split();
+    // A second handle on the same line, to say stop from a place that can't wait.
+    let tcp = tcp.into_std().map_err(|_| quiet())?;
+    let spare = tcp.try_clone().map_err(|_| quiet())?;
+    let (mut rx, mut tx) = TcpStream::from_std(tcp).map_err(|_| quiet())?.into_split();
+    // Made last so it goes first: letting go of `tx` closes the line.
+    let mut last = LastWord { line: spare, moving: false };
     let mut cam = Camera::default();
     let mut held: Option<Instant> = None;
     let mut heard = Instant::now();
@@ -100,13 +118,13 @@ async fn session(to: &str, line: &mut Line<Camera, Act>) -> Answer {
                 heard = Instant::now();
                 line.heard(&cam);
             }
-            Some((act, answer)) = line.asks.recv() => {
+            Some((act, answer)) = line.ask() => {
                 let ok = !matches!(&act, Act::Shot { number } | Act::SaveShot { number } if *number > 63);
                 if !ok { let _ = answer.send(Err("Shots are numbered 0 to 63.".into())); continue }
                 for m in messages(&act) { tx.write_all(&packet(&m)).await.map_err(|_| quiet())?; }
                 match &act {
-                    Act::Move { .. } if act == stop => { held = None; cam.moving = false }
-                    Act::Move { .. } => { held = Some(Instant::now()); cam.moving = true; cam.shot = None }
+                    Act::Move { .. } if act == stop => { held = None; cam.moving = false; last.moving = false }
+                    Act::Move { .. } => { held = Some(Instant::now()); cam.moving = true; last.moving = true; cam.shot = None }
                     Act::Shot { number } | Act::SaveShot { number } => cam.shot = Some(*number),
                     Act::Home => cam.shot = None,
                     _ => {}
@@ -119,6 +137,7 @@ async fn session(to: &str, line: &mut Line<Camera, Act>) -> Answer {
                 if held.is_some_and(|h| h.elapsed() > LET_GO) {
                     for m in messages(&stop) { tx.write_all(&packet(&m)).await.map_err(|_| quiet())?; }
                     held = None;
+                    last.moving = false;
                     cam.moving = false;
                     line.heard(&cam);
                 }

@@ -81,6 +81,14 @@ pub struct Plan {
     pub read_ms: i64,
 }
 
+impl Item {
+    /// Before the service really begins: arrivals, the rolling slides, the countdown.
+    pub fn set_up(&self) -> bool {
+        let starts = |s: &str, w: &str| s.to_lowercase().replace('-', " ").starts_with(w);
+        starts(&self.kind, "pre service") || starts(&self.name, "pre service") || starts(&self.name, "countdown") || starts(&self.kind, "countdown") || starts(&self.cue_kind, "before the service") || starts(&self.cue_kind, "countdown")
+    }
+}
+
 impl Plan {
     /// Positions Go stops on, in order.
     pub fn stops(&self) -> Vec<usize> {
@@ -93,8 +101,9 @@ impl Plan {
         let at = self.items.iter().position(|i| i.id == id)?;
         self.items[at + 1..].iter().find(|i| !i.cue)
     }
-    /// Where Go starts: the item planned nearest to now, as plans begin with
-    /// set-up hours before. Outside the plan's own times it is the first one.
+    /// Where Go starts: the set-up item planned nearest to now, as plans begin
+    /// hours before. Never past the first real item: a service that starts
+    /// late still starts at its start. Outside the plan's times, the first.
     pub fn starting_stop(&self, now: i64) -> Option<&Item> {
         let mut stops = self.items.iter().filter(|i| !i.cue);
         let first = stops.clone().next()?;
@@ -102,7 +111,9 @@ impl Plan {
         if now < first.planned_ms || now > end {
             return Some(first);
         }
-        stops.find(|i| (i.planned_ms - now).abs() == self.nearest(now))
+        let opening = stops.clone().find(|i| !i.set_up() && !i.after);
+        let near = stops.find(|i| (i.planned_ms - now).abs() == self.nearest(now))?;
+        Some(opening.filter(|o| o.planned_ms < near.planned_ms).unwrap_or(near))
     }
     /// How far planned times move if `item` starts now: not at all near the
     /// service itself, all the way when it is nowhere near.

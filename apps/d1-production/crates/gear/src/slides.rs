@@ -180,7 +180,7 @@ impl Pro {
         self.get(path).await.unwrap_or(Value::Null)
     }
     async fn picks(&self, path: &str) -> Vec<Pick> {
-        list(&self.maybe(path).await).iter().map(|x| {
+        list_of(&self.maybe(path).await).iter().map(|x| {
             let id = if x["id"].is_object() { &x["id"] } else { x };
             Pick { id: s(&id["uuid"]), name: s(&id["name"]), on: x["is_active"].as_bool().unwrap_or(false), colour: colour(&x["color"]) }
         }).filter(|p| !p.id.is_empty()).collect()
@@ -201,7 +201,12 @@ pub async fn picture(host: &str, deck: &str, at: usize) -> Result<Vec<u8>, Strin
     if b.len() < 4_000_000 { Ok(b.to_vec()) } else { Err("That picture is too big.".into()) }
 }
 
-fn list(v: &Value) -> &[Value] {
+/// Enough to recognise a slide by. A whole book of notes on one slide would
+/// otherwise go round the booth every time anything changed.
+fn cap(v: &Value, most: usize) -> String {
+    v.as_str().unwrap_or_default().chars().take(most).collect()
+}
+fn list_of(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }
 
@@ -217,7 +222,7 @@ fn slides_in(p: &Value) -> Vec<Slide> {
     let mut out = vec![];
     for g in p["groups"].as_array().into_iter().flatten() {
         for (n, x) in g["slides"].as_array().into_iter().flatten().enumerate() {
-            out.push(Slide { text: s(&x["text"]), group: if n == 0 { s(&g["name"]) } else { String::new() }, colour: colour(&g["color"]), enabled: x["enabled"].as_bool().unwrap_or(true), notes: s(&x["notes"]) });
+            out.push(Slide { text: cap(&x["text"], 400), group: if n == 0 { s(&g["name"]) } else { String::new() }, colour: colour(&g["color"]), enabled: x["enabled"].as_bool().unwrap_or(true), notes: cap(&x["notes"], 200) });
         }
     }
     out
@@ -242,10 +247,10 @@ async fn run(base: String, mut line: Line<Slides, Act>) {
                         if round == 0 { extras(&pro, &mut now).await; line.heard(&now); }
                         round += 1;
                     }
-                    Err(why) => { line.lost(why); round = 0; sleep(Duration::from_secs(1)).await; }
+                    Err(why) => { line.lost(why); line.refuse_all("ProPresenter isn't answering."); round = 0; sleep(Duration::from_secs(1)).await; }
                 }
             }
-            Some((act, answer)) = line.asks.recv() => {
+            Some((act, answer)) = line.ask() => {
                 let lists = matches!(act, Act::Look { .. } | Act::Prop { .. } | Act::StageLayout { .. });
                 let done = obey(&pro, &now, act).await;
                 if done.is_ok() && lists { extras(&pro, &mut now).await }
@@ -312,10 +317,10 @@ async fn extras(pro: &Pro, now: &mut Slides) {
     now.clears = pro.picks("/v1/clear/groups").await;
     now.inputs = pro.picks("/v1/video_inputs").await;
     now.layouts = pro.picks("/v1/stage/layouts").await;
-    now.stage = list(&pro.maybe("/v1/stage/layout_map").await).iter().map(|m| StageScreen { id: s(&m["screen"]["uuid"]), name: s(&m["screen"]["name"]), layout: s(&m["layout"]["uuid"]) }).filter(|x| !x.id.is_empty()).collect();
-    now.messages = list(&pro.maybe("/v1/messages").await)
+    now.stage = list_of(&pro.maybe("/v1/stage/layout_map").await).iter().map(|m| StageScreen { id: s(&m["screen"]["uuid"]), name: s(&m["screen"]["name"]), layout: s(&m["layout"]["uuid"]) }).filter(|x| !x.id.is_empty()).collect();
+    now.messages = list_of(&pro.maybe("/v1/messages").await)
         .iter()
-        .map(|m| Notice { id: s(&m["id"]["uuid"]), name: s(&m["id"]["name"]), text: s(&m["message"]), blanks: list(&m["tokens"]).iter().filter(|t| t["text"].is_object()).map(|t| s(&t["name"])).collect() })
+        .map(|m| Notice { id: s(&m["id"]["uuid"]), name: s(&m["id"]["name"]), text: s(&m["message"]), blanks: list_of(&m["tokens"]).iter().filter(|t| t["text"].is_object()).map(|t| s(&t["name"])).collect() })
         .collect();
 }
 
@@ -330,7 +335,9 @@ async fn obey(pro: &Pro, now: &Slides, act: Act) -> Answer {
         Act::Slide { at } if at < now.slides.len() => pro.get(&format!("/v1/presentation/active/{at}/trigger")).await.map(drop),
         Act::Slide { .. } => Err("There is no such slide.".into()),
         Act::Play { entry } => {
-            let at = now.playlist.iter().position(|e| e.id == entry).ok_or("That isn't in the playlist any more.")?;
+            // By where it is now: somebody may just have moved things about.
+            let list = pro.get(&format!("/v1/playlist/{}", now.playlist_id)).await?;
+            let at = list_of(&list["items"]).iter().position(|e| e["id"]["uuid"] == entry.as_str()).ok_or("That isn't in the playlist any more.")?;
             pro.get(&format!("/v1/playlist/{}/{at}/trigger", now.playlist_id)).await.map(drop)
         }
         Act::Timer { id, seconds } => {

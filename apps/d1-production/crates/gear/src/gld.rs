@@ -41,8 +41,8 @@ impl Part {
         Self::ALL.iter().find(|p| (p.1..p.1 + p.2).contains(&code)).map(|p| (p.0, code - p.1 + 1))
     }
 }
-/// Preamp sockets, as the protocol numbers them: (first code, how many, name).
-const SOCKETS: [(u8, u8, &str); 4] = [(0x00, 24, "Snake"), (0x18, 8, "Snake expander"), (0x20, 8, "Desk expander"), (0x30, 4, "Desk")];
+/// Preamp sockets, as the protocol numbers them: (first code, how many, first number, name).
+const SOCKETS: [(u8, u8, u8, &str); 5] = [(0x00, 24, 1, "Snake"), (0x18, 8, 1, "Snake expander"), (0x28, 8, 9, "Snake expander"), (0x20, 8, 1, "Desk expander"), (0x30, 4, 41, "Desk")];
 const FADER: u8 = 0x17;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -99,6 +99,16 @@ impl Desk {
             Part::Mix => &mut self.mixes,
             Part::FxSend => &mut self.fx_sends,
             Part::FxReturn => &mut self.fx_returns,
+        }
+    }
+    /// A scene can move every fader and mute without saying where to, so
+    /// nothing is known again until it moves.
+    fn recalled(&mut self, scene: u16) {
+        self.scene = Some(scene);
+        for m in [&mut self.inputs, &mut self.dcas, &mut self.mixes, &mut self.fx_sends, &mut self.fx_returns] {
+            for c in m.values_mut() {
+                (c.db, c.muted) = (None, None);
+            }
         }
     }
     fn strip(&mut self, code: u8) -> Option<&mut Channel> {
@@ -203,7 +213,7 @@ impl Ear {
                 }
             }
             (0xB0, [_, 0x00, b]) => self.bank = *b,
-            (0xC0, [_, s]) => d.scene = Some(u16::from(self.bank) * 128 + u16::from(*s) + 1),
+            (0xC0, [_, s]) => d.recalled(u16::from(self.bank) * 128 + u16::from(*s) + 1),
             _ => {}
         }
     }
@@ -213,7 +223,7 @@ fn from_db(db: f32) -> u8 {
     if db <= -54.0 { 0 } else { ((db + 54.0) / 64.0 * 127.0).round().clamp(0.0, 127.0) as u8 }
 }
 fn socket(code: u8) -> Option<Socket> {
-    SOCKETS.iter().find(|s| (s.0..s.0 + s.1).contains(&code)).map(|s| Socket { name: format!("{} {}", s.2, code - s.0 + 1), ..Default::default() })
+    SOCKETS.iter().find(|s| (s.0..s.0 + s.1).contains(&code)).map(|s| Socket { name: format!("{} {}", s.3, code - s.0 + s.2), ..Default::default() })
 }
 
 pub(crate) fn mute(n: u8, ch: u8, on: bool) -> [u8; 6] {
@@ -243,6 +253,7 @@ fn to_wire(act: &Act, n: u8, desk: &mut Desk) -> Result<Vec<u8>, String> {
             vec![b, 0x63, c, b, 0x62, FADER, b, 0x06, from_db(db)]
         }
         Act::Scene { number } if (1..=500).contains(&number) => {
+            desk.recalled(number);
             let s = number - 1;
             vec![0xB0 | n, 0, (s / 128) as u8, 0xC0 | n, (s % 128) as u8]
         }
@@ -254,9 +265,7 @@ async fn run(to: String, n: u8, mut line: Line<Desk, Act>) {
     loop {
         let why = session(&to, n, &mut line).await.err().unwrap_or_default();
         line.lost(why);
-        while let Ok((_, answer)) = line.asks.try_recv() {
-            let _ = answer.send(Err("The desk isn't answering.".into()));
-        }
+        line.refuse_all("The desk isn't answering.");
         sleep(Duration::from_secs(2)).await;
     }
 }
@@ -289,7 +298,7 @@ async fn session(to: &str, n: u8, line: &mut Line<Desk, Act>) -> Answer {
                 }
                 line.heard(&desk);
             }
-            Some((act, answer)) = line.asks.recv() => {
+            Some((act, answer)) = line.ask() => {
                 let bytes = match to_wire(&act, n, &mut desk) {
                     Ok(b) => b,
                     Err(why) => { let _ = answer.send(Err(why)); continue }

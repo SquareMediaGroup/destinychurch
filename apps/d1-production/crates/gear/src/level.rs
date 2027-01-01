@@ -20,6 +20,9 @@ pub struct Level {
     pub average: f32,
     /// The input is being driven too hard, so the number is too low.
     pub clipping: bool,
+    /// Not one bit of sound. A real microphone always has a little noise, so
+    /// the computer is handing us nothing.
+    pub silent: bool,
 }
 
 pub type Meter = Connection<Level, ()>;
@@ -78,14 +81,18 @@ pub struct Listener {
     n: usize,
     power: f64,
     clipped: usize,
+    silent: bool,
     past: std::collections::VecDeque<f64>,
 }
 impl Listener {
     pub fn new(rate: f64) -> Listener {
-        Listener { ears: Ears::new(rate), block: (rate / 2.0) as usize, n: 0, power: 0.0, clipped: 0, past: Default::default() }
+        Listener { ears: Ears::new(rate), block: (rate / 2.0) as usize, n: 0, power: 0.0, clipped: 0, silent: true, past: Default::default() }
     }
     pub fn hear(&mut self, x: f32) -> Option<Level> {
+        // One broken number would otherwise stay in the filter for good.
+        let x = if x.is_finite() { x } else { 0.0 };
         let y = self.ears.hear(f64::from(x));
+        self.silent &= x == 0.0;
         self.power += y * y;
         self.clipped += usize::from(x.abs() > 0.999);
         self.n += 1;
@@ -99,8 +106,8 @@ impl Listener {
         }
         // +3 so that a full-scale sine reads 0, as meters do.
         let db = |p: f64| ((10.0 * p.max(1e-12).log10() + 3.0103) * 10.0).round() as f32 / 10.0;
-        let out = Level { raw: db(p), average: db(self.past.iter().sum::<f64>() / self.past.len() as f64), clipping: self.clipped > 2 };
-        (self.n, self.power, self.clipped) = (0, 0.0, 0);
+        let out = Level { raw: db(p), average: db(self.past.iter().sum::<f64>() / self.past.len() as f64), clipping: self.clipped > 2, silent: self.silent };
+        (self.n, self.power, self.clipped, self.silent) = (0, 0.0, 0, true);
         Some(out)
     }
 }

@@ -76,7 +76,7 @@ async fn slide_picture(node: State<'_, Arc<Node>>, deck: String, at: usize) -> R
 #[tauri::command]
 fn close_anyway(app: AppHandle, may: State<'_, MayClose>) {
     may.0.store(true, Ordering::Relaxed);
-    app.state::<Arc<Node>>().flush();
+    app.state::<Arc<Node>>().close();
     app.exit(0);
 }
 
@@ -140,7 +140,7 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu).on_menu_event(|app, e| {
         if e.id() == "quit" && !hold_open(app) {
-            app.state::<Arc<Node>>().flush();
+            app.state::<Arc<Node>>().close();
             app.exit(0);
         }
     });
@@ -189,7 +189,7 @@ pub fn run() {
                     if hold_open(window.app_handle()) {
                         api.prevent_close();
                     } else {
-                        window.app_handle().state::<Arc<Node>>().flush();
+                        window.app_handle().state::<Arc<Node>>().close();
                     }
                 }
             }

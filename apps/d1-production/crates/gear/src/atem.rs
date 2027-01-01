@@ -276,6 +276,8 @@ struct Sent {
     bytes: Vec<u8>,
     at: Instant,
     tries: u8,
+    /// Told once the switcher has confirmed it.
+    answer: Option<tokio::sync::oneshot::Sender<Answer>>,
 }
 
 async fn run(to: String, mut line: Line<Switcher, Act>) {
@@ -283,11 +285,18 @@ async fn run(to: String, mut line: Line<Switcher, Act>) {
         let why = session(&to, &mut line).await.err().unwrap_or_default();
         line.lost(why);
         // Anything asked for while it was away is refused, never saved up.
-        while let Ok((_, answer)) = line.asks.try_recv() {
-            let _ = answer.send(Err("The ATEM isn't answering.".into()));
-        }
+        line.refuse_all("The ATEM isn't answering.");
         sleep(Duration::from_millis(1000)).await;
     }
+}
+
+async fn post(socket: &UdpSocket, sent: &mut Vec<Sent>, local: &mut u16, session: [u8; 2], c: Vec<u8>, answer: Option<tokio::sync::oneshot::Sender<Answer>>) {
+    *local = (*local + 1) % 32768;
+    let (n, i) = (12 + c.len(), local.to_be_bytes());
+    let mut p = vec![ACK_REQUEST << 3 | (n >> 8) as u8 & 7, n as u8, session[0], session[1], 0, 0, 0, 0, 0, 0, i[0], i[1]];
+    p.extend(c);
+    let _ = socket.send(&p).await;
+    sent.push(Sent { id: *local, bytes: p, at: Instant::now(), tries: 0, answer });
 }
 
 async fn session(to: &str, line: &mut Line<Switcher, Act>) -> Answer {
@@ -297,6 +306,10 @@ async fn session(to: &str, line: &mut Line<Switcher, Act>) -> Answer {
     socket.send(&HELLO).await.map_err(|_| quiet())?;
     let mut s = Switcher::default();
     let mut ready = false;
+    // Where the last cut or fade we sent is going, until it gets there.
+    let mut going: Option<(u16, Instant)> = None;
+    // Asked for while that was happening: it goes next.
+    let mut after: Option<u16> = None;
     let (mut session, mut last_remote, mut local) = ([0x53u8, 0xAB], None::<u16>, 0u16);
     let mut sent: Vec<Sent> = vec![];
     let mut heard = Instant::now();
@@ -333,30 +346,57 @@ async fn session(to: &str, line: &mut Line<Switcher, Act>) -> Answer {
                 }
                 if flags & ACK != 0 {
                     let to = i32::from(u16_at(b, 4));
-                    sent.retain(|p| (to - i32::from(p.id) + 32768) % 32768 >= 16384);
+                    sent.retain_mut(|p| {
+                        let waiting = (to - i32::from(p.id) + 32768) % 32768 >= 16384;
+                        if !waiting {
+                            if let Some(a) = p.answer.take() { let _ = a.send(Ok(())); }
+                        }
+                        waiting
+                    });
                 }
                 if flags & RESEND_REQUEST != 0 {
                     for p in &sent { let _ = socket.send(&p.bytes).await; }
                 }
+                if going.is_some_and(|(to, at)| s.fading.is_none() && (s.live == to || at.elapsed() > Duration::from_millis(600))) { going = None }
+                if going.is_none() && s.fading.is_none() {
+                    if let Some(source) = after.take() {
+                        let list = to_wire(&Act::Show { source, fade_frames: None }, &s).unwrap_or_default();
+                        if !list.is_empty() { going = Some((source, Instant::now())) }
+                        for c in list { post(&socket, &mut sent, &mut local, session, c, None).await }
+                    }
+                }
                 if ready { line.heard(&s) }
             }
-            Some((act, answer)) = line.asks.recv() => {
+            Some((act, answer)) = line.ask() => {
                 if !ready {
                     let _ = answer.send(Err("The ATEM isn't ready yet.".into()));
                     continue;
                 }
+                // Undo straight after a Go: the switcher is still on its way,
+                // so let it arrive and then go back.
+                if let Act::Show { source, .. } = act {
+                    if going.is_some() || s.fading.is_some() {
+                        let on_its_way = going.is_some_and(|(to, _)| to == source) && after.is_none();
+                        after = (!on_its_way && s.sources.contains_key(&source)).then_some(source);
+                        let _ = answer.send(Ok(()));
+                        continue;
+                    }
+                }
                 match to_wire(&act, &s) {
                     Err(why) => { let _ = answer.send(Err(why)); }
+                    // Already so.
+                    Ok(list) if list.is_empty() => { let _ = answer.send(Ok(())); }
                     Ok(list) => {
-                        for c in list {
-                            local = (local + 1) % 32768;
-                            let (n, i) = (12 + c.len(), local.to_be_bytes());
-                            let mut p = vec![ACK_REQUEST << 3 | (n >> 8) as u8 & 7, n as u8, session[0], session[1], 0, 0, 0, 0, 0, 0, i[0], i[1]];
-                            p.extend(c);
-                            let _ = socket.send(&p).await;
-                            sent.push(Sent { id: local, bytes: p, at: Instant::now(), tries: 0 });
+                        match act {
+                            Act::Show { source, .. } => going = Some((source, Instant::now())),
+                            Act::Cut | Act::Fade { .. } => going = Some((s.next, Instant::now())),
+                            _ => {}
                         }
-                        let _ = answer.send(Ok(()));
+                        let (last, mut answer) = (list.len() - 1, Some(answer));
+                        for (n, c) in list.into_iter().enumerate() {
+                            let a = if n == last { answer.take() } else { None };
+                            post(&socket, &mut sent, &mut local, session, c, a).await;
+                        }
                     }
                 }
             }

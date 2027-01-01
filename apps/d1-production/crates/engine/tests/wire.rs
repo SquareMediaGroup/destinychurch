@@ -65,7 +65,7 @@ fn a_full_set_of_gear_survives_the_trip() {
     }
     let acts = [GearAct::Cameras(2, d1p_gear::ptz::Act::Shot { number: 4 }), GearAct::Desk(gld::Act::Fader { part: gld::Part::Dca, number: 1, db: -5.0 }), GearAct::Slides(d1p_gear::slides::Act::Message { id: "m".into(), words: vec![("Number".into(), "42".into())] }), GearAct::Switcher(atem::Act::Cut)];
     for act in acts {
-        let sent = serde_json::to_string(&ToClock::Work { id: 1, act: act.clone() }).unwrap();
+        let sent = serde_json::to_string(&ToClock::Work { id: 1, act: act.clone(), at: 5 }).unwrap();
         match serde_json::from_str(&sent).unwrap() {
             ToClock::Work { act: got, .. } => assert_eq!(got, act),
             _ => panic!(),

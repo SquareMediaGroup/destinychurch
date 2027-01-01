@@ -56,9 +56,7 @@ async fn run(to: String, password: String, mut line: Line<Stream, Act>) {
     loop {
         let why = session(&to, &password, &mut line).await.err().unwrap_or_default();
         line.lost(why);
-        while let Ok((_, answer)) = line.asks.try_recv() {
-            let _ = answer.send(Err("OBS isn't answering.".into()));
-        }
+        line.refuse_all("OBS isn't answering.");
         sleep(Duration::from_secs(1)).await;
     }
 }
@@ -134,7 +132,7 @@ async fn session(to: &str, password: &str, line: &mut Line<Stream, Act>) -> Answ
                     _ => {}
                 }
             }
-            Some((act, answer)) = line.asks.recv() => {
+            Some((act, answer)) = line.ask() => {
                 if !in_ { let _ = answer.send(Err("OBS isn't ready yet.".into())); continue }
                 n += 1;
                 let id = format!("do-{n}");

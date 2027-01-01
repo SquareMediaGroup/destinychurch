@@ -50,7 +50,8 @@ function starting(stops: Item[], end: number, t: number): number {
 }
 
 export function reckon(b: Booth, t: number): Now {
-  const stops = (b.plan?.items ?? []).filter((i) => !i.cue);
+  const shift = b.at.shift_ms;
+  const stops = (b.plan?.items ?? []).filter((i) => !i.cue).map((i) => (shift ? { ...i, planned_ms: i.planned_ms + shift } : i));
   const before = stops.filter((i) => !i.after);
   const plannedFinish = before.length ? Math.max(...before.map((i) => plannedEnd(i, null))) : null;
   const running = b.at.phase === "running";

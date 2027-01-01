@@ -58,7 +58,7 @@ npm run dev                                     # http://localhost:1440/?bridge=
 
 From the plan's public page (`https://destinytees.churchsuite.com/-/plans/...`), with no keys and no API. Programs get a robot check there, so the app opens the page in a window of its own, like any browser. If a check appears, a person answers it in that window. Once the plan is on the page, the app reads it, keeps first names only, and closes the window. It reads only when somebody asks.
 
-Roles on the page (Tech Lead, Sound, Screen, Lights, Cameras, Photography) fill in who is on each station. The sermon is the longest Talk of 10 minutes or more, because short links are often typed Talk too. Items called Post-service don't count towards the finish time. Go starts at the item planned nearest to now, because plans begin with set-up.
+Roles on the page (Tech Lead, Sound, Screen, Lights, Cameras, Photography) fill in who is on each station. The sermon is the longest Talk of 10 minutes or more, because short links are often typed Talk too. Items called Post-service don't count towards the finish time. Go starts at the item planned nearest to now, because plans begin with set-up. Started more than two hours outside its own times, a plan runs as practice: its times move to now.
 
 Reading through ChurchSuite's API is also built (Setup > Connect with API keys instead), but has never been used with a real account.
 

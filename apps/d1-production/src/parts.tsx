@@ -108,7 +108,7 @@ export function NowPanel({ n, booth, t, big }: { n: Now; booth: Booth; t: number
   const over = n.left !== null && n.left < 0;
   return (
     <div className="col" style={{ gap: 4 }}>
-      <div className="row"><span className="tag now">NOW</span><span className="soft small">Item {n.index + 1} of {n.stops.length}</span></div>
+      <div className="row"><span className="tag now">NOW</span><span className="soft small">Item {n.index + 1} of {n.stops.length}</span>{booth.at.shift_ms !== 0 && <span className="tag plain">Practice</span>}</div>
       <div className="strong clip" style={{ fontSize: big ? 19 : 17 }}>{n.now.name}</div>
       <div className="row" style={{ alignItems: "baseline" }}>
         {n.left === null ? <span className="soft">No length in the plan</span> : <><span className={`${size}${over ? " soon" : ""}`}>{minutes(Math.abs(n.left))}</span><span className="soft">{booth.at.paused_at ? "paused" : over ? "over" : "left"}</span></>}

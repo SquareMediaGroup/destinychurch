@@ -224,6 +224,9 @@ impl Booth {
             self.at.done.retain(|d| d.item_id != id);
             self.at.done.push(Done { item_id: id, started_ms: now, ended_ms: now, paused_ms: 0, skipped: true });
         }
+        if let (Phase::Before, Some(plan), Some(id)) = (self.at.phase, &self.plan, next) {
+            self.at.shift_ms = plan.item(id).map_or(0, |i| plan.shift_for(i, now));
+        }
         self.at.paused_at = None;
         self.at.paused_ms = 0;
         self.ready.clear();
@@ -251,7 +254,7 @@ impl Booth {
         if !item.talk || self.talk_choice.get(&id) != Some(&TalkLength::OnTime) {
             return;
         }
-        let late = (now - item.planned_ms) / 1000;
+        let late = (now - item.planned_ms - self.at.shift_ms) / 1000;
         if late > 0 {
             self.lengths.insert(id, (seconds - late).max(MIN_TALK_SECONDS));
         }

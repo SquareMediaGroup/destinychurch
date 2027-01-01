@@ -9,7 +9,7 @@ const booth = (more: Partial<Booth> = {}): Booth => ({
   rev: 1, term: 1, go_locked_until: 0, undo: null, lengths: {}, talk_choice: {}, ready: {}, messages: [], call: null, photos_held: false, bsl: true, devices: [],
   cues: { standard: { mc: { sound: { text: "Host mic on", no_photos: false } } }, this_plan: {} },
   plan: { id: 1, name: "Sunday", date: "2027-01-03", people: {}, read_ms: 0, items: [item(1, 5, 0), item(2, null, 5), item(3, 30, 5, { talk: true }), item(4, 2, 35)] },
-  at: { phase: "running", item_id: 1, started_ms: 0, paused_at: null, paused_ms: 0, done: [] },
+  at: { phase: "running", item_id: 1, started_ms: 0, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] },
   ...more,
 });
 
@@ -27,12 +27,12 @@ test("a shortened talk wins the time back", () => {
 });
 
 test("a talk already shortened counts its new length", () => {
-  const b = booth({ lengths: { 3: 26 * 60 }, at: { phase: "running", item_id: 3, started_ms: 9 * MIN, paused_at: null, paused_ms: 0, done: [] } });
+  const b = booth({ lengths: { 3: 26 * 60 }, at: { phase: "running", item_id: 3, started_ms: 9 * MIN, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] } });
   assert.equal(reckon(b, 10 * MIN).late, 0);
 });
 
 test("a paused clock stands still", () => {
-  const b = booth({ at: { phase: "running", item_id: 1, started_ms: 0, paused_at: 2 * MIN, paused_ms: 0, done: [] } });
+  const b = booth({ at: { phase: "running", item_id: 1, started_ms: 0, paused_at: 2 * MIN, paused_ms: 0, shift_ms: 0, done: [] } });
   assert.equal(reckon(b, 4 * MIN).left, 180);
 });
 
@@ -46,15 +46,22 @@ test("a gap soaks up lateness, and packing up isn't the finish", () => {
 
 test("Go starts near the time of day, not with set-up", () => {
   const items = [item(1, 60, 0), item(2, 5, 145), item(3, 5, 150), item(4, 30, 155)];
-  const b = booth({ plan: { ...booth().plan!, items }, at: { phase: "before", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, done: [] } });
+  const b = booth({ plan: { ...booth().plan!, items }, at: { phase: "before", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] } });
   assert.deepEqual([-10, 20, 144, 149, 400].map((m) => reckon(b, m * MIN).next?.id), [1, 1, 2, 3, 1]);
 });
 
 test("before and after the service", () => {
-  const before = reckon(booth({ at: { phase: "before", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, done: [] } }), 0);
+  const before = reckon(booth({ at: { phase: "before", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] } }), 0);
   assert.deepEqual([before.now, before.next?.id], [null, 1]);
-  const after = reckon(booth({ at: { phase: "ended", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, done: [] } }), 0);
+  const after = reckon(booth({ at: { phase: "ended", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] } }), 0);
   assert.equal(after.next, null);
+});
+
+test("an old plan counts from when it was started", () => {
+  const day = 24 * 60 * MIN;
+  const b = booth({ at: { phase: "running", item_id: 1, started_ms: 12 * day, paused_at: null, paused_ms: 0, shift_ms: 12 * day, done: [] } });
+  const r = reckon(b, 12 * day + 2 * MIN);
+  assert.deepEqual([r.late, r.finish], [0, 12 * day + 37 * MIN]);
 });
 
 test("words", () => {

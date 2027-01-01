@@ -126,7 +126,7 @@ pub fn phone_view(b: &Booth, now: i64, stand_in: Option<String>) -> PhoneView {
     let stops: Vec<&Item> = b.plan.iter().flat_map(|p| p.items.iter()).filter(|i| !i.cue).collect();
     let show = |i: &&Item| {
         let cue = b.cue(i, Station::Photography);
-        PhoneItem { id: i.id, name: i.name.clone(), planned_ms: i.planned_ms, shot: cue.map(|c| c.text.clone()).unwrap_or_default(), no_photos: cue.is_some_and(|c| c.no_photos) }
+        PhoneItem { id: i.id, name: i.name.clone(), planned_ms: i.planned_ms + b.at.shift_ms, shot: cue.map(|c| c.text.clone()).unwrap_or_default(), no_photos: cue.is_some_and(|c| c.no_photos) }
     };
     let at = b.at.item_id.and_then(|id| stops.iter().position(|i| i.id == id));
     let rest = match (b.at.phase, at) {

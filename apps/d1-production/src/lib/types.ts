@@ -50,6 +50,8 @@ export interface Position {
   paused_at: number | null;
   paused_ms: number;
   done: Done[];
+  /** Added to planned times when rehearsing or running an old plan. */
+  shift_ms: number;
 }
 export interface Cue {
   text: string;

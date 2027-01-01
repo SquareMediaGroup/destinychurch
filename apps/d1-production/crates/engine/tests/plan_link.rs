@@ -73,6 +73,22 @@ fn nonsense_is_refused() {
 }
 
 #[test]
+fn an_old_plan_runs_as_if_it_were_today() {
+    let mut b = Booth::default();
+    b.take_plan(read(&parse(LINK).unwrap(), &page(), 0).unwrap(), 0).unwrap();
+    let later = DAY + 12 * 24 * 60 * MIN;
+    b.apply(Command::Jump { item_id: 7 }, "", true, later).unwrap();
+    assert_eq!(b.plan.as_ref().unwrap().item(7).unwrap().planned_ms + b.at.shift_ms, later);
+    b.apply(Command::TalkLength { item_id: 8, choice: d1p_engine::model::TalkLength::OnTime }, "", true, later).unwrap();
+    b.apply(Command::Go { from: Some(7) }, "", true, later + 3 * MIN).unwrap();
+    assert_eq!(b.lengths.get(&8), Some(&(28 * 60)), "two minutes late, not twelve days");
+    b.apply(Command::StartAgain, "", true, later).unwrap();
+    assert_eq!(b.at.shift_ms, 0);
+    b.apply(Command::Go { from: None }, "", true, DAY + 11 * 60 * MIN).unwrap();
+    assert_eq!(b.at.shift_ms, 0, "on the day, late means late");
+}
+
+#[test]
 fn go_starts_near_the_time_of_day() {
     let start = |minute: i64| {
         let mut b = Booth::default();

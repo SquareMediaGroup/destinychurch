@@ -95,6 +95,18 @@ impl Plan {
         }
         stops.find(|i| (i.planned_ms - now).abs() == self.nearest(now))
     }
+    /// How far planned times move if `item` starts now: not at all near the
+    /// service itself, all the way when it is nowhere near.
+    pub fn shift_for(&self, item: &Item, now: i64) -> i64 {
+        const NEAR_MS: i64 = 2 * 60 * 60 * 1000;
+        let ends = self.items.iter().map(|i| i.planned_ms + i.seconds.unwrap_or(0) * 1000).max().unwrap_or(now);
+        let starts = self.items.iter().map(|i| i.planned_ms).min().unwrap_or(now);
+        if now < starts - NEAR_MS || now > ends + NEAR_MS {
+            now - item.planned_ms
+        } else {
+            0
+        }
+    }
     fn nearest(&self, now: i64) -> i64 {
         self.items.iter().filter(|i| !i.cue).map(|i| (i.planned_ms - now).abs()).min().unwrap_or(0)
     }
@@ -129,6 +141,10 @@ pub struct Position {
     pub paused_at: Option<i64>,
     pub paused_ms: i64,
     pub done: Vec<Done>,
+    /// A rehearsal, or an old plan run for practice: added to every planned
+    /// time, so the service counts as starting on time. 0 on the day.
+    #[serde(default)]
+    pub shift_ms: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

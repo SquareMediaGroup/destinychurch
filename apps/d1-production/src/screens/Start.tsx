@@ -51,7 +51,8 @@ export function ChooseStation({ view, close }: { view: View; close: () => void }
   const [station, setStation] = useState<Station | null>(view.station);
   const [person, setPerson] = useState(view.person);
   const names = (station && view.booth.plan?.people[station]) || [];
-  const can = (s: Station) => s !== "photography" && (s === "lead" ? clock : !clock || view.station === "screen" || s === "screen");
+  // The clock computer can show any station beside its own, for one person trying things out.
+  const can = (s: Station) => s !== "photography" && (s !== "lead" || clock);
   const open = async () => {
     if (station && (await ask({ ask: "set_me", station, person }))) close();
   };

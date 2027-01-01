@@ -2507,7 +2507,8 @@ is `lib/destinyOne/assistant.server.ts`, run from `after()` in `POST groups/[id]
 and tools as Smart Search (`lib/smartSearch/tools.ts`, `CHURCH_FACTS` — including its `find_events`, the live
 ChurchSuite calendar), plus `share_event` (attaches one event card to the answer, taking the `slug` +
 `seriesKey` from a `find_events` result). It broadcasts "DestinyAI is typing…" while it works, is limited to
-5 questions a minute per member across their own chat and every group (`tooManyQuestions`, `lib/rateLimit.ts`), has a safeguarding section in its prompt (999, Childline, Samaritans,
+5 questions a minute per member across their own chat and every group (`tooManyQuestions`, `lib/rateLimit.ts`) and
+100 a day (`DAILY_QUESTIONS`, reset at midnight UTC; suggested questions stop at 200 a day), has a safeguarding section in its prompt (999, Childline, Samaritans,
 the Safeguarding Lead), and says sorry in the chat rather than going quiet if anything fails. In its own
 chat it re-reads the last 16 messages for follow-ups, and only reads text (the composer is text-only there).
 

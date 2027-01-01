@@ -1,0 +1,220 @@
+//! What the booth shares. One computer owns this (the clock); every other
+//! computer keeps a full copy.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Station {
+    Lead,
+    Sound,
+    Screen,
+    Cameras,
+    Lights,
+    Photography,
+}
+
+impl Station {
+    /// The five teams that say "I'm ready" to the Tech Lead.
+    pub const TEAMS: [Station; 5] = [Station::Sound, Station::Screen, Station::Cameras, Station::Lights, Station::Photography];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Station::Lead => "Tech Lead",
+            Station::Sound => "Sound",
+            Station::Screen => "Screen",
+            Station::Cameras => "Cameras",
+            Station::Lights => "Lights",
+            Station::Photography => "Photography",
+        }
+    }
+}
+
+/// One line of the running order.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Item {
+    pub id: i64,
+    pub name: String,
+    /// The ChurchSuite type, as the church named it: "Song", "MC", "Talk".
+    pub kind: String,
+    /// Planned length. None for cues such as "invite congregation to stand".
+    pub seconds: Option<i64>,
+    /// Planned start, as a moment in time.
+    pub planned_ms: i64,
+    pub comment: String,
+    /// First names only.
+    pub people: Vec<String>,
+    /// Notes ChurchSuite holds for a team: (team, note).
+    pub notes: Vec<(String, String)>,
+    pub song_key: Option<String>,
+    /// A cue sits on the item it goes with. Go never stops on it.
+    pub cue: bool,
+    /// The sermon: the one item the Tech Lead may shorten to finish on time.
+    #[serde(default)]
+    pub talk: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Plan {
+    pub id: i64,
+    pub name: String,
+    /// YYYY-MM-DD
+    pub date: String,
+    pub items: Vec<Item>,
+    /// First names on today's rota, by station.
+    pub people: BTreeMap<Station, Vec<String>>,
+    /// When this copy was read from ChurchSuite.
+    pub read_ms: i64,
+}
+
+impl Plan {
+    /// Positions Go stops on, in order.
+    pub fn stops(&self) -> Vec<usize> {
+        (0..self.items.len()).filter(|&i| !self.items[i].cue).collect()
+    }
+    pub fn item(&self, id: i64) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
+    }
+    pub fn next_stop(&self, id: i64) -> Option<&Item> {
+        let at = self.items.iter().position(|i| i.id == id)?;
+        self.items[at + 1..].iter().find(|i| !i.cue)
+    }
+    pub fn first_stop(&self) -> Option<&Item> {
+        self.items.iter().find(|i| !i.cue)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    #[default]
+    Before,
+    Running,
+    Ended,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Done {
+    pub item_id: i64,
+    pub started_ms: i64,
+    pub ended_ms: i64,
+    /// Time the clock was paused while on this item.
+    pub paused_ms: i64,
+    /// Passed over by a jump, so it never ran.
+    pub skipped: bool,
+}
+
+/// Where the service is. Small, so Undo can keep a whole copy of it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Position {
+    pub phase: Phase,
+    pub item_id: Option<i64>,
+    pub started_ms: i64,
+    pub paused_at: Option<i64>,
+    pub paused_ms: i64,
+    pub done: Vec<Done>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TalkLength {
+    Full,
+    OnTime,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ready {
+    Yes,
+    No,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Undo {
+    pub until_ms: i64,
+    pub position: Position,
+    pub ready: BTreeMap<Station, Ready>,
+    pub lengths: BTreeMap<i64, i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Cue {
+    pub text: String,
+    /// Photography only: nobody may take photos during this item.
+    #[serde(default)]
+    pub no_photos: bool,
+}
+
+pub type StationCues = BTreeMap<Station, Cue>;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CueBook {
+    /// By type, lower case: what every Song or Talk starts with.
+    pub standard: BTreeMap<String, StationCues>,
+    /// By item, for this plan only.
+    pub this_plan: BTreeMap<i64, StationCues>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    pub id: u64,
+    pub at_ms: i64,
+    /// None when the app itself is speaking.
+    pub from: Option<Station>,
+    pub who: String,
+    pub text: String,
+}
+
+/// An on-the-spot call, such as "last verse twice". It stays on every screen
+/// until that station presses Got it, and the Tech Lead sees who hasn't.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Call {
+    pub id: u64,
+    pub at_ms: i64,
+    pub text: String,
+    pub seen: Vec<Station>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub station: Option<Station>,
+    pub person: String,
+    pub phone: bool,
+    pub online: bool,
+    pub address: String,
+    /// Where it would answer if it ran the clock.
+    #[serde(default)]
+    pub port: u16,
+}
+
+/// Everything the booth shares.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Booth {
+    /// Goes up with every change.
+    pub rev: u64,
+    /// Goes up when another computer takes over the clock. Highest wins.
+    pub term: u64,
+    pub plan: Option<Plan>,
+    pub at: Position,
+    /// Go is locked until then, so a double press does nothing.
+    pub go_locked_until: i64,
+    pub undo: Option<Undo>,
+    /// Lengths changed on the day, by item (a shortened talk).
+    pub lengths: BTreeMap<i64, i64>,
+    /// What the Tech Lead picked for a talk that will start late.
+    pub talk_choice: BTreeMap<i64, TalkLength>,
+    pub ready: BTreeMap<Station, Ready>,
+    pub cues: CueBook,
+    pub messages: Vec<Message>,
+    pub call: Option<Call>,
+    /// The Tech Lead stopped photos by hand.
+    pub photos_held: bool,
+    /// A BSL interpreter is signing today.
+    pub bsl: bool,
+    pub devices: Vec<Device>,
+    pub next_id: u64,
+}

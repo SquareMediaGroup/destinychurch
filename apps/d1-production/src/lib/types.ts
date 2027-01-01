@@ -1,0 +1,180 @@
+// The shapes crates/engine sends (model.rs, node.rs, wire.rs).
+
+export type Station = "lead" | "sound" | "screen" | "cameras" | "lights" | "photography";
+export const TEAMS = ["sound", "screen", "cameras", "lights", "photography"] as const satisfies Station[];
+export const STATION_NAME: Record<Station, string> = {
+  lead: "Tech Lead",
+  sound: "Sound",
+  screen: "Screen",
+  cameras: "Cameras",
+  lights: "Lights",
+  photography: "Photography",
+};
+
+export interface Item {
+  id: number;
+  name: string;
+  kind: string;
+  seconds: number | null;
+  planned_ms: number;
+  comment: string;
+  people: string[];
+  notes: [string, string][];
+  song_key: string | null;
+  cue: boolean;
+  talk: boolean;
+}
+export interface Plan {
+  id: number;
+  name: string;
+  date: string;
+  items: Item[];
+  people: Partial<Record<Station, string[]>>;
+  read_ms: number;
+}
+export type Phase = "before" | "running" | "ended";
+export type Ready = "yes" | "no";
+export type TalkLength = "full" | "on_time";
+export interface Done {
+  item_id: number;
+  started_ms: number;
+  ended_ms: number;
+  paused_ms: number;
+  skipped: boolean;
+}
+export interface Position {
+  phase: Phase;
+  item_id: number | null;
+  started_ms: number;
+  paused_at: number | null;
+  paused_ms: number;
+  done: Done[];
+}
+export interface Cue {
+  text: string;
+  no_photos: boolean;
+}
+export type StationCues = Partial<Record<Station, Cue>>;
+export interface Message {
+  id: number;
+  at_ms: number;
+  from: Station | null;
+  who: string;
+  text: string;
+}
+export interface Call {
+  id: number;
+  at_ms: number;
+  text: string;
+  seen: Station[];
+}
+export interface Device {
+  id: string;
+  name: string;
+  station: Station | null;
+  person: string;
+  phone: boolean;
+  online: boolean;
+  address: string;
+}
+export interface Booth {
+  rev: number;
+  term: number;
+  plan: Plan | null;
+  at: Position;
+  go_locked_until: number;
+  undo: { until_ms: number } | null;
+  lengths: Record<string, number>;
+  talk_choice: Record<string, TalkLength>;
+  ready: Partial<Record<Station, Ready>>;
+  cues: { standard: Record<string, StationCues>; this_plan: Record<string, StationCues> };
+  messages: Message[];
+  call: Call | null;
+  photos_held: boolean;
+  bsl: boolean;
+  devices: Device[];
+}
+export interface PlanName {
+  id: number;
+  name: string;
+  date: string;
+  time: string;
+}
+export interface View {
+  role: "new" | "clock" | "follow";
+  device: string;
+  computer: string;
+  station: Station | null;
+  person: string;
+  booth: Booth;
+  offset_ms: number;
+  link: { up: boolean; since_ms: number; problem: string | null };
+  code: { code: string; until_ms: number } | null;
+  waiting: { number: string; name: string }[];
+  phones: [string, string][];
+  address: string | null;
+  source: {
+    connected: boolean;
+    reading: boolean;
+    read_ms: number | null;
+    problem: string | null;
+    rota_problem: string | null;
+    plans: PlanName[];
+  };
+  found: { name: string; address: string }[];
+  can_take_over: boolean;
+}
+
+export type Command =
+  | { do: "go"; from: number | null }
+  | { do: "undo_go" }
+  | { do: "back" }
+  | { do: "jump"; item_id: number }
+  | { do: "pause"; on: boolean }
+  | { do: "start_again" }
+  | { do: "talk_length"; item_id: number; choice: TalkLength }
+  | { do: "hold_photos"; on: boolean }
+  | { do: "bsl"; on: boolean }
+  | { do: "call"; text: string }
+  | { do: "clear_call" }
+  | { do: "set_standard_cue"; kind: string; station: Station; cue: Cue }
+  | { do: "ready"; station: Station; state: Ready | null }
+  | { do: "say"; station: Station; text: string }
+  | { do: "seen_call"; station: Station }
+  | { do: "set_cue"; item_id: number; station: Station; cue: Cue | null };
+
+export type Ask =
+  | { ask: "do"; cmd: Command }
+  | { ask: "start_booth" }
+  | { ask: "join"; address: string; code: string }
+  | { ask: "leave" }
+  | { ask: "set_me"; station: Station | null; person: string }
+  | { ask: "take_over" }
+  | { ask: "hand_over"; device: string }
+  | { ask: "new_code" }
+  | { ask: "answer_phone"; number: string; yes: boolean }
+  | { ask: "remove_phone"; id: string }
+  | { ask: "connect_churchsuite"; id: string; secret: string }
+  | { ask: "refresh_plan" }
+  | { ask: "choose_plan"; id: number };
+
+export interface PhoneItem {
+  id: number;
+  name: string;
+  planned_ms: number;
+  shot: string;
+  no_photos: boolean;
+}
+export interface PhoneView {
+  phase: Phase;
+  paused: boolean;
+  now: PhoneItem | null;
+  next: PhoneItem | null;
+  later: PhoneItem[];
+  left_ms: number | null;
+  no_photos: boolean;
+  call: Call | null;
+  ready: Ready | null;
+  messages: Message[];
+  stand_in: string | null;
+}

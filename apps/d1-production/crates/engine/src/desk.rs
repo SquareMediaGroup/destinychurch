@@ -1,0 +1,48 @@
+//! What a computer's own window can ask its node for. The app and the
+//! development bridge (examples/bridge.rs) both come through here.
+
+use serde::Deserialize;
+
+use crate::booth::Command;
+use crate::churchsuite::Keys;
+use crate::model::Station;
+use crate::node::Node;
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum Ask {
+    Do { cmd: Command },
+    StartBooth,
+    Join { address: String, code: String },
+    Leave,
+    SetMe { station: Option<Station>, person: String },
+    TakeOver,
+    HandOver { device: String },
+    NewCode,
+    AnswerPhone { number: String, yes: bool },
+    RemovePhone { id: String },
+    ConnectChurchsuite { id: String, secret: String },
+    RefreshPlan,
+    ChoosePlan { id: i64 },
+}
+
+pub async fn ask(node: &Node, ask: Ask) -> Result<(), String> {
+    match ask {
+        Ask::Do { cmd } => node.act(cmd).await,
+        Ask::StartBooth => node.start_booth(),
+        Ask::Join { address, code } => node.join(&address, &code).await,
+        Ask::Leave => node.leave(),
+        Ask::SetMe { station, person } => node.set_me(station, &person),
+        Ask::TakeOver => node.take_over(),
+        Ask::HandOver { device } => node.hand_over(&device),
+        Ask::NewCode => node.new_code(),
+        Ask::AnswerPhone { number, yes } => node.answer_phone(&number, yes),
+        Ask::RemovePhone { id } => node.remove_phone(&id),
+        Ask::ConnectChurchsuite { id, secret } => node.connect_churchsuite(Keys { id, secret }).await,
+        Ask::RefreshPlan => {
+            node.refresh_plan();
+            Ok(())
+        }
+        Ask::ChoosePlan { id } => node.choose_plan(id),
+    }
+}

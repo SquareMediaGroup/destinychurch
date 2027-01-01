@@ -438,6 +438,9 @@ destinychurch/
 │   │                               # "Coming in 2027" and "Download today" endings), plus the 1-minute
 │   │                               # Destiny One film shown on /app. Own npm project,
 │   │                               # excluded from the root tsconfig/eslint. See "Campaign videos" below.
+│   ├── d1-production/             # D1 Production — the booth app for services (macOS + Windows, Rust +
+│   │                               # Tauri + React/Vite). Stands alone: no website, Supabase or Destiny One.
+│   │                               # crates/engine holds the rules; own npm project. See "D1 Production" below.
 │   ├── destiny-subtitles/         # Rust + Tauri macOS app: NDI audio in, live AI captions, NDI video out
 │   ├── talent-buzzer/             # Talent show judge buzzers — one app on both machines: hub (LED) / Avolites
 │   │                               # agent (Titan PC). Android tablets press -> Titan Web API cue +
@@ -9188,6 +9191,19 @@ A standalone **macOS app** (not part of the website deploy) that turns NDI audio
 - **Planned:** live format switching in the renderer, failover engine, formats/NDI/models screens, signing. Target machine is Apple Silicon; the original design canvas is the visual reference.
 - **Checks:** `cargo test -p engine`, `npm run build` (CI job `destiny-subtitles`). The Tauri shell and NDI build on a Mac only.
 
+### D1 Production (booth app, macOS + Windows) — `apps/d1-production/`
+
+Runs a service from the booth: the running order, one clock, one Go, and each station's next change. Part one is stage 2 of the scope, so **Go moves the plan and fires nothing**; gear control comes later.
+
+- **Stands alone, by Kai's decision (2027-01-01).** It doesn't use the website's API, Supabase or Destiny One. It reads ChurchSuite Planning and Rotas itself, with its own OAuth App (`planning.read`, `rotas.read`), read-only. `lib/destinyOne/servicePlan.ts` and `rota.ts` do a similar job for the phone app and are deliberately not shared.
+- **One computer runs the clock** (the Tech Lead's). The others follow over a WebSocket (TCP 47810), found by a signed UDP call (47811), and each keeps a full copy on disk. If the clock stops, a person holds "take over" on the Screen computer. It is never automatic, so two computers can't both have Go. A `term` number settles which clock is newest when an old one returns.
+- **No sign-in on a Sunday.** Each computer types a setup code once and is given the booth's key; after that both sides prove they hold it without sending it. Photographers' phones need the Tech Lead's yes each service, and are sent shots and times only.
+- **Privacy.** First names only. Some of the team are under 18. The link isn't encrypted, so it needs a private network. This repository is public: never commit a real plan.
+- **Plan is locked while a service runs** (it has never changed mid-service). On-the-spot changes go out as a "Call to everyone", which stays on each screen until that station presses Got it.
+- **Checks.** `npm test` (timing), `npm run test:engine` (rules, ChurchSuite shapes, linked computers over real sockets). Mac builds are made with `npm run tauri:mac`, and Windows ones on a Windows PC with `npm run tauri:windows`.
+
+Setup steps and code layout are in `apps/d1-production/README.md`.
+
 ### Talent Show Buzzers — `apps/talent-buzzer/`
 A standalone **Node app** (not part of the website deploy) for the Destiny talent show. Four Android tablets are red X buzzers and one is a dedicated golden buzzer. A press fires an Avolites lighting cue, shows an X (or a gold takeover with confetti) on the LED screen, and plays a buzzer/fanfare from the LED screen machine. **LAN only** — no internet, Supabase or accounts, so it survives the building connection dropping.
 - **One app, two roles** (`app.js`, launched by `start.bat` on both machines): a local-only setup page (`setup/setup.html`, `127.0.0.1:8090`, Host-header checked) asks whether this is the LED screen or Avolites machine, saves it to gitignored `machine.json`, and forks `hub/server.js` or `agent/avolites-agent.js` as a child process (restarted on crash; status flows back over IPC). The hub announces itself by UDP broadcast on port 8099 (`lib/discovery.js`, no key in the packet) so the agent finds it without typing IPs.
@@ -9255,7 +9271,7 @@ Destiny Church Tees Valley is a **professional, full-stack Next.js application**
 4. **Ecommerce** — Online store with Stripe payments, product variants, order management
 5. **Intelligent features** — Smart Search tool-calling chat assistant (with the live ChurchSuite events calendar), live banner management
 6. **Destiny One** — the members' messaging app (`apps/destiny-one`, Expo) with its safeguarding admin on the website and the D1 Admin desktop app; launching January 2027
-7. **Side apps** — status page (`apps/status`), Live Caption (macOS), talent show buzzers and audience voting, campaign films (Remotion)
+7. **Side apps** — status page (`apps/status`), D1 Production (`apps/d1-production`, the booth app for services), Live Caption (macOS), talent show buzzers and audience voting, campaign films (Remotion)
 
 **Architecture:** Server-driven React with Supabase PostgreSQL, deployed to Vercel with ISR caching. All sensitive operations use service-role API proxies with explicit auth checks. Code is type-safe (TypeScript), styled with Tailwind CSS, and tested with Playwright E2E.
 

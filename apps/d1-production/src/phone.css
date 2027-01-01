@@ -1,0 +1,16 @@
+body { background: var(--ink); }
+.ph { min-height: 100%; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px 0; max-width: 520px; margin: auto; gap: 11px; }
+.ph h1 { font-size: 28px; line-height: 1.1; }
+.ph .btn { min-height: 52px; font-size: 17px; border-radius: 12px; }
+.ph input { min-height: 52px; font-size: 17px; }
+.ph .number { background: var(--card); border-radius: 16px; padding: 20px; text-align: center; }
+.ph .number b { display: block; font-size: 76px; line-height: 1.05; letter-spacing: .06em; margin-top: 6px; }
+.ph .shot { font-size: 30px; line-height: 1.08; font-weight: 700; letter-spacing: -.02em; }
+.ph .foot { position: sticky; bottom: 0; margin: auto -16px 0; background: var(--ink); border-top: 1px solid var(--raised); display: flex; padding: 4px 8px max(10px, env(safe-area-inset-bottom)); }
+.ph .foot button { flex: 1; min-height: 54px; border: 0; background: transparent; color: var(--soft); font-size: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.ph .foot button[aria-current] { color: var(--text); }
+.ph .call { margin: 0; flex-direction: column; align-items: stretch; }
+/* Black and dim, so it doesn't light up the room. */
+.nope { position: fixed; inset: 0; background: #000; color: var(--dim); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center; }
+.nope h1 { font-size: 46px; color: var(--soft); }
+.nope button { position: absolute; bottom: 40px; }

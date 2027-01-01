@@ -8,11 +8,12 @@
 //                unlocked phone doesn't go unnoticed).
 //
 // Why not supabase.auth.updateUser({ email }) from the app: that goes through
-// Supabase's own mailer and its project-wide "Change email" template, which
-// the website portal also uses (with a link, not a code), and with "Secure
-// email change" on it needs a code from the OLD address too, which is exactly
-// what someone who's lost that inbox can't give. Codes here go out through
-// Resend, like the sign-in code (auth/code).
+// Supabase's own mailer and its project-wide "Change email" template (with a
+// link, not a code), nothing here would know when to update the copies of the
+// address (lib/signInEmail.ts), and with "Secure email change" on it needs a
+// code from the OLD address too, which is exactly what someone who's lost that
+// inbox can't give. Codes here go out through Resend, like the sign-in code
+// (auth/code).
 //
 // Whether the new address already has an account is only said AFTER the code
 // checks out, i.e. to its proven owner, so this can't be used to find out
@@ -27,7 +28,7 @@ import { checkTicket, issueTicket, newEmailCode } from "@/lib/destinyOne/emailCh
 import { OneError } from "@/lib/destinyOne/http";
 import type { AuthUser } from "@/lib/destinyOne/auth.server";
 import { sendEmailCard } from "@/lib/emailCard";
-import { setAdminRowEmail, updateEmailCopies } from "@/lib/signInEmailCopies.server";
+import { changeSignInEmail } from "@/lib/signInEmail";
 import { createServiceClient } from "@/utils/supabase/service";
 
 /**
@@ -72,31 +73,17 @@ export async function confirmEmailChange(user: AuthUser, ticket: string, code: s
   const email = check.email;
   if (email === user.email) return email; // already done (a retry after a lost reply)
 
-  const service = createServiceClient();
-  const { error } = await service.auth.admin.updateUserById(user.id, { email, email_confirm: true });
-  if (error) {
-    if (error.code === "email_exists" || /already been registered|already exists/i.test(error.message)) {
-      // They've just proved they own it, so it's safe to say so.
-      throw new OneError(
-        "invalid",
-        "That email already has a Destiny One or Destiny Church account. Use Add account to sign in with it, or ask the church office.",
-      );
-    }
-    console.error("⚠️ Destiny One email change failed:", error.message);
-    throw new OneError("unavailable", "Couldn't change your email. Please try again.");
+  // The same login may be a website admin's or a staff member's, so this
+  // carries the address over to their records too.
+  const result = await changeSignInEmail(createServiceClient(), user.id, user.email ?? null, email);
+  if (result === "taken") {
+    // They've just proved they own it, so it's safe to say so.
+    throw new OneError(
+      "invalid",
+      "That email already has a Destiny One or Destiny Church account. Use Add account to sign in with it, or ask the church office.",
+    );
   }
-
-  // The same login may be a website admin's or a staff member's.
-  if (!(await setAdminRowEmail(service, user.id, email))) {
-    // Safeguarding and other alerts go to the admin_roles address, so don't
-    // leave the two disagreeing: put the sign-in email back.
-    const undone = user.email
-      ? await service.auth.admin.updateUserById(user.id, { email: user.email, email_confirm: true })
-      : null;
-    if (undone && !undone.error) throw new OneError("unavailable", "Couldn't change your email. Please try again.");
-    console.error(`⚠️ admin_roles.email is out of step with the sign-in email for ${user.id}`);
-  }
-  await updateEmailCopies(service, user.id, user.email ?? null, email);
+  if (result === "failed") throw new OneError("unavailable", "Couldn't change your email. Please try again.");
 
   // The change is done; a failed notice mustn't make it look like it wasn't.
   if (user.email) {

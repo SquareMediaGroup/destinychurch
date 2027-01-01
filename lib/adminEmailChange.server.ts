@@ -3,7 +3,7 @@
 //
 // Roles, two-factor, HR links, reviewer links and notifications all key on the
 // auth user's id, so they follow the account by themselves. The places that keep
-// the address itself are carried over by lib/signInEmailCopies.server.ts.
+// the address itself are carried over by lib/signInEmail.ts.
 
 import "server-only";
 import { ADMIN_ROLES } from "@/lib/adminRoles";
@@ -11,7 +11,7 @@ import { recordAudit } from "@/lib/audit.server";
 import { emailChangeSecret } from "@/lib/destinyOne/emailChange.server";
 import { OneError, limit } from "@/lib/destinyOne/http";
 import { sendEmailCard } from "@/lib/emailCard";
-import { setAdminRowEmail, updateEmailCopies } from "@/lib/signInEmailCopies.server";
+import { setAdminRowEmail, updateEmailCopies } from "@/lib/signInEmail";
 import { updateLoginEmail } from "@/lib/staffLogins";
 import { codeLockedUntil, recordWrongCode, type SignedInAdmin } from "@/lib/twoFactor.server";
 import { createServiceClient } from "@/utils/supabase/service";

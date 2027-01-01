@@ -175,9 +175,10 @@ function AccountSettings({
         toast.push({ message: data.error ?? "Couldn't update your email", tone: "error" });
         return;
       }
-      onChange({ ...staff, email });
+      // A new address isn't theirs until they open the link, so keep showing the old one.
+      if (!data.confirm) onChange({ ...staff, email });
       toast.push({
-        message: "Check your inbox to confirm the new email address",
+        message: data.confirm ? `Open the link we sent to ${email} to finish changing it` : "Email updated",
         tone: "success",
       });
     } finally {

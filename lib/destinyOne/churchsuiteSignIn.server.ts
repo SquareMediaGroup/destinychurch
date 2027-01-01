@@ -124,8 +124,9 @@ export async function isDestinyAdmin(authUserId: string): Promise<boolean> {
 
 /**
  * The auth user behind an email, if that person can sign in to Destiny Admin.
- * admin_roles.email isn't kept in step with sign-in emails, so this checks the
- * real auth accounts of the (few) admins instead.
+ * admin_roles.email is only a copy of the sign-in email (lib/signInEmail.ts),
+ * and older ones may be out of date, so this checks the real auth accounts of
+ * the (few) admins instead.
  */
 export async function destinyAdminByEmail(email: string): Promise<string | null> {
   const supabase = createServiceClient();

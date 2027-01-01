@@ -116,6 +116,7 @@ pub fn to_plan(name: &PlanName, items: &[Value], types: &[Value], people: BTreeM
             // A song is never a cue, even if nobody typed its length.
             cue: seconds.is_none() && !song,
             talk: false,
+            cue_kind: String::new(),
             after,
         });
     }

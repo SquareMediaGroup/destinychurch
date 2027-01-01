@@ -12,6 +12,8 @@ pub const GO_LOCK_MS: i64 = 2_000;
 pub const UNDO_MS: i64 = 10_000;
 const MAX_MESSAGES: usize = 200;
 const MAX_TEXT: usize = 280;
+const MAX_REPORTS: usize = 12;
+const MAX_KEPT_PLANS: usize = 8;
 /// A shortened talk never goes below this.
 const MIN_TALK_SECONDS: i64 = 60;
 
@@ -31,15 +33,27 @@ pub enum Command {
     TalkLength { item_id: i64, choice: TalkLength },
     HoldPhotos { on: bool },
     Bsl { on: bool },
-    Call { text: String },
+    /// On the spot: fills screens until Got it. `to` empty means everyone.
+    Call {
+        text: String,
+        #[serde(default)]
+        to: Vec<Station>,
+    },
+    /// Changes how long an item has, while it is on or before.
+    SetLength { item_id: i64, seconds: i64 },
+    Rehearse { on: bool },
+    SetChecklist { station: Station, when: When, lines: Vec<String> },
     ClearCall,
     /// Changes what every item of a type starts with. None goes back to blank.
     SetStandardCue { kind: String, station: Station, cue: Cue },
 
     // Below: every station, for itself.
-    Ready { station: Station, state: Option<Ready> },
+    /// `item_id` is the item they are ready for, as they saw it.
+    Ready { station: Station, state: Option<Ready>, item_id: i64 },
+    Tick { station: Station, line: String, on: bool },
     Say { station: Station, text: String },
-    SeenCall { station: Station },
+    /// `call_id` so Got it can't dismiss a newer call nobody has read.
+    SeenCall { station: Station, call_id: u64 },
     /// Lights: the colour a look is drawn in, 0 to 7.
     LookColour { look: String, colour: u8 },
     /// Changes one item for this plan. None goes back to the standard cue.
@@ -50,7 +64,7 @@ impl Command {
     /// The station a command speaks for, or None when it is the Tech Lead's.
     pub fn station(&self) -> Option<Station> {
         match self {
-            Command::Ready { station, .. } | Command::Say { station, .. } | Command::SeenCall { station } | Command::SetCue { station, .. } => Some(*station),
+            Command::Ready { station, .. } | Command::Say { station, .. } | Command::SeenCall { station, .. } | Command::Tick { station, .. } | Command::SetCue { station, .. } => Some(*station),
             Command::LookColour { .. } => Some(Station::Lights),
             _ => None,
         }
@@ -90,10 +104,43 @@ impl Booth {
                 self.bsl = on;
                 Ok(())
             }
-            Command::Call { text } => {
+            Command::Call { text, to } => {
                 let text = clean(&text)?;
+                // Kept with the messages too, so a call can be found again.
+                let who_for = to.iter().map(|s| s.label()).collect::<Vec<_>>().join(", ");
+                self.say(Some(Station::Lead), who, if who_for.is_empty() { text.clone() } else { format!("{who_for}: {text}") }, now);
                 let id = self.id();
-                self.call = Some(Call { id, at_ms: now, text, seen: vec![] });
+                self.calls.push((now, text.clone()));
+                self.call = Some(Call { id, at_ms: now, text, to, seen: vec![] });
+                Ok(())
+            }
+            Command::SetLength { item_id, seconds } => {
+                if self.plan.as_ref().and_then(|p| p.item(item_id)).is_none() {
+                    return Err("That item isn't in the plan any more.".into());
+                }
+                self.lengths.insert(item_id, seconds.clamp(MIN_TALK_SECONDS, 4 * 3600));
+                Ok(())
+            }
+            Command::Rehearse { on } => {
+                if self.at.phase == Phase::Running && !self.rehearsal {
+                    return Err("The service is running. Finish it first.".into());
+                }
+                self.clear_clock();
+                self.rehearsal = on;
+                Ok(())
+            }
+            Command::SetChecklist { station, when, lines } => {
+                let lines: Vec<String> = lines.iter().filter_map(|l| clean(l).ok()).take(60).collect();
+                self.checklists.entry(station).or_default().insert(when, lines);
+                Ok(())
+            }
+            Command::Tick { station, line, on } => {
+                let known = self.checklists.get(&station).is_some_and(|c| c.values().flatten().any(|l| *l == line));
+                if !known {
+                    return Err("That line isn't on the list any more.".into());
+                }
+                let row = self.ticks.entry(station).or_default();
+                if on { row.insert(line) } else { row.remove(&line) };
                 Ok(())
             }
             Command::ClearCall => {
@@ -104,7 +151,15 @@ impl Booth {
                 self.cues.standard.entry(kind.to_lowercase()).or_default().insert(station, cue);
                 Ok(())
             }
-            Command::Ready { station, state } => {
+            Command::Ready { station, state, item_id } => {
+                let next = self.plan.as_ref().and_then(|p| p.next_stop(self.at.item_id?));
+                if self.at.phase == Phase::Running && next.map(|i| i.id) != Some(item_id) {
+                    return Err("The service has moved on since then. Look again.".into());
+                }
+                if self.ready_for != Some(item_id) {
+                    self.ready.clear();
+                    self.ready_for = Some(item_id);
+                }
                 match state {
                     Some(s) => self.ready.insert(station, s),
                     None => self.ready.remove(&station),
@@ -116,8 +171,8 @@ impl Booth {
                 self.say(Some(station), who, text, now);
                 Ok(())
             }
-            Command::SeenCall { station } => {
-                if let Some(c) = &mut self.call {
+            Command::SeenCall { station, call_id } => {
+                if let Some(c) = self.call.as_mut().filter(|c| c.id == call_id) {
                     if !c.seen.contains(&station) {
                         c.seen.push(station);
                     }
@@ -130,7 +185,7 @@ impl Booth {
                 Ok(())
             }
             Command::SetCue { item_id, station, cue } => {
-                if !lead && self.at.phase == Phase::Running {
+                if !lead && self.at.phase == Phase::Running && !self.rehearsal {
                     return Err("Cues are locked while the service is running.".into());
                 }
                 self.set_cue(item_id, station, cue)
@@ -139,12 +194,13 @@ impl Booth {
     }
 
     fn set_cue(&mut self, item_id: i64, station: Station, cue: Option<Cue>) -> Outcome {
-        if self.plan.as_ref().and_then(|p| p.item(item_id)).is_none() {
-            return Err("That item isn't in the plan any more.".into());
-        }
+        let name = self.plan.as_ref().and_then(|p| p.item(item_id)).ok_or("That item isn't in the plan any more.")?.name.trim().to_lowercase();
         let row = self.cues.this_plan.entry(item_id).or_default();
         match cue {
             Some(c) => {
+                if !c.text.is_empty() {
+                    self.cues.last_time.entry(name).or_default().insert(station, c.clone());
+                }
                 row.insert(station, c);
             }
             None => {
@@ -176,14 +232,23 @@ impl Booth {
         self.lengths.clear();
         self.talk_choice.clear();
         self.ready.clear();
+        self.ready_for = None;
         self.call = None;
+        self.calls.clear();
         self.photos_held = false;
+        self.rehearsal = false;
     }
 
     // ── Moving the service on ───────────────────────────────────────────────
 
+    /// Only ever for the 2 seconds after a press. If the computer's time is put
+    /// back, a lock "until" later than that is nonsense, and Go must work.
+    fn go_locked(&self, now: i64) -> bool {
+        (1..=GO_LOCK_MS).contains(&(self.go_locked_until - now))
+    }
+
     fn go(&mut self, from: Option<i64>, now: i64) -> Outcome {
-        if now < self.go_locked_until {
+        if self.go_locked(now) {
             return Err("Go is locked for 2 seconds after each press.".into());
         }
         if from != self.at.item_id {
@@ -203,7 +268,7 @@ impl Booth {
     }
 
     fn jump(&mut self, item_id: i64, now: i64) -> Outcome {
-        if now < self.go_locked_until {
+        if self.go_locked(now) {
             return Err("Go is locked for 2 seconds after each press.".into());
         }
         let plan = self.plan.as_ref().ok_or("There is no plan to run.")?;
@@ -233,11 +298,15 @@ impl Booth {
             self.at.done.push(Done { item_id: id, started_ms: now, ended_ms: now, paused_ms: 0, skipped: true });
         }
         if let (Phase::Before, Some(plan), Some(id)) = (self.at.phase, &self.plan, next) {
-            self.at.shift_ms = plan.item(id).map_or(0, |i| plan.shift_for(i, now));
+            // A rehearsal always counts from its first press.
+            self.at.shift_ms = plan.item(id).map_or(0, |i| if self.rehearsal { now - i.planned_ms } else { plan.shift_for(i, now) });
         }
         self.at.paused_at = None;
         self.at.paused_ms = 0;
         self.ready.clear();
+        self.ready_for = None;
+        // A call belongs to the moment it was made in.
+        self.call = None;
         match next {
             Some(id) => {
                 // Jumping back to something already done makes it current again.
@@ -250,8 +319,36 @@ impl Booth {
             None => {
                 self.at.phase = Phase::Ended;
                 self.at.item_id = None;
+                self.write_report(now);
             }
         }
+    }
+
+    /// Kept only for real services: a rehearsal or an old plan says nothing
+    /// about how long things take on a Sunday.
+    fn write_report(&mut self, now: i64) {
+        let Some(plan) = self.plan.as_ref().filter(|_| !self.rehearsal && self.at.shift_ms == 0) else { return };
+        let row = |d: &Done| {
+            let i = plan.item(d.item_id)?;
+            Some(ReportRow { name: i.name.clone(), kind: i.kind.clone(), planned: i.seconds, took: if d.skipped { 0 } else { (d.ended_ms - d.started_ms - d.paused_ms) / 1000 }, started_ms: d.started_ms, skipped: d.skipped })
+        };
+        let ends = |i: &Item| i.planned_ms + i.seconds.unwrap_or(0) * 1000;
+        // The service finishes when its last real item does, not when the
+        // closing roll stops.
+        let finished = self.at.done.iter().filter(|d| plan.item(d.item_id).is_some_and(|i| !i.after)).map(|d| d.ended_ms).max().unwrap_or(now);
+        let report = Report {
+            plan_id: plan.id,
+            name: plan.name.clone(),
+            date: plan.date.clone(),
+            planned_finish_ms: plan.items.iter().filter(|i| !i.cue && !i.after).map(ends).max().unwrap_or(now),
+            finished_ms: finished,
+            rows: self.at.done.iter().filter_map(row).collect(),
+            calls: self.calls.clone(),
+        };
+        self.reports.retain(|r| r.plan_id != report.plan_id);
+        self.reports.push(report);
+        let extra = self.reports.len().saturating_sub(MAX_REPORTS);
+        self.reports.drain(..extra);
     }
 
     /// A talk starting late gets its full length unless the Tech Lead chose to
@@ -286,6 +383,10 @@ impl Booth {
     fn back(&mut self, now: i64) -> Outcome {
         let pos = self.at.done.iter().rposition(|d| !d.skipped).ok_or("There is nothing to go back to.")?;
         let last = self.at.done[pos].clone();
+        // A length worked out at that Go goes with it.
+        if let Some(id) = self.at.item_id.filter(|id| self.talk_choice.contains_key(id)) {
+            self.lengths.remove(&id);
+        }
         // Anything skipped on the way here has not happened after all.
         self.at.done.truncate(pos);
         self.at.phase = Phase::Running;
@@ -320,12 +421,11 @@ impl Booth {
     /// it is a newer copy of the plan we already had.
     pub fn take_plan(&mut self, plan: Plan, now: i64) -> Result<Option<String>, String> {
         let same = self.plan.as_ref().is_some_and(|p| p.id == plan.id);
-        if self.at.phase == Phase::Running {
+        if self.at.phase == Phase::Running && !self.rehearsal {
             return Err("The plan is locked while the service is running.".into());
         }
         for item in &plan.items {
-            let kind = item.kind.to_lowercase();
-            self.cues.standard.entry(kind).or_insert_with(|| standard_for(&item.kind));
+            self.cues.standard.entry(item.cue_kind.to_lowercase()).or_insert_with(|| standard_for(&item.cue_kind));
         }
         let mut news = None;
         if same {
@@ -333,8 +433,18 @@ impl Booth {
             // A cue stays with its item for as long as the item is there.
             self.cues.this_plan.retain(|id, _| plan.item(*id).is_some());
         } else {
-            self.cues.this_plan.clear();
+            let kept = std::mem::take(&mut self.cues.this_plan);
+            if let Some(old) = self.plan.as_ref().filter(|_| !kept.is_empty()) {
+                self.cues.other_plans.push(KeptCues { plan_id: old.id, cues: kept });
+            }
+            if let Some(at) = self.cues.other_plans.iter().position(|k| k.plan_id == plan.id) {
+                self.cues.this_plan = self.cues.other_plans.remove(at).cues;
+                self.cues.this_plan.retain(|id, _| plan.item(*id).is_some());
+            }
+            let extra = self.cues.other_plans.len().saturating_sub(MAX_KEPT_PLANS);
+            self.cues.other_plans.drain(..extra);
             self.messages.clear();
+            self.ticks.clear();
             self.clear_clock();
         }
         self.plan = Some(plan);
@@ -350,7 +460,7 @@ impl Booth {
             .this_plan
             .get(&item.id)
             .and_then(|r| r.get(&station))
-            .or_else(|| self.cues.standard.get(&item.kind.to_lowercase()).and_then(|r| r.get(&station)))
+            .or_else(|| self.cues.standard.get(&item.cue_kind.to_lowercase()).and_then(|r| r.get(&station)))
             .filter(|c| !c.text.is_empty() || c.no_photos)
     }
 

@@ -1,0 +1,136 @@
+{
+ "sound": {
+  "before": [
+   "Turn on the sound desk, all speakers, instruments and ensure everything is working",
+   "Get a service sheet so you know what is happening",
+   "Clean the microphones and put batteries in them",
+   "Confirm the battery levels on the wireless mics",
+   "Prepare IEMs and earpieces for Singers",
+   "Do a sound check",
+   "Clean up the in ear mix for the singers",
+   "Check sound in Main Hall, Around the building and Online",
+   "Test any video sound levels",
+   "Sort preachers mic and sound levels",
+   "Make sure guest speakers or facilitators know how to use mics",
+   "Put the front mic out and switched on",
+   "Are all the needed mics switched on?",
+   "Is everything muted/unmuted that should be?",
+   "Once done, unmute the Mac so music is playing in the hall"
+  ],
+  "during": [
+   "Keep your service sheet handy so that you know the timing when things are happening",
+   "Ensure sound levels do not exceed 95-98dB",
+   "Keep an eye on the front, someone may talk unexpectedly",
+   "Be ready to fix any issues that come up.",
+   "Do any live elements of worship etc.",
+   "Don't forget to coordinate with the team."
+  ],
+  "after": [
+   "Unmute the Mac for music and mute everything else that needs to me muted",
+   "Collect the Microphones and clean them",
+   "Collect and store IEM earpieces correctly",
+   "Charge batteries in Mics and IEMs",
+   "Clear and clean work station",
+   "Turn off when ready- Turn of the Speakers, Instruments, then the desk",
+   "Put the dust cover on the sound desk"
+  ]
+ },
+ "lights": {
+  "before": [
+   "Turn on the lights, the desk controller and make sure they are all working",
+   "Get a service sheet so you know what is happening",
+   "Turn on the Haze Machine",
+   "Create a pre/post service light presets",
+   "Create a light scene for the sermon",
+   "Create light cues for worship",
+   "Set up the BSL light",
+   "Prepare lighting scene for communion table (if needed)",
+   "Do your light setting match the theme of the service/ have you cordinated with the screen for images and videos?",
+   "Do your light settings also work for the online service?",
+   "Have you taken note of where the videos are so you can adjust the lights accordingly?",
+   "Have you prepared for any live light requirements?",
+   "Once prepped, have you put on the preservice lights?",
+   "Turn off the main hall lights during the countdown."
+  ],
+  "during": [
+   "Keep your service sheet handy so that you know when to switch your light settings.",
+   "Keep an eye on when the videos are coming up and activities are changing to adjust the lighting accordingly",
+   "Do not forget to communicate with the team.",
+   "Be ready to switch the post service lights on and the main hall lights."
+  ],
+  "after": [
+   "Put the post service light on and adjust the main hall lights",
+   "Turn off the Haze Machine and close the CO2 Cylinder",
+   "Clear and clean your work station.",
+   "Turn off when ready - make sure all lights are turned off as well as the desk.",
+   "Don't forget to pop the dust cover back on the desk controller."
+  ]
+ },
+ "cameras": {
+  "before": [
+   "Get a service sheet so you know what is happening",
+   "Check TV Screens around the building are on and showing (e.g Reception, Balcony)",
+   "Turn on TFT screen for Sign language if needed (Take away if not needed)",
+   "Test internet connection",
+   "Check required images and videos from Pro presenter",
+   "Check Audio coming from the mixer",
+   "Check the live stream set up and integrations",
+   "Update Title and Description for Live stream",
+   "Upload thumbnail for live stream",
+   "Check and update information on the advertisement screen (PiSignage)",
+   "Start the live stream 10 minutes before the service",
+   "Check any additional requirements"
+  ],
+  "during": [
+   "Keep your service sheet handy so that you know when to switch between screens/cameras",
+   "Keep an eye on the front and the recording.",
+   "Check the online sound levels all the time",
+   "Don’t forget to coordinate with the team!"
+  ],
+  "after": [
+   "Stop the recording and live stream",
+   "Trim and upload podcast and thumbnail for podcast",
+   "Save the recording and audio on the Destiny Server (NAS Drive)",
+   "Clear and clean your work station.",
+   "Turn off when ready - make sure all cameras and projectors are turned off as well as the desk.",
+   "Don't forget to pop the dust cover back on the desk."
+  ]
+ },
+ "screen": {
+  "before": [
+   "Turn on the projectors, back screen and computer on",
+   "Get a service sheet so you know what is happening",
+   "Check the spellings of words in song lyrics are all in British English (e.g Saviour)",
+   "Have you prepared the images for the service and are the pre and post roll ready?",
+   "Have you got any videos required? Are they on stop/loop?",
+   "Check that the content of videos are appropriate",
+   "Check the sound levels of all required videos",
+   "Have you got the sermon slides? Is it ready to go? Have you formatted it and checked spelling etc.?",
+   "If no power point, get the title and key scriptures ready",
+   "Have you put all of the songs into the playlist? Are the lyrics formatted correctly? Have you checked the order of the words? - Are they singing the full song or just part?",
+   "Have you got lower thirds set up?",
+   "Have you got any worship backgrounds required?",
+   "Have you put the actions on the required slides? i.e. screen, timers and stage display settings. Done via action palette.",
+   "Have you checked all of these are working along with the timers?",
+   "Is everything set in the right order?",
+   "Do you have music on (Spotify) and is it unmuted?",
+   "Have you cordinated with the other stations for themes, sound and videos?",
+   "Start the pre roll at the appropriate time"
+  ],
+  "during": [
+   "Keep your service sheet handy so that you know what is coming up",
+   "Follow along with the service and all the slides/videos etc.",
+   "Make sure you switch the worship slides at the right time.",
+   "Make sure the timers go on - especially remember to start and stop the sermon countdown. (The rest should happen automatically if you've set up the actions).",
+   "Don't forget to coordinate with the team!"
+  ],
+  "after": [
+   "Put on the post service roll/music",
+   "Delete downloaded files no longer needed",
+   "Clear and clean your work station.",
+   "Turn off when ready - make sure projector, back screen and mac are turned off as well as anything else used",
+   "Collect and Charge all Check-In Tablets",
+   "Check upcoming activities and update the Church news slides for in-house and PiSignage on Canva during the week"
+  ]
+ }
+}

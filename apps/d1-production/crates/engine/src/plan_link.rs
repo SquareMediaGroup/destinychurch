@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::churchsuite::{moment, plain, station_named};
-use crate::cues::{is_after, is_talk};
+use crate::cues::{cue_kind, is_after, is_talk};
 use crate::model::{Item, Plan, Station};
 
 /// More people than this on one item is a serving team, not who is on stage.
@@ -95,6 +95,7 @@ pub fn read(link: &PlanLink, page: &Value, now: i64) -> Result<Plan, String> {
             song_key: None,
             cue: seconds.is_none(),
             talk: false,
+            cue_kind: String::new(),
         });
     }
     if items.is_empty() {
@@ -113,5 +114,6 @@ pub fn mark_sermon(items: &mut [Item]) {
     let longest = items.iter().enumerate().filter(|(_, i)| is_talk(&i.kind) && i.seconds >= Some(SERMON_SECONDS)).max_by_key(|(n, i)| (i.seconds, std::cmp::Reverse(*n))).map(|(n, _)| n);
     for (n, i) in items.iter_mut().enumerate() {
         i.talk = Some(n) == longest;
+        i.cue_kind = cue_kind(&i.kind, &i.name, i.talk);
     }
 }

@@ -1,5 +1,8 @@
 //! What the booth shares. One computer owns this (the clock); every other
 //! computer keeps a full copy.
+//!
+//! Every struct here is `#[serde(default)]`, and must stay so: a new field must
+//! never make last week's saved service unreadable.
 
 use std::collections::BTreeMap;
 
@@ -34,6 +37,7 @@ impl Station {
 
 /// One line of the running order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Item {
     pub id: i64,
     pub name: String,
@@ -57,9 +61,14 @@ pub struct Item {
     /// After the service: doesn't count towards when it finishes.
     #[serde(default)]
     pub after: bool,
+    /// What its usual cues are kept under. Mostly the type, but a countdown or
+    /// a closing roll isn't just any Video, and a short link isn't the sermon.
+    #[serde(default)]
+    pub cue_kind: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Plan {
     pub id: i64,
     pub name: String,
@@ -121,7 +130,8 @@ pub enum Phase {
     Ended,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Done {
     pub item_id: i64,
     pub started_ms: i64,
@@ -134,6 +144,7 @@ pub struct Done {
 
 /// Where the service is. Small, so Undo can keep a whole copy of it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Position {
     pub phase: Phase,
     pub item_id: Option<i64>,
@@ -161,7 +172,8 @@ pub enum Ready {
     No,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Undo {
     pub until_ms: i64,
     pub position: Position,
@@ -171,6 +183,7 @@ pub struct Undo {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Cue {
     pub text: String,
     /// Photography only: nobody may take photos during this item.
@@ -184,18 +197,69 @@ pub struct Cue {
 pub type StationCues = BTreeMap<Station, Cue>;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct CueBook {
     /// By type, lower case: what every Song or Talk starts with.
     pub standard: BTreeMap<String, StationCues>,
     /// By item, for this plan only.
     #[serde(with = "by_item")]
     pub this_plan: BTreeMap<i64, StationCues>,
+    /// Cues kept for other plans, newest last, so opening another plan and
+    /// coming back loses nothing.
+    #[serde(default)]
+    pub other_plans: Vec<KeptCues>,
+    /// What an item of this name had last time, to offer again.
+    #[serde(default)]
+    pub last_time: BTreeMap<String, StationCues>,
     /// The colour Lights picked for a look, by its name in lower case.
     #[serde(default)]
     pub look_colours: BTreeMap<String, u8>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeptCues {
+    pub plan_id: i64,
+    #[serde(with = "by_item")]
+    pub cues: BTreeMap<i64, StationCues>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum When {
+    Before,
+    During,
+    After,
+}
+/// A station's list: what to do before, during and after.
+pub type Checklist = BTreeMap<When, Vec<String>>;
+
+/// How a service went, item by item. No names in it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Report {
+    pub plan_id: i64,
+    pub name: String,
+    pub date: String,
+    pub planned_finish_ms: i64,
+    pub finished_ms: i64,
+    pub rows: Vec<ReportRow>,
+    /// Calls made on the spot, and when.
+    pub calls: Vec<(i64, String)>,
+}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReportRow {
+    pub name: String,
+    pub kind: String,
+    pub planned: Option<i64>,
+    pub took: i64,
+    pub started_ms: i64,
+    pub skipped: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Message {
     pub id: u64,
     pub at_ms: i64,
@@ -207,15 +271,20 @@ pub struct Message {
 
 /// An on-the-spot call, such as "last verse twice". It stays on every screen
 /// until that station presses Got it, and the Tech Lead sees who hasn't.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Call {
     pub id: u64,
     pub at_ms: i64,
     pub text: String,
+    /// Who it is for. Empty means everyone.
+    #[serde(default)]
+    pub to: Vec<Station>,
     pub seen: Vec<Station>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Device {
     pub id: String,
     pub name: String,
@@ -231,6 +300,7 @@ pub struct Device {
 
 /// Everything the booth shares.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Booth {
     /// Goes up with every change.
     pub rev: u64,
@@ -248,9 +318,26 @@ pub struct Booth {
     #[serde(with = "by_item")]
     pub talk_choice: BTreeMap<i64, TalkLength>,
     pub ready: BTreeMap<Station, Ready>,
+    /// The item those answers are about. An answer for another item starts
+    /// them again, so an early "ready" can't be mistaken for a fresh one.
+    #[serde(default)]
+    pub ready_for: Option<i64>,
+    /// A rehearsal: counts from now, locks nothing, and is wiped when it ends.
+    #[serde(default)]
+    pub rehearsal: bool,
+    #[serde(default)]
+    pub checklists: BTreeMap<Station, Checklist>,
+    /// What has been ticked for this plan, by the words of the line.
+    #[serde(default)]
+    pub ticks: BTreeMap<Station, std::collections::BTreeSet<String>>,
+    #[serde(default)]
+    pub reports: Vec<Report>,
     pub cues: CueBook,
     pub messages: Vec<Message>,
     pub call: Option<Call>,
+    /// Every call this service, for the report.
+    #[serde(default)]
+    pub calls: Vec<(i64, String)>,
     /// The Tech Lead stopped photos by hand.
     pub photos_held: bool,
     /// A BSL interpreter is signing today.

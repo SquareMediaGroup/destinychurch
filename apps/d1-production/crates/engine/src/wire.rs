@@ -40,7 +40,7 @@ pub fn signed(key: &str, what: &str, signature: &str) -> bool {
 }
 
 /// Called out on the network every second by the computer that runs the clock.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Beacon {
     pub d1p: u8,
     pub booth: String,
@@ -66,19 +66,27 @@ pub enum ToClock {
     /// A phone. With a pass it comes straight back in.
     Phone { name: String, pass: Option<String> },
     Me { station: Option<Station>, person: String },
+    /// Once a second, so a computer that has gone quiet isn't shown as here.
+    Beat,
+    /// Yes, this computer can run the clock.
+    CanRun,
     Do { id: u64, cmd: Command },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum FromClock {
-    Hello { nonce: String },
+    /// `clock` is the same signed call as the beacon, so computers still find
+    /// out who has Go where the network blocks broadcasts.
+    Hello { nonce: String, clock: Option<Beacon> },
     Key { key: String },
     /// `proof` signs the computer's number, so it knows this is its own booth.
     Welcome { proof: String },
     State { booth: Box<Booth>, phones: Vec<PhonePass>, now: i64 },
     Beat { now: i64 },
-    /// The clock is being handed to this computer.
+    /// Are you able to run the clock? Asked before giving it away.
+    CanYou,
+    /// The clock is this computer's now.
     YouRunIt,
     /// Read this number to the Tech Lead.
     Wait { number: String },
@@ -107,11 +115,13 @@ pub struct PhoneView {
     /// Milliseconds left on the current item, as of this message. Negative when over.
     pub left_ms: Option<i64>,
     pub no_photos: bool,
+    /// Stopped by hand, so it won't clear by itself.
+    pub held: bool,
     pub call: Option<Call>,
     pub ready: Option<Ready>,
     pub messages: Vec<Message>,
-    /// Where to look if this computer goes quiet.
-    pub stand_in: Option<String>,
+    /// Where to look if this computer goes quiet, likeliest first.
+    pub others: Vec<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhoneItem {
@@ -122,7 +132,7 @@ pub struct PhoneItem {
     pub no_photos: bool,
 }
 
-pub fn phone_view(b: &Booth, now: i64, stand_in: Option<String>) -> PhoneView {
+pub fn phone_view(b: &Booth, now: i64, others: Vec<String>) -> PhoneView {
     let stops: Vec<&Item> = b.plan.iter().flat_map(|p| p.items.iter()).filter(|i| !i.cue).collect();
     let show = |i: &&Item| {
         let cue = b.cue(i, Station::Photography);
@@ -146,10 +156,11 @@ pub fn phone_view(b: &Booth, now: i64, stand_in: Option<String>) -> PhoneView {
         later: rest.iter().skip(1).map(show).collect(),
         left_ms,
         no_photos: b.no_photos(),
-        call: b.call.clone(),
+        call: b.call.clone().filter(|c| c.to.is_empty() || c.to.contains(&Station::Photography)),
+        held: b.photos_held,
         ready: b.ready.get(&Station::Photography).copied(),
         // By station, not by name: phones aren't sent who is serving.
         messages: b.messages.iter().rev().take(30).rev().map(|m| Message { who: m.from.map_or(m.who.clone(), |s| s.label().into()), ..m.clone() }).collect(),
-        stand_in,
+        others,
     }
 }

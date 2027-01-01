@@ -28,6 +28,12 @@ const paths = {
   phone: <><rect x="7" y="2.500" width="10" height="19" rx="2.500" /><path d="M11 18.500h2" /></>,
   nophotos: <path d="M4 4l16 16M7 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h13M11 6h8a2 2 0 0 1 2 2v8" />,
   list: <path d="M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 17h7" />,
+  song: <><path d="M9.500 17.500V6L19 4v11.500" /><circle cx="7" cy="17.500" r="2.500" /><circle cx="16.500" cy="15.500" r="2.500" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M6 11a6 6 0 0 0 12 0M12 17v4" /></>,
+  book: <path d="M12 6c-2-1.500-5-2-8-1.500V18c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V4.500C17 4 14 4.500 12 6zM12 6v13.500" />,
+  grid: <><rect x="3.500" y="4" width="7" height="7" rx="1.200" /><rect x="13.500" y="4" width="7" height="7" rx="1.200" /><rect x="3.500" y="13" width="7" height="7" rx="1.200" /><rect x="13.500" y="13" width="7" height="7" rx="1.200" /></>,
+  gear: <><circle cx="12" cy="12" r="3.200" /><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900L18 18M18 6l-2.100 2.100M8.100 15.900L6 18" /></>,
+  report: <path d="M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-7" />,
   link: <><rect x="2.500" y="4" width="6" height="5" rx="1" /><rect x="2.500" y="15" width="6" height="5" rx="1" /><rect x="15.500" y="9.500" width="6" height="5" rx="1" /><path d="M8.500 6.500h3v11h-3M11.500 12h4" /></>,
 } satisfies Record<string, ReactNode>;
 

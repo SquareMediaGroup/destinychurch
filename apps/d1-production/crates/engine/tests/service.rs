@@ -6,7 +6,7 @@ use d1p_engine::model::*;
 const MIN: i64 = 60_000;
 
 fn item(id: i64, name: &str, kind: &str, minutes: Option<i64>, at: i64) -> Item {
-    Item { id, name: name.into(), kind: kind.into(), seconds: minutes.map(|m| m * 60), planned_ms: at * MIN, cue: minutes.is_none(), talk: kind == "Talk", ..Default::default() }
+    Item { id, name: name.into(), kind: kind.into(), seconds: minutes.map(|m| m * 60), planned_ms: at * MIN, cue: minutes.is_none(), talk: kind == "Talk", cue_kind: kind.into(), ..Default::default() }
 }
 fn plan() -> Plan {
     Plan {
@@ -63,7 +63,7 @@ fn a_double_press_moves_once() {
 fn undo_puts_everything_back_then_runs_out() {
     let mut b = booth();
     go(&mut b, 0).unwrap();
-    b.apply(Command::Ready { station: Station::Sound, state: Some(Ready::Yes) }, "", false, MIN).unwrap();
+    b.apply(Command::Ready { station: Station::Sound, state: Some(Ready::Yes), item_id: 2 }, "", false, MIN).unwrap();
     go(&mut b, 2 * MIN).unwrap();
     assert!(b.ready.is_empty(), "ready is asked again for each item");
     b.apply(Command::UndoGo, "", true, 2 * MIN + UNDO_MS).unwrap();
@@ -161,13 +161,14 @@ fn cues_start_standard_change_for_one_item_and_lock() {
 #[test]
 fn a_call_shows_who_has_seen_it() {
     let mut b = booth();
-    b.apply(Command::Call { text: " Last verse twice ".into() }, "", true, 0).unwrap();
+    b.apply(Command::Call { text: " Last verse twice ".into(), to: vec![] }, "", true, 0).unwrap();
     for _ in 0..2 {
-        b.apply(Command::SeenCall { station: Station::Sound }, "", false, 1).unwrap();
+        let call_id = b.call.as_ref().unwrap().id;
+        b.apply(Command::SeenCall { station: Station::Sound, call_id }, "", false, 1).unwrap();
     }
     let c = b.call.clone().unwrap();
     assert_eq!((c.text.as_str(), c.seen), ("Last verse twice", vec![Station::Sound]));
-    assert!(b.apply(Command::Call { text: "  ".into() }, "", true, 0).is_err());
+    assert!(b.apply(Command::Call { text: "  ".into(), to: vec![] }, "", true, 0).is_err());
 }
 
 #[test]
@@ -196,4 +197,121 @@ fn a_look_keeps_its_colour_and_fade() {
     b.apply(Command::SetCue { item_id: 2, station: Station::Lights, cue: Some(cue) }, "", false, 0).unwrap();
     let song = b.plan.as_ref().unwrap().items[1].clone();
     assert_eq!(b.cue(&song, Station::Lights).unwrap().fade, Some(4));
+}
+
+#[test]
+fn ready_is_about_one_item() {
+    let mut b = booth();
+    let ready = |item_id| Command::Ready { station: Station::Sound, state: Some(Ready::Yes), item_id };
+    // Said at nine in the morning about the first item...
+    b.apply(ready(1), "", false, 0).unwrap();
+    // ...doesn't count for the next, when somebody else answers about that.
+    b.apply(Command::Ready { station: Station::Lights, state: Some(Ready::Yes), item_id: 2 }, "", false, 1).unwrap();
+    assert_eq!((b.ready.len(), b.ready_for), (1, Some(2)));
+    go(&mut b, MIN).unwrap();
+    assert!(b.apply(ready(1), "", false, MIN).is_err(), "pressed just after Go, about the wrong item");
+    b.apply(ready(2), "", false, MIN).unwrap();
+}
+
+#[test]
+fn a_rehearsal_locks_nothing_and_leaves_nothing() {
+    let mut b = booth();
+    b.apply(Command::Rehearse { on: true }, "", true, 0).unwrap();
+    b.apply(Command::Jump { item_id: 4 }, "", true, 90 * MIN).unwrap();
+    assert_eq!(b.at.shift_ms, 83 * MIN, "counts from the first press");
+    let cue = Command::SetCue { item_id: 2, station: Station::Lights, cue: Some(Cue { text: "Blue".into(), ..Default::default() }) };
+    b.apply(cue, "", false, 91 * MIN).unwrap();
+    b.take_plan(plan(), 91 * MIN).unwrap();
+    for n in 92..96 {
+        go(&mut b, n * MIN).unwrap();
+    }
+    assert!(b.reports.is_empty());
+    b.apply(Command::Rehearse { on: false }, "", true, 99 * MIN).unwrap();
+    assert_eq!((b.at.phase, b.rehearsal, b.at.done.len()), (Phase::Before, false, 0));
+    assert!(b.cues.this_plan.contains_key(&2), "cues changed in rehearsal stay");
+    go(&mut b, 0).unwrap();
+    assert!(b.apply(Command::Rehearse { on: true }, "", true, MIN).is_err(), "never in the middle of a real one");
+}
+
+#[test]
+fn a_call_is_logged_and_ends_at_go() {
+    let mut b = booth();
+    go(&mut b, 0).unwrap();
+    b.apply(Command::Call { text: "Wrap up".into(), to: vec![Station::Screen] }, "Kay", true, 1).unwrap();
+    assert_eq!(b.messages.last().unwrap().text, "Screen: Wrap up");
+    go(&mut b, MIN).unwrap();
+    assert!(b.call.is_none());
+}
+
+#[test]
+fn a_service_leaves_a_report() {
+    let mut b = booth();
+    for (n, at) in [0, 2, 8, 11, 13, 50, 52].iter().enumerate() {
+        go(&mut b, at * MIN).unwrap_or_else(|e| panic!("{n}: {e}"));
+    }
+    let r = &b.reports[0];
+    let took = |name: &str| r.rows.iter().find(|x| x.name == name).unwrap().took;
+    assert_eq!((took("Song one"), took("Sermon"), r.finished_ms, r.planned_finish_ms), (360, 37 * 60, 52 * MIN, 43 * MIN));
+}
+
+#[test]
+fn cues_come_back_with_their_plan_and_are_offered_by_name() {
+    let mut b = booth();
+    let cue = Cue { text: "Two vocals".into(), ..Default::default() };
+    b.apply(Command::SetCue { item_id: 2, station: Station::Sound, cue: Some(cue.clone()) }, "", false, 0).unwrap();
+    b.take_plan(Plan { id: 2, ..plan() }, 1).unwrap();
+    assert!(b.cues.this_plan.is_empty());
+    assert_eq!(b.cues.last_time["song one"][&Station::Sound], cue);
+    b.take_plan(plan(), 2).unwrap();
+    assert_eq!(b.cues.this_plan[&2][&Station::Sound], cue);
+}
+
+#[test]
+fn the_sermon_can_be_cut_short_while_it_runs() {
+    let mut b = booth();
+    b.apply(Command::Jump { item_id: 6 }, "", true, 12 * MIN).unwrap();
+    b.apply(Command::SetLength { item_id: 6, seconds: 20 * 60 }, "", true, 20 * MIN).unwrap();
+    assert_eq!(b.lengths.get(&6), Some(&1200));
+}
+
+#[test]
+fn checklists_tick_and_start_from_the_churchs_own() {
+    let mut b = Booth { checklists: d1p_engine::cues::usual_checklists(), ..booth() };
+    let line = b.checklists[&Station::Sound][&When::Before][0].clone();
+    b.apply(Command::Tick { station: Station::Sound, line: line.clone(), on: true }, "", false, 0).unwrap();
+    assert!(b.ticks[&Station::Sound].contains(&line));
+    assert!(b.apply(Command::Tick { station: Station::Sound, line: "Make tea".into(), on: true }, "", false, 0).is_err());
+    assert!(b.checklists.values().flat_map(|c| c.values().flatten()).all(|l| !l.contains("Moments")));
+}
+
+#[test]
+fn got_it_only_answers_the_call_it_was_pressed_on() {
+    let mut b = booth();
+    let call = |t: &str| Command::Call { text: t.into(), to: vec![] };
+    b.apply(call("Chorus again"), "", true, 0).unwrap();
+    let old = b.call.as_ref().unwrap().id;
+    b.apply(call("Straight on"), "", true, 1).unwrap();
+    b.apply(Command::SeenCall { station: Station::Sound, call_id: old }, "", false, 2).unwrap();
+    assert!(b.call.unwrap().seen.is_empty());
+}
+
+#[test]
+fn putting_the_computers_time_back_never_locks_go() {
+    let mut b = booth();
+    go(&mut b, 60 * MIN).unwrap();
+    go(&mut b, 50 * MIN).unwrap();
+}
+
+#[test]
+fn choosing_the_full_talk_after_going_back_gives_it_back() {
+    let mut b = booth();
+    b.apply(Command::Jump { item_id: 5 }, "", true, 10 * MIN).unwrap();
+    let pick = |choice| Command::TalkLength { item_id: 6, choice };
+    b.apply(pick(TalkLength::OnTime), "", true, 11 * MIN).unwrap();
+    go(&mut b, 17 * MIN).unwrap();
+    assert!(b.lengths.contains_key(&6));
+    b.apply(Command::Back, "", true, 18 * MIN).unwrap();
+    b.apply(pick(TalkLength::Full), "", true, 18 * MIN).unwrap();
+    go(&mut b, 19 * MIN).unwrap();
+    assert!(!b.lengths.contains_key(&6));
 }

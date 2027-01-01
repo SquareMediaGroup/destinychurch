@@ -34,6 +34,15 @@ pub fn is_after(kind: &str, name: &str) -> bool {
 pub fn standard_for(kind: &str) -> StationCues {
     let k = kind.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| k.contains(w));
+    match k.as_str() {
+        // From the church's own checklists: hall music up, house lights down
+        // for the countdown, and both back up as people leave.
+        "before the service" => return set("Music in the hall, mics muted", "Pre-service roll", "Start the stream 10 minutes before", "Pre-service look, house lights up", "People arriving", false),
+        "countdown" => return set("Music out, countdown sound up", "Play the countdown", "Countdown on the stream", "House lights down", "The room filling up", false),
+        "after the service" => return set("Music in the hall, mics muted", "Post-service roll", "End the stream and recording", "Post-service look, house lights up", "Coffee and conversation", false),
+        "short talk" => return set("Speaker's mic on", "Holding slide", "Speaker", "Host", "Speaker", false),
+        _ => {}
+    }
     if is_talk(&k) {
         set("Preacher mic on", "Talk slides", "Preacher", "Sermon", "First 10 minutes", false)
     } else if has(&["song", "worship"]) {
@@ -49,4 +58,27 @@ pub fn standard_for(kind: &str) -> StationCues {
     } else {
         StationCues::new()
     }
+}
+
+/// What an item's usual cues are kept under.
+pub fn cue_kind(kind: &str, name: &str, sermon: bool) -> String {
+    let n = name.trim().to_lowercase();
+    if is_after(kind, name) {
+        "After the service".into()
+    } else if n.starts_with("countdown") {
+        "Countdown".into()
+    } else if n.replace('-', " ").starts_with("pre service") {
+        "Before the service".into()
+    } else if is_talk(kind) && !sermon {
+        "Short talk".into()
+    } else {
+        kind.to_string()
+    }
+}
+
+/// The tech team's lists from Destiny One, as they were on 2026-12-17, less
+/// the online chat and Moments lines: a separate online host does those now.
+/// Tech Lead and Photography have none yet, so they start empty.
+pub fn usual_checklists() -> std::collections::BTreeMap<Station, crate::model::Checklist> {
+    serde_json::from_str(include_str!("checklists.json")).expect("checklists.json is checked by a test")
 }

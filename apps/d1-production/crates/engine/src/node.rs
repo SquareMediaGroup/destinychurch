@@ -33,6 +33,8 @@ const CODE_MS: i64 = 10 * 60 * 1000;
 const CODE_TRIES: u8 = 5;
 const MAX_WAITING: usize = 8;
 const QUIET: Duration = Duration::from_secs(4);
+/// A phone in a pocket sleeps; it comes straight back when it wakes.
+const PHONE_QUIET: Duration = Duration::from_secs(15);
 const PLAN_EVERY: Duration = Duration::from_secs(5 * 60);
 
 /// Files the phone page is made of: path in, (type, bytes) out.
@@ -65,6 +67,7 @@ pub enum Role {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 struct Me {
     device: String,
     role: Role,
@@ -73,13 +76,17 @@ struct Me {
     person: String,
     address: Option<String>,
     chosen_plan: Option<i64>,
-    #[serde(default)]
     link: Option<String>,
-    #[serde(default)]
     churchsuite: bool,
+    /// Where the other computers were. Kept apart from the service, so a
+    /// damaged copy of that doesn't leave this one lost.
+    known: Vec<String>,
+    /// It ran the clock last, so a person may have it run again.
+    was_clock: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
 struct Saved {
     booth: Booth,
     phones: Vec<PhonePass>,
@@ -145,6 +152,11 @@ pub struct View {
     pub source: Source,
     pub found: Vec<Found>,
     pub can_take_over: bool,
+    /// This computer can't write to its disk.
+    pub not_saving: bool,
+    /// Whether the Screen computer could be reached if it had to take over.
+    /// None when there isn't one, or it hasn't been tried yet.
+    pub stand_in_ready: Option<bool>,
 }
 
 struct WaitingPhone {
@@ -169,7 +181,8 @@ struct Inner {
     /// Commands on their way to the clock.
     to_clock: Option<mpsc::UnboundedSender<(Command, Reply)>>,
     /// The computer about to be given the clock.
-    hand_to: Option<String>,
+    hand_to: Option<(String, std::time::Instant)>,
+    stand_in_ready: Option<bool>,
     /// Open connections by device: a phone may have two tabs.
     open: HashMap<String, usize>,
 }
@@ -182,6 +195,7 @@ pub struct Node {
     /// Ticks when this computer starts or stops running the clock.
     turn: watch::Sender<u64>,
     refresh: tokio::sync::Notify,
+    saver: store::Saver,
 }
 
 fn no<T>(why: &str) -> Result<T, String> {
@@ -205,12 +219,38 @@ fn my_ip() -> Option<Ipv4Addr> {
 
 impl Node {
     pub fn new(cfg: Config) -> Arc<Node> {
-        let mut me: Me = store::load(&cfg.dir.join("computer.json")).unwrap_or_default();
+        let mut lost = false;
+        let mut me: Me = match store::load(&cfg.dir.join("computer.json")) {
+            store::Loaded::Good(me) => me,
+            store::Loaded::Nothing => Me::default(),
+            store::Loaded::Damaged(older) => {
+                lost = true;
+                older.unwrap_or_default()
+            }
+        };
         if me.device.is_empty() {
             me.device = random_hex(8);
         }
-        let saved: Saved = store::load(&cfg.dir.join("booth.json")).unwrap_or_default();
+        let saved: Saved = match store::load(&cfg.dir.join("booth.json")) {
+            store::Loaded::Good(s) => s,
+            store::Loaded::Nothing => Saved::default(),
+            store::Loaded::Damaged(older) => {
+                lost = true;
+                older.unwrap_or_default()
+            }
+        };
+        // An old or empty copy must never be handed out as the truth. Step
+        // back and follow; a person can have this computer run again.
+        let mut problem = None;
+        if lost && me.role == Role::Clock {
+            me.role = Role::Follow;
+            me.was_clock = true;
+            problem = Some("This computer's saved copy was damaged, so it has stepped back.".to_string());
+        }
         let mut booth = saved.booth;
+        if booth.checklists.is_empty() {
+            booth.checklists = crate::cues::usual_checklists();
+        }
         booth.devices.iter_mut().for_each(|d| d.online = false);
         let source = Source { connected: me.churchsuite, link: me.link.clone(), read_ms: booth.plan.as_ref().map(|p| p.read_ms), ..Default::default() };
         let node = Node {
@@ -219,12 +259,13 @@ impl Node {
                 phones: saved.phones,
                 code: None,
                 waiting: vec![],
-                link: Link { since_ms: now_ms(), ..Default::default() },
+                link: Link { since_ms: now_ms(), problem, ..Default::default() },
                 offset_ms: 0,
                 source,
                 heard: HashMap::new(),
                 to_clock: None,
                 hand_to: None,
+                stand_in_ready: None,
                 open: HashMap::new(),
                 me,
             }),
@@ -232,6 +273,7 @@ impl Node {
             changed: watch::channel(0).0,
             turn: watch::channel(0).0,
             refresh: tokio::sync::Notify::new(),
+            saver: store::Saver::default(),
         };
         node.save_me(&node.lock());
         Arc::new(node)
@@ -242,6 +284,7 @@ impl Node {
         if let Some(port) = self.cfg.beacon_port {
             tokio::spawn(self.clone().listen_for_clocks(port));
         }
+        tokio::spawn(self.clone().serve());
         let mut turn = self.turn.subscribe();
         loop {
             // Both under one lock, as every change of turn is made under it:
@@ -269,20 +312,26 @@ impl Node {
     }
 
     fn save_me(&self, i: &Inner) {
-        if let Err(e) = store::save(&self.cfg.dir.join("computer.json"), &i.me) {
-            eprintln!("⚠️ {e}");
-        }
+        self.saver.save(self.cfg.dir.join("computer.json"), &i.me);
     }
 
-    fn save_booth(&self, i: &Inner) {
+    fn save_booth(&self, i: &mut Inner) {
+        let known: Vec<String> = i.booth.devices.iter().filter(|d| !d.phone && d.port > 0 && !d.address.is_empty() && d.id != i.me.device).map(|d| format!("{}:{}", d.address, d.port)).collect();
+        if !known.is_empty() && known != i.me.known {
+            i.me.known = known;
+            self.save_me(i);
+        }
         #[derive(Serialize)]
         struct Ref<'a> {
             booth: &'a Booth,
             phones: &'a [PhonePass],
         }
-        if let Err(e) = store::save(&self.cfg.dir.join("booth.json"), &Ref { booth: &i.booth, phones: &i.phones }) {
-            eprintln!("⚠️ {e}");
-        }
+        self.saver.save(self.cfg.dir.join("booth.json"), &Ref { booth: &i.booth, phones: &i.phones });
+    }
+
+    /// Before the app closes: waits for the last copy to reach the disk.
+    pub fn flush(&self) {
+        self.saver.flush();
     }
 
     fn tell(&self) {
@@ -320,6 +369,8 @@ impl Node {
             source: i.source.clone(),
             found: i.heard.values().filter(|(_, _, at)| now - at < 10_000).map(|(b, a, _)| Found { name: b.name.clone(), address: a.clone() }).collect(),
             can_take_over: Self::may_take_over(&i).is_ok(),
+            not_saving: self.saver.failing(),
+            stand_in_ready: if clock { i.stand_in_ready } else { None },
         }
     }
 
@@ -388,12 +439,12 @@ impl Node {
             self.cfg.vault.write(None)?;
         }
         i.me = Me { device, ..Default::default() };
-        i.booth = Booth::default();
+        i.booth = Booth { checklists: crate::cues::usual_checklists(), ..Default::default() };
         i.phones.clear();
         i.source = Source::default();
         i.link = Link { since_ms: now_ms(), ..Default::default() };
         self.save_me(&i);
-        self.save_booth(&i);
+        self.save_booth(&mut i);
         self.tell();
         self.turn.send_modify(|n| *n += 1);
         Ok(())
@@ -458,13 +509,13 @@ impl Node {
     }
 
     fn may_take_over(i: &Inner) -> Result<(), String> {
-        if i.me.role != Role::Follow || i.me.station != Some(Station::Screen) {
+        if i.me.role != Role::Follow || !(i.me.station == Some(Station::Screen) || i.me.was_clock) {
             return no("Only the Screen computer can take over.");
         }
         if i.link.up {
             return no("The Tech Lead's computer is still answering.");
         }
-        if i.booth.plan.is_none() {
+        if i.booth.plan.is_none() && !i.me.was_clock {
             return no("This computer has no copy of the plan.");
         }
         Ok(())
@@ -496,11 +547,13 @@ impl Node {
         i.booth.term += 1;
         i.booth.devices.iter_mut().for_each(|d| d.online = false);
         i.me.role = Role::Clock;
+        i.me.was_clock = false;
         i.me.chosen_plan = i.booth.plan.as_ref().map(|p| p.id);
         if i.me.station.is_none() {
             i.me.station = Some(Station::Lead);
         }
-        let words = format!("{} now runs the clock. Go is there.", self.cfg.computer);
+        // By station, as phones see this too and computers are often named after people.
+        let words = format!("The {} computer now runs the clock. Go is there.", i.me.station.unwrap_or(Station::Lead).label());
         i.booth.say(None, "D1 Production", words, now);
         self.note_myself(i);
         self.save_me(i);
@@ -509,17 +562,27 @@ impl Node {
     }
 
     /// Gives the clock to another computer, such as back to the Tech Lead's.
-    pub fn hand_over(&self, device: &str) -> Result<(), String> {
-        let mut i = self.lock();
-        if i.me.role != Role::Clock {
-            return no("This computer doesn't run the clock.");
+    pub async fn hand_over(&self, device: &str) -> Result<(), String> {
+        {
+            let mut i = self.lock();
+            if i.me.role != Role::Clock {
+                return no("This computer doesn't run the clock.");
+            }
+            if !i.booth.devices.iter().any(|d| d.id == device && d.online && !d.phone && d.id != i.me.device) {
+                return no("That computer isn't here.");
+            }
+            i.hand_to = Some((device.into(), std::time::Instant::now()));
         }
-        if !i.booth.devices.iter().any(|d| d.id == device && d.online && !d.phone && d.id != i.me.device) {
-            return no("That computer isn't here.");
-        }
-        i.hand_to = Some(device.into());
         self.tell();
-        Ok(())
+        // The other computer has to answer first. Until it does, Go stays here.
+        for _ in 0..40 {
+            sleep(Duration::from_millis(100)).await;
+            if !self.is_clock() {
+                return Ok(());
+            }
+        }
+        self.lock().hand_to = None;
+        no("That computer didn't answer, so Go is still here.")
     }
 
     /// Steps down the moment the other computer has been told, so there is
@@ -528,6 +591,7 @@ impl Node {
         let mut i = self.lock();
         i.hand_to = None;
         i.me.role = Role::Follow;
+        i.me.was_clock = true;
         i.me.address = i.booth.devices.iter().find(|d| d.id == device).map(|d| format!("{}:{}", d.address, d.port));
         if i.me.station == Some(Station::Lead) {
             i.me.station = None;
@@ -684,26 +748,85 @@ impl Node {
             i.link = Link { up: true, since_ms: now_ms(), problem: None };
             i.offset_ms = 0;
             i.open.clear();
+            i.me.was_clock = false;
+            i.stand_in_ready = None;
             self.note_myself(&mut i);
             self.shared_change(&mut i);
         }
-        let app = Router::new().route("/", get(page)).route("/assets/{*path}", get(asset)).route("/ws", get(socket)).with_state(self.clone());
-        let listener = loop {
+        let plan = self.clone().keep_plan_fresh();
+        // Ending this future (a change of turn) stops all three.
+        tokio::select! { _ = plan => {}, _ = self.call_out() => {}, _ = self.check_others() => {} }
+    }
+
+    /// Listens whether or not this computer runs the clock, so taking over
+    /// never waits for a port, and Windows asks about its firewall on the day
+    /// the computer is set up, not in the middle of a service.
+    async fn serve(self: Arc<Self>) {
+        let mut turn = self.turn.subscribe();
+        while self.lock().me.role == Role::New {
+            if turn.changed().await.is_err() {
+                return;
+            }
+        }
+        loop {
             match listen(self.cfg.port) {
-                Ok(l) => break l,
+                Ok(l) => {
+                    {
+                        let mut i = self.lock();
+                        if i.me.role == Role::Clock {
+                            i.link.problem = None;
+                        }
+                    }
+                    self.tell();
+                    let app = Router::new().route("/", get(page)).route("/assets/{*path}", get(asset)).route("/ws", get(socket)).with_state(self.clone());
+                    let _ = axum::serve(l, app.into_make_service_with_connect_info::<SocketAddr>()).await;
+                }
                 Err(e) => {
                     self.lock().link.problem = Some(format!("Other computers can't reach this one: {e}"));
                     self.tell();
-                    sleep(Duration::from_secs(2)).await;
                 }
             }
-        };
-        self.lock().link.problem = None;
-        self.tell();
-        let plan = self.clone().keep_plan_fresh();
-        let serve = async { axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await };
-        // Ending this future (a change of turn) closes the lot.
-        tokio::select! { _ = serve => {}, _ = plan => {}, _ = self.call_out() => {} }
+            sleep(Duration::from_secs(2)).await;
+        }
+    }
+
+    /// Calls the other computers directly, for networks that block broadcasts:
+    /// if one of them took over while this one was away, this one gives way.
+    /// Also finds out now whether the stand-in could be reached if needed.
+    async fn check_others(&self) {
+        let mut tick = interval(Duration::from_secs(3));
+        loop {
+            tick.tick().await;
+            let others: Vec<(String, bool)> = {
+                let i = self.lock();
+                i.booth.devices.iter().filter(|d| !d.phone && d.port > 0 && d.id != i.me.device && !d.address.is_empty()).map(|d| (format!("{}:{}", d.address, d.port), d.station == Some(Station::Screen) && d.online)).collect()
+            };
+            let mut ready = None;
+            for (address, stand_in) in others {
+                let soon = Duration::from_millis(1200);
+                let reached = matches!(timeout(soon, tokio::net::TcpStream::connect(&address)).await, Ok(Ok(_)));
+                if stand_in {
+                    ready = Some(reached);
+                }
+                if !reached {
+                    continue;
+                }
+                let Ok(Ok((mut ws, _))) = timeout(soon, tokio_tungstenite::connect_async(format!("ws://{address}/ws"))).await else { continue };
+                if let Ok(Some(Ok(m))) = timeout(soon, ws.next()).await {
+                    if let Some(FromClock::Hello { clock: Some(b), .. }) = m.to_text().ok().and_then(|t| serde_json::from_str(t).ok()) {
+                        if let Ok(a) = address.parse::<SocketAddr>() {
+                            self.heard_clock(b, a.ip());
+                        }
+                    }
+                }
+            }
+            let mut i = self.lock();
+            if i.stand_in_ready != ready {
+                i.stand_in_ready = ready;
+                drop(i);
+                self.tell();
+            }
+        }
     }
 
     async fn call_out(&self) {
@@ -713,7 +836,7 @@ impl Node {
         let mut tick = interval(Duration::from_secs(1));
         loop {
             tick.tick().await;
-            let Some(bytes) = self.beacon() else { continue };
+            let Some(bytes) = self.beacon().and_then(|b| serde_json::to_vec(&b).ok()) else { continue };
             let mut to = vec![Ipv4Addr::LOCALHOST];
             to.extend(if_addrs::get_if_addrs().into_iter().flatten().filter_map(|i| match i.addr {
                 if_addrs::IfAddr::V4(a) if !a.ip.is_loopback() => a.broadcast,
@@ -725,12 +848,15 @@ impl Node {
         }
     }
 
-    fn beacon(&self) -> Option<Vec<u8>> {
+    fn beacon(&self) -> Option<Beacon> {
         let i = self.lock();
+        if i.me.role != Role::Clock {
+            return None;
+        }
         let key = i.me.key.as_ref()?;
         let mut b = Beacon { d1p: 1, booth: booth_id(key), device: i.me.device.clone(), name: self.cfg.computer.clone(), term: i.booth.term, port: self.cfg.port, sign: String::new() };
         b.sign = sign(key, &b.words());
-        serde_json::to_vec(&b).ok()
+        Some(b)
     }
 
     async fn listen_for_clocks(self: Arc<Self>, port: u16) {
@@ -763,8 +889,11 @@ impl Node {
                 return;
             }
             // Another computer took over while this one was away. It keeps Go.
-            if i.me.role == Role::Clock && b.term > i.booth.term {
+            // Should two ever reach the same term, the device settles it, the
+            // same way round on both.
+            if i.me.role == Role::Clock && (b.term, &b.device) > (i.booth.term, &i.me.device) {
                 i.me.role = Role::Follow;
+                i.me.was_clock = true;
                 i.me.address = Some(format!("{from}:{}", b.port));
                 if i.me.station == Some(Station::Lead) {
                     i.me.station = None;
@@ -786,43 +915,61 @@ impl Node {
 
     // ── Following ───────────────────────────────────────────────────────────
 
-    /// The newest clock heard lately, or the last one that worked.
-    fn clock_address(&self) -> Option<String> {
+    /// Where the clock might be: heard calling lately, then the last one that
+    /// worked, then every computer we know, as any of them may have taken over.
+    fn clock_addresses(&self) -> Vec<String> {
         let i = self.lock();
         let now = now_ms();
-        let booth = i.me.key.as_ref().map(|k| booth_id(k))?;
-        i.heard
-            .values()
-            .filter(|(b, _, at)| b.booth == booth && now - at < 5_000)
-            .max_by_key(|(b, _, _)| b.term)
-            .map(|(_, a, _)| a.clone())
-            .or_else(|| i.me.address.clone())
+        let Some(booth) = i.me.key.as_ref().map(|k| booth_id(k)) else { return vec![] };
+        let mut heard: Vec<_> = i.heard.values().filter(|(b, _, at)| b.booth == booth && now - at < 5_000).collect();
+        heard.sort_by(|a, b| (b.0.term, &b.0.device).cmp(&(a.0.term, &a.0.device)));
+        let mut out: Vec<String> = heard.iter().map(|(_, a, _)| a.clone()).collect();
+        out.extend(i.me.address.clone());
+        out.extend(i.me.known.iter().cloned());
+        let mut seen = std::collections::HashSet::new();
+        out.retain(|a| seen.insert(a.clone()));
+        out
     }
 
     async fn run_follow(self: Arc<Self>) {
         {
             let mut i = self.lock();
-            i.link = Link { since_ms: now_ms(), ..Default::default() };
+            let problem = i.link.problem.take();
+            i.link = Link { since_ms: now_ms(), problem, ..Default::default() };
         }
+        let mut turn = 0;
         loop {
-            if let Some(address) = self.clock_address() {
-                let why = self.follow(&address).await;
+            let list = self.clock_addresses();
+            if !list.is_empty() {
+                let why = self.follow(&list[turn % list.len()]).await;
                 let mut i = self.lock();
+                // Taken over, or handed the clock, in the meantime.
+                if i.me.role != Role::Follow {
+                    return;
+                }
                 i.to_clock = None;
                 if i.link.up {
                     i.link = Link { up: false, since_ms: now_ms(), problem: None };
+                    turn = 0;
+                } else {
+                    turn += 1;
                 }
-                i.link.problem = why.err();
+                // "Not answering" from one of several guesses isn't news.
+                match why {
+                    Err(e) if !e.contains("isn't answering") || i.link.problem.is_none() => i.link.problem = Some(e),
+                    _ => {}
+                }
                 drop(i);
                 self.tell();
             }
-            sleep(Duration::from_secs(1)).await;
+            sleep(Duration::from_millis(700)).await;
         }
     }
 
     async fn follow(&self, address: &str) -> Result<(), String> {
         let quiet = || "The Tech Lead's computer isn't answering.".to_string();
-        let (ws, _) = timeout(QUIET, tokio_tungstenite::connect_async(format!("ws://{address}/ws"))).await.map_err(|_| quiet())?.map_err(|_| quiet())?;
+        let (ws, _) = timeout(Duration::from_millis(1500), tokio_tungstenite::connect_async(format!("ws://{address}/ws"))).await.map_err(|_| quiet())?.map_err(|_| quiet())?;
+        let mut beat = interval(Duration::from_secs(1));
         let (mut out, mut inn) = ws.split();
         let say = |m: &ToClock| Out::text(serde_json::to_string(m).unwrap_or_default());
         let mine = random_hex(16);
@@ -846,10 +993,14 @@ impl Node {
                         "This computer can't read the Tech Lead's updates. Put the same version of D1 Production on both.".to_string()
                     })?;
                     match m {
-                        FromClock::Hello { nonce } => {
+                        FromClock::Hello { nonce, clock } => {
                             let enter = {
                                 let i = self.lock();
                                 let key = i.me.key.as_ref().ok_or("No booth key.")?;
+                                // A clock that was replaced while it was away.
+                                if clock.is_some_and(|c| c.term < i.booth.term && signed(key, &c.words(), &c.sign)) {
+                                    return no("That computer has an older copy of the service.");
+                                }
                                 told = Some((i.me.station, i.me.person.clone()));
                                 ToClock::Enter { device: i.me.device.clone(), name: self.cfg.computer.clone(), station: i.me.station, person: i.me.person.clone(), port: self.cfg.port, nonce: mine.clone(), proof: sign(key, &format!("enter|{nonce}|{}", i.me.device)) }
                             };
@@ -860,6 +1011,9 @@ impl Node {
                             let key = i.me.key.clone().ok_or("No booth key.")?;
                             if !signed(&key, &format!("welcome|{mine}"), &proof) {
                                 return no("That computer isn't part of this booth.");
+                            }
+                            if i.me.role != Role::Follow {
+                                return Ok(());
                             }
                             trusted = true;
                             i.to_clock = Some(tx.clone());
@@ -873,16 +1027,39 @@ impl Node {
                         }
                         FromClock::State { booth, phones, now } if trusted => {
                             let mut i = self.lock();
+                            if i.me.role != Role::Follow {
+                                return Ok(());
+                            }
+                            // Never swap a newer service for an older one.
+                            if booth.term < i.booth.term {
+                                return no("That computer has an older copy of the service.");
+                            }
                             i.offset_ms = now - now_ms();
                             i.booth = *booth;
                             i.phones = phones;
-                            self.save_booth(&i);
+                            self.save_booth(&mut i);
                             drop(i);
                             self.tell();
                         }
-                        FromClock::Beat { now } if trusted => self.lock().offset_ms = now - now_ms(),
+                        FromClock::Beat { now } if trusted => {
+                            let offset = now - now_ms();
+                            let moved = {
+                                let mut i = self.lock();
+                                let moved = (offset - i.offset_ms).abs() > 250;
+                                i.offset_ms = offset;
+                                moved
+                            };
+                            // Somebody's clock was put right: the window has to know.
+                            if moved {
+                                self.tell();
+                            }
+                        }
+                        FromClock::CanYou if trusted => out.send(say(&ToClock::CanRun)).await.map_err(|_| quiet())?,
                         FromClock::YouRunIt if trusted => {
                             let mut i = self.lock();
+                            if i.me.role != Role::Follow {
+                                return Ok(());
+                            }
                             i.to_clock = None;
                             // The station it has is somebody else's job now.
                             i.me.station = i.me.station.filter(|s| *s == Station::Screen);
@@ -898,6 +1075,7 @@ impl Node {
                         _ => {}
                     }
                 }
+                _ = beat.tick(), if trusted => out.send(say(&ToClock::Beat)).await.map_err(|_| quiet())?,
                 Some((cmd, reply)) = rx.recv() => {
                     next += 1;
                     asked.insert(next, reply);
@@ -984,6 +1162,8 @@ impl Node {
         let mut changed = self.changed.subscribe();
         let mut beat = interval(Duration::from_secs(1));
         let mut sent = None;
+        let mut asked = false;
+        let mut heard = std::time::Instant::now();
         loop {
             let state = {
                 let i = self.lock();
@@ -997,16 +1177,30 @@ impl Node {
                     return;
                 }
             }
-            if self.lock().hand_to.as_deref() == Some(&device) {
-                if send(ws, &FromClock::YouRunIt).await.is_ok() {
-                    self.step_down_for(&device);
+            let wanted = self.lock().hand_to.as_ref().is_some_and(|(d, _)| *d == device);
+            if wanted && !asked {
+                asked = true;
+                if send(ws, &FromClock::CanYou).await.is_err() {
+                    return;
                 }
+            } else if !wanted {
+                asked = false;
+            }
+            // A sleeping computer leaves its socket open. It isn't here.
+            if heard.elapsed() > QUIET {
                 return;
             }
             tokio::select! {
                 _ = changed.changed() => {}
                 _ = beat.tick() => if send(ws, &FromClock::Beat { now: now_ms() }).await.is_err() { return },
-                m = receive(ws) => match m {
+                m = receive(ws) => { heard = std::time::Instant::now(); match m {
+                    Some(ToClock::CanRun) => {
+                        let now = self.lock().hand_to.as_ref().is_some_and(|(d, at)| *d == device && at.elapsed() < Duration::from_secs(4));
+                        if now && send(ws, &FromClock::YouRunIt).await.is_ok() {
+                            self.step_down_for(&device);
+                            return;
+                        }
+                    }
                     Some(ToClock::Do { id, cmd }) => {
                         let error = self.from_afar(&device, cmd).err();
                         if send(ws, &FromClock::Done { id, error }).await.is_err() { return }
@@ -1021,20 +1215,26 @@ impl Node {
                     }
                     Some(_) => {}
                     None => return,
-                },
+                } },
             }
         }
     }
 
-    fn stand_in(i: &Inner) -> Option<String> {
-        let d = i.booth.devices.iter().find(|d| d.station == Some(Station::Screen) && !d.phone && !d.address.is_empty())?;
-        Some(format!("{}:{}", d.address, d.port))
+    /// Where a phone should look if this computer goes quiet.
+    fn others(&self, i: &Inner) -> Vec<String> {
+        let mut all: Vec<&Device> = i.booth.devices.iter().filter(|d| !d.phone && d.port > 0 && !d.address.is_empty()).collect();
+        all.sort_by_key(|d| (!d.online, d.station != Some(Station::Screen)));
+        all.iter().map(|d| format!("{}:{}", d.address, d.port)).take(8).collect()
     }
 
     async fn phone(&self, ws: &mut WebSocket, id: String) {
         let mut changed = self.changed.subscribe();
         let mut beat = interval(Duration::from_secs(1));
         let mut sent = None;
+        let mut heard = std::time::Instant::now();
+        // A few presses at once are fine. A stream of them isn't a person.
+        let mut allowance = 10.0f32;
+        let mut topped = std::time::Instant::now();
         loop {
             if !self.lock().phones.iter().any(|p| p.id == id) {
                 let _ = send(ws, &FromClock::No { why: "This phone is signed out.".into() }).await;
@@ -1045,7 +1245,7 @@ impl Node {
                 let now = now_ms();
                 (sent != Some(i.booth.rev)).then(|| {
                     sent = Some(i.booth.rev);
-                    FromClock::PhoneState { view: Box::new(phone_view(&i.booth, now, Self::stand_in(&i))), now }
+                    FromClock::PhoneState { view: Box::new(phone_view(&i.booth, now, self.others(&i))), now }
                 })
             };
             if let Some(v) = view {
@@ -1053,17 +1253,22 @@ impl Node {
                     return;
                 }
             }
+            if heard.elapsed() > PHONE_QUIET {
+                return;
+            }
             tokio::select! {
                 _ = changed.changed() => {}
                 _ = beat.tick() => if send(ws, &FromClock::Beat { now: now_ms() }).await.is_err() { return },
-                m = receive(ws) => match m {
+                m = receive(ws) => { heard = std::time::Instant::now(); match m {
                     Some(ToClock::Do { id: n, cmd }) => {
-                        let error = self.from_afar(&id, cmd).err();
+                        allowance = (allowance + topped.elapsed().as_secs_f32() * 2.0).min(10.0);
+                        topped = std::time::Instant::now();
+                        let error = if allowance < 1.0 { Some("Slow down a moment.".to_string()) } else { allowance -= 1.0; self.from_afar(&id, cmd).err() };
                         if send(ws, &FromClock::Done { id: n, error }).await.is_err() { return }
                     }
                     Some(_) => {}
                     None => return,
-                },
+                } },
             }
         }
     }
@@ -1114,7 +1319,7 @@ impl Node {
 
     async fn serve_socket(self: Arc<Self>, mut ws: WebSocket, from: SocketAddr, same_site: bool, browser: bool) {
         let nonce = random_hex(16);
-        if send(&mut ws, &FromClock::Hello { nonce: nonce.clone() }).await.is_err() {
+        if send(&mut ws, &FromClock::Hello { nonce: nonce.clone(), clock: self.beacon() }).await.is_err() {
             return;
         }
         let Ok(Some(first)) = timeout(Duration::from_secs(10), receive(&mut ws)).await else { return };

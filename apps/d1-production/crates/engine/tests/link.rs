@@ -1,68 +1,19 @@
 //! Real computers (well, real sockets) on this machine. Names are made up.
 
+mod common;
+
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use d1p_engine::booth::Command;
-use d1p_engine::churchsuite::Keys;
 use d1p_engine::model::*;
 use d1p_engine::node::*;
 use d1p_engine::wire::*;
+use common::*;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message as Out};
-
-#[derive(Default)]
-struct TestVault(Mutex<Option<Keys>>);
-impl Vault for TestVault {
-    fn read(&self) -> Option<Keys> {
-        self.0.lock().unwrap().clone()
-    }
-    fn write(&self, k: Option<&Keys>) -> Result<(), String> {
-        *self.0.lock().unwrap() = k.cloned();
-        Ok(())
-    }
-}
-
-fn folder() -> PathBuf {
-    std::env::temp_dir().join(format!("d1p-{}", random_hex(6)))
-}
-fn open(name: &str, port: u16, dir: PathBuf) -> (Arc<Node>, tokio::task::JoinHandle<()>) {
-    let n = Node::new(Config {
-        dir,
-        computer: name.into(),
-        port,
-        beacon_port: None,
-        assets: Arc::new(|p| (p == "phone.html").then(|| ("text/html".into(), b"page".to_vec()))),
-        vault: Arc::new(TestVault::default()),
-    });
-    let t = tokio::spawn(n.clone().run());
-    (n, t)
-}
-fn port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
-async fn until(what: &str, f: impl Fn() -> bool) {
-    for _ in 0..400 {
-        if f() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    panic!("never happened: {what}");
-}
-fn plan() -> Plan {
-    let item = |id: i64, name: &str, kind: &str| Item { id, name: name.into(), kind: kind.into(), seconds: Some(300), people: vec!["Ann".into()], comment: "Private note".into(), ..Default::default() };
-    Plan { id: 1, name: "Sunday".into(), date: "2027-01-03".into(), items: vec![item(1, "Welcome", "MC"), item(2, "Song one", "Song"), item(3, "Prayer", "Prayers")], ..Default::default() }
-}
-async fn pair(clock: &Arc<Node>, other: &Arc<Node>, port: u16, station: Station) {
-    clock.new_code().unwrap();
-    let code = clock.view().code.unwrap().code;
-    other.join(&format!("127.0.0.1:{port}"), &code).await.unwrap();
-    other.set_me(Some(station), "Bea").unwrap();
-    until("joined", || other.view().link.up && clock.view().booth.devices.iter().any(|d| d.station == Some(station) && d.online)).await;
-}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_booth_from_setup_to_take_over() {
@@ -101,9 +52,9 @@ async fn a_booth_from_setup_to_take_over() {
     until("go arrives", || [&screen, &sound].iter().all(|n| n.view().booth.at.item_id == Some(1))).await;
 
     // A station speaks for itself and nobody else, and never has Go.
-    sound.act(Command::Ready { station: Station::Sound, state: Some(Ready::Yes) }).await.unwrap();
+    sound.act(Command::Ready { station: Station::Sound, state: Some(Ready::Yes), item_id: 2 }).await.unwrap();
     until("ready arrives", || lead.view().booth.ready.get(&Station::Sound) == Some(&Ready::Yes)).await;
-    assert!(sound.act(Command::Ready { station: Station::Lights, state: Some(Ready::Yes) }).await.is_err());
+    assert!(sound.act(Command::Ready { station: Station::Lights, state: Some(Ready::Yes), item_id: 2 }).await.is_err());
     assert!(sound.act(Command::Go { from: Some(1) }).await.is_err());
     assert!(sound.set_me(Some(Station::Lead), "").is_err());
 
@@ -124,7 +75,7 @@ async fn a_booth_from_setup_to_take_over() {
     drop(lead);
     until("screen notices", || screen.view().can_take_over).await;
     assert!(sound.take_over().is_err(), "only the Screen computer");
-    assert!(sound.act(Command::SeenCall { station: Station::Sound }).await.is_err());
+    assert!(sound.act(Command::SeenCall { station: Station::Sound, call_id: 1 }).await.is_err());
     let before = screen.view().booth.at;
     screen.take_over().unwrap();
     let after = screen.view().booth;
@@ -156,10 +107,10 @@ async fn a_booth_from_setup_to_take_over() {
     until("old lead follows", || old.view().role == Role::Follow && old.view().booth.at.item_id == Some(2)).await;
 
     // And is handed the clock back, with everyone following it again.
-    assert!(sound.hand_over("x").is_err(), "only the clock can give itself away");
-    assert!(screen.hand_over(&screen.view().device).is_err());
+    assert!(sound.hand_over("x").await.is_err(), "only the clock can give itself away");
+    assert!(screen.hand_over(&screen.view().device).await.is_err());
     until("old lead is here", || screen.view().booth.devices.iter().any(|d| d.id == old.view().device && d.online)).await;
-    screen.hand_over(&old.view().device).unwrap();
+    screen.hand_over(&old.view().device).await.unwrap();
     until("old lead has the clock", || old.view().role == Role::Clock && screen.view().role == Role::Follow).await;
     assert_eq!(old.view().station, Some(Station::Lead));
     assert_eq!(screen.view().station, Some(Station::Screen));

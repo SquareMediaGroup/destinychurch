@@ -34,7 +34,7 @@ pub async fn ask(node: &Node, ask: Ask) -> Result<(), String> {
         Ask::Leave => node.leave(),
         Ask::SetMe { station, person } => node.set_me(station, &person),
         Ask::TakeOver => node.take_over(),
-        Ask::HandOver { device } => node.hand_over(&device),
+        Ask::HandOver { device } => node.hand_over(&device).await,
         Ask::NewCode => node.new_code(),
         Ask::AnswerPhone { number, yes } => node.answer_phone(&number, yes),
         Ask::RemovePhone { id } => node.remove_phone(&id),

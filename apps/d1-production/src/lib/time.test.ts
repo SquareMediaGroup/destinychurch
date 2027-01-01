@@ -4,10 +4,10 @@ import { cueFor, lateWords, minutes, reckon, ridingWith } from "./time.ts";
 import type { Booth, Item } from "./types.ts";
 
 const MIN = 60_000;
-const item = (id: number, mins: number | null, at: number, more: Partial<Item> = {}): Item => ({ id, name: `Item ${id}`, kind: "MC", seconds: mins === null ? null : mins * 60, planned_ms: at * MIN, comment: "", people: [], notes: [], song_key: null, cue: mins === null, talk: false, after: false, ...more });
+const item = (id: number, mins: number | null, at: number, more: Partial<Item> = {}): Item => ({ id, name: `Item ${id}`, kind: "MC", seconds: mins === null ? null : mins * 60, planned_ms: at * MIN, comment: "", people: [], notes: [], song_key: null, cue_kind: "MC", cue: mins === null, talk: false, after: false, ...more });
 const booth = (more: Partial<Booth> = {}): Booth => ({
-  rev: 1, term: 1, go_locked_until: 0, undo: null, lengths: {}, talk_choice: {}, ready: {}, messages: [], call: null, photos_held: false, bsl: true, devices: [],
-  cues: { standard: { mc: { sound: { text: "Host mic on", no_photos: false, fade: null } } }, this_plan: {}, look_colours: {} },
+  rev: 1, term: 1, go_locked_until: 0, undo: null, lengths: {}, talk_choice: {}, ready: {}, ready_for: null, rehearsal: false, checklists: {}, ticks: {}, reports: [], messages: [], call: null, photos_held: false, bsl: true, devices: [],
+  cues: { standard: { mc: { sound: { text: "Host mic on", no_photos: false, fade: null } } }, this_plan: {}, look_colours: {}, last_time: {} },
   plan: { id: 1, name: "Sunday", date: "2027-01-03", people: {}, read_ms: 0, items: [item(1, 5, 0), item(2, null, 5), item(3, 30, 5, { talk: true }), item(4, 2, 35)] },
   at: { phase: "running", item_id: 1, started_ms: 0, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] },
   ...more,

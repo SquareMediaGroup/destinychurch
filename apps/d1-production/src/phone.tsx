@@ -57,17 +57,20 @@ function useClock() {
     let quiet = 0;
     let again = 0;
     let tries = 0;
-    let standIn = first.current?.view?.stand_in ?? null;
+    let others = first.current?.view?.others ?? [];
     const connect = () => {
-      // Every other try goes to the Screen computer, in case it took over.
-      const host = standIn && pass.current && tries++ % 2 === 1 ? standIn : location.host;
+      // Every other try goes to another booth computer, in case one took over.
+      const k = tries++;
+      const host = pass.current && others.length && k % 2 === 1 ? others[((k - 1) / 2) % others.length]! : location.host;
       const s = new WebSocket(`ws://${host}/ws`);
       ws.current = s;
       const listen = () => {
         clearTimeout(quiet);
-        quiet = window.setTimeout(() => s.close(), 5000);
+        // Say so at once: a browser can take a long time to admit a dead link is closed.
+        quiet = window.setTimeout(() => { setUp(false); s.close(); }, 5000);
       };
       listen();
+      const beat = window.setInterval(() => s.readyState === WebSocket.OPEN && s.send('{"t":"beat"}'), 2000);
       s.onmessage = (e) => {
         listen();
         const m = JSON.parse(e.data as string) as FromClock;
@@ -77,7 +80,7 @@ function useClock() {
           pass.current = m.pass;
           setNumber(null);
         } else if (m.t === "phone_state") {
-          standIn = m.view.stand_in;
+          others = m.view.others;
           setView(m.view);
           setTold(Date.now());
           setUp(true);
@@ -94,6 +97,7 @@ function useClock() {
       };
       s.onclose = () => {
         clearTimeout(quiet);
+        clearInterval(beat);
         setUp(false);
         setNumber(null);
         if (!stop) again = window.setTimeout(connect, 1200);
@@ -141,7 +145,7 @@ function Phone() {
           <><span className="soft">Now wait for a yes.</span><div className="number"><span className="soft">Read this number to the Tech Lead</span><b className="num">{c.number}</b></div><div className="item" style={{ minHeight: 52 }}><Icon name="wait" /><span className="strong">Waiting for the Tech Lead</span></div></>
         ) : c.asking ? <span className="soft">Looking for the booth. Check this phone is on the production network, not the guest Wi-Fi.</span> : (
           <form className="col" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (c.name.trim()) c.ask(); }}>
-            <span className="soft">For photographers serving today. The Tech Lead says yes to each phone.</span>
+            <span className="soft">For photographers serving today. The Tech Lead says yes to each phone. Turn Auto-Lock off first, so the screen stays on.</span>
             <input value={c.name} maxLength={30} onChange={(e) => c.setName(e.target.value)} placeholder="Your first name" aria-label="Your first name" autoComplete="given-name" />
             <button type="submit" className="btn main" disabled={!c.name.trim()}>Ask to join</button>
           </form>
@@ -153,7 +157,7 @@ function Phone() {
     return (
       <div className="nope" role="alert">
         <Icon name="nophotos" size={64} /><h1>No photos</h1>
-        {c.up ? <span>Camera down, please. This clears by itself.</span> : <span>Still in place. This phone lost the booth. Look at the booth before you shoot.</span>}
+        {c.up ? <span>{v.held ? "Camera down, please. The Tech Lead will say when." : "Camera down, please. This clears by itself."}</span> : <span>Still in place. This phone lost the booth. Look at the booth before you shoot.</span>}
         {c.up && v.next && !v.next.no_photos && <span>Next: {v.next.name}</span>}
         {c.up && v.call && !v.call.seen.includes("photography") && <span className="name" style={{ color: "var(--text)" }}>{v.call.text}</span>}
         {c.up && <button type="button" className="btn" onClick={() => setPeek(true)}>Messages</button>}
@@ -166,7 +170,7 @@ function Phone() {
   return (
     <div className="ph">
       {!c.up && <div className="strip act" style={{ borderRadius: 10 }} role="alert"><Icon name="warn" className="act" /><span>This phone lost the booth. What you see may be old.</span></div>}
-      {v.call && !v.call.seen.includes("photography") && <div className="call" role="alert" style={{ borderRadius: 10 }}><b className="cue">{v.call.text}</b><button type="button" className="btn" onClick={() => c.act({ do: "seen_call", station: "photography" })}>Got it</button></div>}
+      {v.call && !v.call.seen.includes("photography") && <div className="call" role="alert" style={{ borderRadius: 10 }}><b className="cue">{v.call.text}</b><button type="button" className="btn" onClick={() => c.act({ do: "seen_call", station: "photography", call_id: v.call!.id })}>Got it</button></div>}
       {at === "now" && (
         <>
           {v.now ? <div className="item" style={{ minHeight: 48 }}><span className="tag now">NOW</span><span className="grow strong clip">{v.now.name}</span>{left !== null && <span className={`num name ${left < 0 ? "soon" : ""}`}>{minutes(Math.abs(left))}</span>}</div>
@@ -174,7 +178,7 @@ function Phone() {
           {v.now && <><span className="soft strong">Shoot now</span><div className="shot"><Shot i={v.now} /></div></>}
           <span className="grow" />
           {v.next && <div className="item" style={{ minHeight: 56 }}><span className="col grow" style={{ gap: 0 }}><span className="soft small">Next, {clock(v.next.planned_ms)}, {v.next.name}</span><span className="strong"><Shot i={v.next} /></span></span></div>}
-          {v.next && <button type="button" className={`btn ${v.ready === "yes" ? "" : "main"}`} disabled={!c.up} onClick={() => c.act({ do: "ready", station: "photography", state: v.ready === "yes" ? null : "yes" })}>{v.ready === "yes" ? <><Icon name="tick" className="fine" />You said ready</> : "I'm ready"}</button>}
+          {v.next && <button type="button" className={`btn ${v.ready === "yes" ? "" : "main"}`} disabled={!c.up} onClick={() => c.act({ do: "ready", station: "photography", state: v.ready === "yes" ? null : "yes", item_id: v.next!.id })}>{v.ready === "yes" ? <><Icon name="tick" className="fine" />You said ready</> : "I'm ready"}</button>}
         </>
       )}
       {at === "shots" && [v.now, v.next, ...v.later].map((i) => i && (

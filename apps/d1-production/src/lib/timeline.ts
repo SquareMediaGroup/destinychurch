@@ -1,7 +1,7 @@
 // The Lights timeline: every item is a segment, in order and touching. Widths
 // follow time, but a 15 second item still gets room to be read and pressed.
 
-import { cueFor, lengthOf, type Now } from "./time.ts";
+import { cueFor, lengthOf, stays, type Now } from "./time.ts";
 import type { Booth, Item } from "./types.ts";
 
 export interface Segment {
@@ -29,7 +29,8 @@ export interface Timeline {
   head: number | null;
 }
 
-export const COLOURS = ["#f2b632", "#ef8a35", "#e5536a", "#c966b5", "#8d79dd", "#4a8fe0", "#35b3b8", "#76b84c"];
+/** None of them orange, green, amber or red: those only ever mean live, fine, soon and act. */
+export const COLOURS = ["#c9ae8c", "#4a8fe0", "#c966b5", "#35b3b8", "#8d79dd", "#b8506a", "#7f93ab", "#8c6a52"];
 
 /** A look keeps one colour all service: the one picked, or the next free one in the order looks appear. */
 export function lookColour(b: Booth, look: string): number {
@@ -54,9 +55,14 @@ export function timeline(b: Booth, n: Now, t: number, perMinute: number, least: 
   });
   const looks: Look[] = [];
   for (const s of segments) {
+    const last = looks.at(-1);
+    // Too short to change for: the look before carries on.
+    if (last && stays(b, s.item, "lights")) {
+      last.w += s.w;
+      continue;
+    }
     const cue = cueFor(b, s.item, "lights");
     const name = cue?.text || null;
-    const last = looks.at(-1);
     // The same look carried on is one block, not two.
     if (last && last.name?.toLowerCase() === name?.toLowerCase()) last.w += s.w;
     else looks.push({ name, first: s.item, x: s.x, w: s.w, fade: last && name ? (cue?.fade ?? null) : null, fadeW: 0, colour: name ? lookColour(b, name) : 0 });

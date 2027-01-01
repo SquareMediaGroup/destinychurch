@@ -5,9 +5,11 @@ import { Icon } from "./icons.tsx";
 import { act, ask, bridge, useProblem, useTime, useView } from "./lib/bridge.ts";
 import { minutes } from "./lib/time.ts";
 import type { Station, View } from "./lib/types.ts";
-import { Hold, stationName, TopBar, useTextSize, type Tab } from "./parts.tsx";
+import { callIsFor, Hold, stationName, TopBar, useTextSize, type Tab } from "./parts.tsx";
+import { Checklists } from "./screens/Checklist.tsx";
 import { Cues } from "./screens/Cues.tsx";
 import { Lead } from "./screens/Lead.tsx";
+import { Report } from "./screens/Report.tsx";
 import { Setup } from "./screens/Setup.tsx";
 import { ChooseStation, FirstRun } from "./screens/Start.tsx";
 import { StationScreen } from "./screens/StationScreen.tsx";
@@ -33,8 +35,8 @@ function LinkDown({ view, t }: { view: View; t: number }) {
 
 function CallStrip({ view, station }: { view: View; station: Station }) {
   const call = view.booth.call;
-  if (!call || station === "lead" || call.seen.includes(station)) return null;
-  return <div className="call" role="alert"><b className="cue grow lines">{call.text}</b><button type="button" className="btn big" onClick={() => act({ do: "seen_call", station })}><Icon name="tick" />Got it</button></div>;
+  if (!call || station === "lead" || !callIsFor(view.booth, station) || call.seen.includes(station)) return null;
+  return <div className="call" role="alert"><b className="cue grow lines">{call.text}</b><button type="button" className="btn big" onClick={() => act({ do: "seen_call", station, call_id: call.id })}><Icon name="tick" />Got it</button></div>;
 }
 
 function Booth({ view }: { view: View }) {
@@ -49,21 +51,24 @@ function Booth({ view }: { view: View }) {
   // After a take-over the Screen computer has the Tech Lead's screen and its own.
   const both = clock && station !== "lead";
   const tabs: Tab[] = [
-    { id: "live", name: clock ? "Live" : stationName(station) },
-    ...(both ? [{ id: "station", name: stationName(station) }] : []),
-    { id: "cues", name: "Cues" },
-    ...(clock ? [{ id: "setup", name: "Setup" }] : []),
+    { id: "live", name: clock ? "Live" : stationName(station), icon: clock ? "grid" : station },
+    ...(both ? [{ id: "station", name: stationName(station), icon: station } as Tab] : []),
+    { id: "cues", name: "Cues", icon: "cue" },
+    { id: "lists", name: clock ? "Checklists" : "Checklist", icon: "list" },
+    ...(clock ? ([{ id: "report", name: "Report", icon: "report" }, { id: "setup", name: "Setup", icon: "gear" }] as Tab[]) : []),
   ];
   return (
     <div className="frame">
-      <TopBar view={view} t={t} tabs={tabs} tab={tab} onTab={setTab} onStation={() => setChoosing(true)} />
+      <TopBar view={view} t={t} tabs={tabs} tab={tab} size={size} onTab={setTab} onStation={() => setChoosing(true)} />
       <LinkDown view={view} t={t} />
       <CallStrip view={view} station={station} />
       {clock && !view.booth.plan && tab !== "setup" && <div className="strip soon"><Icon name="warn" size={15} /><span className="grow">{view.source.problem ?? (view.source.connected ? "Reading the plan from ChurchSuite." : "There is no plan yet. Paste its ChurchSuite link in Setup.")}</span><button type="button" className="btn main" onClick={() => setTab("setup")}>Open Setup</button></div>}
-      {tab === "cues" ? <Cues view={view} station={station} lead={clock} t={t} size={size} />
+      {tab === "cues" ? <Cues view={view} station={station} lead={clock} t={t} />
+        : tab === "lists" ? <Checklists b={view.booth} station={clock ? "lead" : station} lead={clock} />
+        : tab === "report" && clock ? <Report b={view.booth} />
         : tab === "setup" && clock ? <Setup view={view} t={t} />
-        : clock && tab !== "station" ? <Lead view={view} t={t} size={size} />
-        : <StationScreen view={view} station={station} t={t} size={size} />}
+        : clock && tab !== "station" ? <Lead view={view} t={t} />
+        : <StationScreen view={view} station={station} t={t} />}
     </div>
   );
 }

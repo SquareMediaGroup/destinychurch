@@ -89,10 +89,26 @@ export function lateWords(late: number): string {
 /** A station's cue for an item: this plan's own, or the type's standard one. As in booth.rs. */
 export function cueFor(b: Booth, item: Item | null, station: Station): Cue | null {
   if (!item) return null;
-  const c = b.cues.this_plan[item.id]?.[station] ?? b.cues.standard[item.kind.toLowerCase()]?.[station];
+  const c = b.cues.this_plan[item.id]?.[station] ?? b.cues.standard[item.cue_kind.toLowerCase()]?.[station];
   return c && (c.text || c.no_photos) ? c : null;
 }
 export const ownCue = (b: Booth, item: Item, station: Station) => !!b.cues.this_plan[item.id]?.[station];
+
+/** "Invite everyone to stand", 15 seconds: too short to change a look or a
+ *  slide for. Unless somebody gave it a cue of its own, people stay as they are. */
+export const stays = (b: Booth, item: Item, station: Station) => !!item.seconds && item.seconds < 30 && !ownCue(b, item, station);
+
+/** Ready is asked for where being late shows: the start, videos, the sermon
+ *  and the response. Not forty times a service. */
+export function asksReady(b: Booth, n: Now): boolean {
+  const i = n.next;
+  return !!i && !i.after && (b.at.phase === "before" || i.talk || /video|film/i.test(i.kind) || /response|communion|baptis/i.test(i.name));
+}
+export const readyOf = (b: Booth, n: Now, s: Station) => (b.ready_for !== null && b.ready_for === n.next?.id ? b.ready[s] : undefined);
+
+/** Today, in the church's time zone, as YYYY-MM-DD. */
+export const today = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+export const ukDate = (d: string) => d.split("-").reverse().join("/");
 
 /** The cues that ride along with an item, until the next one Go stops on. */
 export function ridingWith(b: Booth, item: Item): Item[] {

@@ -24,6 +24,8 @@ export interface Item {
   cue: boolean;
   talk: boolean;
   after: boolean;
+  /** What its usual cues are kept under: mostly its type. */
+  cue_kind: string;
 }
 export interface Plan {
   id: number;
@@ -71,7 +73,20 @@ export interface Call {
   id: number;
   at_ms: number;
   text: string;
+  /** Empty means everyone. */
+  to: Station[];
   seen: Station[];
+}
+export type When = "before" | "during" | "after";
+export type Checklist = Partial<Record<When, string[]>>;
+export interface Report {
+  plan_id: number;
+  name: string;
+  date: string;
+  planned_finish_ms: number;
+  finished_ms: number;
+  rows: { name: string; kind: string; planned: number | null; took: number; started_ms: number; skipped: boolean }[];
+  calls: [number, string][];
 }
 export interface Device {
   id: string;
@@ -92,7 +107,13 @@ export interface Booth {
   lengths: Record<string, number>;
   talk_choice: Record<string, TalkLength>;
   ready: Partial<Record<Station, Ready>>;
-  cues: { standard: Record<string, StationCues>; this_plan: Record<string, StationCues>; look_colours: Record<string, number> };
+  /** The item those answers are about. */
+  ready_for: number | null;
+  rehearsal: boolean;
+  checklists: Partial<Record<Station, Checklist>>;
+  ticks: Partial<Record<Station, string[]>>;
+  reports: Report[];
+  cues: { standard: Record<string, StationCues>; this_plan: Record<string, StationCues>; look_colours: Record<string, number>; last_time: Record<string, StationCues> };
   messages: Message[];
   call: Call | null;
   photos_held: boolean;
@@ -129,6 +150,9 @@ export interface View {
   };
   found: { name: string; address: string }[];
   can_take_over: boolean;
+  not_saving: boolean;
+  /** Null when there is no Screen computer, or it hasn't been tried yet. */
+  stand_in_ready: boolean | null;
 }
 
 export type Command =
@@ -141,12 +165,16 @@ export type Command =
   | { do: "talk_length"; item_id: number; choice: TalkLength }
   | { do: "hold_photos"; on: boolean }
   | { do: "bsl"; on: boolean }
-  | { do: "call"; text: string }
+  | { do: "call"; text: string; to: Station[] }
+  | { do: "set_length"; item_id: number; seconds: number }
+  | { do: "rehearse"; on: boolean }
+  | { do: "set_checklist"; station: Station; when: When; lines: string[] }
+  | { do: "tick"; station: Station; line: string; on: boolean }
   | { do: "clear_call" }
   | { do: "set_standard_cue"; kind: string; station: Station; cue: Cue }
-  | { do: "ready"; station: Station; state: Ready | null }
+  | { do: "ready"; station: Station; state: Ready | null; item_id: number }
   | { do: "say"; station: Station; text: string }
-  | { do: "seen_call"; station: Station }
+  | { do: "seen_call"; station: Station; call_id: number }
   | { do: "look_colour"; look: string; colour: number }
   | { do: "set_cue"; item_id: number; station: Station; cue: Cue | null };
 
@@ -183,5 +211,7 @@ export interface PhoneView {
   call: Call | null;
   ready: Ready | null;
   messages: Message[];
-  stand_in: string | null;
+  /** Stopped by hand, so it won't clear by itself. */
+  held: boolean;
+  others: string[];
 }

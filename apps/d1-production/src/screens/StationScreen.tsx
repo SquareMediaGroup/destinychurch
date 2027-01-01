@@ -1,64 +1,84 @@
-// A station's own screen. One question: are you ready for your next change?
+// A station's own screen. What to do this moment, then what is coming, and
+// one question: are you ready?
 
+import { Icon } from "../icons.tsx";
 import { act } from "../lib/bridge.ts";
-import { cueFor, lengthOf, minutes, noteFor, reckon } from "../lib/time.ts";
-import type { Booth, Item, Station, View } from "../lib/types.ts";
+import { asksReady, cueFor, lengthOf, minutes, noteFor, readyOf, reckon, roughly, shortened } from "../lib/time.ts";
+import type { Item, Station, View } from "../lib/types.ts";
+import { Checklist } from "./Checklist.tsx";
 import { LightsTimeline } from "./LightsTimeline.tsx";
-import { cueWords, Head, Messages, OrderPane, State, useKeys, type TextSize } from "../parts.tsx";
+import { callIsFor, cueWords, Head, Messages, OrderPane, State, useKeys } from "../parts.tsx";
 
-/** Extra lines a station needs that aren't in the cue itself. */
-function extras(b: Booth, item: Item, station: Station): string[] {
-  const out: string[] = [];
-  const note = noteFor(item, station);
-  if (note) out.push(note);
-  if (station === "screen" && item.talk) {
-    const length = lengthOf(b, item);
-    const onTime = b.lengths[item.id] === undefined && b.talk_choice[item.id] === "on_time";
-    if (onTime) out.push("The Tech Lead is shortening this. The new length shows here at Go.");
-    else if (length) out.push(`Set the ProPresenter timer to ${minutes(length)}${b.lengths[item.id] === undefined ? "" : ", shortened to finish on time"}.`);
-  }
-  const fade = station === "lights" ? cueFor(b, item, station)?.fade : null;
-  if (fade) out.push(`${fade} second fade`);
-  if (station === "sound" && item.people.length) out.push(`On mic: ${item.people.join(", ")}`);
-  return out;
-}
+/** Long enough to look over, read it and do it. */
+const DO_NOW_MS = 12_000;
 
-export function StationScreen({ view, station, t, size }: { view: View; station: Station; t: number; size: TextSize }) {
+export function StationScreen({ view, station, t }: { view: View; station: Station; t: number }) {
   const b = view.booth;
   const n = reckon(b, t);
-  const ready = b.ready[station];
   const lights = station === "lights";
-  const open = b.at.phase !== "ended" && !!n.next && (view.link.up || view.role === "clock");
-  const say = (state: "yes" | "no" | null) => act({ do: "ready", station, state });
+  const next = n.next;
+  const ready = readyOf(b, n, station);
+  const asked = asksReady(b, n);
+  const open = b.at.phase !== "ended" && !!next && (view.link.up || view.role === "clock");
+  const say = (state: "yes" | "no" | null) => next && act({ do: "ready", station, state, item_id: next.id });
   useKeys({ r: open ? () => void say(ready === "yes" ? null : "yes") : undefined });
+
+  /** Extra lines a station needs that aren't in the cue itself. */
+  const extras = (item: Item): string[] => {
+    const out: string[] = [];
+    const note = noteFor(item, station);
+    if (note) out.push(note);
+    if (station === "screen" && item.talk) {
+      const length = lengthOf(b, item);
+      if (b.lengths[item.id] === undefined && b.talk_choice[item.id] === "on_time" && item.seconds) out.push(`The Tech Lead is shortening this to about ${roughly(shortened(item, n.late))}. The exact length shows here at Go.`);
+      else if (length) out.push(`Set the ProPresenter timer to ${minutes(length)}${b.lengths[item.id] === undefined ? "" : ", changed from the plan"}.`);
+    }
+    const fade = lights ? cueFor(b, item, station)?.fade : null;
+    if (fade) out.push(`${fade} second fade`);
+    if (lights && b.bsl && !item.after) out.push("Keep the BSL light on.");
+    if (station === "sound" && item.people.length) out.push(`On mic: ${item.people.join(", ")}`);
+    return out;
+  };
   const part = (label: string, item: Item, big: boolean) => {
     const cue = cueWords(b, item, station);
     return (
       <div className="col" style={{ gap: 3 }}>
         <span className="label">{label}, {item.name}</span>
-        <span className={`${big ? "cue" : "name"}${cue.known ? "" : " dim"}`} style={big ? undefined : { fontWeight: 400 }}>{cue.text}</span>
-        {extras(b, item, station).map((x) => <span key={x} className="lines">{x}</span>)}
+        <span className={`${big ? "cue" : "name"}${!cue.known ? " soon" : cue.stay ? " dim" : ""}`} style={big ? undefined : { fontWeight: 400 }}>{cue.text}</span>
+        {!cue.stay && extras(item).map((x) => <span key={x} className="lines">{x}</span>)}
         {big && item.comment && <span className="note lines">{item.comment}</span>}
       </div>
     );
   };
+
+  const now = n.now;
+  const doNow = !!now && t - b.at.started_ms < DO_NOW_MS && !cueWords(b, now, station).stay;
+  // A few-second item isn't a change. Show the one after it, which is.
+  const coming = next && cueWords(b, next, station).stay && n.then ? n.then : next;
+  const call = b.call && callIsFor(b, station) && b.call.seen.includes(station) ? b.call : null;
+  const lists = b.checklists[station];
+  const quiet = b.at.phase === "ended" || (b.at.phase === "before" && !b.rehearsal);
+
   return (
     <main>
-      <OrderPane b={b} n={n} size={size} />
+      <OrderPane b={b} n={n} />
       <div className="centre">
         <Head n={n} b={b} t={t} />
-        {lights && <LightsTimeline b={b} n={n} t={t} locked={view.role !== "clock" && (b.at.phase === "running" || !view.link.up)} />}
-        <div className="body" style={{ gap: 26 }}>
-          {n.next && part("Next", n.next, true)}
-          {/* The timeline already shows these. */}
-          {!lights && n.now && part("Now", n.now, false)}
-          {!lights && n.then && part("Then", n.then, false)}
+        {call && <div className="strip"><Icon name="warn" size={15} /><b>{call.text}</b></div>}
+        {lights && <LightsTimeline b={b} n={n} t={t} locked={view.role !== "clock" && !b.rehearsal && (b.at.phase === "running" || !view.link.up)} />}
+        <div className="body" style={{ gap: 24 }}>
+          {doNow && now && <div style={{ boxShadow: "inset 4px 0 0 var(--go)", paddingLeft: 16 }}>{part("Do now", now, true)}</div>}
+          {coming && part(coming === next ? "Next" : `After ${next?.name}`, coming, !doNow)}
+          {!doNow && !lights && now && part("Now", now, false)}
+          {!doNow && !lights && n.then && n.then !== coming && part("Then", n.then, false)}
+          {quiet && lists && <Checklist b={b} station={station} when={b.at.phase === "ended" ? "after" : "before"} />}
         </div>
         <div className="foot">
           <span className="grow" />
           {ready === "yes" ? <><State tone="fine" icon="tick">You said ready</State><button type="button" className="btn big" disabled={!open} onClick={() => say("no")}>Not ready after all</button></>
-            : <>{ready === "no" ? <State tone="soon" icon="warn">You said not ready</State> : <button type="button" className="btn big" disabled={!open} onClick={() => say("no")}>Not ready</button>}
-              <button type="button" className="btn big main" style={{ minWidth: 180, minHeight: 48 }} disabled={!open} onClick={() => say("yes")}>I'm ready<span className="key">R</span></button></>}
+            : asked ? <>{ready === "no" ? <State tone="soon" icon="warn">You said not ready</State> : <button type="button" className="btn big" disabled={!open} onClick={() => say("no")}>Not ready</button>}
+              <button type="button" className="btn big main" style={{ minWidth: 190, minHeight: 50 }} disabled={!open} onClick={() => say("yes")}>I'm ready<span className="key">R</span></button></>
+            : next && <><span className="dim">No need to answer for this one.</span>{ready === "no" ? <State tone="soon" icon="warn">You said not ready</State> : <button type="button" className="btn big" disabled={!open} onClick={() => say("no")}>Not ready</button>}</>}
         </div>
       </div>
       <Messages view={view} station={station} />

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, StationIcon, type IconName } from "./icons.tsx";
 import { act, inApp, onMac } from "./lib/bridge.ts";
-import { clock, clockSeconds, cueFor, lateWords, minutes, ridingWith, roughly, type Now } from "./lib/time.ts";
+import { kindOf } from "./lib/kinds.ts";
+import { asksReady, clock, clockSeconds, cueFor, lateWords, minutes, readyOf, ridingWith, roughly, stays, type Now } from "./lib/time.ts";
 import { STATION_NAME, TEAMS, type Booth, type Item, type Station, type View } from "./lib/types.ts";
 
 export const MOD = onMac ? "Cmd" : "Ctrl";
@@ -38,16 +39,15 @@ export function Hold({ onHeld, children, disabled }: { onHeld: () => void; child
   );
 }
 
-/** Keys work anywhere except while typing. Keys are "mod+enter", "r" and so on. */
+/** Keys do nothing while typing: a message must never press Go. */
 export function useKeys(keys: Record<string, (() => void) | undefined>) {
   const now = useRef(keys);
   now.current = keys;
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && e.target.matches("input:not([type=range]), select, textarea");
-      const mod = e.metaKey || e.ctrlKey;
-      if (e.repeat || e.altKey || (typing && !(mod && e.key === "Enter"))) return;
-      const f = now.current[`${mod ? "mod+" : ""}${e.key.toLowerCase()}`];
+      const typing = e.target instanceof HTMLElement && e.target.matches("input:not([type=range]):not([type=checkbox]), select, textarea");
+      if (e.repeat || e.altKey || typing) return;
+      const f = now.current[`${e.metaKey || e.ctrlKey ? "mod+" : ""}${e.key.toLowerCase()}`];
       if (!f) return;
       e.preventDefault();
       f();
@@ -74,27 +74,28 @@ export function useTextSize() {
   return [size, set] as const;
 }
 export type TextSize = ReturnType<typeof useTextSize>;
+export const SizeSlider = ({ size }: { size: TextSize }) => <input type="range" min={0} max={SIZES.length - 1} value={size[0]} onChange={(e) => size[1](Number(e.target.value))} aria-label="Text size" title="Text size" />;
 
-export interface Tab { id: string; name: string }
+export interface Tab { id: string; name: string; icon: IconName }
 
-export function TopBar({ view, t, tabs, tab, onTab, onStation }: { view: View; t: number; tabs: Tab[]; tab: string; onTab: (id: string) => void; onStation: () => void }) {
+export function TopBar({ view, t, tabs, tab, size, onTab, onStation }: { view: View; t: number; tabs: Tab[]; tab: string; size: TextSize; onTab: (id: string) => void; onStation: () => void }) {
   const here = view.booth.devices.filter((d) => d.online).length;
   return (
     <div className={`top${inApp && onMac ? " mac" : ""}`} data-tauri-drag-region>
-      <div className="row"><button type="button" className="btn bare" onClick={onStation} title="Change station">{view.station && <StationIcon station={view.station} size={15} />}<span style={{ color: "var(--text)" }}>{stationName(view.station)}</span>{view.person}</button></div>
-      <nav className="seg" aria-label="Screens">{tabs.map((x) => <button key={x.id} type="button" aria-current={x.id === tab ? "page" : undefined} onClick={() => onTab(x.id)}>{x.name}</button>)}</nav>
-      <div className="row" style={{ justifyContent: "flex-end", gap: 14 }}>
-        {view.link.problem && view.role === "clock" ? <State tone="act" icon="cross">{view.link.problem}</State>
-          : view.link.up ? <span className="dim">{here === 1 ? "Only this computer" : `${here} connected`}</span>
-          : <State tone="act" icon="cross">Not connected</State>}
-        <span className="num">{clockSeconds(t)}</span>
-      </div>
+      <nav className="tools" aria-label="Screens">{tabs.map((x) => <button key={x.id} type="button" aria-current={x.id === tab ? "page" : undefined} onClick={() => onTab(x.id)}><Icon name={x.icon} size={18} />{x.name}</button>)}</nav>
+      <span className="grow" data-tauri-drag-region />
+      {view.link.problem ? <State tone="act" icon="cross">{view.role === "clock" ? view.link.problem : "Not connected"}</State>
+        : view.link.up ? <span className="dim">{here === 1 ? "Only this computer" : `${here} connected`}</span>
+        : <State tone="act" icon="cross">Not connected</State>}
+      <SizeSlider size={size} />
+      <button type="button" className="btn bare" onClick={onStation} title="Change station">{view.station && <StationIcon station={view.station} size={15} />}<span style={{ color: "var(--text)" }}>{stationName(view.station)}</span>{view.person}</button>
+      <span className="name num">{clockSeconds(t)}</span>
     </div>
   );
 }
 
-/** The one running order, down the left of every screen. */
-export function OrderPane({ b, n, size, picked, onPick }: { b: Booth; n: Now; size: TextSize; picked?: number | null; onPick?: (id: number | null) => void }) {
+/** The running order, down the left of each station's screen. */
+export function OrderPane({ b, n }: { b: Booth; n: Now }) {
   const here = useRef<HTMLDivElement>(null);
   useEffect(() => void here.current?.scrollIntoView({ block: "center" }), [n.now?.id, b.plan?.id]);
   const done = new Map(b.at.done.map((d) => [d.item_id, d]));
@@ -102,90 +103,113 @@ export function OrderPane({ b, n, size, picked, onPick }: { b: Booth; n: Now; si
     <section className="pane" aria-label="Running order">
       <header className="label"><span className="grow clip">{b.plan?.name ?? "Running order"}</span>{n.stops.length > 0 && <span className="dim">{n.stops.length}</span>}</header>
       <div className="in">
-        {!b.plan && <p className="soft" style={{ padding: "4px 12px" }}>The plan shows here once the Tech Lead opens it.</p>}
+        {!b.plan && <p className="soft" style={{ padding: "8px 12px" }}>The plan shows here once the Tech Lead opens it.</p>}
         {n.stops.map((i) => {
           const now = i.id === n.now?.id;
           const d = done.get(i.id);
-          const body = <><span className="t num">{clock(i.planned_ms)}</span><span className="grow clip">{i.name}</span><span className="dim num">{d?.skipped ? "skipped" : i.seconds ? minutes(i.seconds) : ""}</span></>;
-          const cls = `item${now ? " now" : ""}${d ? " done" : ""}${picked === i.id ? " picked" : ""}`;
           return (
             <div key={i.id} ref={now || (!n.now && i.id === n.next?.id) ? here : undefined} title={i.name}>
-              {onPick ? <button type="button" className={cls} aria-pressed={picked === i.id} aria-current={now || undefined} onClick={() => onPick(picked === i.id ? null : i.id)}>{body}</button> : <div className={cls}>{body}</div>}
+              <div className={`item${now ? " now" : ""}${d ? " done" : ""}`} style={{ "--kind": kindOf(i).colour } as React.CSSProperties}><span className="t num">{clock(i.planned_ms)}</span><span className="grow clip">{i.name}</span><span className="dim num">{d?.skipped ? "skipped" : i.seconds ? minutes(i.seconds) : ""}</span></div>
               {ridingWith(b, i).map((c) => <div key={c.id} className="rider clip">{c.name}</div>)}
             </div>
           );
         })}
       </div>
-      <footer><span className="dim grow">Text size</span><input type="range" min={0} max={SIZES.length - 1} value={size[0]} onChange={(e) => size[1](Number(e.target.value))} aria-label="Text size" /></footer>
     </section>
   );
 }
 
 /** What is on, how long is left, and how the service is doing. */
-export function Head({ n, b, t }: { n: Now; b: Booth; t: number }) {
+export function Head({ n, b, t, tight }: { n: Now; b: Booth; t: number; tight?: boolean }) {
   const phase = b.at.phase;
   const over = n.left !== null && n.left < 0;
   const until = n.next ? (n.next.planned_ms - t) / 1000 : 0;
   const soon = phase === "before" && until > 0 && until < 24 * 3600;
   return (
-    <>
-      <div className="head">
-        <div className="col grow" style={{ gap: 2 }}>
-          <span className="label">{phase === "ended" ? "Finished" : n.now ? <>Now{b.at.shift_ms !== 0 && ", practice"}</> : "Not started"}</span>
-          <span className="name clip">{n.now?.name ?? b.plan?.name ?? "No plan yet"}</span>
-          <span className="soft">{n.now && !n.now.after ? <><span className={n.late >= 30 ? "soon" : ""}>{lateWords(n.late)}</span>, finishes {n.finish === null ? "" : clock(n.finish)}</> : n.now ? "After the service" : n.next && !soon ? `Starts ${clock(n.next.planned_ms)}` : soon ? `until ${n.next?.name}` : ""}</span>
-        </div>
-        {(n.now ? n.left !== null : soon) && <div className="col" style={{ gap: 2, alignItems: "flex-end" }}>
-          <span className={`clock num${over ? " soon" : ""}`}>{minutes(Math.abs(n.now ? n.left! : until))}</span>
-          <span className="soft">{!n.now ? "to go" : b.at.paused_at ? "paused" : over ? "over" : "left"}</span>
-        </div>}
+    <div className={tight ? "part-of" : "head"} style={tight ? { flexDirection: "row", alignItems: "flex-end", gap: 12 } : undefined}>
+      <div className="col grow" style={{ gap: 2 }}>
+        <span className="label">{phase === "ended" ? "Finished" : n.now ? "Now" : "Not started"}{phase === "running" && (b.rehearsal ? ", rehearsal" : b.at.shift_ms !== 0 ? ", practice" : "")}</span>
+        <span className={`name${tight ? "" : " clip"}`}>{n.now?.name ?? b.plan?.name ?? "No plan yet"}</span>
+        <span className="soft">{n.now && !n.now.after ? <><span className={n.late >= 30 ? "soon" : ""}>{lateWords(n.late)}</span>, finishes {n.finish === null ? "" : clock(n.finish)}</> : n.now ? "After the service" : n.next && !soon ? `Starts ${clock(n.next.planned_ms)}` : soon ? `until ${n.next?.name}` : ""}</span>
       </div>
-      <div className="bar" aria-hidden="true">{n.stops.map((s, i) => <i key={s.id} className={phase === "ended" || i < n.index ? "done" : i === n.index ? "now" : ""} style={{ flex: `${Math.max(1, (s.seconds ?? 60) / 60)} 1 0` }} />)}</div>
-    </>
+      {(n.now ? n.left !== null : soon) && <div className="col" style={{ gap: 2, alignItems: "flex-end" }}>
+        <span className={`clock num${over ? " soon" : ""}`}>{minutes(Math.abs(n.now ? n.left! : until))}</span>
+        <span className="soft">{!n.now ? "to go" : b.at.paused_at ? "paused" : over ? "over" : "left"}</span>
+      </div>}
+    </div>
   );
 }
 
 /** What a station does for an item. */
-export function cueWords(booth: Booth, item: Item | null, station: Station): { text: string; known: boolean } {
+export function cueWords(booth: Booth, item: Item | null, station: Station): { text: string; known: boolean; stay: boolean } {
+  if (!item) return { text: "", known: true, stay: false };
+  if (stays(booth, item, station)) return { text: "Stay as you are", known: true, stay: true };
   const cue = cueFor(booth, item, station);
-  if (!item) return { text: "", known: true };
-  return cue ? { text: cue.text || "No photos", known: true } : { text: "No cue", known: false };
+  return cue ? { text: cue.text || "No photos", known: true, stay: false } : { text: "No cue", known: false, stay: false };
 }
 
 /** Under an item's name: its type, length and who is on. */
 export const details = (i: Item) => [i.kind, i.seconds ? roughly(i.seconds) : null, i.people.join(", ")].filter(Boolean).join(", ");
 
+/** Five lamps beside Go. Always about the next item, whatever is selected. */
+export function Lamps({ b, n }: { b: Booth; n: Now }) {
+  const here = stationsHere(b);
+  const asked = asksReady(b, n);
+  return (
+    <div className="lamps" role="group" aria-label={`Ready for ${n.next?.name ?? "nothing"}`}>
+      {TEAMS.map((s) => {
+        const r = readyOf(b, n, s);
+        const [cls, word] = r === "yes" ? ["yes", "Ready"] : r === "no" ? ["ask", "Not ready"] : !here.includes(s) ? ["", "Not here"] : asked ? ["ask", "Waiting"] : ["", "Here"];
+        return <div key={s} className={`lamp ${cls}`} title={STATION_NAME[s]}><StationIcon station={s} size={17} />{word}</div>;
+      })}
+    </div>
+  );
+}
+
+const CALLS = ["Last verse twice", "Chorus again", "Straight on", "Wrap up"];
+
+export const callIsFor = (b: Booth, s: Station) => !!b.call && (b.call.to.length === 0 || b.call.to.includes(s));
+
+/** Messages, and for the Tech Lead the calls that fill people's screens. */
 export function Messages({ view, station }: { view: View; station: Station }) {
   const [text, set] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
-  const { messages, call } = view.booth;
+  const b = view.booth;
   const lead = station === "lead";
-  useEffect(() => void end.current?.scrollIntoView({ block: "nearest" }), [messages.length]);
+  useEffect(() => void end.current?.scrollIntoView({ block: "nearest" }), [b.messages.length]);
   useKeys({ m: () => box.current?.focus() });
-  const send = async (asCall: boolean) => {
-    if (text.trim() && (await act(asCall ? { do: "call", text } : { do: "say", station, text }))) set("");
+  const call = (words: string) => act({ do: "call", text: words, to: [] });
+  const say = (words: string) => act({ do: "say", station, text: words });
+  const send = async (f: (words: string) => Promise<boolean>) => {
+    if (text.trim() && (await f(text))) set("");
   };
-  const waiting = call ? stationsHere(view.booth).filter((s) => !call.seen.includes(s)) : [];
+  const here = stationsHere(b);
+  const meant = TEAMS.filter((s) => callIsFor(b, s));
+  const waiting = b.call ? meant.filter((s) => here.includes(s) && !b.call!.seen.includes(s)) : [];
+  // Someone who isn't connected can't have seen it. Say so, don't count them in.
+  const missed = b.call ? meant.filter((s) => !here.includes(s)) : [];
+  const names = (l: readonly Station[]) => l.map((s) => STATION_NAME[s]).join(", ");
   return (
-    <section className="pane" aria-label="Messages">
-      <header className="label">Messages</header>
-      {lead && call && (
-        <div className="col" style={{ padding: "8px 12px 10px", gap: 4, background: "var(--bar)" }}>
-          <div className="row"><b className="grow lines">{call.text}</b><button type="button" className="btn bare" onClick={() => act({ do: "clear_call" })}>Clear</button></div>
-          {waiting.length ? <span className="soon">Waiting for {waiting.map((s) => STATION_NAME[s]).join(", ")}</span> : <span className="fine">Everyone has seen it</span>}
+    <section className={lead ? "col grow" : "pane"} style={lead ? { gap: 0, minHeight: 160 } : undefined} aria-label="Messages">
+      <header className="label" style={lead ? { background: "var(--l0)", padding: "0 12px", minHeight: 30, display: "flex", alignItems: "center" } : undefined}>{lead ? "Calls and messages" : "Messages"}</header>
+      {lead && b.call && (
+        <div className="part-of" style={{ gap: 3, background: "var(--l4)" }}>
+          <div className="row"><b className="grow lines">{b.call.text}</b><button type="button" className="btn bare" onClick={() => act({ do: "clear_call" })}>Clear</button></div>
+          {waiting.length > 0 ? <span className="soon">Not seen by {names(waiting)}</span> : here.length > 0 && <span className="fine">Seen by everyone connected</span>}
+          {missed.length > 0 && <span className="soft">Not connected, tell them: {names(missed)}</span>}
         </div>
       )}
-      <div className="in">
-        {messages.map((m) => (
+      <div className="in" style={lead ? { flex: 1, minHeight: 0, overflow: "auto" } : undefined}>
+        {b.messages.map((m) => (
           <div key={m.id} className="msg"><div className="row label"><span className="grow clip">{m.from ? (m.who ? `${m.who}, ${STATION_NAME[m.from]}` : STATION_NAME[m.from]) : m.who}</span><span className="dim num">{clock(m.at_ms)}</span></div>{m.text}</div>
         ))}
         <div ref={end} />
       </div>
-      <form className="col" style={{ padding: "8px 12px", borderTop: "1px solid var(--line)" }} onSubmit={(e) => { e.preventDefault(); void send(false); }}>
-        <input ref={box} value={text} maxLength={280} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") box.current?.blur(); }} placeholder="Message everyone" aria-label="Message everyone" list="quick" />
-        <datalist id="quick">{(lead ? ["Last verse twice", "Chorus again", "Ready?", "Stand by", "5 min left", "Wrap up"] : ["Need a minute", "Need help", "All fixed"]).map((q) => <option key={q} value={q} />)}</datalist>
-        <div className="row"><button type="submit" className="btn grow" disabled={!text.trim()}>Send</button>{lead && <button type="button" className="btn grow" disabled={!text.trim()} title="Fills every screen until each station presses Got it" onClick={() => void send(true)}>Fill screens</button>}</div>
+      <form className="col" style={{ padding: "8px 12px 10px", borderTop: "1px solid var(--l0)", gap: 7 }} onSubmit={(e) => { e.preventDefault(); void send(lead ? call : say); }}>
+        <div className="chips">{(lead ? CALLS : ["Need a minute", "Need help", "All fixed"]).map((q) => <button key={q} type="button" className="btn" onClick={() => void (lead ? call(q) : say(q))}>{q}</button>)}</div>
+        <input ref={box} value={text} maxLength={280} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") box.current?.blur(); }} placeholder={lead ? "Call to everyone" : "Message everyone"} aria-label={lead ? "Call to everyone" : "Message everyone"} />
+        <div className="row"><button type="submit" className="btn grow main" disabled={!text.trim()}>{lead ? "Fill screens" : "Send"}</button>{lead && <button type="button" className="btn" disabled={!text.trim()} onClick={() => void send(say)}>Just a message</button>}</div>
       </form>
     </section>
   );

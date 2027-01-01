@@ -1,6 +1,7 @@
 //! The window around the engine: it passes the page's requests in, and every
 //! change back out. All the rules live in `crates/engine`.
 
+mod awake;
 mod plan_page;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,7 +9,7 @@ use std::sync::Arc;
 
 use d1p_engine::churchsuite::Keys;
 use d1p_engine::desk::{ask, Ask};
-use d1p_engine::model::Phase;
+use d1p_engine::model::{Phase, Station};
 use d1p_engine::node::{Config, Node, Role, Vault, View, BEACON_PORT, PORT};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
@@ -55,7 +56,27 @@ async fn ask_node(node: State<'_, Arc<Node>>, ask_for: Ask) -> Result<(), String
 #[tauri::command]
 fn close_anyway(app: AppHandle, may: State<'_, MayClose>) {
     may.0.store(true, Ordering::Relaxed);
+    app.state::<Arc<Node>>().flush();
     app.exit(0);
+}
+
+/// A call this station hasn't answered.
+fn unseen_call(v: &View) -> Option<u64> {
+    let me = v.station.filter(|s| *s != Station::Lead)?;
+    let c = v.booth.call.as_ref()?;
+    ((c.to.is_empty() || c.to.contains(&me)) && !c.seen.contains(&me)).then_some(c.id)
+}
+
+/// Puts the window over whatever is in front (ProPresenter, OBS, Titan) until
+/// the call is answered. It never takes the keyboard: whoever is changing
+/// slides carries on.
+fn raise(app: &AppHandle, up: bool) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if up && w.is_minimized().unwrap_or(false) {
+        let _ = w.unminimize();
+    }
+    let _ = w.set_visible_on_all_workspaces(up);
+    let _ = w.set_always_on_top(up);
 }
 
 /// Closing the clock mid-service stops the whole booth, so it asks first.
@@ -99,6 +120,7 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu).on_menu_event(|app, e| {
         if e.id() == "quit" && !hold_open(app) {
+            app.state::<Arc<Node>>().flush();
             app.exit(0);
         }
     });
@@ -120,8 +142,22 @@ pub fn run() {
             let window = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let mut changes = node.changes();
-                while changes.changed().await.is_ok() {
-                    let _ = window.emit("view", node.view());
+                let mut raised = None;
+                let mut awake = None;
+                loop {
+                    let view = node.view();
+                    if (view.role != Role::New) != awake.is_some() {
+                        awake = (view.role != Role::New).then(awake::stay);
+                    }
+                    let call = unseen_call(&view);
+                    if call != raised {
+                        raise(&window, call.is_some());
+                        raised = call;
+                    }
+                    let _ = window.emit("view", view);
+                    if changes.changed().await.is_err() {
+                        return;
+                    }
                 }
             });
             Ok(())
@@ -129,8 +165,12 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Closing the plan page is always fine.
-                if window.label() == "main" && hold_open(window.app_handle()) {
-                    api.prevent_close();
+                if window.label() == "main" {
+                    if hold_open(window.app_handle()) {
+                        api.prevent_close();
+                    } else {
+                        window.app_handle().state::<Arc<Node>>().flush();
+                    }
                 }
             }
         })

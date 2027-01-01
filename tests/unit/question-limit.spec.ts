@@ -45,6 +45,17 @@ test("Smart Search and DestinyAI both check the limit before calling the AI", ()
   expect(answer.indexOf("tooManyQuestions(")).toBeLessThan(answer.indexOf("getOpenAI()"));
 });
 
+test("DestinyAI's daily limit is counted per member, just before the AI is called", () => {
+  const assistant = readFileSync("lib/destinyOne/assistant.server.ts", "utf8");
+  expect(assistant).toContain("const DAILY_QUESTIONS = 100;");
+  const answer = assistant.slice(assistant.indexOf("export async function answer"));
+  const daily = answer.indexOf('limitKey("assistant-day", caller.member.id), DAILY_QUESTIONS, 24 * 60 * 60)');
+  // After the minute limit and the text-only reply: neither should use the day up.
+  expect(daily).toBeGreaterThan(answer.indexOf("tooManyQuestions("));
+  expect(daily).toBeGreaterThan(answer.indexOf("TEXT_ONLY"));
+  expect(daily).toBeLessThan(answer.indexOf("await generate("));
+});
+
 test("the message says what the limit is", () => {
   expect(cooldownAnswer().answer).toContain("5 questions a minute");
 });

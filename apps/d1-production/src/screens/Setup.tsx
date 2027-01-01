@@ -3,7 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Icon, StationIcon } from "../icons.tsx";
-import { act, ask } from "../lib/bridge.ts";
+import { act, ask, openPlan } from "../lib/bridge.ts";
 import { clock, minutes } from "../lib/time.ts";
 import type { View } from "../lib/types.ts";
 import { Hold, State, stationName } from "../parts.tsx";
@@ -14,6 +14,8 @@ function ChurchSuite({ view }: { view: View }) {
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [link, setLink] = useState("");
+  const open = async (l: string) => { setBusy(true); if (await openPlan(l)) setLink(""); setBusy(false); };
   const running = view.booth.at.phase === "running";
   const plan = view.booth.plan;
   return (
@@ -22,7 +24,20 @@ function ChurchSuite({ view }: { view: View }) {
       <div className="in">
         {s.problem && <span className="act">{s.problem}</span>}
         {s.rota_problem && <span className="soon">The plan is fine, but names from the rota are missing. {s.rota_problem}</span>}
-        {s.connected && !changing ? (
+        {!s.connected && !changing && (
+          <>
+            {plan && <span><b>{plan.name}</b>, {plan.date.split("-").reverse().join("/")}, {plan.items.filter((i) => !i.cue).length} items. Read {clock(plan.read_ms)}.</span>}
+            {plan && Object.keys(plan.people).length === 0 && <span className="soon">This plan doesn't list the tech team, so people type their name at their station.</span>}
+            <form className="col" onSubmit={(e) => { e.preventDefault(); void open(link); }}>
+              <label className="field">Plan link<input value={link} disabled={running || busy} onChange={(e) => setLink(e.target.value)} placeholder="https://destinytees.churchsuite.com/-/plans/..." spellCheck={false} autoComplete="off" /></label>
+              <span className="soft small">In ChurchSuite, open the published plan, choose Go to plan page and copy its address. The page opens in a window here, and closes once the plan is read.</span>
+              <div className="row"><button type="submit" className="btn main" disabled={running || busy || !link.trim()}>{busy ? "Opening it" : "Use this plan"}</button>{s.link && <button type="button" className="btn" disabled={running || busy} onClick={() => void open(s.link!)}>Check for changes</button>}</div>
+            </form>
+            {running && <span className="soft small">Locked while the service is running.</span>}
+            <div><button type="button" className="tab" style={{ paddingLeft: 0 }} disabled={running} onClick={() => setChanging(true)}>Connect with API keys instead</button></div>
+          </>
+        )}
+        {!s.connected && !changing ? null : s.connected && !changing ? (
           <>
             {plan && <span><b>{plan.name}</b>, {plan.items.filter((i) => !i.cue).length} items. Read {clock(plan.read_ms)}.</span>}
             {s.plans.length > 0 && <label className="field">Plan to run<select disabled={running} value={plan?.id ?? ""} onChange={(e) => ask({ ask: "choose_plan", id: Number(e.target.value) })}>{!s.plans.some((p) => p.id === plan?.id) && <option value={plan?.id ?? ""}>{plan?.name ?? "Choose a plan"}</option>}{s.plans.map((p) => <option key={p.id} value={p.id}>{p.date.split("-").reverse().join("/")} {p.time} {p.name}</option>)}</select></label>}
@@ -70,7 +85,7 @@ export function Setup({ view, t }: { view: View; t: number }) {
         <section className="panel">
           <header><Icon name="phone" /><h2>Photographers' phones</h2></header>
           <div className="in">
-            {link ? <><span className="soft small">On the church Wi-Fi, scan this or open {link}</span><div className="qr"><QRCodeSVG value={link} size={148} /></div></> : <span className="soon">This computer isn't on a network, so phones can't reach it.</span>}
+            {link ? <><span className="soft small">With the phone on the production network, scan this or open {link} The guest Wi-Fi can't reach it.</span><div className="qr"><QRCodeSVG value={link} size={148} /></div></> : <span className="soon">This computer isn't on a private network, so phones can't reach it.</span>}
             {view.waiting.map((w) => <div key={w.number} className="item"><span className="grow"><b>{w.name}</b> <span className="num">{w.number}</span></span><button type="button" className="btn" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: false })}>No</button><button type="button" className="btn main" onClick={() => ask({ ask: "answer_phone", number: w.number, yes: true })}>Yes</button></div>)}
             {view.phones.map(([id, name]) => <div key={id} className="item"><span className="grow strong">{name}</span>{b.devices.some((d) => d.id === id && d.online) ? <State tone="fine" icon="tick">Here</State> : <State icon="none">Away</State>}<button type="button" className="btn" onClick={() => ask({ ask: "remove_phone", id })}>Sign out</button></div>)}
           </div>

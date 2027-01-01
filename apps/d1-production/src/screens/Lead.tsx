@@ -138,7 +138,7 @@ export function Lead({ view, t, openOrder }: { view: View; t: number; openOrder:
           <div className="in">
             {n.stops.slice(Math.max(0, n.index), Math.max(0, n.index) + 7).map((i) => (
               <div key={i.id} className="col" style={{ gap: 4 }}>
-                <div className={`item${i.id === n.now?.id ? " now" : i.id === n.next?.id ? " next" : ""}`}><span className="t num">{clock(i.planned_ms)}</span><span className="grow strong clip">{i.name}</span>{i.id === n.now?.id ? <span className="tag now">NOW</span> : i.id === n.next?.id ? <span className="tag next">NEXT</span> : <span className="soft small">{i.seconds ? roughly(i.seconds) : ""}</span>}</div>
+                <div className={`item${i.id === n.now?.id ? " now" : i.id === n.next?.id ? " next" : ""}`}><span className="t num">{clock(i.planned_ms)}</span><span className="grow strong two">{i.name}</span>{i.id === n.now?.id ? <span className="tag now">NOW</span> : i.id === n.next?.id ? <span className="tag next">NEXT</span> : <span className="soft small">{i.seconds ? roughly(i.seconds) : ""}</span>}</div>
                 {ridingWith(b, i).map((c) => <div key={c.id} className="rider"><span className="clip">{c.name}</span></div>)}
               </div>
             ))}

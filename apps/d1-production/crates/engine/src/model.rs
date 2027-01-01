@@ -54,6 +54,9 @@ pub struct Item {
     /// The sermon: the one item the Tech Lead may shorten to finish on time.
     #[serde(default)]
     pub talk: bool,
+    /// After the service: doesn't count towards when it finishes.
+    #[serde(default)]
+    pub after: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -81,8 +84,19 @@ impl Plan {
         let at = self.items.iter().position(|i| i.id == id)?;
         self.items[at + 1..].iter().find(|i| !i.cue)
     }
-    pub fn first_stop(&self) -> Option<&Item> {
-        self.items.iter().find(|i| !i.cue)
+    /// Where Go starts: the item planned nearest to now, as plans begin with
+    /// set-up hours before. Outside the plan's own times it is the first one.
+    pub fn starting_stop(&self, now: i64) -> Option<&Item> {
+        let mut stops = self.items.iter().filter(|i| !i.cue);
+        let first = stops.clone().next()?;
+        let end = stops.clone().filter(|i| !i.after).map(|i| i.planned_ms + i.seconds.unwrap_or(0) * 1000).max()?;
+        if now < first.planned_ms || now > end {
+            return Some(first);
+        }
+        stops.find(|i| (i.planned_ms - now).abs() == self.nearest(now))
+    }
+    fn nearest(&self, now: i64) -> i64 {
+        self.items.iter().filter(|i| !i.cue).map(|i| (i.planned_ms - now).abs()).min().unwrap_or(0)
     }
 }
 

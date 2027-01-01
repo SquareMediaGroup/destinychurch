@@ -4,8 +4,8 @@ The booth app for Destiny Church services, on Macs and Windows PCs. Everyone in
 the booth sees the same plan, the same clock and the same next change.
 
 It stands alone: it doesn't use the website, Supabase or Destiny One. The booth
-computers talk to each other over the church network, and one of them reads the
-plan from ChurchSuite.
+computers talk to each other over the production network, and one of them reads
+the plan from its public ChurchSuite page.
 
 **Status: part one** (stage 2 of the scope). Go moves the plan on. It doesn't
 touch any gear yet: every change is made by hand.
@@ -23,9 +23,9 @@ touch any gear yet: every change is made by hand.
 
 1. Install it on every booth computer, all on the same private network.
 2. On the Tech Lead's computer, choose **Tech Lead**.
-3. In **Setup**, connect ChurchSuite. In ChurchSuite go to Account > OAuth Apps, add an app called D1 Production, allow `planning.read` and `rotas.read`, and add a secret. Use its own app, not the website's.
+3. In **Setup**, paste the plan's link. In ChurchSuite, open the published plan, choose Go to plan page and copy the address. Do this for each service, and press **Check for changes** before it starts.
 4. In **Setup**, press **Add a computer** and type the code on each other computer. Each one does this once.
-5. Photographers scan the code in Setup, and the Tech Lead says yes to each phone.
+5. Photographers join the production network, scan the code in Setup, and the Tech Lead says yes to each phone.
 
 Macs ask to allow the local network, and Windows asks about the firewall: say yes, for **private** networks.
 
@@ -54,10 +54,18 @@ npm run dev                                     # http://localhost:1440/?bridge=
 
 ## How it fits together
 
+### Where the plan comes from
+
+From the plan's public page (`https://destinytees.churchsuite.com/-/plans/...`), with no keys and no API. Programs get a robot check there, so the app opens the page in a window of its own, like any browser. If a check appears, a person answers it in that window. Once the plan is on the page, the app reads it, keeps first names only, and closes the window. It reads only when somebody asks.
+
+Roles on the page (Tech Lead, Sound, Screen, Lights, Cameras, Photography) fill in who is on each station. The sermon is the longest Talk of 10 minutes or more, because short links are often typed Talk too. Items called Post-service don't count towards the finish time. Go starts at the item planned nearest to now, because plans begin with set-up.
+
+Reading through ChurchSuite's API is also built (Setup > Connect with API keys instead), but has never been used with a real account.
+
 | Path | What's in it |
 |---|---|
-| `crates/engine` | Everything that matters, with no window: `booth.rs` (the rules), `cues.rs`, `churchsuite.rs`, `node.rs` (running or following the clock), `wire.rs` (what is said between computers) |
-| `src-tauri` | The window, the keychain and closing safely |
+| `crates/engine` | Everything that matters, with no window: `booth.rs` (the rules), `cues.rs`, `plan_link.rs`, `churchsuite.rs` (the API), `node.rs` (running or following the clock), `wire.rs` (what is said between computers) |
+| `src-tauri` | The window, the plan page window, the keychain and closing safely |
 | `src` | The screens (React). `main.tsx` is the app, `phone.tsx` the photographers' page |
 
 One computer runs the clock. The others follow it over a WebSocket (TCP 47810) and find it by a signed call it makes every second (UDP 47811). Each keeps a full copy on disk. When another computer takes over, the booth's `term` goes up and the highest term wins, so an old clock that comes back gives way.
@@ -67,6 +75,6 @@ One computer runs the clock. The others follow it over a WebSocket (TCP 47810) a
 - The setup code is swapped once for the booth's key. It lasts 10 minutes, works once, and five wrong tries end it. After that, both sides prove they hold the key without sending it.
 - Only the computer that runs the clock can press Go. Other computers can only speak for their own station.
 - Phones need the Tech Lead's yes, and are signed out when the next service's plan opens. They are sent shots and times, never names or comments.
-- Only first names are read from ChurchSuite. Surnames, lyrics and chords are left there.
-- The ChurchSuite keys live in the Mac's keychain or Windows' credentials, on the clock computer only.
-- **The link isn't encrypted**, so the booth must be on a private network that guests can't join.
+- Only first names are kept from ChurchSuite.
+- ChurchSuite API keys, if ever used, live in the Mac's keychain or Windows' credentials, on the clock computer only.
+- **The link isn't encrypted**, so the booth must be on a private network. Destiny's production network is one: guests are on a separate one that can't reach it.

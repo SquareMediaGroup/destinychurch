@@ -39,6 +39,7 @@ button:disabled { cursor: default; }
 .strong { font-weight: 700; }
 .num { font-variant-numeric: tabular-nums; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.two { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
 .lines { white-space: pre-line; }
 .fine { color: var(--fine); } .soon { color: var(--soon); } .act { color: var(--act); }
 .state { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; white-space: nowrap; }

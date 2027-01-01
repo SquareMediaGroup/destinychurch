@@ -183,7 +183,10 @@ impl Booth {
         }
         let plan = self.plan.as_ref().ok_or("There is no plan to run.")?;
         let next = match self.at.phase {
-            Phase::Before => Some(plan.first_stop().ok_or("The plan has no items.")?.id),
+            Phase::Before => {
+                // Set-up that was never run through isn't worth recording as skipped.
+                Some(plan.starting_stop(now).ok_or("The plan has no items.")?.id)
+            }
             Phase::Running => plan.next_stop(self.at.item_id.unwrap_or_default()).map(|i| i.id),
             Phase::Ended => return Err("The service has finished.".into()),
         };

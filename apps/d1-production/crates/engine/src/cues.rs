@@ -20,6 +20,15 @@ pub fn is_talk(kind: &str) -> bool {
     ["talk", "sermon", "preach", "message"].iter().any(|w| k.contains(w))
 }
 
+/// Packing up and the closing loop: in the plan, but after the service.
+pub fn is_after(kind: &str, name: &str) -> bool {
+    let post = |s: &str| {
+        let s = s.trim().to_lowercase().replace('-', " ");
+        s.starts_with("post service") || s.starts_with("after service") || s.starts_with("after the service")
+    };
+    post(kind) || post(name)
+}
+
 /// Cues for a type we haven't met before. Empty when we can't tell what it is:
 /// a blank cue is honest, a guessed one could mute the wrong mic.
 pub fn standard_for(kind: &str) -> StationCues {

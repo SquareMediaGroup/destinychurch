@@ -23,6 +23,7 @@ use tokio_tungstenite::tungstenite::Message as Out;
 use crate::booth::Command;
 use crate::churchsuite::{london_date, pick_plan, ChurchSuite, Keys, PlanName};
 use crate::model::*;
+use crate::plan_link::{self, PlanLink};
 use crate::wire::*;
 use crate::{now_ms, store};
 
@@ -73,6 +74,8 @@ struct Me {
     address: Option<String>,
     chosen_plan: Option<i64>,
     #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
     churchsuite: bool,
 }
 
@@ -107,6 +110,8 @@ pub struct Link {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Source {
     pub connected: bool,
+    /// The plan page last opened, if that is where the plan came from.
+    pub link: Option<String>,
     pub reading: bool,
     pub read_ms: Option<i64>,
     pub problem: Option<String>,
@@ -207,7 +212,7 @@ impl Node {
         let saved: Saved = store::load(&cfg.dir.join("booth.json")).unwrap_or_default();
         let mut booth = saved.booth;
         booth.devices.iter_mut().for_each(|d| d.online = false);
-        let source = Source { connected: me.churchsuite, read_ms: booth.plan.as_ref().map(|p| p.read_ms), ..Default::default() };
+        let source = Source { connected: me.churchsuite, link: me.link.clone(), read_ms: booth.plan.as_ref().map(|p| p.read_ms), ..Default::default() };
         let node = Node {
             inner: Mutex::new(Inner {
                 booth,
@@ -640,6 +645,21 @@ impl Node {
         let mut i = self.lock();
         i.source.read_ms = Some(now);
         i.source.rota_problem = rota_problem;
+        Ok(())
+    }
+
+    /// Takes what a plan page showed.
+    pub fn take_linked_plan(&self, link: &PlanLink, page: &serde_json::Value) -> Result<(), String> {
+        if self.lock().me.role != Role::Clock {
+            return no("The plan is opened on the computer that runs the clock.");
+        }
+        self.take_plan(plan_link::read(link, page, now_ms())?)?;
+        let mut i = self.lock();
+        i.me.link = Some(link.url.clone());
+        i.source.link = Some(link.url.clone());
+        i.source.problem = None;
+        self.save_me(&i);
+        self.tell();
         Ok(())
     }
 

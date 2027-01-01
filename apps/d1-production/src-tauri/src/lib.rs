@@ -1,6 +1,8 @@
 //! The window around the engine: it passes the page's requests in, and every
 //! change back out. All the rules live in `crates/engine`.
 
+mod plan_page;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -92,7 +94,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .manage(MayClose::default())
-        .invoke_handler(tauri::generate_handler![view, ask_node, close_anyway]);
+        .invoke_handler(tauri::generate_handler![view, ask_node, close_anyway, plan_page::open_plan_link]);
     // Windows keeps Cut, Copy and Paste without a menu bar.
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu).on_menu_event(|app, e| {
@@ -126,7 +128,8 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if hold_open(window.app_handle()) {
+                // Closing the plan page is always fine.
+                if window.label() == "main" && hold_open(window.app_handle()) {
                     api.prevent_close();
                 }
             }

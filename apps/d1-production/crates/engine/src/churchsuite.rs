@@ -53,7 +53,7 @@ pub fn plain(s: &str) -> String {
 }
 
 /// A date and a time in the church's time zone, as a moment.
-fn moment(date: &str, time: &str) -> Option<i64> {
+pub(crate) fn moment(date: &str, time: &str) -> Option<i64> {
     let d = NaiveDate::parse_from_str(date.get(..10)?, "%Y-%m-%d").ok()?;
     let t = NaiveTime::parse_from_str(time, "%H:%M:%S").or_else(|_| NaiveTime::parse_from_str(time, "%H:%M")).ok()?;
     London.from_local_datetime(&NaiveDateTime::new(d, t)).earliest().map(|m| m.timestamp_millis())
@@ -93,7 +93,6 @@ pub fn to_plan(name: &PlanName, items: &[Value], types: &[Value], people: BTreeM
         let planned_ms = moment(&name.date, &text(r, "time_start")).unwrap_or(clock);
         clock = planned_ms + seconds.unwrap_or(0) * 1000;
         let kind = id(r, "type_id").and_then(|t| kinds.get(&t).cloned()).filter(|k| !k.is_empty()).unwrap_or_else(|| if song { "Song".into() } else { String::new() });
-        let talk = crate::cues::is_talk(&kind);
         let list = |key: &str| r[key].as_array().cloned().unwrap_or_default();
         let mut names: Vec<String> = vec![];
         for p in list("people") {
@@ -103,6 +102,7 @@ pub fn to_plan(name: &PlanName, items: &[Value], types: &[Value], people: BTreeM
             }
         }
         let key = r["settings"]["key"].as_str().map(|k| format!("{k}{}", if r["settings"]["scale"] == "minor" { "m" } else { "" }));
+        let after = crate::cues::is_after(&kind, &text(r, "name"));
         out.push(Item {
             id: item_id,
             name: Some(text(r, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| if song { "Song".into() } else { "Item".into() }),
@@ -115,12 +115,14 @@ pub fn to_plan(name: &PlanName, items: &[Value], types: &[Value], people: BTreeM
             song_key: key,
             // A song is never a cue, even if nobody typed its length.
             cue: seconds.is_none() && !song,
-            talk,
+            talk: false,
+            after,
         });
     }
     if out.iter().all(|i| i.cue) {
         out.iter_mut().for_each(|i| i.cue = false);
     }
+    crate::plan_link::mark_sermon(&mut out);
     Plan { id: name.id, name: name.name.clone(), date: name.date.clone(), items: out, people, read_ms: now }
 }
 

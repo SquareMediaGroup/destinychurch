@@ -139,7 +139,7 @@ function Phone() {
         {c.why && <span className="soon">{c.why}</span>}
         {c.number ? (
           <><span className="soft">Now wait for a yes.</span><div className="number"><span className="soft">Read this number to the Tech Lead</span><b className="num">{c.number}</b></div><div className="item" style={{ minHeight: 52 }}><Icon name="wait" /><span className="strong">Waiting for the Tech Lead</span></div></>
-        ) : c.asking ? <span className="soft">Looking for the booth. Check this phone is on the church Wi-Fi.</span> : (
+        ) : c.asking ? <span className="soft">Looking for the booth. Check this phone is on the production network, not the guest Wi-Fi.</span> : (
           <form className="col" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (c.name.trim()) c.ask(); }}>
             <span className="soft">For photographers serving today. The Tech Lead says yes to each phone.</span>
             <input value={c.name} maxLength={30} onChange={(e) => c.setName(e.target.value)} placeholder="Your first name" aria-label="Your first name" autoComplete="given-name" />

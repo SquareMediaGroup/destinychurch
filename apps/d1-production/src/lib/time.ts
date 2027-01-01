@@ -38,14 +38,27 @@ export interface Now {
 
 export const lengthOf = (b: Booth, i: Item): number | null => b.lengths[i.id] ?? i.seconds;
 
+/** When an item should end by the plan. With no length, when the next one starts. */
+const plannedEnd = (i: Item, next: Item | null) => (i.seconds === null && next ? next.planned_ms : i.planned_ms + (i.seconds ?? 0) * 1000);
+
+/** Where Go starts: the item planned nearest to now, or the first outside the plan's own times. As in model.rs. */
+function starting(stops: Item[], end: number, t: number): number {
+  const first = stops[0];
+  if (!first || t < first.planned_ms || t > end) return 0;
+  const away = stops.map((i) => Math.abs(i.planned_ms - t));
+  return away.indexOf(Math.min(...away));
+}
+
 export function reckon(b: Booth, t: number): Now {
   const stops = (b.plan?.items ?? []).filter((i) => !i.cue);
-  const index = b.at.phase === "running" ? stops.findIndex((i) => i.id === b.at.item_id) : -1;
+  const before = stops.filter((i) => !i.after);
+  const plannedFinish = before.length ? Math.max(...before.map((i) => plannedEnd(i, null))) : null;
+  const running = b.at.phase === "running";
+  const index = running ? stops.findIndex((i) => i.id === b.at.item_id) : -1;
+  const from = b.at.phase === "before" ? starting(stops, plannedFinish ?? 0, t) : index + 1;
   const now = stops[index] ?? null;
-  const next = b.at.phase === "ended" ? null : (stops[index + 1] ?? null);
-  const then = b.at.phase === "ended" ? null : (stops[index + 2] ?? null);
-  const last = stops.at(-1);
-  const plannedFinish = last ? last.planned_ms + (last.seconds ?? 0) * 1000 : null;
+  const next = b.at.phase === "ended" ? null : (stops[from] ?? null);
+  const then = b.at.phase === "ended" ? null : (stops[from + 1] ?? null);
   if (!now) return { stops, index, now, next, then, left: null, late: 0, finish: plannedFinish, plannedFinish };
 
   const gone = (b.at.paused_at ?? t) - b.at.started_ms - b.at.paused_ms;
@@ -53,11 +66,13 @@ export function reckon(b: Booth, t: number): Now {
   const left = length === null ? null : length - gone / 1000;
   // When this item should end, as things stand, against when the plan wanted it to.
   const ends = t + Math.max(0, (left ?? 0) * 1000);
-  const planned = next ? next.planned_ms : (plannedFinish ?? ends);
-  const late = Math.round((ends - planned) / 1000);
+  const late = Math.round((ends - plannedEnd(now, next)) / 1000);
+  // A gap before the next item soaks up lateness, and is waited out when early.
+  const gap = next ? Math.max(0, (next.planned_ms - plannedEnd(now, next)) / 1000) : 0;
+  const carried = late > 0 ? Math.max(0, late - gap) : gap > 0 ? 0 : late;
   // A talk the Tech Lead has chosen to shorten wins back what it can.
-  const saved = next?.talk && b.talk_choice[next.id] === "on_time" ? Math.max(0, (next.seconds ?? 0) - shortened(next, late)) : 0;
-  return { stops, index, now, next, then, left, late, finish: plannedFinish === null ? null : plannedFinish + (late - saved) * 1000, plannedFinish };
+  const saved = next?.talk && b.talk_choice[next.id] === "on_time" ? Math.max(0, (next.seconds ?? 0) - shortened(next, carried)) : 0;
+  return { stops, index, now, next, then, left, late, finish: plannedFinish === null ? null : plannedFinish + (carried - saved) * 1000, plannedFinish };
 }
 
 /** A talk's length if it starts `late` seconds behind and must still end on time. Never under a minute, as in booth.rs. */

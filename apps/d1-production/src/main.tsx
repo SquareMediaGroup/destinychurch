@@ -60,7 +60,7 @@ function Booth({ view }: { view: View }) {
       <TopBar view={view} t={t} tabs={tabs} tab={tab} onTab={setTab} onStation={() => setChoosing(true)} />
       <LinkDown view={view} t={t} />
       <CallStrip view={view} station={station} />
-      {clock && !view.booth.plan && tab !== "setup" && <div className="strip soon"><Icon name="warn" className="soon" /><span className="grow">{view.source.problem ?? (view.source.connected ? "Reading the plan from ChurchSuite." : "There is no plan yet. Connect ChurchSuite first.")}</span><button type="button" className="btn main" onClick={() => setTab("setup")}>Open Setup</button></div>}
+      {clock && !view.booth.plan && tab !== "setup" && <div className="strip soon"><Icon name="warn" className="soon" /><span className="grow">{view.source.problem ?? (view.source.connected ? "Reading the plan from ChurchSuite." : "There is no plan yet. Paste its ChurchSuite link in Setup.")}</span><button type="button" className="btn main" onClick={() => setTab("setup")}>Open Setup</button></div>}
       {tab === "order" ? <Order view={view} t={t} lead={clock} done={() => setTab("live")} />
         : tab === "cues" ? <Cues view={view} station={station} lead={clock} />
         : tab === "setup" && clock ? <Setup view={view} t={t} />

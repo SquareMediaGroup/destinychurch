@@ -5,6 +5,7 @@
 //! - `booth`       the rules: what Go, Undo, Back, Jump and the rest do
 //! - `cues`        the standard cues each station starts with
 //! - `churchsuite` reads the plan and the rota (read-only)
+//! - `plan_link`   reads the plan from its public page, with no API
 //! - `wire`        what computers and phones say to each other
 //! - `node`        one computer: either it runs the clock, or it follows
 //! - `desk`        what a computer's own window can ask its node for
@@ -16,6 +17,7 @@ pub mod cues;
 pub mod desk;
 pub mod model;
 pub mod node;
+pub mod plan_link;
 pub mod store;
 pub mod wire;
 

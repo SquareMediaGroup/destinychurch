@@ -23,6 +23,7 @@ export interface Item {
   song_key: string | null;
   cue: boolean;
   talk: boolean;
+  after: boolean;
 }
 export interface Plan {
   id: number;
@@ -115,6 +116,7 @@ export interface View {
   address: string | null;
   source: {
     connected: boolean;
+    link: string | null;
     reading: boolean;
     read_ms: number | null;
     problem: string | null;

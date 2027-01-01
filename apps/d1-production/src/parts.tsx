@@ -114,8 +114,9 @@ export function NowPanel({ n, booth, t, big }: { n: Now; booth: Booth; t: number
         {n.left === null ? <span className="soft">No length in the plan</span> : <><span className={`${size}${over ? " soon" : ""}`}>{minutes(Math.abs(n.left))}</span><span className="soft">{booth.at.paused_at ? "paused" : over ? "over" : "left"}</span></>}
       </div>
       <div className="row small" style={{ gap: 6 }}>
-        <span className="soft">Service</span><span className={`strong ${n.late >= 30 ? "soon" : ""}`}>{lateWords(n.late)}</span>
-        <span className="soft">Finish</span><span className="strong num">{n.finish === null ? "" : clock(n.finish)}</span>
+        {n.now.after ? <span className="soft">After the service</span> : <>
+          <span className="soft">Service</span><span className={`strong ${n.late >= 30 ? "soon" : ""}`}>{lateWords(n.late)}</span>
+          <span className="soft">Finish</span><span className="strong num">{n.finish === null ? "" : clock(n.finish)}</span></>}
       </div>
     </div>
   );

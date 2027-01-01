@@ -4,7 +4,7 @@ import { cueFor, lateWords, minutes, reckon, ridingWith } from "./time.ts";
 import type { Booth, Item } from "./types.ts";
 
 const MIN = 60_000;
-const item = (id: number, mins: number | null, at: number, more: Partial<Item> = {}): Item => ({ id, name: `Item ${id}`, kind: "MC", seconds: mins === null ? null : mins * 60, planned_ms: at * MIN, comment: "", people: [], notes: [], song_key: null, cue: mins === null, talk: false, ...more });
+const item = (id: number, mins: number | null, at: number, more: Partial<Item> = {}): Item => ({ id, name: `Item ${id}`, kind: "MC", seconds: mins === null ? null : mins * 60, planned_ms: at * MIN, comment: "", people: [], notes: [], song_key: null, cue: mins === null, talk: false, after: false, ...more });
 const booth = (more: Partial<Booth> = {}): Booth => ({
   rev: 1, term: 1, go_locked_until: 0, undo: null, lengths: {}, talk_choice: {}, ready: {}, messages: [], call: null, photos_held: false, bsl: true, devices: [],
   cues: { standard: { mc: { sound: { text: "Host mic on", no_photos: false } } }, this_plan: {} },
@@ -34,6 +34,20 @@ test("a talk already shortened counts its new length", () => {
 test("a paused clock stands still", () => {
   const b = booth({ at: { phase: "running", item_id: 1, started_ms: 0, paused_at: 2 * MIN, paused_ms: 0, done: [] } });
   assert.equal(reckon(b, 4 * MIN).left, 180);
+});
+
+test("a gap soaks up lateness, and packing up isn't the finish", () => {
+  const items = [item(1, 15, 0), item(2, 30, 30), item(3, 5, 60), item(4, 25, 65, { after: true })];
+  const b = booth({ plan: { ...booth().plan!, items } });
+  const over = reckon(b, 20 * MIN);
+  assert.deepEqual([over.late, over.finish, over.plannedFinish], [300, 65 * MIN, 65 * MIN]);
+  assert.equal(reckon(b, 40 * MIN).finish, 75 * MIN);
+});
+
+test("Go starts near the time of day, not with set-up", () => {
+  const items = [item(1, 60, 0), item(2, 5, 145), item(3, 5, 150), item(4, 30, 155)];
+  const b = booth({ plan: { ...booth().plan!, items }, at: { phase: "before", item_id: null, started_ms: 0, paused_at: null, paused_ms: 0, done: [] } });
+  assert.deepEqual([-10, 20, 144, 149, 400].map((m) => reckon(b, m * MIN).next?.id), [1, 1, 2, 3, 1]);
 });
 
 test("before and after the service", () => {

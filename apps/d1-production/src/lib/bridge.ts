@@ -7,6 +7,7 @@ import type { Ask, Command, View } from "./types.ts";
 type Listener = (v: View) => void;
 interface Bridge {
   ask(a: Ask): Promise<void>;
+  openPlan(link: string): Promise<void>;
   watch(on: Listener): void;
   onClosing(f: () => void): void;
   closeAnyway(): void;
@@ -22,6 +23,11 @@ function tauri(): Bridge {
     async ask(a) {
       const { invoke } = await core;
       await invoke("ask_node", { askFor: a }).catch((e: unknown) => {
+        throw new Error(String(e));
+      });
+    },
+    async openPlan(link) {
+      await (await core).invoke("open_plan_link", { link }).catch((e: unknown) => {
         throw new Error(String(e));
       });
     },
@@ -44,12 +50,13 @@ function development(): Bridge {
   const waiting = new Map<number, (error: string | null) => void>();
   let ws: WebSocket;
   let listener: Listener = () => {};
+  let last: View | null = null; // can arrive before anyone is listening
   let n = 0;
   const open = () => {
     ws = new WebSocket(`ws://127.0.0.1:${port}`);
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data as string) as { view?: View; id?: number; error?: string | null };
-      if (m.view) listener(m.view);
+      if (m.view) listener((last = m.view));
       else if (m.id !== undefined) {
         waiting.get(m.id)?.(m.error ?? null);
         waiting.delete(m.id);
@@ -64,8 +71,10 @@ function development(): Bridge {
         waiting.set(++n, (error) => (error ? no(new Error(error)) : yes()));
         ws.send(JSON.stringify({ id: n, ask: a }));
       }),
+    openPlan: () => Promise.reject(new Error("Plan links open in the app, not in a browser.")),
     watch: (on) => {
       listener = on;
+      if (last) on(last);
     },
     onClosing: () => {},
     closeAnyway: () => {},
@@ -91,9 +100,11 @@ export function useProblem() {
 }
 
 /** Asks, and shows why if the answer is no. Resolves to whether it worked. */
-export async function ask(a: Ask): Promise<boolean> {
+export const ask = (a: Ask) => attempt(() => bridge.ask(a));
+export const openPlan = (link: string) => attempt(() => bridge.openPlan(link));
+async function attempt(f: () => Promise<void>): Promise<boolean> {
   try {
-    await bridge.ask(a);
+    await f();
     return true;
   } catch (e) {
     sayProblem(e instanceof Error ? e.message : String(e));

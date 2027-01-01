@@ -8,6 +8,12 @@ export interface SmartSearchResult {
   options?: string[];
 }
 
+/**
+ * Questions one person can ask Smart Search in any minute, and the same for
+ * DestinyAI. Enforced on the server by tooManyQuestions (lib/rateLimit.ts).
+ */
+export const QUESTIONS_PER_MINUTE = 5;
+
 // Canned, friendly responses. Smart Search must ALWAYS return a usable answer —
 // it must never surface "no results found" or an empty/error state.
 export const FALLBACK_ANSWERS = {
@@ -19,11 +25,11 @@ export const FALLBACK_ANSWERS = {
     "I'm not totally sure on that one — the best thing is to get in touch and our team will be glad to help.",
 } as const;
 
-/** Friendly cooldown message shown when a visitor has searched too many times. */
+/** Shown when a visitor has asked more than QUESTIONS_PER_MINUTE. */
 export function cooldownAnswer(): SmartSearchResult {
   return {
     answer:
-      "You've made a lot of searches in a short time — give it a minute and try again. In the meantime you can reach us directly and we'll be glad to help.",
+      `That's the limit for now: ${QUESTIONS_PER_MINUTE} questions a minute. Wait a minute, then ask again. In the meantime you can reach us directly and we'll be glad to help.`,
     page: "/contact",
     ctaLabel: "Contact Us",
   };

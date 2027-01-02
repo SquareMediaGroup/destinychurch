@@ -306,6 +306,7 @@ async fn session(to: &str, line: &mut Line<Switcher, Act>) -> Answer {
     socket.send(&HELLO).await.map_err(|_| quiet())?;
     let mut s = Switcher::default();
     let mut ready = false;
+    let began = Instant::now();
     // Where the last cut or fade we sent is going, until it gets there.
     let mut going: Option<(u16, Instant)> = None;
     // Asked for while that was happening: it goes next.
@@ -402,6 +403,9 @@ async fn session(to: &str, line: &mut Line<Switcher, Act>) -> Answer {
             }
             _ = tick.tick() => {
                 if heard.elapsed() > Duration::from_secs(3) { return Err(quiet()) }
+                // It is there, but part of its introduction was lost. It won't say
+                // it again in this session, so start another.
+                if !ready && began.elapsed() > Duration::from_secs(4) { return Err(quiet()) }
                 for p in &mut sent {
                     if p.at.elapsed() < Duration::from_millis(60) { continue }
                     if p.tries >= 10 { return Err("The ATEM stopped taking commands.".into()) }

@@ -26,6 +26,8 @@ pub struct State {
     pub got: Vec<String>,
     /// Unplugged: hears nothing and says nothing.
     pub deaf: bool,
+    /// Loses the end of its next introduction on the way.
+    pub lose_hello: bool,
     id: u16,
     client: Option<SocketAddr>,
 }
@@ -50,7 +52,7 @@ impl FakeAtem {
     pub async fn start(port: u16) -> std::io::Result<FakeAtem> {
         let socket = Arc::new(UdpSocket::bind(("0.0.0.0", port)).await?);
         let address = SocketAddr::from(([127, 0, 0, 1], socket.local_addr()?.port()));
-        let state = Arc::new(Mutex::new(State { live: 1, next: 2, frames: 25, fading: false, over: BTreeMap::from([(0, false), (1, false)]), key: false, still: 0, recording: false, transition: (2, 3), got: vec![], deaf: false, id: 0, client: None }));
+        let state = Arc::new(Mutex::new(State { live: 1, next: 2, frames: 25, fading: false, over: BTreeMap::from([(0, false), (1, false)]), key: false, still: 0, recording: false, transition: (2, 3), got: vec![], deaf: false, lose_hello: false, id: 0, client: None }));
         let me = Serve { socket: socket.clone(), state: state.clone() };
         let task = tokio::spawn(async move { me.run().await });
         Ok(FakeAtem { state, address, socket, _task: Arc::new(Stop(task)) })
@@ -145,6 +147,9 @@ impl Serve {
             rest.extend(command("MPfe", &d));
         }
         rest.extend(command("InCm", &[0; 4]));
+        if std::mem::take(&mut self.state.lock().unwrap().lose_hello) {
+            return;
+        }
         self.send(ACK_REQUEST, &rest, 0).await;
     }
     async fn run(self) {

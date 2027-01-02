@@ -5,7 +5,7 @@ use std::time::Duration;
 use d1p_gear::*;
 
 async fn until(what: &str, f: impl Fn() -> bool) {
-    for _ in 0..200 {
+    for _ in 0..400 {
         if f() {
             return;
         }
@@ -198,4 +198,13 @@ async fn a_camera_is_never_left_moving() {
     c.act(ptz::Act::Shot { number: 4 }).await.unwrap();
     until("shot sent", || got.lock().unwrap().iter().any(|m| m.as_slice() == [0x81, 0x01, 0x04, 0x3F, 0x02, 4, 0xFF])).await;
     assert!(c.act(ptz::Act::Shot { number: 64 }).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_atem_whose_hello_gets_lost_is_asked_again() {
+    let fake = fake::atem::FakeAtem::start(0).await.unwrap();
+    fake.state.lock().unwrap().lose_hello = true;
+    let a = atem::connect(&fake.address.to_string());
+    until("connects anyway", || a.now().up).await;
+    assert_eq!(a.now().data.live, 1);
 }

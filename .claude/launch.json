@@ -7,12 +7,6 @@
       "runtimeArgs": ["run", "dev"],
       "port": 3000,
       "autoPort": true
-    },
-    {
-      "name": "d1-production",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "apps/d1-production", "run", "dev"],
-      "port": 1440
     }
   ]
 }

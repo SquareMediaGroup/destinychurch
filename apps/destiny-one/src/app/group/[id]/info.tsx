@@ -241,17 +241,17 @@ export default function GroupInfo() {
                   </Text>
                   <MemberTag tag={m.tag} groupAdmin={m.role === "admin"} />
                   {m.isAdult !== undefined ? <Text style={{ fontSize: 13, color: m.isAdult ? t.subtle : t.tint }}>{m.isAdult ? "Adult" : "Under 18"}</Text> : null}
+                  {group.canManage && m.id !== me?.id ? <Icon name="chevronRight" size={12} color={t.subtle} strokeWidth={2.6} /> : null}
                 </View>
               </Pressable>
             ))}
           </Card>
-          {group.canManage ? <Text style={{ paddingHorizontal: 16, fontSize: 13, color: t.subtle }}>Tap someone to make them an admin or remove them.</Text> : null}
         </View>
 
         <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", paddingHorizontal: 16 }}>
           <Icon name="shield" size={15} color={t.subtle} />
           <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Chats in this group aren&apos;t end-to-end encrypted. Leaders can look at them if someone raises a concern.
+            Chats in this group aren&apos;t end-to-end encrypted. The safeguarding team can look at them if someone raises a concern.
           </Text>
         </View>
 

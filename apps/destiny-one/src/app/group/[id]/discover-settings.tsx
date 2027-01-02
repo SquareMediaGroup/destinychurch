@@ -52,8 +52,8 @@ export default function DiscoverSettings() {
             <Toggle value={on} onValueChange={setOn} accessibilityLabel="Show in Discover" />
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Members of your community can see the group and ask to join. You approve each request.
-            {current?.u18Suitable ? " Under-18s can see it too: a safeguarding admin has marked it suitable for them." : " Under-18s can't see it: only a safeguarding admin can mark a group suitable for them."}
+            You approve each request.
+            {current?.u18Suitable ? " Under-18s can see it too." : " Under-18s can't see it unless a safeguarding admin allows it."}
           </Text>
         </View>
 

@@ -113,9 +113,6 @@ export default function FreeUpStorage() {
             <Separator inset={40} />
             <Row swatch={t.avatar} label="Saved messages" value={use ? formatBytes(use.messagesBytes) : ""} />
           </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Saved messages are the most recent in each chat, kept so your chats open without a connection. They take care of themselves.
-          </Text>
         </View>
 
         <CardButton label="Clear downloaded media" busy={clearing} onPress={confirmClear} />

@@ -17,7 +17,7 @@ import { Icon } from "@/components/Icon";
 import { Tail, photoChip } from "@/components/MessageBubble";
 import { Appear, Pop, PressableScale, animateLayout, reduceMotion } from "@/components/Motion";
 import { Segmented } from "@/components/Segmented";
-import { Avatar, Card, FloatingBack, LargeTitle, Lead, TextButton, Toggle } from "@/components/ui";
+import { Avatar, Card, FloatingBack, LargeTitle, TextButton, Toggle } from "@/components/ui";
 import { PhotoWallpaper, Wallpaper } from "@/components/Wallpaper";
 import { customWallpaperUri, deleteCustomWallpaper, pickCustomWallpaper } from "@/lib/customWallpaper";
 import { haptic } from "@/lib/haptics";
@@ -128,10 +128,7 @@ export default function AppearanceScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 28, width: "100%", maxWidth: 900, alignSelf: "center" }}>
-        <View style={{ gap: 4, paddingHorizontal: 4 }}>
-          <LargeTitle>Appearance</LargeTitle>
-          <Lead style={{ fontSize: 15, lineHeight: 20 }}>Only you see these, and they stay on this phone.</Lead>
-        </View>
+        <LargeTitle style={{ paddingHorizontal: 4 }}>Appearance</LargeTitle>
 
         <Appear from={{ y: 18, scale: 0.98 }}>
           <Preview />

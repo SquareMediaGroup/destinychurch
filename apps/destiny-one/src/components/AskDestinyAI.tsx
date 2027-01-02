@@ -115,7 +115,7 @@ export function AskWelcome({ onAsk }: { onAsk: (question: string) => void }) {
         ))}
       </View>
       <Text style={{ fontSize: 13, lineHeight: 18, color: t.muted, textAlign: "center" }}>
-        DestinyAI is in beta and can get things wrong, so check anything important with a leader. In a group, type @DestinyAI to ask it there: it only sees that message and the one you&apos;re replying to.
+        DestinyAI can get things wrong, so check anything important with a leader.
       </Text>
     </View>
   );

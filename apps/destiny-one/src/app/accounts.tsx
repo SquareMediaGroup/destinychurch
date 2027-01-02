@@ -116,10 +116,6 @@ export default function Accounts() {
       </Card>
 
       {adding ? <AddAccountChoices /> : null}
-
-      <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.muted }}>
-        Switching asks you to unlock your phone. Notifications come to the account you&apos;re using.
-      </Text>
     </SheetBody>
   );
 }

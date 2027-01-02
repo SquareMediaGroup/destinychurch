@@ -65,7 +65,7 @@ export default function EditName() {
     <AuthScreen back footer={<PrimaryButton label="Save name" onPress={save} busy={busy} disabled={!ready} />}>
       <View style={{ paddingTop: 14, paddingHorizontal: 4, gap: 8 }}>
         <LargeTitle>Your name</LargeTitle>
-        <Lead>This is the name shown to other members of Destiny Church when you send a message. Please use your real name.</Lead>
+        <Lead>Please use your real name.</Lead>
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <FieldLabel>First name</FieldLabel>
@@ -105,10 +105,10 @@ export default function EditName() {
         <FormError message={error} />
         <Text style={{ fontSize: 13, lineHeight: 18, color: t.muted, paddingHorizontal: 4 }}>
           {locked
-            ? `You have used both name changes for this month. You can change your name again on ${nextDate}.`
+            ? `You can change your name again on ${nextDate}.`
             : left === undefined
               ? "You can change your name twice a month."
-              : `You can change your name twice a month. You have ${left} ${left === 1 ? "change" : "changes"} left.`}
+              : `${left} ${left === 1 ? "change" : "changes"} left this month.`}
         </Text>
       </View>
       <View style={{ marginTop: 24 }}>

@@ -38,6 +38,10 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
+    version: "0.24.5",
+    features: [{ icon: "check", title: "Fewer words, clearer screens", body: "Less small print across the app. Group info and Blocked people now say who can look at chats: the safeguarding team, not leaders." }],
+  },
+  {
     version: "0.24.4",
     features: [{ icon: "palette", title: "Icons that make sense", body: "Prayer, serving, courses, verses and more each have their own icon now, and Unpin, Unlock and Unarchive look different from Pin, Lock and Archive." }],
   },

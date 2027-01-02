@@ -34,7 +34,7 @@ export default function PrayerRequest() {
           <Text style={{ alignSelf: "flex-end", fontSize: 13, color: t.subtle }}>{`${text.length} of ${MAX_PRAYER_LENGTH}`}</Text>
         </View>
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>
-          Everyone in this group will see it and can tap &quot;I prayed&quot;. Share only what you&apos;re comfortable with the group knowing, especially about someone else. You can delete it at any time, and mark it answered later.
+          Everyone in this group will see this.
         </Text>
       </ScrollView>
       <PageSheetButtons>

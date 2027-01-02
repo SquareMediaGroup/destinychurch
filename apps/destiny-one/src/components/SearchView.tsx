@@ -257,8 +257,6 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
             <EmptyState title="Couldn't search" body={error} />
           ) : q ? (
             <EmptyState title="No results" body="Try a different word or name." />
-          ) : isTab ? (
-            <SearchHint />
           ) : undefined
         }
         renderItem={({ item }) => {
@@ -330,18 +328,6 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
       {isTab ? <LargeTitle style={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10 }}>Search</LargeTitle> : null}
       {controls}
       {list}
-    </View>
-  );
-}
-
-/**
- * The Search tab before anything's typed: what it searches.
- */
-function SearchHint() {
-  const t = useTheme();
-  return (
-    <View style={{ paddingHorizontal: 16 }}>
-      <Text style={{ paddingHorizontal: 4, fontSize: 15, color: t.muted }}>Find a chat or group by name, a message by what it said, or a church event.</Text>
     </View>
   );
 }

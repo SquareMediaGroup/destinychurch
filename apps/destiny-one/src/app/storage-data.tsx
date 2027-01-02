@@ -60,7 +60,6 @@ export default function StorageAndData() {
           <Card>
             <SettingsRow label="Upload quality" value={quality} onPress={() => choose("upload")} />
           </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>The quality photos are sent at. Everyone in the chat sees the same version.</Text>
         </View>
 
         <View style={{ gap: 7 }}>
@@ -79,9 +78,6 @@ export default function StorageAndData() {
               <Text style={{ fontSize: 17, color: isDefault ? t.subtle : "#D93A2B" }}>Reset auto-download settings</Text>
             </Pressable>
           </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Anything that doesn&apos;t load by itself shows a download button instead. Documents always wait until you open them.
-          </Text>
         </View>
       </ScrollView>
       <FloatingBack background={t.grouped} />

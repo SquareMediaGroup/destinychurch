@@ -11,7 +11,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { reduceMotion } from "@/components/Motion";
-import { Card, FloatingBack, LargeTitle, Lead, SectionLabel, Separator, SettingsRow } from "@/components/ui";
+import { Card, FloatingBack, LargeTitle, SectionLabel, Separator, SettingsRow } from "@/components/ui";
 import { useDestinyAIEnabled } from "@/lib/appGate";
 import { useTheme } from "@/theme/tokens";
 
@@ -130,10 +130,7 @@ export default function Help() {
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 22 }}>
-        <View style={{ paddingHorizontal: 4, gap: 6 }}>
-          <LargeTitle>Help</LargeTitle>
-          <Lead>Answers to the questions people ask most.</Lead>
-        </View>
+        <LargeTitle style={{ paddingHorizontal: 4 }}>Help</LargeTitle>
 
         {topics.map((topic) => (
           <View key={topic.title} style={{ gap: 7 }}>

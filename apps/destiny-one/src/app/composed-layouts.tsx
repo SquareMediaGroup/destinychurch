@@ -31,7 +31,6 @@ export default function ComposedLayouts() {
     }
   }
 
-  const adult = prefs?.isAdult !== false;
   return (
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: 48, gap: 22 }}>
@@ -49,12 +48,7 @@ export default function ComposedLayouts() {
             </View>
           </Card>
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            When this is on, DestinyAI can sometimes show an answer as a small screen made from approved pieces, such as event cards, lists and tables,
-            instead of plain text. {adult ? "Buttons can let you say you're going to an event or open a page; nothing is ever sent or saved until you tap." : "For under-18s it is a simpler version: cards, lists and links, with no buttons."}
-          </Text>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            DestinyAI is an AI and can get things wrong. Every screen it makes is checked first and kept for safeguarding review, the same as its chats.
-            {adult ? " You can turn this off at any time and answers go back to plain text." : ""}
+            DestinyAI can get things wrong. Answers are kept for safeguarding review.
           </Text>
           {prefs?.needsGuardian ? (
             <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>A parent or guardian needs to turn this on for you.</Text>

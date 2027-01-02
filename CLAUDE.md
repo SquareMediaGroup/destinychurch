@@ -33,6 +33,13 @@ Expo and the Next dev server serve whatever is on disk in the checkout they were
 - Add a "What's new" entry at the top of `apps/destiny-one/src/lib/releases.ts` for anything members would notice. A patch entry shows the release splash only with `splash: true` (see the policy at the top of that file): set it for new features, leave it off for small fixes.
 - Say the new version in the PR title and description.
 
+## Destiny One copy
+
+- **The UI explains itself.** Don't add a sentence under a control, title or row to say what it does. If something needs explaining, fix the label, icon or layout first (a row that can be tapped gets a chevron, not "Tap to...").
+- Keep words only for what the screen can't show: safeguarding and privacy, under-18 rules, something that can't be undone, why something is unavailable, an error or an empty screen. One short sentence.
+- How-to answers belong in Help (`apps/destiny-one/src/app/help.tsx`), and limits in the error shown when someone reaches them.
+- Only the **safeguarding team** can read chats or see blocks. Never write that leaders can.
+
 ## Documentation
 
 - **Keep REPOSITORY_DOCUMENTATION.md in sync** — This is the single source of truth for the codebase

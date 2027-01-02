@@ -44,7 +44,7 @@ export default function JoinRequest() {
           <Field accessibilityLabel="A note for the leaders (optional)" value={note} onChangeText={setNote} placeholder="Say hello, or what you're looking for" background={t.card} multiline maxLength={MAX_JOIN_NOTE_LENGTH} inputStyle={{ minHeight: 100, textAlignVertical: "top" }} />
         </View>
         <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>
-          A leader sees your name and your note, and answers your request. You can have up to 3 waiting at a time, and you can cancel one whenever you like.
+          A leader will see your name and note.
         </Text>
         <FormError message={error} />
       </ScrollView>

@@ -12,9 +12,9 @@ import { useTheme } from "@/theme/tokens";
 type Setting = "upload" | "photos" | "voice";
 
 const COPY: Record<Setting, { title: string; note: string }> = {
-  upload: { title: "Upload quality", note: "HD photos look sharper on big screens but take longer to send and use more data. Standard is plenty for a phone." },
-  photos: { title: "Photos", note: "When photos in your chats load by themselves. Otherwise, tap a photo to load it." },
-  voice: { title: "Voice messages", note: "When voice messages are fetched ahead, so they play straight away. Otherwise they load when you press play." },
+  upload: { title: "Upload quality", note: "HD is sharper, but slower to send and uses more data." },
+  photos: { title: "Photos", note: "When to download automatically." },
+  voice: { title: "Voice messages", note: "When to download automatically." },
 };
 
 export default function DataChoice() {

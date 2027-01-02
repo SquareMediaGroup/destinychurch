@@ -121,7 +121,7 @@ export default function ChangeEmail() {
     <AuthScreen back footer={<PrimaryButton label="Send code" onPress={send} busy={busy} disabled={!email.trim()} />}>
       <View style={{ paddingTop: 14, paddingHorizontal: 4, gap: 8 }}>
         <LargeTitle>Change email</LargeTitle>
-        <Lead>We&apos;ll email a 6-digit code to the new address. Once you enter it, that&apos;s the email you sign in with.</Lead>
+        <Lead>We&apos;ll email a 6-digit code to the new address.</Lead>
       </View>
       <View style={{ marginTop: 28, gap: 10 }}>
         <Field
@@ -143,7 +143,7 @@ export default function ChangeEmail() {
           leading={<Icon name="mail" size={20} color={t.subtle} strokeWidth={1.8} />}
           inputStyle={{ minHeight: 56 }}
         />
-        {current ? <Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: t.subtle }}>Currently {current}. No one else in Destiny One can see your email.</Text> : null}
+        {current ? <Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: t.subtle }}>Currently {current}.</Text> : null}
         <FormError message={error} />
       </View>
     </AuthScreen>

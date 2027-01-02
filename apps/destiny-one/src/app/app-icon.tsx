@@ -50,9 +50,9 @@ export default function AppIconScreen() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 24, width: "100%", maxWidth: 900, alignSelf: "center" }}>
         <View style={{ gap: 4, paddingHorizontal: 4 }}>
           <LargeTitle>App icon</LargeTitle>
-          <Lead style={{ fontSize: 15, lineHeight: 20 }}>
-            {Platform.OS === "android" ? "Choose how Destiny One looks on your Home Screen. It can take a few seconds to change, and you may need to add it to your Home Screen again." : "Choose how Destiny One looks on your Home Screen."}
-          </Lead>
+          {Platform.OS === "android" ? (
+            <Lead style={{ fontSize: 15, lineHeight: 20 }}>It can take a few seconds to change, and you may need to add it to your Home Screen again.</Lead>
+          ) : null}
         </View>
 
         <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 22, padding: RING_GAP }}>

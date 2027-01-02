@@ -707,7 +707,7 @@ function GroupChatScreen() {
       <ConfirmDialog
         visible={!!blocking}
         title={`Block ${blocking?.name ?? ""}?`}
-        body="You won't see their messages, and they won't be told. Leaders can see that you blocked them. If you feel unsafe, report the message too."
+        body="You won't see their messages, and they won't be told. The safeguarding team can see that you blocked them. If you feel unsafe, report the message too."
         confirmLabel="Block"
         destructive
         onCancel={() => setBlocking(null)}

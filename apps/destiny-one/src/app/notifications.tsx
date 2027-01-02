@@ -95,25 +95,15 @@ export default function NotificationSettings() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: 40, gap: 22 }}>
         <LargeTitle style={{ paddingHorizontal: 4 }}>Notifications</LargeTitle>
 
-        <View style={{ gap: 8 }}>
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
-            <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Allow notifications</Text>
-            <Toggle value={!!allowed} onValueChange={toggle} accessibilityLabel="Allow notifications" />
-          </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Message previews show the sender and first line. Announcements always notify unless muted.
-          </Text>
-        </View>
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
+          <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Allow notifications</Text>
+          <Toggle value={!!allowed} onValueChange={toggle} accessibilityLabel="Allow notifications" />
+        </Card>
 
-        <View style={{ gap: 8 }}>
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
-            <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Daily prayer summary</Text>
-            <Toggle value={!!me?.prayerSummary} onValueChange={(on) => void setPrayerSummary(on)} accessibilityLabel="Daily prayer summary" />
-          </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Once a day, how many people prayed for your prayer requests. No names, and nothing from the request itself.
-          </Text>
-        </View>
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
+          <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Daily prayer summary</Text>
+          <Toggle value={!!me?.prayerSummary} onValueChange={(on) => void setPrayerSummary(on)} accessibilityLabel="Daily prayer summary" />
+        </Card>
 
         {focus ? (
           <View style={{ gap: 8 }}>
@@ -150,7 +140,6 @@ export default function NotificationSettings() {
               )),
             )}
           </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, color: t.subtle }}>Tap a group to mute it.</Text>
         </View>
       </ScrollView>
       <FloatingBack background={t.grouped} />

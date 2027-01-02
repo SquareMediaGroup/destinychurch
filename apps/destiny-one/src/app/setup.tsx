@@ -12,7 +12,7 @@ import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { AuthScreen } from "@/components/AuthScreen";
 import { Icon } from "@/components/Icon";
-import { Card, FormError, LargeTitle, Lead, PrimaryButton, SectionLabel, TextButton } from "@/components/ui";
+import { Card, FormError, LargeTitle, Lead, PrimaryButton, TextButton } from "@/components/ui";
 import { ASKED_KEY } from "@/components/NotificationPrompt";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -35,10 +35,7 @@ const RECEIPT_CHOICES: { on: boolean; title: string; body: string }[] = [
 ];
 
 const TITLES = ["Read receipts", "Notifications"] as const;
-const LEADS = [
-  "Choose whether people can see when you've read their messages. You can change it any time in Profile.",
-  "Know when your groups post. You can mute any group, or turn this off, at any time.",
-] as const;
+const NOTIFICATIONS_LEAD = "Know when your groups post. You can mute any group, or turn this off, at any time.";
 
 export default function Setup() {
   const t = useTheme();
@@ -105,12 +102,11 @@ export default function Setup() {
           ))}
         </View>
         <LargeTitle>{TITLES[step]}</LargeTitle>
-        <Lead>{LEADS[step]}</Lead>
+        {step === 1 ? <Lead>{NOTIFICATIONS_LEAD}</Lead> : null}
       </View>
 
       {step === 0 ? (
-        <View style={{ marginTop: 28, gap: 8 }}>
-          <SectionLabel>Read receipts</SectionLabel>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Read receipts" style={{ marginTop: 28 }}>
           <Card>
             {RECEIPT_CHOICES.map((c, i) => {
               const on = c.on === receipts;

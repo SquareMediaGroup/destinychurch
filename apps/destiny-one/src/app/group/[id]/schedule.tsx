@@ -18,7 +18,7 @@ import { PageSheetButtons } from "@/components/Sheet";
 import { Card, Field, FieldLabel, FormError, ModalForm, ModalHeader, PrimaryButton, TextButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cleanImage } from "@/lib/cleanImage";
-import { formatUkTime } from "@/lib/format";
+import { formatUkTime, isUkTime } from "@/lib/format";
 import { keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
 import { uploadAttachment } from "@/lib/upload";
@@ -211,9 +211,8 @@ export default function Schedule() {
         <Card>
           <WhenPicker value={when} onChange={setPicked} minimumDate={range.min} maximumDate={range.max} />
         </Card>
-        <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>
-          {`It will be sent on ${formatUkTime(when)} (UK time), in your name, as long as the group is still open and you can still post there. You can change or delete it until then. Up to ${MAX_SCHEDULE_DAYS} days ahead.`}
-        </Text>
+        {/* The picker is in the phone's own time: only someone abroad needs telling what that is here. */}
+        {isUkTime(when) ? null : <Text style={{ fontSize: 14, lineHeight: 19, color: t.muted, paddingHorizontal: 4 }}>{`${formatUkTime(when)} UK time`}</Text>}
         <FormError live message={error ?? (hasContent ? problem : null)} />
       </ScrollView>
       <PageSheetButtons>

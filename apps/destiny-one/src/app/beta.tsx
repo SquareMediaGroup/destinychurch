@@ -74,7 +74,7 @@ export default function Beta() {
         <Lead style={{ textAlign: "center", maxWidth: 320 }}>
           {requested
             ? `The Destiny One team will add you to the nightly release. You'll get an invite ${Platform.OS === "android" ? "" : "from TestFlight "}by email.`
-            : "Move to the nightly release of Destiny One and try new features first. Nightly builds can be rough around the edges, and your feedback helps us fix things before everyone else sees them."}
+            : "Try new features first. Nightly builds can be rough around the edges."}
         </Lead>
         <FormError message={error} />
       </View>

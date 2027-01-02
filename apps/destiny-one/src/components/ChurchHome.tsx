@@ -107,14 +107,13 @@ export function LiveNow({ church, plan, width }: { church: D1Church; plan: { id:
       {watching ? (
         <SermonPlayer videoId={videoId} title={live?.title ?? "Sunday service"} thumbnailUrl={poster} width={width} />
       ) : (
-        <Pressable onPress={() => setWatching(true)} accessibilityRole="button" accessibilityLabel="Not in the room? Watch the service live" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, backgroundColor: pressed ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.1)" })}>
+        <Pressable onPress={() => setWatching(true)} accessibilityRole="button" accessibilityLabel="Watch live" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, backgroundColor: pressed ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.1)" })}>
           <View style={{ width: 88, height: 50, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#000000" }}>
             <Image source={{ uri: poster }} accessibilityIgnoresInvertColors resizeMode="cover" style={{ position: "absolute", width: "100%", height: "100%", opacity: 0.7 }} />
             <Icon name="play" size={20} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 16, fontWeight: "600", color: "#FFFFFF" }}>Watch live</Text>
-            <Text style={{ fontSize: 13, color: ON_PHOTO_SOFT }}>If you&apos;re not in the room</Text>
           </View>
         </Pressable>
       )}
@@ -310,7 +309,7 @@ export function WatchAndListen({ church, episodes }: { church: D1Church; episode
         </Card>
       )}
       <RowCard>
-        <IconRow icon="pencil" title="Sermon notes" body="Everything you've written, in one place" onPress={() => router.push("/notes")} />
+        <IconRow icon="pencil" title="Sermon notes" onPress={() => router.push("/notes")} />
       </RowCard>
       <CarryOn episodes={episodes} />
       {earlier.length ? (
@@ -411,7 +410,6 @@ export function Give({ url }: { url: string }) {
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 18, fontWeight: "700", color: t.text }}>Give to Destiny</Text>
-          <Text style={{ fontSize: 14, color: t.muted }}>Opens our giving page in your browser</Text>
         </View>
         <Icon name="external" size={18} color={t.subtle} />
       </Card>

@@ -118,7 +118,7 @@ export default function Feedback() {
             }
           />
           <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            This goes to the Destiny One team at church, with your app version and phone model to help fix problems.
+            Includes your app version and phone model.
           </Text>
         </View>
 
@@ -129,15 +129,10 @@ export default function Feedback() {
           </Text>
         </Card>
 
-        <View style={{ gap: 8 }}>
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
-            <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Shake to report a problem</Text>
-            <Toggle value={shakeOn} onValueChange={shakeToReport.set} accessibilityLabel="Shake to report a problem" />
-          </Card>
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Shake your phone anywhere in the app to come here. It asks first.
-          </Text>
-        </View>
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 }}>
+          <Text style={{ flex: 1, fontSize: 17, color: t.text }}>Shake to report a problem</Text>
+          <Toggle value={shakeOn} onValueChange={shakeToReport.set} accessibilityLabel="Shake to report a problem" />
+        </Card>
         <FormError message={error} />
       </ScrollView>
       <PageSheetButtons>

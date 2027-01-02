@@ -24,7 +24,6 @@ export default function Checklists() {
         refreshControl={<RefreshControl {...pull} tintColor={ORANGE} />}
       >
         <LargeTitle style={{ paddingHorizontal: 4 }}>Team checklists</LargeTitle>
-        <Text style={{ paddingHorizontal: 4, fontSize: 15, lineHeight: 21, color: t.muted }}>Pick your team, then your role. Ticks are kept on your phone until you send.</Text>
         {data ? (
           <TeamList teams={data.teams} date={londonToday()} startOpen={data.teams[0]?.slug ?? null} />
         ) : error ? (

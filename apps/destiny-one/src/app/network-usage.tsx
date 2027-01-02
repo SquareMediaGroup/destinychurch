@@ -74,12 +74,7 @@ export default function NetworkUsage() {
           </View>
         ))}
 
-        <View style={{ gap: 8 }}>
-          <CardButton label="Reset statistics" onPress={confirmReset} />
-          <Text style={{ paddingHorizontal: 16, fontSize: 13, lineHeight: 18, color: t.subtle }}>
-            Counts media sent and loaded in Destiny One on this phone. Messages themselves use very little data and aren&apos;t included.
-          </Text>
-        </View>
+        <CardButton label="Reset statistics" onPress={confirmReset} />
       </ScrollView>
       <FloatingBack background={t.grouped} />
     </View>

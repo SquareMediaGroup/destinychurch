@@ -34,6 +34,8 @@ pub struct Entry {
     pub kind: String,
     /// What a song or deck in the playlist opens.
     pub opens: String,
+    /// Its place in ProPresenter's own count, hidden ones and headings included.
+    pub at: usize,
 }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Timer {
@@ -364,7 +366,7 @@ async fn look(pro: &Pro, now: &mut Slides, slow: bool) -> Answer {
     now.playlist = if now.playlist_id.is_empty() {
         vec![]
     } else {
-        list_of(&pro.get(&format!("/v1/playlist/{}", now.playlist_id)).await?["items"]).iter().filter(|i| i["is_hidden"] != true).map(|i| Entry { id: s(&i["id"]["uuid"]), name: s(&i["id"]["name"]), kind: s(&i["type"]), opens: s(&i["presentation_info"]["presentation_uuid"]) }).collect()
+        list_of(&pro.get(&format!("/v1/playlist/{}", now.playlist_id)).await?["items"]).iter().enumerate().filter(|(_, i)| i["is_hidden"] != true).map(|(at, i)| Entry { at, id: s(&i["id"]["uuid"]), name: s(&i["id"]["name"]), kind: s(&i["type"]), opens: s(&i["presentation_info"]["presentation_uuid"]) }).collect()
     };
     Ok(())
 }

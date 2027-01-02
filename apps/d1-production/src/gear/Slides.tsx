@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { act, ask, bridge, work } from "../lib/bridge.ts";
-import { lengthOf, minutes, reckon } from "../lib/time.ts";
+import { clock, lengthOf, minutes, reckon } from "../lib/time.ts";
 import type { Layer, Slides, SlidesAct, View } from "../lib/types.ts";
 import { Icon } from "../icons.tsx";
 import { Hold } from "../parts.tsx";
@@ -89,16 +89,33 @@ function Stage({ view, d, can, t }: { view: View; d: Slides; can: boolean; t: nu
 }
 
 /** Slides that follow the singing. Practice says what it would do and does nothing. */
-function Following({ view, can }: { view: View; can: boolean }) {
+function Following({ view, can, t }: { view: View; can: boolean; t: number }) {
   const f = view.gear.following;
   const mode = view.booth.follow;
   if (!view.gear_setup.vocal && !f) return null;
   const d = f?.data;
-  const words = mode === "off" ? "Off. You change the slides." : !f ? "Starting." : !f.up ? (f.problem ?? "Starting.") : !d!.song ? "Waiting for a song." : d!.heard ? `Hears "${d!.heard}"${d!.slide !== null ? `, slide ${d!.slide + 1}` : ""}` : "Listening.";
+  const words = mode === "off" ? "Off. You change the slides." : !f ? "Starting." : !f.up ? (f.problem ?? "Starting.") : !d!.song ? (view.booth.tracks !== "off" && view.gear.tracks?.up && t - view.gear.tracks.data.at < 180_000 ? "Waiting while Playback runs the song." : "Waiting for a song.") : d!.heard ? `Hears "${d!.heard}"${d!.slide !== null ? `, slide ${d!.slide + 1}` : ""}` : "Listening.";
   return (
     <div className="row under wrap"><span>Follow the singing</span><Seg of={[["off", "Off"], ["practice", "Practice"], ["on", "On"]]} now={mode} pick={(m) => void act({ do: "follow", mode: m })} />
       <span className={`grow clip ${f && !f.up && f.problem && mode !== "off" ? "soon" : "soft"}`}>{words}</span>
       {mode === "practice" && d?.to != null && <span>It would be on slide {d.to + 1}</span>}{mode === "on" && !can && <span className="soon">ProPresenter is watch only</span>}</div>
+  );
+}
+
+/** Playback knows exactly where the song is, so while its cues come the singing waits. */
+function FromTracks({ view, can, t }: { view: View; can: boolean; t: number }) {
+  const r = view.gear.tracks;
+  const mode = view.booth.tracks;
+  if (!r) return null;
+  const d = r.data;
+  const ago = d.at ? (t - d.at) / 1000 : null;
+  const words = !r.up ? (r.problem ?? "Starting.") : ago === null ? "Nothing from Playback yet." : `${d.song ? `${d.song}, ` : ""}${d.last.toLowerCase()}, ${ago < 5 ? "just now" : ago < 90 ? `${Math.round(ago)} s ago` : `at ${clock(d.at)}`}`;
+  return (
+    <>
+      <div className="row under wrap"><span>Follow Playback</span><Seg of={[["off", "Off"], ["practice", "Practice"], ["on", "On"]]} now={mode} pick={(m) => void act({ do: "tracks", mode: m })} />
+        <span className={`grow clip ${r.up ? "soft" : "soon"}`}>{words}</span>{mode === "on" && !can && <span className="soon">ProPresenter is watch only</span>}</div>
+      {mode !== "off" && d.left && <div className="strip soon" role="status"><Icon name="warn" size={15} /><span>{d.left} The slides are yours until it is right.</span></div>}
+    </>
   );
 }
 
@@ -116,7 +133,7 @@ export function SlidesPanel({ view, t }: { view: View; t: number }) {
             {d.video && <span className={d.video.seconds - d.video.at <= 30 ? "soon num" : "soft num"}>Video {minutes(d.video.seconds - d.video.at)} left</span>}
             {!d.screens_on && <span className="soon">Hall screens are off</span>}
           </header>
-          {tab === "slides" ? <><Following view={view} can={can} /><div className="row under"><b className="grow clip">{d.open_name}</b><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "back" })}>Back</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "next" })}>Next slide</button></div><Deck d={d} can={can} here={!!view.gear_setup.slides} /></>
+          {tab === "slides" ? <><FromTracks view={view} can={can} t={t} /><Following view={view} can={can} t={t} /><div className="row under"><b className="grow clip">{d.open_name}</b><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "back" })}>Back</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "next" })}>Next slide</button></div><Deck d={d} can={can} here={!!view.gear_setup.slides} /></>
             : tab === "playlist" ? <div className="body" style={{ gap: 2 }}><label className="row" style={{ paddingBottom: 8 }}><span className="label">Playlist for this service</span><select style={{ width: 260 }} disabled={!view.gear_setup.slides} value={view.gear_setup.slides ? view.gear_setup.playlist : d.playlist_name} onChange={(e) => void ask({ ask: "gear_setup", setup: { ...view.gear_setup, playlist: e.target.value } })}><option value="">Whichever is open{d.playlist_name ? `, now ${d.playlist_name}` : ""}</option>{d.playlists.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</select></label>{!d.playlist.length && <span className="soon">Go can't open anything until a playlist is picked.</span>}{d.playlist.map((e) => e.kind === "header" ? <span key={e.id} className="label" style={{ paddingTop: 12 }}>{e.name}</span> : <button key={e.id} type="button" className={`item${e.id === d.entry ? " now" : ""}`} style={{ minHeight: 34 }} disabled={!can || e.kind === "placeholder"} onClick={() => press({ slides: "play", entry: e.id })}><span className="grow clip">{e.name}</span>{e.kind === "placeholder" && <span className="dim">Empty in ProPresenter</span>}</button>)}</div>
             : tab === "stage" ? <Stage view={view} d={d} can={can} t={t} />
             : tab === "messages" ? <div className="body"><span className="soft">Messages made in ProPresenter, such as a call to a parent. Use a number, never a child's name.</span>{d.messages.map((m) => <Message key={m.id} m={m} can={can} up={d.layers.includes("messages")} />)}{d.messages.length === 0 && <span className="dim">None yet. Make one in ProPresenter under Messages, with a Text token for the number.</span>}</div>

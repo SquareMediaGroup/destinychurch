@@ -8,7 +8,7 @@ const MIN = 60_000;
 const item = (id: number, kind: string, mins: number, at: number): Item => ({ id, name: `Item ${id}`, kind, seconds: mins * 60, planned_ms: at * MIN, comment: "", people: [], notes: [], song_key: null, cue_kind: kind, cue: false, talk: false, after: false });
 const cue = (text: string, fade: number | null = null) => ({ lights: { text, no_photos: false, fade } });
 const booth = (started = 0): Booth => ({
-  rev: 1, term: 1, go_locked_until: 0, undo: null, lengths: {}, talk_choice: {}, ready: {}, ready_for: null, rehearsal: false, checklists: {}, ticks: {}, reports: [], control: [], on_go: [], talk_timer: null, fired: [], follow: "off", loudest: {}, sound_limit: null, patch: {}, scenes: {}, messages: [], call: null, photos_held: false, bsl: true, devices: [],
+  rev: 1, term: 1, go_locked_until: 0, undo: null, lengths: {}, talk_choice: {}, ready: {}, ready_for: null, rehearsal: false, checklists: {}, ticks: {}, reports: [], control: [], on_go: [], talk_timer: null, fired: [], follow: "off", tracks: "off", loudest: {}, sound_limit: null, patch: {}, scenes: {}, messages: [], call: null, photos_held: false, bsl: true, devices: [],
   cues: { standard: { song: cue("Worship"), mc: cue("Host", 3) }, this_plan: {}, look_colours: { host: 6 }, last_time: {} },
   plan: { id: 1, name: "S", date: "2027-01-03", people: {}, read_ms: 0, items: [item(1, "Song", 4, 0), item(2, "Song", 5, 4), item(3, "MC", 0.5, 9), item(4, "Other", 2, 9.5)] },
   at: { phase: "running", item_id: 2, started_ms: started, paused_at: null, paused_ms: 0, shift_ms: 0, done: [] },

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { USUAL_LIMIT } from "../gear/Desk.tsx";
 import { pickable } from "../gear/Cameras.tsx";
 import { health, may } from "../gear/shared.tsx";
-import { act, ask } from "../lib/bridge.ts";
+import { act, ask, onMac } from "../lib/bridge.ts";
 import { SYSTEM_NAME, SYSTEMS, type GearSetup, type System, type View } from "../lib/types.ts";
 import { State } from "../parts.tsx";
 
@@ -66,6 +66,20 @@ function Inputs({ view, now, pick, label }: { view: View; now: string; pick: (na
   return <select value={now} onFocus={() => void ask({ ask: "find_inputs" })} onChange={(e) => pick(e.target.value)} aria-label={label}><option value="">None</option>{[...new Set([now, ...view.inputs])].filter(Boolean).map((n) => <option key={n} value={n}>{n === "default" ? "This computer's usual input" : n}</option>)}</select>;
 }
 
+function FromPlayback({ view, save }: { view: View; save: (g: GearSetup) => void }) {
+  const now = view.gear_setup;
+  const r = view.gear.tracks;
+  return (
+    <div className="col">
+      <span className="soft">If songs play from MultiTracks' Playback, its MIDI cues can change the slides at exactly the right moment. Set it up on the Screen computer. Then ProPresenter's own MIDI link isn't needed: don't use both.</span>
+      <div className="row"><span style={{ width: 110, flex: "none" }}>Cues come from</span><select value={now.tracks} onFocus={() => void ask({ ask: "find_inputs" })} onChange={(e) => save({ ...now, tracks: e.target.value })} aria-label="Where Playback's cues come from"><option value="">Nowhere</option>{onMac && <option value="here">Playback on this Mac</option>}{[...new Set([now.tracks, ...view.midi])].filter((n) => n && n !== "here").map((n) => <option key={n} value={n}>{n}</option>)}</select><button type="button" className="btn" onClick={() => void ask({ ask: "find_inputs" })}>Look again</button></div>
+      {now.tracks === "here" && <span className="soft">In Playback's settings, under MIDI, turn on MIDI Out and send the Lyrics Bus to D1 Production.</span>}
+      {now.tracks && now.tracks !== "here" && <span className="soft">In Playback's settings, under MIDI, turn on MIDI Out and send the Lyrics Bus to this computer.</span>}
+      {now.tracks && r && (r.up ? r.data.at ? <State tone="fine" icon="tick">Cues are arriving. The last was {r.data.last.toLowerCase()}.</State> : <State icon="wait">Listening. Play a song with cues to check it.</State> : <span className="soon">{r.problem ?? "Starting."}</span>)}
+    </div>
+  );
+}
+
 function Singing({ view, save }: { view: View; save: (g: GearSetup) => void }) {
   const now = view.gear_setup;
   const m = view.model;
@@ -105,8 +119,8 @@ const PLACES: [keyof GearSetup & ("slides" | "switcher" | "stream" | "lights" | 
 function Here({ view }: { view: View }) {
   const [now, set] = useState<GearSetup>(view.gear_setup);
   // These are saved as they are picked, so the saved copy changes underneath.
-  const { meter, meter_channel, meter_offset, vocal, vocal_channel, pictures } = view.gear_setup;
-  const live = JSON.stringify({ meter, meter_channel, meter_offset, vocal, vocal_channel, pictures });
+  const { meter, meter_channel, meter_offset, vocal, vocal_channel, pictures, tracks } = view.gear_setup;
+  const live = JSON.stringify({ meter, meter_channel, meter_offset, vocal, vocal_channel, pictures, tracks });
   useEffect(() => set((n) => ({ ...n, ...(JSON.parse(live) as Partial<GearSetup>) })), [live]);
   const sources = pickable(view.gear.switcher?.data.sources ?? {});
   const changed = JSON.stringify({ ...now, meter_offset: null }) !== JSON.stringify({ ...view.gear_setup, meter_offset: null });
@@ -127,6 +141,7 @@ function Here({ view }: { view: View }) {
       <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Sound level</span><Meter view={view} now={view.gear_setup} save={(g) => void save(g)} /></div>
       <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Camera pictures</span><Pictures view={view} save={(g) => void save(g)} /></div>
       <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Follow the singing</span><Singing view={view} save={(g) => void save(g)} /></div>
+      <div className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}><span>Follow Playback</span><FromPlayback view={view} save={(g) => void save(g)} /></div>
     </form>
   );
 }

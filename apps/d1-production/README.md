@@ -51,7 +51,9 @@ Each system is set up on **one** computer, in Gear. The others get it from there
 
 **Camera pictures over NDI.** Cameras sees each camera's picture before it goes live, and the Tech Lead sees what is on the stream. Each computer takes the pictures straight from the network, a small copy only, and only while somebody is looking. Every computer that shows them needs the free NDI Tools from ndi.video: NDI's licence doesn't let other apps include it.
 
-**Slides that follow the singing.** On the Screen computer, with the lead vocal on a channel of its own. It already knows the words, so a badly heard line is still found. Practice says when it would change and changes nothing: start there. Pressing a slide yourself always wins. It runs only during songs, never goes past the last slide, and needs a 148 MB speech model (whisper.cpp's base.en, fetched once from Gear and checked). Nothing is recorded or sent anywhere.
+**Slides that follow Playback.** When songs play from MultiTracks' Playback, its MIDI cues change the slides. On a Mac, D1 Production appears in Playback as a MIDI destination; from an iPad or another Mac, use a network session in Audio MIDI Setup. It reads the cues MultiTracks makes for ProPresenter filled in from 0: note 17 (F-1) a playlist, 18 (F#-1) an item, 19 (G-1) a slide, with the number as the velocity. Item numbers count headings. The playlist number is shown but not used: the playlist is the one picked on the Screen station. An item that isn't on or coming up is refused, and so are its slides, because those numbers are typed by hand and shift when a playlist changes. The Tech Lead is told when Playback starts the next song. Turn off ProPresenter's own MIDI link, or both will change the slides.
+
+**Slides that follow the singing.** For songs without tracks: it waits while Playback's cues are coming. On the Screen computer, with the lead vocal on a channel of its own. It already knows the words, so a badly heard line is still found. Practice says when it would change and changes nothing: start there. Pressing a slide yourself always wins. It runs only during songs, never goes past the last slide, and needs a 148 MB speech model (whisper.cpp's base.en, fetched once from Gear and checked). Nothing is recorded or sent anywhere.
 
 - **Watch first.** Everything starts as watch only. The Tech Lead allows control system by system, then chooses which of ProPresenter, ATEM and Avolites Go works. The screen says what Go will send before it is pressed, and what failed after.
 - **Names join things up.** Go opens the playlist entry with the item's name, and plays the look with the Lights cue's name. The camera is chosen on the item's Cameras cue.
@@ -114,7 +116,7 @@ Reading through ChurchSuite's API is also built (Setup > Connect with API keys i
 | Path | What's in it |
 |---|---|
 | `crates/engine` | Everything that matters, with no window: `booth.rs` (the rules), `cues.rs`, `plan_link.rs`, `churchsuite.rs` (the API), `node.rs` (running or following the clock), `wire.rs` (what is said between computers) |
-| `crates/gear` | One file per system, and `fake/`, a pretend version of each. `follow.rs` works out where in a song the singer is, `hear.rs` listens |
+| `crates/gear` | One file per system, and `fake/`, a pretend version of each. `follow.rs` works out where in a song the singer is, `hear.rs` listens. `tracks.rs` receives Playback's cues |
 | `src-tauri` | The window, the plan page window, the keychain and closing safely |
 | `src` | The screens (React). `main.tsx` is the app, `phone.tsx` the photographers' page |
 

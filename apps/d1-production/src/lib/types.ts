@@ -121,6 +121,7 @@ export interface Booth {
   talk_timer: string | null;
   fired: { id: number; system: System; what: string; state: "sending" | "done" | "failed"; why: string }[];
   follow: Follow;
+  tracks: Follow;
   loudest: Record<string, number>;
   sound_limit: number | null;
   patch: Record<string, string>;
@@ -171,6 +172,7 @@ export interface View {
   /** Cues Go was set to do, and can't. */
   by_hand: [System, string][];
   inputs: string[];
+  midi: string[];
   /** NDI sources this computer has heard of, and why there are none. */
   pictures: string[];
   pictures_problem: string | null;
@@ -195,7 +197,7 @@ export type Command =
   | { do: "talk_timer"; name: string | null }
   | { do: "sound_limit"; db: number }
   | { do: "patch"; channel: number; from: string }
-  | { do: "follow"; mode: Follow }
+  | { do: "follow" | "tracks"; mode: Follow }
   | { do: "scene"; number: number; name: string }
   | { do: "set_checklist"; station: Station; when: When; lines: string[] }
   | { do: "tick"; station: Station; line: string; on: boolean }
@@ -303,7 +305,10 @@ export interface Gear {
   loudness: Reading<Loudness> | null;
   pictures: PictureSetup[] | null;
   following: Reading<Following> | null;
+  tracks: Reading<Tracks> | null;
 }
+/** What Playback last asked for, and why it wasn't done if it wasn't. */
+export interface Tracks { last: string; song: string; at: number; left: string }
 export interface PictureSetup { source: string; input: number }
 export type Follow = "off" | "practice" | "on";
 export interface Following { heard: string; slide: number | null; to: number | null; changes: number; song: boolean }
@@ -323,6 +328,8 @@ export interface GearSetup {
   vocal: string;
   vocal_channel: number;
   pictures: PictureSetup[];
+  /** "here" for Playback on this Mac, or a MIDI input's name. */
+  tracks: string;
 }
 export type Layer = "audio" | "props" | "messages" | "announcements" | "slide" | "media" | "video_input";
 export type SlidesAct =

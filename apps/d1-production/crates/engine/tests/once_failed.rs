@@ -127,7 +127,7 @@ fn state_with(f: impl FnOnce(&mut GearState)) -> GearState { let mut g = GearSta
 fn the_exact_name_wins() {
     let mut b = Booth { plan: Some(plan()), ..Default::default() };
     b.control.insert(System::Slides); b.on_go.insert(System::Slides);
-    let e = |id: &str, name: &str| slides::Entry { id: id.into(), name: name.into(), kind: "presentation".into(), opens: "".into() };
+    let e = |id: &str, name: &str| slides::Entry { at: 0, id: id.into(), name: name.into(), kind: "presentation".into(), opens: "".into() };
     let g = state_with(|g| g.slides = Some(Reading { up: true, data: slides::Slides { playlist: vec![e("1", "Song one (last year)"), e("2", "Song one")], ..Default::default() }, ..Default::default() }));
     let i = b.plan.as_ref().unwrap().items[1].clone();
     assert_eq!(fires(&b, &g, &i, true)[0].act, GearAct::Slides(slides::Act::Play { entry: "2".into() }));

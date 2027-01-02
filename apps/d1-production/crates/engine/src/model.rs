@@ -394,6 +394,8 @@ pub struct Booth {
     /// What the last Go sent, and how each part went.
     pub fired: Vec<Fired>,
     pub follow: Follow,
+    /// The same three, for Playback's cues. Practice only shows them.
+    pub tracks: Follow,
     /// The loudest ten seconds of each item so far.
     #[serde(with = "by_item")]
     pub loudest: BTreeMap<i64, i64>,

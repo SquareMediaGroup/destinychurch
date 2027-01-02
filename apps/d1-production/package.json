@@ -1,7 +1,7 @@
 {
   "name": "d1-production",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "D1 Production: the booth app for Destiny Church services (macOS and Windows, Tauri).",
   "type": "module",
   "scripts": {

@@ -190,6 +190,8 @@ pub struct View {
     pub by_hand: Vec<(gear::System, String)>,
     /// Sound inputs here, once asked for.
     pub inputs: Vec<String>,
+    /// MIDI inputs here, found at the same time.
+    pub midi: Vec<String>,
     /// NDI sources, once asked for, and why there are none.
     pub pictures: Vec<String>,
     pub pictures_problem: Option<String>,
@@ -243,6 +245,8 @@ struct Inner {
     /// What was live when Go last cut, for Undo.
     live_before: Option<u16>,
     inputs: Vec<String>,
+    midi: Vec<String>,
+    tracks: Option<d1p_gear::Reading<gear::Tracks>>,
     pictures: Vec<String>,
     pictures_problem: Option<String>,
     model: Model,
@@ -345,6 +349,8 @@ impl Node {
                 gear: ByDevice::new(),
                 gear_rev: 0,
                 inputs: vec![],
+                midi: vec![],
+                tracks: None,
                 pictures: vec![],
                 pictures_problem: None,
                 model: Model::default(),
@@ -376,6 +382,8 @@ impl Node {
         tokio::spawn(self.clone().mind_gear());
         #[cfg(feature = "hear")]
         tokio::spawn(self.clone().mind_singing());
+        #[cfg(any(target_os = "macos", windows))]
+        tokio::spawn(self.clone().mind_tracks());
         let mut turn = self.turn.subscribe();
         loop {
             // Both under one lock, as every change of turn is made under it:
@@ -483,6 +491,7 @@ impl Node {
             gear: Self::all_gear(&i),
             gear_setup: i.me.gear.clone(),
             inputs: i.inputs.clone(),
+            midi: i.midi.clone(),
             pictures: i.pictures.clone(),
             pictures_problem: i.pictures_problem.clone(),
             model: i.model,
@@ -832,6 +841,11 @@ impl Node {
 
     pub async fn find_inputs(&self) -> Result<(), String> {
         let found = tokio::task::spawn_blocking(d1p_gear::level::inputs).await.map_err(|e| e.to_string())?;
+        #[cfg(any(target_os = "macos", windows))]
+        {
+            let midi = tokio::task::spawn_blocking(d1p_gear::tracks::ports).await.map_err(|e| e.to_string())?;
+            self.lock().midi = midi;
+        }
         self.lock().inputs = found;
         self.tell();
         Ok(())
@@ -897,6 +911,109 @@ impl Node {
         done
     }
 
+    /// Follows Playback's MIDI cues, on the computer they come in on.
+    #[cfg(any(target_os = "macos", windows))]
+    async fn mind_tracks(self: Arc<Self>) {
+        use d1p_gear::tracks::{listen, Cue, Listening};
+        let mut on: Option<(Listening, String)> = None;
+        // An item picked, and waiting for its first slide, as ProPresenter does it.
+        // With what was open then.
+        let mut picked: Option<(u8, String)> = None;
+        let mut tick = interval(Duration::from_millis(300));
+        loop {
+            let news = match &mut on {
+                Some((l, _)) => tokio::select! { n = l.news.recv() => n, _ = tick.tick() => None },
+                None => {
+                    tick.tick().await;
+                    None
+                }
+            };
+            let (port, mode, clock) = {
+                let i = self.lock();
+                (i.me.gear.tracks.trim().to_string(), i.booth.tracks, now_ms() + i.offset_ms)
+            };
+            // Listening even when it is off, so Gear can show that cues arrive.
+            if on.as_ref().map(|o| o.1.as_str()) != Some(port.as_str()).filter(|p| !p.is_empty()) {
+                on = (!port.is_empty()).then(|| (listen(&port), port));
+                self.lock().tracks = on.is_some().then(Default::default);
+                picked = None;
+                continue;
+            }
+            let Some(news) = news else { continue };
+            let cue = {
+                let mut i = self.lock();
+                let Some(t) = &mut i.tracks else { continue };
+                match news {
+                    Err(why) => {
+                        (t.up, t.problem) = (false, Some(why));
+                        continue;
+                    }
+                    Ok(cue) => {
+                        (t.up, t.problem) = (true, None);
+                        cue
+                    }
+                }
+            };
+            let Some(cue) = cue else { continue };
+            let (words, song) = {
+                let i = self.lock();
+                let s = Self::all_gear(&i).slides.filter(|r| r.up).map(|r| r.data);
+                match cue {
+                    Cue::Playlist(n) => (format!("Playlist {n}"), None),
+                    Cue::Slide(n) => (format!("Slide {n}"), None),
+                    Cue::Item(n) => (format!("Item {n}"), s.map(|s| gear::entry_for(&i.booth, &s, n).map(|e| e.name.clone()))),
+                }
+            };
+            if let Cue::Item(n) = cue {
+                picked = Some((n, Self::all_gear(&self.lock()).slides.map(|r| r.data.entry).unwrap_or_default()));
+            }
+            let done = match (cue, mode) {
+                (Cue::Slide(n), Follow::On) => self.track_slide(n, &mut picked).await,
+                _ => song.clone().map_or(Ok(()), |s| s.map(drop)),
+            };
+            let mut i = self.lock();
+            if let Some(t) = &mut i.tracks {
+                t.data.last = words;
+                t.data.at = clock;
+                if let Some(s) = song {
+                    t.data.song = s.unwrap_or_default();
+                }
+                // Picking a playlist or an item says nothing new about a slide that failed.
+                t.data.left = done.err().unwrap_or_default();
+            }
+        }
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    async fn track_slide(self: &Arc<Self>, number: u8, picked: &mut Option<(u8, String)>) -> Result<(), String> {
+        use d1p_gear::slides::Act;
+        let mut play = None;
+        {
+            let i = self.lock();
+            let s = Self::all_gear(&i).slides.filter(|r| r.up).ok_or("ProPresenter isn't answering.")?.data;
+            // Something has been opened since, by Go or by a person: that is
+            // the song now, whatever number Playback gave.
+            if picked.as_ref().is_some_and(|p| p.1 != s.entry) {
+                *picked = None;
+            }
+            if let Some((n, _)) = picked {
+                // A wrong one stays picked, so none of that song's slides land
+                // on the song that is really on. It comes right by itself if
+                // Go catches up.
+                let e = gear::entry_for(&i.booth, &s, *n)?;
+                play = (e.id != s.entry).then(|| e.id.clone());
+            }
+        }
+        if let Some(entry) = &play {
+            self.work_gear(GearAct::Slides(Act::Play { entry: entry.clone() })).await?;
+        }
+        *picked = None;
+        if play.is_some() && number == 1 {
+            return Ok(());
+        }
+        self.work_gear(GearAct::Slides(Act::Slide { at: usize::from(number) - 1 })).await
+    }
+
     /// Listens only while it has been switched on, here or from the Tech
     /// Lead's computer, and only on the computer the vocal comes into.
     #[cfg(feature = "hear")]
@@ -918,7 +1035,10 @@ impl Node {
                     let k = i.kind.to_lowercase();
                     ["song", "worship", "carol", "hymn", "music"].iter().any(|w| k.contains(w))
                 });
-                let open = if want.is_some() && singing { Self::all_gear(&i).slides.filter(|r| r.up).map(|r| Song { deck: r.data.open_id, at: r.data.at.filter(|_| r.data.showing), slides: r.data.slides.into_iter().map(|s| s.text).collect() }) } else { None };
+                // Tracks know exactly where the song is. Two things changing the
+                // same slides would fight, so while cues are coming, they win.
+                let tracks = i.booth.tracks != Follow::Off && Self::all_gear(&i).tracks.is_some_and(|t| t.up && t.data.at > i.booth.at.started_ms && now_ms() + i.offset_ms - t.data.at < 3 * 60_000);
+                let open = if want.is_some() && singing && !tracks { Self::all_gear(&i).slides.filter(|r| r.up).map(|r| Song { deck: r.data.open_id, at: r.data.at.filter(|_| r.data.showing), slides: r.data.slides.into_iter().map(|s| s.text).collect() }) } else { None };
                 (want, open.filter(|s| !s.deck.is_empty()))
             };
             song.send_if_modified(|s| { let new = *s != open; if new { *s = open.clone() } new });
@@ -1038,6 +1158,7 @@ impl Node {
             let mut i = self.lock();
             let mut now = now;
             now.following = i.following.clone();
+            now.tracks = i.tracks.clone();
             let device = i.me.device.clone();
             let empty = now == GearState::default();
             let same = i.gear.get(&device).map_or(empty, |was| *was == now);

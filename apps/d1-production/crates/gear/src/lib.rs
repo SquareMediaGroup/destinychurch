@@ -12,6 +12,7 @@
 //! - `level`  how loud the room is, from a microphone on this computer
 //! - `follow` where in a song the singer is; `hear` listens, with a speech model
 //! - `ndi`    small moving pictures from cameras
+//! - `tracks` Playback's MIDI cues, as a song's tracks play
 //! - `fake`   a pretend version of each, for tests and for trying the app at home
 
 pub mod atem;
@@ -28,6 +29,8 @@ pub mod ptz;
 mod resample;
 pub mod slides;
 pub mod titan;
+#[cfg(any(target_os = "macos", windows))]
+pub mod tracks;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 

@@ -62,6 +62,8 @@ pub struct GearSetup {
     pub vocal_channel: u16,
     /// Cameras whose pictures can be seen over NDI.
     pub pictures: Vec<PictureSetup>,
+    /// Where Playback's MIDI cues come in: "here", or an input's name.
+    pub tracks: String,
 }
 /// An NDI source, and the switcher input it is the same picture as.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -113,6 +115,20 @@ pub struct GearState {
     /// Which NDI source is which camera. Each computer fetches its own pictures.
     pub pictures: Option<Vec<PictureSetup>>,
     pub following: Option<Reading<Following>>,
+    pub tracks: Option<Reading<Tracks>>,
+}
+
+/// What Playback last asked for.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Tracks {
+    /// In words: "Slide 5".
+    pub last: String,
+    /// The song it said it was starting, by its name in the playlist.
+    pub song: String,
+    /// When the last cue came, by the clock's time.
+    pub at: i64,
+    /// Why the last cue wasn't done, if it wasn't.
+    pub left: String,
 }
 
 /// How following the singing is going.
@@ -149,6 +165,7 @@ impl GearState {
         put(&mut self.desk, from.desk);
         put(&mut self.loudness, from.loudness);
         put(&mut self.following, from.following);
+        put(&mut self.tracks, from.tracks);
         if from.pictures.is_some() {
             self.pictures = from.pictures;
         }
@@ -254,6 +271,7 @@ impl Gearbox {
             lights: self.lights.as_ref().map(|c| still(c.now())),
             desk: self.desk.as_ref().map(|c| still(c.now())),
             following: None,
+            tracks: None,
             pictures: (!self.setup.pictures.is_empty()).then(|| self.setup.pictures.clone()),
             loudness: self.meter.as_ref().map(|c| {
                 let mut r = still(c.now());
@@ -455,3 +473,21 @@ pub fn may(station: Option<Station>, s: System) -> bool {
 
 /// Gear by the computer it is on, so one going away takes only its own with it.
 pub type ByDevice = BTreeMap<String, GearState>;
+
+/// Which playlist entry Playback means by an item number, if that can be right.
+/// The numbers are typed into Playback by hand and shift when a playlist is
+/// changed, so during a service it must be what is on, or one of the next few.
+pub fn entry_for<'a>(b: &Booth, s: &'a slides::Slides, number: u8) -> Result<&'a slides::Entry, String> {
+    let e = s.playlist.iter().find(|e| e.at + 1 == usize::from(number)).ok_or(format!("Playback asked for item {number}, and the playlist has no item {number}."))?;
+    if matches!(e.kind.as_str(), "header" | "placeholder") {
+        return Err(format!("Playback asked for item {number}, which is \"{}\", with no slides. Check the number in Playback.", e.name));
+    }
+    if b.at.phase == Phase::Running {
+        let stops: Vec<&Item> = b.plan.iter().flat_map(|p| &p.items).filter(|i| !i.cue).collect();
+        let here = stops.iter().position(|i| Some(i.id) == b.at.item_id).unwrap_or(0);
+        if !stops.iter().skip(here).take(4).any(|i| same_name(&i.name, &e.name)) {
+            return Err(format!("Playback asked for \"{}\" (item {number}), which isn't on or coming up. Check the number in Playback.", e.name));
+        }
+    }
+    Ok(e)
+}

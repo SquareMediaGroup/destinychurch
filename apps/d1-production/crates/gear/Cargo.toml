@@ -25,6 +25,7 @@ whisper-rs = { version = "0.16", optional = true }
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 cpal = "0.16"
+midir = "0.11"
 
 # The graphics chip makes it several times faster.
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]

@@ -62,11 +62,16 @@ function Overrun({ view, b, n }: { view: View; b: Booth; n: Now }) {
 function MovedOn({ view, n, go, jump }: { view: View; n: Now; go: () => void; jump: (i: Item) => void }) {
   const [left, leave] = useState("");
   const s = view.gear.slides;
-  if (view.booth.at.phase !== "running" || !s?.up || !s.data.showing || !s.data.open_name || left === s.data.open_id) return null;
-  if (n.now && sameName(n.now.name, s.data.open_name)) return null;
-  const at = n.stops.slice(n.index + 1, n.index + 5).find((i) => sameName(i.name, s.data.open_name));
+  const p = view.gear.tracks;
+  // Playback says so first: its song starts before the first slide changes.
+  const song = p?.up && p.data.song && p.data.at > view.booth.at.started_ms ? p.data.song : null;
+  const open = s?.up && s.data.showing ? s.data.open_name : "";
+  const name = song && !(n.now && sameName(n.now.name, song)) ? song : open;
+  if (view.booth.at.phase !== "running" || !name || left === name) return null;
+  if (n.now && sameName(n.now.name, name)) return null;
+  const at = n.stops.slice(n.index + 1, n.index + 5).find((i) => sameName(i.name, name));
   if (!at) return null;
-  return <div className="strip"><Icon name="screen" size={15} /><span className="grow">ProPresenter is already on <b>{at.name}</b>.</span><button type="button" className={`btn${at.id === n.next?.id ? " main" : ""}`} onClick={() => (at.id === n.next?.id ? go() : jump(at))}>{at.id === n.next?.id ? "Go to it" : "Jump to it"}</button><button type="button" className="btn bare" onClick={() => leave(s.data.open_id)}>Not yet</button></div>;
+  return <div className="strip"><Icon name="screen" size={15} /><span className="grow">{name === song ? "Playback has started" : "ProPresenter is already on"} <b>{tidy(at.name).name}</b>.</span><button type="button" className={`btn${at.id === n.next?.id ? " main" : ""}`} onClick={() => (at.id === n.next?.id ? go() : jump(at))}>{at.id === n.next?.id ? "Go to it" : "Jump to it"}</button><button type="button" className="btn bare" onClick={() => leave(name)}>Not yet</button></div>;
 }
 
 /** What Go couldn't do, and what it will rely on next time. */

@@ -237,9 +237,11 @@ export interface Slides {
   version: string;
   open_id: string;
   open_name: string;
-  slides: { text: string; group: string; colour: string; enabled: boolean; notes: string }[];
+  slides: { text: string; group: string; colour: string; enabled: boolean; notes: string; picture: number }[];
   at: number | null;
   playlist_name: string;
+  entry: string;
+  playlists: Pick[];
   playlist: { id: string; name: string; kind: string; opens: string }[];
   timers: { id: string; name: string; time: string; state: string }[];
   stage_message: string;
@@ -307,6 +309,7 @@ export type Follow = "off" | "practice" | "on";
 export interface Following { heard: string; slide: number | null; to: number | null; changes: number; song: boolean }
 export interface GearSetup {
   slides: string;
+  playlist: string;
   switcher: string;
   stream: string;
   stream_password?: string;

@@ -71,10 +71,19 @@ async fn the_atem() {
 #[tokio::test(flavor = "multi_thread")]
 async fn propresenter() {
     let (fake, at) = fake::slides::start(0).await.unwrap();
-    let p = slides::connect(&at.to_string());
+    let p = slides::connect(&at.to_string(), "");
     until("connects", || p.now().up && !p.now().data.playlist.is_empty()).await;
     let d = p.now().data;
-    assert_eq!((d.playlist_name.as_str(), d.playlist.len(), d.at, d.timers[0].name.as_str()), ("Sunday", 3, None, "Segment"));
+    assert_eq!((d.playlist_name.as_str(), d.playlist.len(), d.at, d.timers[0].name.as_str()), ("Sunday", 5, None, "Segment"));
+    assert!(p.act(slides::Act::Play { entry: "entry-empty".into() }).await.unwrap_err().contains("placeholder"));
+    // A bridge that comes round again: numbered as sung, pictured as listed.
+    p.act(slides::Act::Play { entry: "entry-3".into() }).await.unwrap();
+    until("arranged", || p.now().data.slides.len() == 7).await;
+    let d = p.now().data;
+    assert_eq!(d.slides.iter().map(|s| s.picture).collect::<Vec<_>>(), [0, 1, 2, 2, 0, 1, 2]);
+    assert_eq!((d.slides[0].text.as_str(), d.slides[6].text.as_str(), d.entry.as_str()), ("Verse line one\nVerse line two", "Bridge", "entry-3"));
+    p.act(slides::Act::Slide { at: 6 }).await.unwrap();
+    assert_eq!(p.now().data.at, Some(6));
     p.act(slides::Act::Play { entry: "entry-0".into() }).await.unwrap();
     until("song open", || p.now().data.slides.len() == 5 && p.now().data.at == Some(0)).await;
     assert_eq!(p.now().data.slides[2].group, "Chorus");
@@ -84,6 +93,7 @@ async fn propresenter() {
     assert!(p.act(slides::Act::Slide { at: 99 }).await.is_err());
     p.act(slides::Act::Timer { id: "timer-1".into(), seconds: 1500 }).await.unwrap();
     until("timer runs", || p.now().data.timers[0].time == "00:25:00" && p.now().data.timers[0].state == "running").await;
+    assert!(!fake.lock().unwrap().got.iter().any(|g| g.starts_with("PUT timer")), "the saved length is never changed");
     assert!(p.act(slides::Act::Timer { id: "../clear".into(), seconds: 1 }).await.is_err());
     p.act(slides::Act::StageMessage { text: "Wrap up".into() }).await.unwrap();
     assert_eq!(fake.lock().unwrap().stage, "Wrap up");

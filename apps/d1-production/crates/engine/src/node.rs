@@ -1552,8 +1552,16 @@ impl Node {
             if heard.elapsed() > QUIET {
                 return Err(quiet());
             }
+            let went = now_ms();
             tokio::select! {
                 m = inn.next() => {
+                    // The beat below wakes this every second, so a long gap means
+                    // this computer was asleep or stuck. Whatever is waiting on
+                    // the line is old, the clock's own times included, so none of
+                    // it can be trusted or carried out. Hang up and start again.
+                    if now_ms() - went > STALE_MS {
+                        return no("This computer stopped for a moment. Joining again.");
+                    }
                     let m = m.ok_or_else(quiet)?.map_err(|_| quiet())?;
                     heard = std::time::Instant::now();
                     let Ok(t) = m.to_text() else { continue };

@@ -34,7 +34,7 @@ async fn a_dead_copy_of_a_system_must_not_hide_the_live_one() {
     lead.set_gear(GearSetup { slides: format!("127.0.0.1:{}", port()), ..Default::default() }).unwrap();
     nap(2500).await;
     let shown = lead.view().gear.slides.unwrap().up;
-    let worked = lead.work_gear(GearAct::Slides(slides::Act::Next)).await;
+    let worked = lead.work_gear(GearAct::Slides(slides::Act::Play { entry: "entry-0".into() })).await;
     assert!(shown && worked.is_ok(), "lead>{} shown up: {shown}, work: {worked:?}", lead.view().device > screen.view().device);
 }
 #[tokio::test(flavor = "multi_thread")]

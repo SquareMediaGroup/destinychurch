@@ -39,6 +39,8 @@ impl System {
 #[serde(default)]
 pub struct GearSetup {
     pub slides: String,
+    /// The ProPresenter playlist to use, by name. Empty: whichever is open.
+    pub playlist: String,
     pub switcher: String,
     pub stream: String,
     /// Kept in the computer's own password store, never in a file or a view.
@@ -215,8 +217,8 @@ impl Gearbox {
         let was = std::mem::replace(&mut self.setup, to);
         let s = &self.setup;
         let on = |h: &str| !h.trim().is_empty();
-        if was.slides != s.slides || self.slides.is_none() {
-            self.slides = on(&s.slides).then(|| Arc::new(slides::connect(&s.slides)));
+        if (&was.slides, &was.playlist) != (&s.slides, &s.playlist) || self.slides.is_none() {
+            self.slides = on(&s.slides).then(|| Arc::new(slides::connect(&s.slides, &s.playlist)));
         }
         if was.switcher != s.switcher || self.switcher.is_none() {
             self.switcher = on(&s.switcher).then(|| Arc::new(atem::connect(&s.switcher)));
@@ -409,7 +411,7 @@ pub fn fires(b: &Booth, g: &GearState, item: &Item, slides: bool) -> Vec<Fire> {
     if let Some(r) = g.slides.as_ref().filter(|r| slides && r.up && on(System::Slides)) {
         // Already open: playing it again would jump back to the first slide.
         let open = same_name(&item.name, &r.data.open_name) && r.data.showing;
-        if let Some(e) = closest(&item.name, r.data.playlist.iter().filter(|e| !open && e.kind != "header"), |e| &e.name) {
+        if let Some(e) = closest(&item.name, r.data.playlist.iter().filter(|e| !open && e.kind != "header" && e.kind != "placeholder"), |e| &e.name) {
             out.push(Fire { act: GearAct::Slides(slides::Act::Play { entry: e.id.clone() }), what: format!("Open {}", e.name) });
         }
         if let (true, Some(seconds)) = (item.talk, b.lengths.get(&item.id).copied().or(item.seconds)) {

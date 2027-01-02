@@ -9203,7 +9203,7 @@ A standalone **macOS app** (not part of the website deploy) that turns NDI audio
 
 ### D1 Production (booth app, macOS + Windows) — `apps/d1-production/`
 
-Runs a service from the booth: the running order as tiles, one clock, one Go, each station's next change and the gear it works. Gear control has only been tested against pretend gear, and **every system starts as watch only**.
+Runs a service from the booth: the running order as tiles, one clock, one Go, each station's next change and the gear it works. Only ProPresenter has been worked for real; the rest has met pretend gear, and **every system starts as watch only**.
 
 - **Gear** (`crates/gear`, joined up in `crates/engine/src/gear.rs`): ProPresenter's network API, ATEM (UDP 9910), PTZ cameras (VISCA in DVIP), obs-websocket, Avolites Titan's web API and the GLD-80 (MIDI over TCP 51325), plus an A-weighted sound level from a microphone (`level.rs`). Each system is set up on one computer; readings are shared with the booth and requests are routed to that computer. The Tech Lead allows control per system, then chooses which of ProPresenter, ATEM and Avolites Go works. `src/gear/` holds each station's controls. Camera pictures come over NDI, loaded from NDI's own installer at runtime. Slides can follow the singing (`follow.rs`, `hear.rs`): whisper.cpp runs on the Screen computer and its words are matched to the song already open in ProPresenter.
 

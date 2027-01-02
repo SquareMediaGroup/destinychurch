@@ -12,8 +12,10 @@ use serde_json::{json, Value};
 #[derive(Clone)]
 pub struct Pro {
     pub entry: usize,
+    pub shown: bool,
     pub slide: Option<usize>,
     pub timer: (i64, &'static str),
+    pub just_reset: bool,
     pub stage: String,
     pub look: String,
     pub prop: bool,
@@ -23,10 +25,14 @@ pub struct Pro {
 }
 type Shared = Arc<Mutex<Pro>>;
 
-const DECKS: [(&str, &str, &[(&str, &[&str])]); 3] = [
+/// The order song two is sung in: its bridge comes round again.
+const SUNG: [usize; 5] = [0, 1, 1, 0, 1];
+
+const DECKS: [(&str, &str, &[(&str, &[&str])]); 4] = [
     ("deck-a", "Song one", &[("Verse 1", &["Amazing grace how sweet the sound\nThat saved a wretch like me", "I once was lost but now am found\nWas blind but now I see"]), ("Chorus", &["Praise God from whom all blessings flow\nPraise Him all creatures here below"]), ("Verse 2", &["'Twas grace that taught my heart to fear\nAnd grace my fears relieved", "How precious did that grace appear\nThe hour I first believed"])]),
     ("deck-b", "Church news", &[("", &["Church news"])]),
     ("deck-c", "Sermon", &[("", &["Title", "Point one", "Point two", "Point three"])]),
+    ("deck-d", "Song two", &[("Verse", &["Verse line one\rVerse line two", "Verse line three"]), ("Bridge", &["Bridge"])]),
 ];
 
 fn index(p: &Pro) -> Value {
@@ -43,7 +49,8 @@ async fn post(State(s): State<Shared>, Path(path): Path<String>, Json(body): Jso
     StatusCode::NO_CONTENT
 }
 fn count(p: &Pro) -> usize {
-    DECKS[p.entry].2.iter().map(|g| g.1.len()).sum()
+    let g = DECKS[p.entry].2;
+    if p.entry == 3 { SUNG.iter().map(|n| g[*n].1.len()).sum() } else { g.iter().map(|g| g.1.len()).sum() }
 }
 
 async fn any(State(s): State<Shared>, Path(path): Path<String>) -> Response {
@@ -58,29 +65,39 @@ async fn any(State(s): State<Shared>, Path(path): Path<String>) -> Response {
         ["presentation", "slide_index"] => Json(index(&p)).into_response(),
         ["presentation", "active"] => {
             let d = DECKS[p.entry];
-            let groups: Vec<Value> = d.2.iter().map(|(g, slides)| json!({"name": g, "color": {"red": 0.2, "green": 0.4, "blue": 0.8, "alpha": 1}, "slides": slides.iter().map(|t| json!({"enabled": true, "notes": "", "text": t, "label": "", "size": {"width": 1920, "height": 1080}})).collect::<Vec<_>>()})).collect();
-            Json(json!({"presentation": {"id": {"uuid": d.0, "name": d.1, "index": 0}, "groups": groups}})).into_response()
+            let groups: Vec<Value> = d.2.iter().enumerate().map(|(n, (g, slides))| json!({"name": g, "uuid": format!("g{n}"), "color": {"red": 0.2, "green": 0.4, "blue": 0.8, "alpha": 1}, "slides": slides.iter().map(|t| json!({"enabled": true, "notes": "", "text": t, "label": "", "size": {"width": 1920, "height": 1080}})).collect::<Vec<_>>()})).collect();
+            Json(json!({"presentation": {"id": {"uuid": d.0, "name": d.1, "index": 0}, "groups": groups, "current_arrangement": if p.entry == 3 { "sung" } else { "" }, "arrangements": [{"id": id("sung", "Sunday"), "groups": SUNG.map(|n| format!("g{n}"))}]}})).into_response()
         }
-        ["presentation", "active", at, "trigger"] => match at.parse() {
+        ["presentation", "active", at, "trigger"] if at.parse::<usize>().is_ok() => match at.parse() {
             Ok(at) if at < count(&p) => {
                 p.slide = Some(at);
                 ok
             }
             _ => StatusCode::BAD_REQUEST.into_response(),
         },
-        ["trigger", "next"] => {
+        // The real one moves whatever is clicked on in its window, not what is live.
+        ["trigger", _] => {
+            (p.entry, p.slide) = (2, Some(3));
+            ok
+        }
+        ["presentation", "active", "next", "trigger"] => {
             p.slide = Some(p.slide.map_or(0, |i| (i + 1).min(count(&p) - 1)));
             ok
         }
-        ["trigger", "previous"] => {
+        ["presentation", "active", "previous", "trigger"] => {
             p.slide = Some(p.slide.map_or(0, |i| i.saturating_sub(1)));
             ok
         }
-        ["playlist", "active"] => Json(json!({"presentation": {"playlist": {"uuid": "list-1", "name": "Sunday", "index": 0}, "item": null}, "announcements": {}})).into_response(),
-        ["playlist", "list-1"] => Json(json!({"id": {"uuid": "list-1", "name": "Sunday", "index": 0}, "items": DECKS.iter().enumerate().map(|(i, d)| json!({"id": {"uuid": format!("entry-{i}"), "name": d.1, "index": i}, "type": "presentation", "presentation_info": {"presentation_uuid": d.0}})).collect::<Vec<_>>()})).into_response(),
+        // Like the real one, nothing is active until something has been shown.
+        ["playlist", "active"] => Json(if p.shown { json!({"presentation": {"playlist": id("list-1", "Sunday"), "item": id(&format!("entry-{}", p.entry), "")}}) } else { json!({"presentation": {"playlist": null, "item": null}}) }).into_response(),
+        ["playlist", "focused"] => Json(json!({"playlist": null, "item": null})).into_response(),
+        ["playlists"] => Json(json!([{"id": id("list-0", "Old"), "field_type": "playlist", "children": []}, {"id": id("folder", "2027"), "field_type": "folder", "children": [{"id": id("list-1", "Sunday"), "field_type": "playlist", "children": []}]}])).into_response(),
+        ["playlist", "list-0"] => Json(json!({"id": id("list-0", "Old"), "items": []})).into_response(),
+        ["playlist", "list-1"] => Json(json!({"id": {"uuid": "list-1", "name": "Sunday", "index": 0}, "items": DECKS.iter().enumerate().map(|(i, d)| json!({"id": {"uuid": format!("entry-{i}"), "name": d.1, "index": i}, "type": "presentation", "presentation_info": {"presentation_uuid": d.0}})).chain([json!({"id": id("entry-empty", "Prayer"), "type": "placeholder"})]).collect::<Vec<_>>()})).into_response(),
         ["playlist", "list-1", at, "trigger"] => match at.parse::<usize>() {
             Ok(at) if at < DECKS.len() => {
                 p.entry = at;
+                p.shown = true;
                 p.slide = Some(0);
                 ok
             }
@@ -88,12 +105,16 @@ async fn any(State(s): State<Shared>, Path(path): Path<String>) -> Response {
         },
         ["timers", "current"] => Json(timer(&p)).into_response(),
         ["timer", "timer-1", what] => {
-            p.timer.1 = match *what {
-                "start" => "running",
-                _ => "stopped",
-            };
+            match *what {
+                // A start straight after a reset gets lost, as it can for real.
+                "start" if p.just_reset => p.just_reset = false,
+                "start" => p.timer.1 = "running",
+                "reset" => (p.timer, p.just_reset) = ((300, "stopped"), true),
+                _ => p.timer.1 = "stopped",
+            }
             ok
         }
+        ["timer", "timer-1"] => Json(json!({"id": id("timer-1", "Segment"), "allows_overrun": false, "countdown": {"duration": 300}})).into_response(),
         ["timer", "timer-1", "increment", by] => {
             p.timer.0 += by.parse::<i64>().unwrap_or(0);
             ok
@@ -124,7 +145,11 @@ async fn any(State(s): State<Shared>, Path(path): Path<String>) -> Response {
             p.message = None;
             ok
         }
-        ["presentation", deck, "thumbnail", at] => format!("jpeg of {deck} {at}").into_response(),
+        // One picture for each slide that exists, however often it is sung.
+        ["presentation", deck, "thumbnail", at] => match DECKS.iter().find(|d| d.0 == *deck).map(|d| d.2.iter().map(|g| g.1.len()).sum::<usize>()) {
+            Some(n) if at.parse::<usize>().is_ok_and(|a| a < n) => format!("jpeg of {deck} {at}").into_response(),
+            _ => StatusCode::NOT_FOUND.into_response(),
+        },
         ["stage", "message"] => Json(Value::String(p.stage.clone())).into_response(),
         ["status", "audience_screens"] => Json(json!(true)).into_response(),
         ["status", "layers"] => Json(json!({"slide": p.slide.is_some()})).into_response(),
@@ -140,7 +165,6 @@ async fn put(State(s): State<Shared>, Path(path): Path<String>, Json(body): Json
     p.got.push(format!("PUT {path}"));
     match path.as_str() {
         "stage/message" => p.stage = body.as_str().unwrap_or_default().into(),
-        "timer/timer-1" => p.timer.0 = body["countdown"]["duration"].as_i64().unwrap_or(0),
         _ => return StatusCode::NOT_FOUND,
     }
     StatusCode::NO_CONTENT
@@ -153,7 +177,7 @@ async fn delete(State(s): State<Shared>, Path(path): Path<String>) -> StatusCode
 }
 
 pub async fn start(port: u16) -> std::io::Result<(Shared, std::net::SocketAddr)> {
-    let state: Shared = Arc::new(Mutex::new(Pro { entry: 0, slide: None, timer: (300, "stopped"), stage: String::new(), look: "Everywhere".into(), prop: false, layout: "layout-1".into(), message: None, got: vec![] }));
+    let state: Shared = Arc::new(Mutex::new(Pro { entry: 0, shown: false, slide: None, timer: (300, "stopped"), just_reset: false, stage: String::new(), look: "Everywhere".into(), prop: false, layout: "layout-1".into(), message: None, got: vec![] }));
     let app = Router::new()
         .route("/version", get(|| async { Json(json!({"name": "Pretend", "platform": "mac", "host_description": "ProPresenter (pretend)", "api_version": "v1"})) }))
         .route("/v1/{*path}", get(any).put(put).delete(delete).post(post))

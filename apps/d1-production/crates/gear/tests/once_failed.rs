@@ -39,7 +39,7 @@ async fn start() -> (Stub, String) {
 #[tokio::test(flavor = "multi_thread")]
 async fn presses_refused_while_propresenter_hangs_must_not_fire_later() {
     let (s, at) = start().await;
-    let p = Arc::new(slides::connect(&at));
+    let p = Arc::new(slides::connect(&at, ""));
     until("up", || p.now().up).await;
     nap(300).await;
     s.hang.store(true, SeqCst);

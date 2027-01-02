@@ -1,5 +1,6 @@
 //! ProPresenter 7.9 and later, through its own network API (Settings >
 //! Network). Songs and slides are still made and fixed in ProPresenter.
+//! Checked against the real thing (22.1) on 2 January 2027.
 
 use std::time::Duration;
 
@@ -21,6 +22,9 @@ pub struct Slide {
     pub enabled: bool,
     /// What the slide's maker wrote under it.
     pub notes: String,
+    /// Where its picture is kept. Not its place in the song: a repeated chorus
+    /// has one set of pictures.
+    pub picture: usize,
 }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -49,6 +53,10 @@ pub struct Slides {
     pub playlist_name: String,
     pub playlist_id: String,
     pub playlist: Vec<Entry>,
+    /// The entry that is open.
+    pub entry: String,
+    /// Every playlist there is, and which one is in use here.
+    pub playlists: Vec<Pick>,
     pub timers: Vec<Timer>,
     pub stage_message: String,
     /// The hall screens are on.
@@ -149,14 +157,17 @@ pub enum Act {
 
 pub type ProPresenter = Connection<Slides, Act>;
 
-pub fn connect(host: &str) -> ProPresenter {
+/// `playlist` is the name of the one to use, or empty to go by what is open.
+pub fn connect(host: &str, playlist: &str) -> ProPresenter {
     let base = format!("http://{}", address(host, PORT));
-    open(move |line| run(base, line))
+    let playlist = playlist.trim().to_string();
+    open(move |line| run(base, playlist, line))
 }
 
 struct Pro {
     http: Client,
     base: String,
+    playlist: String,
 }
 impl Pro {
     async fn get(&self, path: &str) -> Result<Value, String> {
@@ -204,7 +215,8 @@ pub async fn picture(host: &str, deck: &str, at: usize) -> Result<Vec<u8>, Strin
 /// Enough to recognise a slide by. A whole book of notes on one slide would
 /// otherwise go round the booth every time anything changed.
 fn cap(v: &Value, most: usize) -> String {
-    v.as_str().unwrap_or_default().chars().take(most).collect()
+    // Lines end with a return here, not a new line.
+    v.as_str().unwrap_or_default().replace('\r', "\n").trim().chars().take(most).collect()
 }
 fn list_of(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
@@ -218,19 +230,46 @@ fn colour(v: &Value) -> String {
     if v.is_object() { format!("#{:02x}{:02x}{:02x}", c("red"), c("green"), c("blue")) } else { String::new() }
 }
 
+/// The slides in the order they are sung. ProPresenter lists each part once,
+/// but numbers slides by the arrangement in use, where a bridge can come round
+/// six times. Counting the list shows the wrong slide after the first repeat.
 fn slides_in(p: &Value) -> Vec<Slide> {
+    let groups = list_of(&p["groups"]);
+    let mut first = 0;
+    let parts: Vec<(&Value, usize)> = groups
+        .iter()
+        .map(|g| {
+            let at = first;
+            first += list_of(&g["slides"]).len();
+            (g, at)
+        })
+        .collect();
+    let now = &p["current_arrangement"];
+    let order = list_of(&p["arrangements"]).iter().find(|a| now.is_string() && a["id"]["uuid"] == *now).map(|a| list_of(&a["groups"])).unwrap_or_default();
+    let sung: Vec<(&Value, usize)> = order.iter().filter_map(|id| parts.iter().find(|(g, _)| g["uuid"] == *id).copied()).collect();
     let mut out = vec![];
-    for g in p["groups"].as_array().into_iter().flatten() {
-        for (n, x) in g["slides"].as_array().into_iter().flatten().enumerate() {
-            out.push(Slide { text: cap(&x["text"], 400), group: if n == 0 { s(&g["name"]) } else { String::new() }, colour: colour(&g["color"]), enabled: x["enabled"].as_bool().unwrap_or(true), notes: cap(&x["notes"], 200) });
+    // An empty arrangement plays the song as it is listed.
+    for (g, at) in if sung.is_empty() { parts } else { sung } {
+        for (n, x) in list_of(&g["slides"]).iter().enumerate() {
+            out.push(Slide { text: cap(&x["text"], 400), group: if n == 0 { s(&g["name"]) } else { String::new() }, colour: colour(&g["color"]), enabled: x["enabled"].as_bool().unwrap_or(true), notes: cap(&x["notes"], 200), picture: at + n });
         }
     }
     out
 }
 
-async fn run(base: String, mut line: Line<Slides, Act>) {
+/// Playlists can be kept in folders.
+fn playlists_in(v: &Value, out: &mut Vec<Pick>) {
+    for p in list_of(v) {
+        if p["field_type"] == "playlist" {
+            out.push(Pick { id: s(&p["id"]["uuid"]), name: s(&p["id"]["name"]), ..Default::default() });
+        }
+        playlists_in(&p["children"], out);
+    }
+}
+
+async fn run(base: String, playlist: String, mut line: Line<Slides, Act>) {
     let http = Client::builder().timeout(Duration::from_secs(2)).build().unwrap_or_default();
-    let pro = Pro { http, base };
+    let pro = Pro { http, base, playlist };
     let mut now = Slides::default();
     let mut tick = interval(Duration::from_millis(350));
     tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -254,7 +293,9 @@ async fn run(base: String, mut line: Line<Slides, Act>) {
                 let lists = matches!(act, Act::Look { .. } | Act::Prop { .. } | Act::StageLayout { .. });
                 let done = obey(&pro, &now, act).await;
                 if done.is_ok() && lists { extras(&pro, &mut now).await }
-                // Look straight away, so the screen follows the press.
+                // Look straight away, so the screen follows the press. The real one
+                // needs a moment before it says what it has just done.
+                if done.is_ok() { sleep(Duration::from_millis(120)).await }
                 if done.is_ok() && look(&pro, &mut now, true).await.is_ok() { line.heard(&now) }
                 let _ = answer.send(done);
             }
@@ -293,14 +334,37 @@ async fn look(pro: &Pro, now: &mut Slides, slow: bool) -> Answer {
     } else {
         None
     };
-    let list = pro.get("/v1/playlist/active").await?;
-    let list = &list["presentation"]["playlist"];
-    now.playlist_id = s(&list["uuid"]);
-    now.playlist_name = s(&list["name"]);
+    let active = pro.get("/v1/playlist/active").await?;
+    let active = &active["presentation"];
+    now.entry = s(&active["item"]["uuid"]);
+    // Nothing is active until something in it has been shown, so before a
+    // service it goes by the one picked, then the one being looked at, then the
+    // only one with anything in it.
+    let mut all = vec![];
+    playlists_in(&pro.maybe("/v1/playlists").await, &mut all);
+    let mut id = all.iter().find(|p| !pro.playlist.is_empty() && p.name.eq_ignore_ascii_case(&pro.playlist)).map(|p| p.id.clone()).unwrap_or_else(|| s(&active["playlist"]["uuid"]));
+    if id.is_empty() {
+        id = s(&pro.maybe("/v1/playlist/focused").await["playlist"]["uuid"]);
+    }
+    if id.is_empty() {
+        let mut full = vec![];
+        for p in all.iter().take(20) {
+            if !list_of(&pro.maybe(&format!("/v1/playlist/{}", p.id)).await["items"]).is_empty() {
+                full.push(p.id.clone());
+            }
+        }
+        if let [only] = full.as_slice() {
+            id = only.clone();
+        }
+    }
+    now.playlist_name = all.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_else(|| s(&active["playlist"]["name"]));
+    all.iter_mut().for_each(|p| p.on = p.id == id);
+    now.playlists = all;
+    now.playlist_id = id;
     now.playlist = if now.playlist_id.is_empty() {
         vec![]
     } else {
-        pro.get(&format!("/v1/playlist/{}", now.playlist_id)).await?["items"].as_array().into_iter().flatten().map(|i| Entry { id: s(&i["id"]["uuid"]), name: s(&i["id"]["name"]), kind: s(&i["type"]), opens: s(&i["presentation_info"]["presentation_uuid"]) }).collect()
+        list_of(&pro.get(&format!("/v1/playlist/{}", now.playlist_id)).await?["items"]).iter().filter(|i| i["is_hidden"] != true).map(|i| Entry { id: s(&i["id"]["uuid"]), name: s(&i["id"]["name"]), kind: s(&i["type"]), opens: s(&i["presentation_info"]["presentation_uuid"]) }).collect()
     };
     Ok(())
 }
@@ -330,23 +394,43 @@ async fn obey(pro: &Pro, now: &Slides, act: Act) -> Answer {
     }
     // Only ids ProPresenter gave us ever go into an address.
     match act {
-        Act::Next => pro.get("/v1/trigger/next").await.map(drop),
-        Act::Back => pro.get("/v1/trigger/previous").await.map(drop),
+        Act::Next | Act::Back if now.open_id.is_empty() => Err("Nothing is open in ProPresenter yet.".into()),
+        // Not /v1/trigger/next: that moves whatever is clicked on in
+        // ProPresenter's window, which can be another song altogether.
+        Act::Next => pro.get("/v1/presentation/active/next/trigger").await.map(drop),
+        Act::Back => pro.get("/v1/presentation/active/previous/trigger").await.map(drop),
         Act::Slide { at } if at < now.slides.len() => pro.get(&format!("/v1/presentation/active/{at}/trigger")).await.map(drop),
         Act::Slide { .. } => Err("There is no such slide.".into()),
         Act::Play { entry } => {
             // By where it is now: somebody may just have moved things about.
             let list = pro.get(&format!("/v1/playlist/{}", now.playlist_id)).await?;
             let at = list_of(&list["items"]).iter().position(|e| e["id"]["uuid"] == entry.as_str()).ok_or("That isn't in the playlist any more.")?;
+            if list["items"][at]["type"] == "placeholder" {
+                return Err("That is an empty placeholder in ProPresenter's playlist. Link something to it there.".into());
+            }
             pro.get(&format!("/v1/playlist/{}/{at}/trigger", now.playlist_id)).await.map(drop)
         }
         Act::Timer { id, seconds } => {
-            let t = now.timers.iter().find(|t| t.id == id).ok_or("That timer isn't in ProPresenter any more.")?;
-            // Stop first: changing a running timer doesn't restart it.
+            now.timers.iter().find(|t| t.id == id).ok_or("That timer isn't in ProPresenter any more.")?;
+            let length = pro.get(&format!("/v1/timer/{id}")).await?["countdown"]["duration"].as_i64().ok_or("That timer doesn't count down from a length. Pick one that does, in Gear.")?;
+            // Its saved length is the church's, in a library they may share. So
+            // that is left alone, and the difference added to this run only.
             pro.get(&format!("/v1/timer/{id}/stop")).await?;
-            pro.put(&format!("/v1/timer/{id}"), json!({"id": {"uuid": id, "name": t.name, "index": 0}, "allows_overrun": true, "countdown": {"duration": seconds.clamp(0, 86_400)}})).await?;
             pro.get(&format!("/v1/timer/{id}/reset")).await?;
-            pro.get(&format!("/v1/timer/{id}/start")).await.map(drop)
+            let more = seconds.clamp(0, 86_400) - length;
+            if more != 0 {
+                pro.get(&format!("/v1/timer/{id}/increment/{more}")).await?;
+            }
+            // It can miss a start that comes straight after a reset.
+            for _ in 0..4 {
+                pro.get(&format!("/v1/timer/{id}/start")).await?;
+                sleep(Duration::from_millis(120)).await;
+                let all = pro.get("/v1/timers/current").await?;
+                if list_of(&all).iter().any(|t| t["id"]["uuid"] == id.as_str() && t["state"] != "stopped") {
+                    return Ok(());
+                }
+            }
+            Err("The timer was set, but ProPresenter didn't start it. Press play on it.".into())
         }
         Act::StopTimer { id } => {
             if !now.timers.iter().any(|t| t.id == id) {

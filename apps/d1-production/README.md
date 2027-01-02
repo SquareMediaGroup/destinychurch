@@ -7,8 +7,9 @@ It stands alone: it doesn't use the website, Supabase or Destiny One. The booth
 computers talk to each other over the production network, and one of them reads
 the plan from its public ChurchSuite page.
 
-**Status: not yet used on a Sunday.** Gear control is built and tested against
-pretend gear only. Every system starts as watch only, so on the day it can sit
+**Status: not yet used on a Sunday.** ProPresenter has been worked for real
+(22.1, on a laptop with no screens attached). Everything else has only met
+pretend gear. Every system starts as watch only, so on the day it can sit
 next to the real gear and touch nothing until the Tech Lead says so.
 
 ## What it does
@@ -55,6 +56,7 @@ Each system is set up on **one** computer, in Gear. The others get it from there
 - **Watch first.** Everything starts as watch only. The Tech Lead allows control system by system, then chooses which of ProPresenter, ATEM and Avolites Go works. The screen says what Go will send before it is pressed, and what failed after.
 - **Names join things up.** Go opens the playlist entry with the item's name, and plays the look with the Lights cue's name. The camera is chosen on the item's Cameras cue.
 - **Guard rails.** A camera on the stream can't be sent to a saved shot and only creeps. A fader can't rise above 0 dB or by more than 6 dB at once, and can't be moved at all until the desk has said where it is. Go never releases a look that isn't in anybody's cue, such as the BSL light. Phantom power is shown, never switched.
+- **ProPresenter's playlist.** Nothing counts as open until something has been shown, so pick the service's playlist on the Screen station before the first Go. Empty placeholders can't be opened. Starting the preacher's timer never changes its saved length.
 - **The GLD can't be asked what is muted.** It only says so when something moves, so a channel reads "Not moved yet" until then.
 
 **Avolites:** set it up on the lighting PC itself, as `localhost`. To check Titan is ready, open `http://localhost:4430/titan/get/System/SoftwareVersion` in a browser there: it should show a version number. (Learnt from the talent show buzzers, since removed.)

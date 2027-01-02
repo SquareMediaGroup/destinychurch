@@ -1,7 +1,7 @@
 // ProPresenter, from the Screen station. Songs are still made and fixed in it.
 
 import { useEffect, useRef, useState } from "react";
-import { act, bridge, work } from "../lib/bridge.ts";
+import { act, ask, bridge, work } from "../lib/bridge.ts";
 import { lengthOf, minutes, reckon } from "../lib/time.ts";
 import type { Layer, Slides, SlidesAct, View } from "../lib/types.ts";
 import { Icon } from "../icons.tsx";
@@ -40,7 +40,7 @@ function Deck({ d, can, here }: { d: Slides; can: boolean; here: boolean }) {
         // A group's name and colour sit on its first slide, and run until the next.
         if (s.group) [group, colour] = [s.group, s.colour];
         const first = !!s.group;
-        return <button key={i} ref={i === d.at ? live : undefined} type="button" className={`slide${i === d.at && d.showing ? " now" : ""}`} disabled={!can || !s.enabled} title={s.notes || undefined} onClick={() => press({ slides: "slide", at: i })}><span className="pic"><Picture deck={d.open_id} at={i} text={s.text} here={here} /></span><span className="band" style={{ background: colour || "var(--l5)" }}><span>{i + 1}</span><span className="clip">{first ? group : ""}</span>{s.notes && <Icon name="chat" size={11} />}</span></button>;
+        return <button key={i} ref={i === d.at ? live : undefined} type="button" className={`slide${i === d.at && d.showing ? " now" : ""}`} disabled={!can || !s.enabled} title={s.notes || undefined} onClick={() => press({ slides: "slide", at: i })}><span className="pic"><Picture deck={d.open_id} at={s.picture} text={s.text} here={here} /></span><span className="band" style={{ background: colour || "var(--l5)" }}><span>{i + 1}</span><span className="clip">{first ? group : ""}</span>{s.notes && <Icon name="chat" size={11} />}</span></button>;
       })}
       {d.slides.length === 0 && <span className="dim">Nothing is open in ProPresenter.</span>}
     </div>
@@ -117,7 +117,7 @@ export function SlidesPanel({ view, t }: { view: View; t: number }) {
             {!d.screens_on && <span className="soon">Hall screens are off</span>}
           </header>
           {tab === "slides" ? <><Following view={view} can={can} /><div className="row under"><b className="grow clip">{d.open_name}</b><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "back" })}>Back</button><button type="button" className="btn" disabled={!can} onClick={() => press({ slides: "next" })}>Next slide</button></div><Deck d={d} can={can} here={!!view.gear_setup.slides} /></>
-            : tab === "playlist" ? <div className="body" style={{ gap: 2 }}><span className="label">{d.playlist_name || "No playlist is open"}</span>{d.playlist.map((e) => e.kind === "header" ? <span key={e.id} className="label" style={{ paddingTop: 12 }}>{e.name}</span> : <button key={e.id} type="button" className={`item${e.opens === d.open_id ? " now" : ""}`} style={{ minHeight: 34 }} disabled={!can} onClick={() => press({ slides: "play", entry: e.id })}><span className="grow clip">{e.name}</span></button>)}</div>
+            : tab === "playlist" ? <div className="body" style={{ gap: 2 }}><label className="row" style={{ paddingBottom: 8 }}><span className="label">Playlist for this service</span><select style={{ width: 260 }} disabled={!view.gear_setup.slides} value={view.gear_setup.slides ? view.gear_setup.playlist : d.playlist_name} onChange={(e) => void ask({ ask: "gear_setup", setup: { ...view.gear_setup, playlist: e.target.value } })}><option value="">Whichever is open{d.playlist_name ? `, now ${d.playlist_name}` : ""}</option>{d.playlists.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</select></label>{!d.playlist.length && <span className="soon">Go can't open anything until a playlist is picked.</span>}{d.playlist.map((e) => e.kind === "header" ? <span key={e.id} className="label" style={{ paddingTop: 12 }}>{e.name}</span> : <button key={e.id} type="button" className={`item${e.id === d.entry ? " now" : ""}`} style={{ minHeight: 34 }} disabled={!can || e.kind === "placeholder"} onClick={() => press({ slides: "play", entry: e.id })}><span className="grow clip">{e.name}</span>{e.kind === "placeholder" && <span className="dim">Empty in ProPresenter</span>}</button>)}</div>
             : tab === "stage" ? <Stage view={view} d={d} can={can} t={t} />
             : tab === "messages" ? <div className="body"><span className="soft">Messages made in ProPresenter, such as a call to a parent. Use a number, never a child's name.</span>{d.messages.map((m) => <Message key={m.id} m={m} can={can} up={d.layers.includes("messages")} />)}{d.messages.length === 0 && <span className="dim">None yet. Make one in ProPresenter under Messages, with a Text token for the number.</span>}</div>
             : <div className="body" style={{ gap: 20 }}>

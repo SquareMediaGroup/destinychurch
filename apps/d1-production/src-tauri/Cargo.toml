@@ -1,6 +1,6 @@
 [package]
 name = "d1-production"
-version = "0.4.0"
+version = "0.4.1"
 description = "D1 Production: the booth app for Destiny Church services"
 edition = "2021"
 publish = false

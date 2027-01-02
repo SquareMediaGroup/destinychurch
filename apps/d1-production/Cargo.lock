@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "d1-production"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "d1p-engine",
  "gethostname",

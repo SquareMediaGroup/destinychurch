@@ -30,15 +30,19 @@ export function GroupPeek({ id }: { id: string }) {
   const name = group?.name ?? summary?.group.name ?? "";
   const recent = useMemo(() => (messages ?? []).slice(-SHOWN), [messages]);
 
+  // On the first peek this is laid out once before the preview has a size, and
+  // `flex: 1` alone won't shrink back from that full height: the newest messages
+  // would sit below the edge. So both flex boxes also need flexShrink.
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, flexShrink: 1, backgroundColor: t.bg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: t.sep }}>
         <Avatar name={name} size={32} assistant={(group?.kind ?? summary?.group.kind) === "assistant"} uri={group?.iconUrl ?? summary?.group.iconUrl} />
         <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>
           {name}
         </Text>
       </View>
-      <View style={{ flex: 1, justifyContent: "flex-end", padding: 12, gap: 6 }}>
+      {/* Newest at the bottom; what doesn't fit is cut off under the header, not drawn over it. */}
+      <View style={{ flex: 1, flexShrink: 1, justifyContent: "flex-end", padding: 12, gap: 6, overflow: "hidden" }}>
         {recent.map((m) => (
           <View
             key={m.id}

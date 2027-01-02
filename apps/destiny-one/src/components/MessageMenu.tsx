@@ -91,7 +91,7 @@ function items(m: LocalMessage, a: MessageMenuActions): Item[][] {
   if (a.onShare && m.attachment) everyday.push({ label: "Share", icon: "share", run: a.onShare });
   if (a.onRemoveVerse) everyday.push({ label: "Remove verse card", icon: "close", run: a.onRemoveVerse });
   if (a.onClosePoll) everyday.push({ label: "Close poll", icon: "lock", run: a.onClosePoll });
-  if (a.pin) everyday.push({ label: a.pin.pinned ? "Unpin" : "Pin", icon: "pin", run: a.pin.run });
+  if (a.pin) everyday.push({ label: a.pin.pinned ? "Unpin" : "Pin", icon: a.pin.pinned ? "unpin" : "pin", run: a.pin.run });
   if (a.onInfo) everyday.push({ label: "Info", icon: "info", run: a.onInfo });
   const serious: Item[] = [];
   if (theirs) serious.push({ label: "Report", icon: "flag", run: a.onReport, destructive: true });

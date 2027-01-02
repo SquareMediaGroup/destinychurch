@@ -197,7 +197,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
       {
         href: "/admin/event-popup",
         label: "Event Popup",
-        icon: "co_present",
+        icon: "event_upcoming",
         role: "event_admin",
         description: "Copy for the pop-up advertising the featured event.",
         keywords: ["promote", "modal", "event"],
@@ -238,7 +238,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
   },
   {
     label: "Courses",
-    icon: "event",
+    icon: "local_library",
     items: [
       {
         href: "/admin/featured-course",
@@ -267,7 +267,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
       {
         href: "/admin/alpha",
         label: "Alpha",
-        icon: "event",
+        icon: "lightbulb",
         role: "event_admin",
         description: "Alpha and Youth Alpha dates and sign-up links.",
         keywords: ["youth alpha", "course", "dates"],
@@ -493,7 +493,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
       {
         href: "/admin/onboarding",
         label: "Onboarding",
-        icon: "school",
+        icon: "rocket_launch",
         role: "super_admin",
         description: "The videos and sandbox each access level gets, and the admin seen from their side.",
         keywords: ["tour", "training", "sandbox", "videos", "welcome", "preview", "roles", "new starter"],
@@ -579,7 +579,7 @@ export const ADMIN_QUICK_ACTIONS: AdminQuickAction[] = [
   {
     id: "new-product",
     label: "New product",
-    icon: "add_shopping_cart",
+    icon: "add_box",
     role: "store_admin",
     href: "/admin/store/products/new",
     keywords: ["create", "add", "shop", "merch"],

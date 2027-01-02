@@ -19,7 +19,7 @@ import { haptic } from "@/lib/haptics";
 import { registerForPush } from "@/lib/push";
 import { markSetupSeen } from "@/state/setupSeen";
 import { errorMessage, useSession } from "@/state/session";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 const RECEIPT_CHOICES: { on: boolean; title: string; body: string }[] = [
   {
@@ -146,7 +146,7 @@ export default function Setup() {
                       justifyContent: "center",
                     }}
                   >
-                    {on ? <Icon name="check" size={14} color={t.dark ? "#0E1013" : "#FFFFFF"} strokeWidth={3.2} /> : null}
+                    {on ? <Icon name="check" size={14} color={t.onTint} strokeWidth={3.2} /> : null}
                   </View>
                 </Pressable>
               );
@@ -156,7 +156,7 @@ export default function Setup() {
       ) : (
         <View style={{ marginTop: 40, alignItems: "center" }}>
           <View style={{ width: 88, height: 88, borderRadius: 26, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="bell" size={42} color={INK} strokeWidth={1.9} />
+            <Icon name="bell" size={42} color={t.onAccent} strokeWidth={1.9} />
           </View>
         </View>
       )}

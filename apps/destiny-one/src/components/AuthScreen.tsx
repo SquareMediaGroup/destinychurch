@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BackButton } from "@/components/ui";
+import { HeaderButtons } from "@/components/HeaderButtons";
 import { useKeyboardOverlap } from "@/lib/useKeyboardOverlap";
 import { useTheme } from "@/theme/tokens";
 
@@ -15,16 +15,13 @@ export function AuthScreen({ children, footer, back, grouped }: { children: Reac
   return (
     <View style={{ flex: 1, paddingBottom: overlap, backgroundColor: grouped ? t.grouped : t.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: 20 }}>
-        {back ? (
-          <View style={{ height: 52, justifyContent: "center" }}>
-            <BackButton />
-          </View>
-        ) : null}
+        {back ? <View style={{ height: 52 }} /> : null}
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
         {footer ? <View style={{ paddingTop: 16, gap: 8 }}>{footer}</View> : null}
       </View>
+      {back ? <HeaderButtons /> : null}
     </View>
   );
 }

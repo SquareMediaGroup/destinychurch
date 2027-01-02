@@ -10,11 +10,12 @@ import { ChurchPage, Heading, Pill, ProgressBar, Tag, Thumb } from "@/components
 import { sermonLine } from "@/components/ChurchHome";
 import { Segmented } from "@/components/Segmented";
 import { SermonPlayer, sermonWatchUrl } from "@/components/SermonPlayer";
-import { Card, EmptyState, ErrorState, GlassIconButton, SkeletonRows } from "@/components/ui";
+import { Card, EmptyState, ErrorState, SkeletonRows } from "@/components/ui";
+import { ZoomFrom, ZoomLink, ZoomTo } from "@/components/Zoom";
 import { longLength, playClock } from "@/lib/format";
 import { downloadEpisode, removeEpisode, useDownloads } from "@/lib/podcastDownloads";
 import { useChurch, useLibrary } from "@/lib/queries";
-import { useNoteFor, useOpenNote } from "@/lib/useNoteFor";
+import { useNoteFor, useNotePage } from "@/lib/useNoteFor";
 import { player, unfinished, useListening, usePlayer } from "@/state/player";
 import { toggleSaved, useSavedSermons } from "@/state/savedSermons";
 import { errorMessage } from "@/state/session";
@@ -43,7 +44,7 @@ export default function Sermon() {
   const title = (listen ? episode?.title : video?.title) ?? video?.title ?? episode?.title ?? "";
   const noteVideo = video?.id ?? null;
   const note = useNoteFor(noteVideo, title);
-  const openNote = useOpenNote(noteVideo, title);
+  const notePage = useNotePage(noteVideo, title);
 
   if (!video && !episode) {
     return (
@@ -80,15 +81,19 @@ export default function Sermon() {
   return (
     <ChurchPage
       corner={
-        <>
-          <GlassIconButton icon={isSaved ? "check" : "bookmark"} label={isSaved ? "Saved. Tap to remove" : "Save for later"} onPress={() => toggleSaved(shown.id)} />
-          <GlassIconButton icon="share" label="Share" onPress={() => void Share.share({ message: `${title}\n${video ? sermonWatchUrl(video.id) : episode!.audioUrl}` }).catch(() => undefined)} />
-        </>
+        [
+          [
+            { id: "save", symbol: isSaved ? "bookmark.fill" : "bookmark", icon: isSaved ? "bookmarkCheck" : "bookmark", label: isSaved ? "Saved. Tap to remove" : "Save for later", onPress: () => toggleSaved(shown.id) },
+            { id: "share", symbol: "square.and.arrow.up", icon: "share", label: "Share", onPress: () => void Share.share({ message: `${title}\n${video ? sermonWatchUrl(video.id) : episode!.audioUrl}` }).catch(() => undefined) },
+          ],
+        ]
       }
     >
-      <View style={{ width: cardWidth, alignSelf: "center", borderRadius: 22, overflow: "hidden" }}>
-        {listen ? <Thumb uri={episode!.imageUrl ?? video?.thumbnailUrl} width="100%" radius={0} icon="headphones" /> : <SermonPlayer videoId={video!.id} title={video!.title} thumbnailUrl={video!.thumbnailUrl} width={cardWidth} />}
-      </View>
+      <ZoomTo>
+        <View style={{ width: cardWidth, alignSelf: "center", borderRadius: 22, overflow: "hidden" }}>
+          {listen ? <Thumb uri={episode!.imageUrl ?? video?.thumbnailUrl} width="100%" radius={0} icon="headphones" /> : <SermonPlayer videoId={video!.id} title={video!.title} thumbnailUrl={video!.thumbnailUrl} width={cardWidth} />}
+        </View>
+      </ZoomTo>
 
       {video && episode ? <Segmented options={["Watch", "Listen"]} index={listen ? 1 : 0} height={40} accessibilityLabel="Sermon" onChange={(i) => setChosen(i === 1)} /> : null}
 
@@ -118,12 +123,18 @@ export default function Sermon() {
 
       <View style={{ gap: 8 }}>
         <Heading title="My notes" />
-        <Card>
-          <Pressable onPress={openNote} accessibilityRole="button" accessibilityLabel={note ? "Open my notes on this sermon" : "Start notes on this sermon"} style={({ pressed }) => ({ padding: 16, gap: 8, minHeight: 96, backgroundColor: pressed ? t.fill : "transparent" })}>
-            <Text numberOfLines={6} style={{ fontSize: 16, lineHeight: 22, color: note?.body.trim() ? t.text : t.subtle }}>{note?.body.trim() || "Write down what stands out"}</Text>
-            <Text style={{ fontSize: 13, color: t.muted }}>Only you can see these.</Text>
-          </Pressable>
-        </Card>
+        <ZoomLink href={notePage.href}>
+          {(open) => (
+            <ZoomFrom radius={22}>
+              <Card>
+                <Pressable onPress={() => void notePage.ready().then(open)} accessibilityRole="button" accessibilityLabel={note ? "Open my notes on this sermon" : "Start notes on this sermon"} style={({ pressed }) => ({ padding: 16, gap: 8, minHeight: 96, backgroundColor: pressed ? t.fill : "transparent" })}>
+                  <Text numberOfLines={6} style={{ fontSize: 16, lineHeight: 22, color: note?.body.trim() ? t.text : t.subtle }}>{note?.body.trim() || "Write down what stands out"}</Text>
+                  <Text style={{ fontSize: 13, color: t.muted }}>Only you can see these.</Text>
+                </Pressable>
+              </Card>
+            </ZoomFrom>
+          )}
+        </ZoomLink>
       </View>
     </ChurchPage>
   );

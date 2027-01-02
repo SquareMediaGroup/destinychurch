@@ -21,7 +21,7 @@ import { useTabBarClearance } from "@/components/ScreenInsets";
 import { MIN_SEARCH_CHARS, type D1CommunitySummary, type D1DiscoverGroup, type D1EventSummary, type D1GroupSummary, type D1MessageHit } from "@destiny/shared";
 import { liquidGlass } from "@/components/GlassSurface";
 import { useTwoPane } from "@/components/Pane";
-import { EventRow } from "@/components/EventRow";
+import { EventLink } from "@/components/EventRow";
 import { AskPill } from "@/components/AskDestinyAI";
 import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, Field, LargeTitle, TextButton } from "@/components/ui";
@@ -226,7 +226,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
           onPress={() => router.push("/discover")}
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: pressed ? t.fill2 : t.fill })}
         >
-          <Icon name="people" size={20} color={t.tint} strokeWidth={2} />
+          <Icon name="compass" size={20} color={t.tint} strokeWidth={2} />
           <Text style={{ flex: 1, fontSize: 16, fontWeight: "600", color: t.text }}>Discover groups</Text>
           <Icon name="chevronRight" size={13} color={t.subtle} strokeWidth={2.4} />
         </Pressable>
@@ -288,7 +288,7 @@ export function SearchView({ mode, groupId }: { mode: "tab" | "modal"; groupId?:
             const e = item.hit;
             return (
               <View style={{ paddingHorizontal: 16 }}>
-                <EventRow event={e} onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: e.slug } })} onLongPress={() => eventActions(e)} />
+                <EventLink event={e} onLongPress={() => eventActions(e)} />
               </View>
             );
           }

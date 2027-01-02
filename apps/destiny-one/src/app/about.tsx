@@ -16,11 +16,11 @@ export default function About() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 16 }}>
         <LargeTitle style={{ paddingHorizontal: 4 }}>About</LargeTitle>
         <Card>
-          <SettingsRow icon="doc" label="Privacy notice" onPress={() => openDocument("privacy")} />
+          <SettingsRow icon="lock" label="Privacy notice" onPress={() => openDocument("privacy")} />
           <Separator inset={62} />
           <SettingsRow icon="terms" label="Terms" onPress={() => openDocument("terms")} />
           <Separator inset={62} />
-          <SettingsRow icon="docLines" label="Bible copyright" onPress={() => router.push("/bible-copyright")} />
+          <SettingsRow icon="book" label="Bible copyright" onPress={() => router.push("/bible-copyright")} />
         </Card>
       </ScrollView>
       <FloatingBack background={t.grouped} />

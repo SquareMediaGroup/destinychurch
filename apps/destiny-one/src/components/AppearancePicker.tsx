@@ -61,7 +61,7 @@ export function Tick({ size = 22 }: { size?: number }) {
   return (
     <Appear from={{ scale: 0.2 }} style={{ position: "absolute", right: 6, bottom: 6 }}>
       <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.tint, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: t.bg }]}>
-        <Icon name="check" size={Math.round(size * 0.55)} color={t.dark ? "#0E1013" : "#FFFFFF"} strokeWidth={3.4} />
+        <Icon name="check" size={Math.round(size * 0.55)} color={t.onTint} strokeWidth={3.4} />
       </View>
     </Appear>
   );

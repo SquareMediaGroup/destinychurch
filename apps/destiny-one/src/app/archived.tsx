@@ -34,7 +34,7 @@ export default function Archived() {
             <LargeTitle style={{ paddingHorizontal: 4 }}>Archived</LargeTitle>
             {aiArchived ? (
               <Card shadow>
-                <SwipeActions actions={[{ key: "archive", label: "Unarchive", icon: "archive", bg: "#5B6570", onPress: () => toggleChatArchive(aiArchived) }]} background={t.card}>
+                <SwipeActions actions={[{ key: "archive", label: "Unarchive", icon: "unarchive", bg: "#5B6570", onPress: () => toggleChatArchive(aiArchived) }]} background={t.card}>
                   <Link href={`/group/${aiArchived.id}`} asChild>
                     <CardGroupRow group={aiArchived} onPressIn={() => prefetchGroup(aiArchived.id)} />
                   </Link>
@@ -51,7 +51,7 @@ export default function Archived() {
               {groups.map((g, i) => (
                 <View key={g.id}>
                   {i > 0 ? <Separator inset={70} /> : null}
-                  <SwipeActions actions={[{ key: "archive", label: "Unarchive", icon: "archive", bg: "#5B6570", onPress: () => toggleChatArchive(g) }]} background={t.card}>
+                  <SwipeActions actions={[{ key: "archive", label: "Unarchive", icon: "unarchive", bg: "#5B6570", onPress: () => toggleChatArchive(g) }]} background={t.card}>
                     <Link href={`/group/${g.id}`} asChild>
                       <CardGroupRow group={g} onPressIn={() => prefetchGroup(g.id)} />
                     </Link>

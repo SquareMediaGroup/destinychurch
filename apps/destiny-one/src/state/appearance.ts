@@ -1,10 +1,10 @@
 // The person's own look for chats: send colour and conversation wallpaper.
-// Kept on this phone only (AsyncStorage), as a tiny external store so every
+// Kept on this phone and in its iCloud backup (lib/backedUpStorage.ts), as a tiny external store so every
 // screen re-renders the moment it changes, including the live preview.
 
 import { useSyncExternalStore } from "react";
 import { Appearance as SystemAppearance } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { backedUpStorage } from "@/lib/backedUpStorage";
 import { CUSTOM_WALLPAPER, DEFAULT_BLUR, DEFAULT_DIM, DEFAULT_SEND_COLOUR, DEFAULT_WALLPAPER, MAX_DIM, PHOTO_WALLPAPERS, SEND_COLOURS, WALLPAPERS, unit } from "@/theme/appearance";
 
 /** "black" is True dark: the near-black look. It is a dark scheme as far as the phone is concerned. */
@@ -42,7 +42,7 @@ function applyMode() {
 }
 
 function save() {
-  AsyncStorage.setItem(KEY, JSON.stringify(current)).catch(() => undefined); // not being saved is fine; it just resets next launch
+  backedUpStorage.setItem(KEY, JSON.stringify(current)).catch(() => undefined); // not being saved is fine; it just resets next launch
 }
 
 /** Only ids we still ship: a removed option falls back to the default. */
@@ -78,7 +78,7 @@ export const appearance = {
   /** Called once at launch. */
   async load() {
     try {
-      const raw = await AsyncStorage.getItem(KEY);
+      const raw = await backedUpStorage.getItem(KEY);
       if (raw) {
         current = sanitise(JSON.parse(raw));
         applyMode();

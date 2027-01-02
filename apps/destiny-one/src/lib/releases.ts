@@ -38,8 +38,47 @@ export function namedVersion(version: string): string {
 
 const ALL: Release[] = [
   {
-    version: "0.23.16",
+    version: "0.24.5",
     features: [{ icon: "check", title: "Fewer words, clearer screens", body: "Less small print across the app. Group info and Blocked people now say who can look at chats: the safeguarding team, not leaders." }],
+  },
+  {
+    version: "0.24.4",
+    features: [{ icon: "palette", title: "Icons that make sense", body: "Prayer, serving, courses, verses and more each have their own icon now, and Unpin, Unlock and Unarchive look different from Pin, Lock and Archive." }],
+  },
+  {
+    version: "0.24.3",
+    features: [{ icon: "sparkle", title: "White on orange", body: "Icons and words on orange buttons are now white." }],
+  },
+  {
+    version: "0.24.2",
+    iosOnly: true,
+    features: [{ icon: "sparkle", title: "Cards that open up", body: "Tap a sermon, an event or a note and it grows into its page. Drag the page down, or to the side, to put it back." }],
+  },
+  {
+    version: "0.24.1",
+    iosOnly: true,
+    features: [{ icon: "sparkle", title: "Buttons that flow", body: "The glass buttons at the top now stay with you, changing shape as you move from page to page." }],
+  },
+  {
+    version: "0.24",
+    features: [
+      { icon: "pencil", title: "Notes, made new", body: "Sermon notes are now a clean page you write straight on to, with headings, checklists, highlights, links and photos in a bar over the keyboard." },
+      { icon: "book", title: "Verses appear as you type", body: "Type a reference like John 3:16 and its words go in, right under the line you wrote it on." },
+      { icon: "clock", title: "Mark the moment", body: "Listening to a sermon? Tap the clock while you write to mark that moment. Tap the time later to hear it again." },
+      { icon: "folder", title: "Pins and folders", body: "Keep the notes you go back to at the top, and sort the rest into folders." },
+      { icon: "trash", title: "Recently deleted", body: "Deleted a note by mistake? It waits 30 days before it's gone for good." },
+    ],
+  },
+  {
+    version: "0.23.16",
+    iosOnly: true,
+    features: [{ icon: "chats", title: "Clearer chat previews", body: "Press and hold a chat and you always see its newest messages, with nothing covering the chat's name." }],
+  },
+  {
+    version: "0.23.15",
+    splash: true,
+    iosOnly: true,
+    features: [{ icon: "docLines", title: "Your notes, on your next iPhone", body: "Sermon notes, pinned chats, saved sermons and your chosen look are now part of your iPhone's iCloud backup. Set up a new iPhone from that backup, sign in, and they're back. Your chats are never in it." }],
   },
   {
     version: "0.23.14",
@@ -85,7 +124,7 @@ const ALL: Release[] = [
       { icon: "sparkle", title: "DestinyAI, one tap away", body: "It's now a round button at the bottom right. To mute or lock the chat, open it and tap the dots at the top." },
       { icon: "search", title: "Ask from Search", body: "Type a question in Search and tap Ask. DestinyAI opens and starts answering." },
       { icon: "chats", title: "Easier answers", body: "DestinyAI's replies fill the screen, and it suggests what to ask next. Ask how to get to church and you'll see a map." },
-      { icon: "people", title: "Discover groups", body: "Now shows every Connect Group, just like the Church tab." },
+      { icon: "compass", title: "Discover groups", body: "Now shows every Connect Group, just like the Church tab." },
     ],
   },
   {
@@ -115,7 +154,7 @@ const ALL: Release[] = [
       { icon: "calendar", title: "A new Church tab", body: "This Sunday's times and directions, what's coming up, and what's yours, all in one place. During the service, your notes are one tap away." },
       { icon: "headphones", title: "Listen to the podcast", body: "Play sermons with your phone locked, pick up where you left off, change the speed, set a sleep timer, or download them for later." },
       { icon: "search", title: "Find any sermon", body: "Search by title, speaker or series, and save the ones you want to come back to." },
-      { icon: "clock", title: "My serving", body: "See every date you're on the rota, and tell your team leader when you're away." },
+      { icon: "calendar", title: "My serving", body: "See every date you're on the rota, and tell your team leader when you're away." },
       { icon: "people", title: "Connect Groups", body: "Find a small group that meets when you're free, and ask to join." },
       { icon: "bell", title: "Event reminders and tickets", body: "Get a reminder the day before and an hour before, and see ticket prices before you book." },
       { icon: "heart", title: "Take a next step", body: "Ask for prayer, get baptised, join a team or a course, or say you're new." },
@@ -128,7 +167,7 @@ const ALL: Release[] = [
   {
     version: "0.22.3",
     features: [
-      { icon: "docLines", title: "The Bible tab has gone", body: "Verse of the day, verses in chats and sermon notes are all still here. Highlights and notes you made with YouVersion are safe in your YouVersion account." },
+      { icon: "book", title: "The Bible tab has gone", body: "Verse of the day, verses in chats and sermon notes are all still here. Highlights and notes you made with YouVersion are safe in your YouVersion account." },
     ],
   },
   // 0.19 (DestinyAI composed layouts) has no entry on purpose: the feature ships switched off, so there is nothing
@@ -182,13 +221,13 @@ const ALL: Release[] = [
   },
   {
     version: "0.18.2",
-    features: [{ icon: "docLines", title: "Easier to find your place", body: "A clearer list of books with your recent chapters, and a new version picker." }, { icon: "check", title: "Better on iPhone Duo", body: "Unfolded, chats, Bible chapters and settings open beside the list." }, { icon: "search", title: "Search everything", body: "Chats, messages, groups, events and Bible verses in one place." }],
+    features: [{ icon: "book", title: "Easier to find your place", body: "A clearer list of books with your recent chapters, and a new version picker." }, { icon: "check", title: "Better on iPhone Duo", body: "Unfolded, chats, Bible chapters and settings open beside the list." }, { icon: "search", title: "Search everything", body: "Chats, messages, groups, events and Bible verses in one place." }],
   },
   {
     version: "0.18.1",
     splash: true,
     features: [
-      { icon: "docLines", title: "A Bible tab", body: "Every book and chapter, in the version you choose." },
+      { icon: "book", title: "A Bible tab", body: "Every book and chapter, in the version you choose." },
       { icon: "play", title: "Audio Bible", body: "Listen with the screen off, at your speed, following along verse by verse." },
       { icon: "search", title: "Search, videos and notes", body: "Find verses by theme, watch Bible videos, and keep your YouVersion notes." },
     ],
@@ -197,20 +236,20 @@ const ALL: Release[] = [
     version: "0.18",
     // The start of the YouVersion update, so an X.X release (always shows the splash).
     features: [
-      { icon: "docLines", title: "Connect YouVersion", body: "Connect your Bible App account to highlight verses and keep private notes." },
+      { icon: "book", title: "Connect YouVersion", body: "Connect your Bible App account to highlight verses and keep private notes." },
       { icon: "play", title: "Listen and search", body: "Play a chapter aloud, and find verses by what they're about in Search." },
     ],
   },
   {
     version: "0.17.3",
     // A small change, so a patch with no splash.
-    features: [{ icon: "doc", title: "A slimmer verse of the day", body: "The verse of the day now takes less room. Tap it to open the full card." }],
+    features: [{ icon: "book", title: "A slimmer verse of the day", body: "The verse of the day now takes less room. Tap it to open the full card." }],
   },
   {
     version: "0.17.1",
     // A redesign of one card and a small fix, so a patch with no splash.
     features: [
-      { icon: "doc", title: "A new verse of the day", body: "The verse now sits on a new photo each day, and tapping it opens the whole chapter, with headings and verse numbers." },
+      { icon: "book", title: "A new verse of the day", body: "The verse now sits on a new photo each day, and tapping it opens the whole chapter, with headings and verse numbers." },
       { icon: "check", title: "Close Getting started", body: "Tap the cross on the Getting started card to put it away." },
     ],
   },
@@ -272,7 +311,7 @@ const ALL: Release[] = [
     version: "0.15",
     // A big new feature, so an X.X release (always shows the splash).
     features: [
-      { icon: "check", title: "Team checklists", body: "Serving on Sunday? The Church tab shows your rota slot and its checklist. Tick tasks as you go, then send it to your team leaders." },
+      { icon: "checklist", title: "Team checklists", body: "Serving on Sunday? The Church tab shows your rota slot and its checklist. Tick tasks as you go, then send it to your team leaders." },
       { icon: "people", title: "Who's on with you", body: "See who else is serving with you, filled in from the rota." },
     ],
   },
@@ -303,15 +342,15 @@ const ALL: Release[] = [
     // A new way to do something, so it gets the splash.
     splash: true,
     features: [
-      { icon: "doc", title: "Pick a verse", body: "Tap + and choose Verse, then tap the book, chapter and verse. Tap a second verse for a range, or just type it." },
-      { icon: "docLines", title: "Tidier verses", body: "The copyright under a verse is now one line. Tap it, or go to Bible copyright in Profile, to read it all." },
+      { icon: "book", title: "Pick a verse", body: "Tap + and choose Verse, then tap the book, chapter and verse. Tap a second verse for a range, or just type it." },
+      { icon: "book", title: "Tidier verses", body: "The copyright under a verse is now one line. Tap it, or go to Bible copyright in Profile, to read it all." },
     ],
   },
   {
     version: "0.14.7",
     // Small fixes: no splash.
     features: [
-      { icon: "doc", title: "Better verses", body: "Long verses always have Read more, a verse that doesn't exist says so, and sharing one asks you first." },
+      { icon: "book", title: "Better verses", body: "Long verses always have Read more, a verse that doesn't exist says so, and sharing one asks you first." },
       { icon: "person", title: "Your picture stays put", body: "Your profile picture no longer goes missing from the tab bar on a slow connection." },
     ],
   },
@@ -344,9 +383,9 @@ const ALL: Release[] = [
     // New features, not a small fix, so it gets the splash.
     splash: true,
     features: [
-      { icon: "doc", title: "Verses in chat", body: "Type a reference like John 3:16 and the verse shows under your message, with Read in Bible App. Or tap + and choose Verse." },
-      { icon: "sparkle", title: "Verse of the day", body: "A new verse at the top of Chats every day. Tap it to read more or share it. You can hide it in Appearance." },
-      { icon: "docLines", title: "Sermon notes", body: "Take notes during a sermon from Profile, or tap Take notes on a sermon. Verses you type show under your note. Notes stay on your phone." },
+      { icon: "book", title: "Verses in chat", body: "Type a reference like John 3:16 and the verse shows under your message, with Read in Bible App. Or tap + and choose Verse." },
+      { icon: "book", title: "Verse of the day", body: "A new verse at the top of Chats every day. Tap it to read more or share it. You can hide it in Appearance." },
+      { icon: "pencil", title: "Sermon notes", body: "Take notes during a sermon from Profile, or tap Take notes on a sermon. Verses you type show under your note. Notes stay on your phone." },
     ],
   },
   {
@@ -356,13 +395,13 @@ const ALL: Release[] = [
       { icon: "clock", title: "Schedule messages", body: "Leaders: hold Send and choose Schedule to send a message, photo, event or poll later. Change or cancel it any time before it goes." },
       { icon: "poll", title: "Polls that close", body: "Give a poll a closing time. When it closes, DestinyAI posts the result in the chat." },
       { icon: "heart", title: "Prayer requests", body: "Tap + and choose Prayer request to ask your group to pray. Others can tap I prayed, and you can mark it answered." },
-      { icon: "people", title: "Discover groups", body: "Find groups open to new people on the Search tab and ask to join. A leader will answer." },
+      { icon: "compass", title: "Discover groups", body: "Find groups open to new people on the Search tab and ask to join. A leader will answer." },
     ],
   },
   {
     version: "0.13",
     features: [
-      { icon: "play", title: "Send videos", body: "Tap the + button, then Video. Videos are shrunk on your phone before they send, so they upload quickly and use less data. Up to 3 minutes." },
+      { icon: "video", title: "Send videos", body: "Tap the + button, then Video. Videos are shrunk on your phone before they send, so they upload quickly and use less data. Up to 3 minutes." },
       { icon: "clock", title: "Videos last 28 days", body: "To keep storage down, a video is deleted 28 days after it is sent. The message stays, and each video shows how long it has left." },
       { icon: "download", title: "Keep what matters", body: "Open a video and tap Keep to save a copy to your phone before it expires." },
     ],

@@ -460,7 +460,7 @@ function GroupChatScreen() {
     <View style={[{ borderRadius: 28, backgroundColor: t.card, borderWidth: 0.5, borderColor: t.glassLine, padding: 18, paddingBottom: 16, gap: 12 }, t.shadow]}>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="pause" size={15} color={t.text} strokeWidth={3.2} />
+          <Icon name={archived ? "archive" : "pause"} size={15} color={t.text} strokeWidth={archived ? 2.2 : 3.2} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{archived ? "This group is archived" : "This group is paused"}</Text>

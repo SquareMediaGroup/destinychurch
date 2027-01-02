@@ -203,7 +203,7 @@ export default function HireForm() {
       {/* Inline date/time restriction warning */}
       {dateError && (
         <div className="flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3">
-          <span className="material-symbols-rounded mt-0.5 shrink-0 text-base text-red-500" aria-hidden="true">block</span>
+          <span className="material-symbols-rounded mt-0.5 shrink-0 text-base text-red-500" aria-hidden="true">event_busy</span>
           <p className="text-sm text-red-600">{dateError}</p>
         </div>
       )}

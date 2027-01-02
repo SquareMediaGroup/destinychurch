@@ -13,7 +13,7 @@ import { playClock, shortDay } from "@/lib/format";
 import { downloadEpisode, removeEpisode, useDownloads } from "@/lib/podcastDownloads";
 import { useOpenNote } from "@/lib/useNoteFor";
 import { SPEEDS, player, usePlayer } from "@/state/player";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 const SLEEP = [
   { value: "off", label: "Off" },
@@ -73,7 +73,7 @@ export default function Player() {
           <Skip icon="skipBack" seconds={-15} label="Back 15 seconds" />
           <PressableScale onPress={() => player.toggle()} accessibilityRole="button" accessibilityLabel={playing ? "Pause" : "Play"} accessibilityState={{ busy: loading }} scaleTo={0.94}>
             <View style={{ width: 80, height: 80, borderRadius: 40, paddingLeft: playing ? 0 : 4, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center", opacity: loading && !failed ? 0.6 : 1 }}>
-              <Icon name={playing ? "pause" : "play"} size={36} color={INK} strokeWidth={playing ? 3 : 2.2} />
+              <Icon name={playing ? "pause" : "play"} size={36} color={t.onAccent} strokeWidth={playing ? 3 : 2.2} />
             </View>
           </PressableScale>
           <Skip icon="skipForward" seconds={30} label="Forward 30 seconds" />

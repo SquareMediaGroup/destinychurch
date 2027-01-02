@@ -63,7 +63,14 @@ const PATHS = {
   star: "M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.2 1.2-6.3L3 9.6l6.3-.8z",
   card: "M3 6h18v12H3zM3 10h18",
   chevronUp: "M6 15l6-6 6 6",
-  tag: "M3 12V4h8l10 10-8 8zM7.5 8h.01",
+  sparkle: "M11 4l1.9 5.1L18 11l-5.1 1.9L11 18l-1.9-5.1L4 11l5.1-1.9zM18.5 16v4M16.5 18h4",
+  forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6",
+  checklist: "M11 6h9M11 12h9M11 18h9M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17",
+  heading: "M6 4v16M18 4v16M6 12h12",
+  rule: "M4 12h16",
+  course: "M12 5l10 5-10 5L2 10zM6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5M22 10v6",
+  idCard: "M3 5h18v14H3zM9 12a2 2 0 100-4 2 2 0 000 4zM6 16a3 3 0 016 0M15 10h3M15 14h3",
+  tap: "M6 8.3a7.4 7.4 0 010 7.4M9.5 6.2a11.8 11.8 0 010 11.6M12.9 4.1a15.9 15.9 0 010 15.8",
 } as const;
 
 export type IconName = keyof typeof PATHS;

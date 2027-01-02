@@ -74,7 +74,7 @@ const PIN = "#9A4A0E"; // a deep brand orange
 /** Swipe left: More (the chat-options sheet) and Archive. */
 function trailingActions(g: D1GroupSummary): SwipeAction[] {
   const actions: SwipeAction[] = [{ key: "more", label: "More", icon: "more", bg: SLATE, onPress: () => router.push({ pathname: "/chat-options", params: { id: g.id } }) }];
-  if (g.kind !== "announcements") actions.push({ key: "archive", label: g.archived ? "Unarchive" : "Archive", icon: "archive", bg: GREY, onPress: () => toggleChatArchive(g) });
+  if (g.kind !== "announcements") actions.push({ key: "archive", label: g.archived ? "Unarchive" : "Archive", icon: g.archived ? "unarchive" : "archive", bg: GREY, onPress: () => toggleChatArchive(g) });
   return actions;
 }
 
@@ -82,7 +82,7 @@ function trailingActions(g: D1GroupSummary): SwipeAction[] {
 function leadingActions(g: D1GroupSummary, pinned: boolean): SwipeAction[] {
   const unread = isUnread(g);
   const actions: SwipeAction[] = [{ key: "read", label: unread ? "Read" : "Unread", icon: unread ? "checks" : "unread", bg: BLUE, onPress: () => toggleChatRead(g) }];
-  if (canPin(g)) actions.push({ key: "pin", label: pinned ? "Unpin" : "Pin", icon: "pin", bg: PIN, onPress: () => toggleChatPin(g) });
+  if (canPin(g)) actions.push({ key: "pin", label: pinned ? "Unpin" : "Pin", icon: pinned ? "unpin" : "pin", bg: PIN, onPress: () => toggleChatPin(g) });
   return actions;
 }
 
@@ -183,7 +183,7 @@ function ChatRow({ group: g }: { group: D1GroupSummary }) {
           {g.muted ? "Unmute" : "Mute"}
         </Link.MenuAction>
         {g.kind === "announcements" ? null : (
-          <Link.MenuAction icon="archivebox" onPress={() => toggleChatArchive(g)}>
+          <Link.MenuAction icon={g.archived ? "tray.and.arrow.up" : "archivebox"} onPress={() => toggleChatArchive(g)}>
             {g.archived ? "Unarchive" : "Archive"}
           </Link.MenuAction>
         )}

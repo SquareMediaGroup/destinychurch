@@ -3,8 +3,9 @@
 // D1GroupSummary.locked, because the server writes the notifications.)
 //
 // All of it is personal list-tidying (as in WhatsApp), so for now it lives in
-// AsyncStorage rather than on the server: they don't follow you to another
-// phone. A sign-out forgets them with the rest of that account's local data.
+// phone storage rather than on the server: they only follow you to another
+// iPhone if it's set up from a backup (lib/backedUpStorage.ts). A sign-out
+// forgets them with the rest of that account's local data.
 //
 //   pinned        chat ids, oldest pin first; pinned chats sit at the top of
 //                 their community card (under Announcements). At most 3 per
@@ -17,8 +18,8 @@
 //                 you delete a chat you're still in). I stay in the group.
 
 import { useSyncExternalStore } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activeMemberId } from "@/lib/accounts";
+import { backedUpStorage } from "@/lib/backedUpStorage";
 
 export interface ChatPrefs {
   pinned: string[];
@@ -43,7 +44,7 @@ function current(): ChatPrefs {
   if (hit) return hit;
   if (!loading.has(member)) {
     loading.add(member);
-    AsyncStorage.getItem(key(member))
+    backedUpStorage.getItem(key(member))
       .then((raw) => {
         const parsed = raw ? (JSON.parse(raw) as Partial<ChatPrefs>) : {};
         if (!cache.has(member)) cache.set(member, { ...EMPTY, ...parsed });
@@ -65,7 +66,7 @@ function update(fn: (p: ChatPrefs) => ChatPrefs) {
   const next = fn(cache.get(member) ?? EMPTY);
   cache.set(member, next);
   notify();
-  AsyncStorage.setItem(key(member), JSON.stringify(next)).catch(() => undefined); // kept in memory until the app closes
+  backedUpStorage.setItem(key(member), JSON.stringify(next)).catch(() => undefined); // kept in memory until the app closes
 }
 
 function subscribe(l: () => void) {
@@ -125,7 +126,7 @@ export const chatPrefs = {
   /** Signing an account out: its pins go with it. */
   forget(memberId: string) {
     cache.delete(memberId);
-    AsyncStorage.removeItem(key(memberId)).catch(() => undefined);
+    backedUpStorage.removeItem(key(memberId)).catch(() => undefined);
     notify();
   },
 };

@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
-  s.name           = 'NativeTopButton'
+  s.name           = 'BackupExclusion'
   s.version        = '1.0.0'
-  s.summary        = 'A round Liquid Glass button whose symbol morphs when it changes.'
+  s.summary        = 'Keeps a folder out of iCloud and computer backups.'
   s.author         = 'Destiny Church'
   s.homepage       = 'https://destinytees.uk'
   s.platforms      = { :ios => '16.4' }

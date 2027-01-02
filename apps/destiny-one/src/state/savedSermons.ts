@@ -3,7 +3,7 @@
 import { memberStore } from "@/state/memberStore";
 
 /** Video or podcast episode ids, latest first. */
-const store = memberStore<{ ids: string[] }>("d1.savedSermons.v1", { ids: [] });
+const store = memberStore<{ ids: string[] }>("d1.savedSermons.v1", { ids: [] }, { backedUp: true });
 
 export const useSavedSermons = () => store.use().ids;
 export const forgetSavedSermons = store.forget;

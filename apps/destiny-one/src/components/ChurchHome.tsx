@@ -14,13 +14,14 @@ import { RsvpTag, rsvpSummary } from "@/components/Rsvp";
 import { ServingCard, londonToday, servingDay } from "@/components/Serving";
 import { SermonPlayer } from "@/components/SermonPlayer";
 import { Bone, Card, ErrorState } from "@/components/ui";
+import { ZoomFrom, ZoomLink } from "@/components/Zoom";
 import { useChurchForm } from "@/lib/churchForms";
 import { clock12, eventDay, longLength, price, shortDay } from "@/lib/format";
 import { useEventTickets } from "@/lib/queries";
 import { useOpenNote } from "@/lib/useNoteFor";
 import { errorMessage } from "@/state/session";
 import { player, unfinished, useListening, usePlayer } from "@/state/player";
-import { INK, ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
+import { ORANGE, ORANGE_LIGHT, useTheme } from "@/theme/tokens";
 
 const VENUE = { name: "Destiny Centre", place: "Destiny Centre, 395 Norton Road" };
 const londonDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso));
@@ -125,6 +126,7 @@ export function LiveNow({ church, plan, width }: { church: D1Church; plan: { id:
 
 /** Serving, my events and my Connect Group. Someone with none of those still gets the team checklists. */
 export function ForYou({ serving, dates, events, group, live }: { serving: D1Serving | undefined; dates: D1ServingDate[] | null | undefined; events: D1EventSummary[] | undefined; group: D1ConnectGroup | null; live: boolean }) {
+  const t = useTheme();
   const counts = new Map((serving?.teams ?? []).flatMap((x) => x.checklists.map((c) => [c.slug, c.taskCount] as const)));
   const slots = (serving?.upcoming ?? []).slice(0, 2);
   const plans = serving?.plans ?? [];
@@ -149,7 +151,13 @@ export function ForYou({ serving, dates, events, group, live }: { serving: D1Ser
             return <IconRow key={p.id} icon="docLines" title="Service plan" body={p.time ? `${day}, ${p.time}` : day} onPress={() => openPlan(p.id)} />;
           })}
         {mine.map((e) => (
-          <IconRow key={e.seriesKey} icon="calendar" title={e.name} body={`You're going. ${eventDay(e.startsAt, true)}`} onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: e.slug } })} />
+          <ZoomLink key={e.seriesKey} href={eventPage(e)}>
+            {(open) => (
+              <ZoomFrom background={t.card}>
+                <IconRow icon="calendar" title={e.name} body={`You're going. ${eventDay(e.startsAt, true)}`} onPress={open} />
+              </ZoomFrom>
+            )}
+          </ZoomLink>
         ))}
         {group ? (
           <IconRow
@@ -160,8 +168,8 @@ export function ForYou({ serving, dates, events, group, live }: { serving: D1Ser
             onPress={() => router.push({ pathname: "/connect-groups/[id]", params: { id: String(group.id) } })}
           />
         ) : null}
-        {slots.length ? null : <IconRow key="mine" icon="clock" title="My serving" body="Your rota, and dates you're away" onPress={() => router.push("/my-serving")} />}
-        {known ? <IconRow key="lists" icon="checkCircle" title={slots.length ? "Open a different checklist" : "Team checklists"} onPress={() => router.push("/checklists")} /> : null}
+        {slots.length ? null : <IconRow key="mine" icon="calendar" title="My serving" body="Your rota, and dates you're away" onPress={() => router.push("/my-serving")} />}
+        {known ? <IconRow key="lists" icon="checklist" title={slots.length ? "Open a different checklist" : "Team checklists"} onPress={() => router.push("/checklists")} /> : null}
       </RowCard>
     </View>
   );
@@ -169,7 +177,7 @@ export function ForYou({ serving, dates, events, group, live }: { serving: D1Ser
 
 // ── Coming up ───────────────────────────────────────────────────────────────
 
-const openEvent = (e: D1EventSummary) => router.push({ pathname: "/event/[slug]", params: { slug: e.slug } });
+const eventPage = (e: D1EventSummary) => ({ pathname: "/event/[slug]" as const, params: { slug: e.slug } });
 
 /** "£5", "From £3", "Free", "Free to £5" or "Sold out", once the tickets are known. */
 export function ticketLabel(tickets: { price: number; remaining: number | null }[] | undefined): string | null {
@@ -188,19 +196,25 @@ function Featured({ event }: { event: D1EventSummary }) {
   const label = ticketLabel(tickets.data?.tickets);
   const mine = event.rsvp?.mine ?? null;
   return (
-    <PressableScale onPress={() => openEvent(event)} accessibilityRole="button" accessibilityLabel={[event.name, eventDay(event.startsAt), label].filter(Boolean).join(". ")} scaleTo={0.98}>
-      <Card shadow>
-        <Thumb uri={event.imageUrl ?? event.thumbnailUrl} width="100%" radius={0} icon="calendar" />
-        <View style={{ padding: 16, gap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
-            <Text numberOfLines={2} style={{ flex: 1, fontSize: 19, fontWeight: "700", color: t.text }}>{event.name}</Text>
-            {label ? <Tag label={label} /> : null}
-          </View>
-          <Text style={{ fontSize: 15, color: t.muted }}>{[eventDay(event.startsAt), event.location].filter(Boolean).join(" · ")}</Text>
-          {mine ? <RsvpTag status={mine} /> : null}
-        </View>
-      </Card>
-    </PressableScale>
+    <ZoomLink href={eventPage(event)}>
+      {(open) => (
+        <ZoomFrom radius={22}>
+          <PressableScale onPress={open} accessibilityRole="button" accessibilityLabel={[event.name, eventDay(event.startsAt), label].filter(Boolean).join(". ")} scaleTo={0.98}>
+            <Card shadow>
+              <Thumb uri={event.imageUrl ?? event.thumbnailUrl} width="100%" radius={0} icon="calendar" />
+              <View style={{ padding: 16, gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+                  <Text numberOfLines={2} style={{ flex: 1, fontSize: 19, fontWeight: "700", color: t.text }}>{event.name}</Text>
+                  {label ? <Tag label={label} /> : null}
+                </View>
+                <Text style={{ fontSize: 15, color: t.muted }}>{[eventDay(event.startsAt), event.location].filter(Boolean).join(" · ")}</Text>
+                {mine ? <RsvpTag status={mine} /> : null}
+              </View>
+            </Card>
+          </PressableScale>
+        </ZoomFrom>
+      )}
+    </ZoomLink>
   );
 }
 
@@ -229,15 +243,21 @@ export function ComingUp({ events, error, onRetry }: { events: D1EventSummary[] 
               const mine = e.rsvp?.mine ?? null;
               const answers = rsvpSummary(e);
               return (
-                <Pressable key={e.seriesKey} onPress={() => openEvent(e)} accessibilityRole="button" accessibilityLabel={[e.name, eventDay(e.startsAt), mine ? `You said ${mine}` : answers].filter(Boolean).join(". ")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, padding: 12, backgroundColor: pressed ? t.fill : "transparent" })}>
-                  <DateTile iso={e.startsAt} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text numberOfLines={2} style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{e.name}</Text>
-                    <Text numberOfLines={1} style={{ fontSize: 14, color: t.muted }}>{eventDay(e.startsAt, true)}</Text>
-                    {mine ? <RsvpTag status={mine} /> : answers ? <Text style={{ fontSize: 13, color: t.subtle }}>{answers}</Text> : null}
-                  </View>
-                  <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
-                </Pressable>
+                <ZoomLink key={e.seriesKey} href={eventPage(e)}>
+                  {(open) => (
+                    <ZoomFrom background={t.card}>
+                      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={[e.name, eventDay(e.startsAt), mine ? `You said ${mine}` : answers].filter(Boolean).join(". ")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, padding: 12, backgroundColor: pressed ? t.fill : "transparent" })}>
+                        <DateTile iso={e.startsAt} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text numberOfLines={2} style={{ fontSize: 17, fontWeight: "600", color: t.text }}>{e.name}</Text>
+                          <Text numberOfLines={1} style={{ fontSize: 14, color: t.muted }}>{eventDay(e.startsAt, true)}</Text>
+                          {mine ? <RsvpTag status={mine} /> : answers ? <Text style={{ fontSize: 13, color: t.subtle }}>{answers}</Text> : null}
+                        </View>
+                        <Icon name="chevronRight" size={14} color={t.subtle} strokeWidth={2.4} />
+                      </Pressable>
+                    </ZoomFrom>
+                  )}
+                </ZoomLink>
               );
             })}
           </RowCard>
@@ -249,7 +269,7 @@ export function ComingUp({ events, error, onRetry }: { events: D1EventSummary[] 
 
 // ── Watch and listen ────────────────────────────────────────────────────────
 
-export const openSermon = (id: string) => router.push({ pathname: "/sermon/[id]", params: { id } });
+export const sermonPage = (id: string) => ({ pathname: "/sermon/[id]" as const, params: { id } });
 
 /** The episode someone left part way through, most recent first. Not the one that's already open. */
 export function useCarryOn(episodes: D1Episode[] | undefined): { episode: D1Episode; position: number; duration: number } | null {
@@ -289,20 +309,26 @@ export function WatchAndListen({ church, episodes }: { church: D1Church; episode
     <View style={{ gap: 10 }}>
       <Heading title="Watch and listen" action={{ label: "See all", onPress: () => router.push("/library") }} />
       {latest ? (
-        <PressableScale onPress={() => openSermon(latest.id)} accessibilityRole="button" accessibilityLabel={`Latest sermon: ${latest.title}. ${sermonLine(latest)}`} scaleTo={0.98}>
-          <Card shadow>
-            <View style={{ justifyContent: "center", alignItems: "center" }}>
-              <Thumb uri={latest.thumbnailUrl} width="100%" radius={0} />
-              <View style={{ position: "absolute", width: 60, height: 60, borderRadius: 30, paddingLeft: 3, backgroundColor: "rgba(21,25,29,0.72)", alignItems: "center", justifyContent: "center" }}>
-                <Icon name="play" size={28} color="#FFFFFF" />
-              </View>
-            </View>
-            <View style={{ padding: 16, gap: 3 }}>
-              <Text numberOfLines={2} style={{ fontSize: 19, fontWeight: "700", color: t.text }}>{latest.title}</Text>
-              <Text style={{ fontSize: 15, color: t.muted }}>{sermonLine(latest)}</Text>
-            </View>
-          </Card>
-        </PressableScale>
+        <ZoomLink href={sermonPage(latest.id)}>
+          {(open) => (
+            <PressableScale onPress={open} accessibilityRole="button" accessibilityLabel={`Latest sermon: ${latest.title}. ${sermonLine(latest)}`} scaleTo={0.98}>
+              <Card shadow>
+                <ZoomFrom>
+                  <View style={{ justifyContent: "center", alignItems: "center" }}>
+                    <Thumb uri={latest.thumbnailUrl} width="100%" radius={0} />
+                    <View style={{ position: "absolute", width: 60, height: 60, borderRadius: 30, paddingLeft: 3, backgroundColor: "rgba(21,25,29,0.72)", alignItems: "center", justifyContent: "center" }}>
+                      <Icon name="play" size={28} color="#FFFFFF" />
+                    </View>
+                  </View>
+                </ZoomFrom>
+                <View style={{ padding: 16, gap: 3 }}>
+                  <Text numberOfLines={2} style={{ fontSize: 19, fontWeight: "700", color: t.text }}>{latest.title}</Text>
+                  <Text style={{ fontSize: 15, color: t.muted }}>{sermonLine(latest)}</Text>
+                </View>
+              </Card>
+            </PressableScale>
+          )}
+        </ZoomLink>
       ) : (
         <Card style={{ padding: 16 }}>
           <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted }}>Videos can&apos;t load right now. See all has the podcast, so you can still listen.</Text>
@@ -315,11 +341,17 @@ export function WatchAndListen({ church, episodes }: { church: D1Church; episode
       {earlier.length ? (
         <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
           {earlier.map((s) => (
-            <Pressable key={s.id} onPress={() => openSermon(s.id)} accessibilityRole="button" accessibilityLabel={`${s.title}. ${sermonLine(s)}`} style={({ pressed }) => ({ width: 200, gap: 6, opacity: pressed ? 0.8 : 1 })}>
-              <Thumb uri={s.thumbnailUrl} width={200} height={112} radius={14} />
-              <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: "600", color: t.text }}>{s.title}</Text>
-              <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>{[s.speaker, shortDay(s.publishedAt)].filter(Boolean).join(" · ")}</Text>
-            </Pressable>
+            <ZoomLink key={s.id} href={sermonPage(s.id)}>
+              {(open) => (
+                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${s.title}. ${sermonLine(s)}`} style={({ pressed }) => ({ width: 200, gap: 6, opacity: pressed ? 0.8 : 1 })}>
+                  <ZoomFrom radius={14}>
+                    <Thumb uri={s.thumbnailUrl} width={200} height={112} radius={14} />
+                  </ZoomFrom>
+                  <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: "600", color: t.text }}>{s.title}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 13, color: t.muted }}>{[s.speaker, shortDay(s.publishedAt)].filter(Boolean).join(" · ")}</Text>
+                </Pressable>
+              )}
+            </ZoomLink>
           ))}
         </ScrollView>
       ) : null}
@@ -356,11 +388,11 @@ export function GetInvolved({ info, inGroup }: { info: D1ChurchInfo | undefined;
         </PressableScale>
       )}
       <RowCard>
-        <IconRow icon="sparkle" title="Serve on a team" onPress={() => openForm("serve")} />
+        <IconRow icon="hand" title="Serve on a team" onPress={() => openForm("serve")} />
         <IconRow icon="drop" title="Get baptised" onPress={() => openForm("baptism")} />
-        <IconRow icon="heart" title="Child dedication" onPress={() => openForm("dedication")} />
-        <IconRow icon="docLines" title="Courses" body="Alpha, Bible Course, CAP Money, 12:2" onPress={() => router.push("/courses")} />
-        <IconRow icon="chats" title="Ask for prayer" onPress={() => openForm("prayer")} />
+        <IconRow icon="baby" title="Child dedication" onPress={() => openForm("dedication")} />
+        <IconRow icon="course" title="Courses" body="Alpha, Bible Course, CAP Money, 12:2" onPress={() => router.push("/courses")} />
+        <IconRow icon="heart" title="Ask for prayer" onPress={() => openForm("prayer")} />
         <IconRow icon="person" title="I'm new here" onPress={() => openForm("new")} />
         {inGroup ? <IconRow icon="people" title="Other Connect Groups" onPress={find} /> : null}
       </RowCard>
@@ -406,7 +438,7 @@ export function Give({ url }: { url: string }) {
     <PressableScale onPress={() => void Linking.openURL(url)} accessibilityRole="link" accessibilityLabel="Give to Destiny. Opens our giving page in your browser" scaleTo={0.98}>
       <Card shadow style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="heart" size={22} color={INK} />
+          <Icon name="giving" size={22} color={t.onAccent} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 18, fontWeight: "700", color: t.text }}>Give to Destiny</Text>

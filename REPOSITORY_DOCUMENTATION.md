@@ -2507,7 +2507,8 @@ is `lib/destinyOne/assistant.server.ts`, run from `after()` in `POST groups/[id]
 and tools as Smart Search (`lib/smartSearch/tools.ts`, `CHURCH_FACTS` — including its `find_events`, the live
 ChurchSuite calendar), plus `share_event` (attaches one event card to the answer, taking the `slug` +
 `seriesKey` from a `find_events` result). It broadcasts "DestinyAI is typing…" while it works, is limited to
-6 questions a minute per member, has a safeguarding section in its prompt (999, Childline, Samaritans,
+5 questions a minute per member across their own chat and every group (`tooManyQuestions`, `lib/rateLimit.ts`) and
+100 a day (`DAILY_QUESTIONS`, reset at midnight UTC; suggested questions stop at 200 a day), has a safeguarding section in its prompt (999, Childline, Samaritans,
 the Safeguarding Lead), and says sorry in the chat rather than going quiet if anything fails. In its own
 chat it re-reads the last 16 messages for follow-ups, and only reads text (the composer is text-only there).
 
@@ -3493,7 +3494,7 @@ through the site's normal nav and the "New Here?" page/link, which were never pa
 - **Feature:** the widget runs if the `smart_search` service is enabled
 - **Behavior:**
   - Click button → pill expands, chat thread opens
-  - User types query → full history sent to `/api/chat` (`gpt-4.1-mini`). The endpoint is protected by a per-IP rate limit (20 requests/minute) and strict message-shape validation rather than a bot-challenge gate.
+  - User types query → full history sent to `/api/chat` (`gpt-4.1-mini`). The endpoint is protected by a limit of 5 questions a minute per browser (see `lib/rateLimit.ts`) and strict message-shape validation rather than a bot-challenge gate.
   - The route uses **tool-calling** and streams **NDJSON** events (`text`, `tool_call`, `tool_result`, `done`). Prose is still parsed for the trailing `OPTION:`/`PAGE:`/`CTA:` lines (clarifying chips + a navigation CTA). Each `tool_call` event shows a short status line ("Searching the web…", "Reading the page…", etc.) while that tool runs.
   - **Tools** (`lib/smartSearch/tools.ts`): `find_products` (searches published shop products via `getPublishedProducts()` + fuse.js, returns cards), `get_weather` (Open-Meteo, no key), `get_directions` (Google Maps embed), `search_web` (Tavily search, `search_depth: "advanced"`), `extract_page` (Tavily extract — reads the full content of one URL a prior `search_web` call actually returned; rejects any URL not in that request's `seenUrls` set, so the model can't be steered into fetching arbitrary pages).
   - **Result cards** (`components/smartSearch/ResultCards.tsx`) render below the prose in Smart Search's glass style. The product card offers inline size/colour selection and **add-to-cart** (via `useCart()`), so a visitor can buy without leaving the conversation.
@@ -4862,7 +4863,8 @@ alone. An end before the start is a 400.
 // Response: NDJSON stream of { type: "text" | "tool_call" | "tool_result" | "done" | "error", ... }
 
 // Logic:
-// 1. Rate limit: 20 requests per IP per minute (429 on excess)
+// 1. Rate limit (429 on excess): 5 questions a minute per browser (`dc-asker`
+//    cookie; with no cookie, per IP + user agent), and 30 a minute per IP
 // 2. Validate messages: user/assistant roles only (blocks injected system turns),
 //    <=2000 chars each, last must be user <=300 chars (else 400)
 // 3. getOpenAI() null-check → NDJSON fallback routing to /contact
@@ -6114,6 +6116,11 @@ the full font as the page's largest and render-blocking resource).
 - **Gotcha:** if an icon only ever exists in the database (not in any picker or code), it
   would drop out of the subset. Every current DB value (`nfc_tiles.icon`,
   `training_categories.icon`, `link_blocks.data.icon`) is in a picker list.
+  When code stops using an icon, add it to `RETIRED` in the script so saved content that names it still draws.
+- **One meaning each.** `folded_hands` is prayer, `volunteer_activism` is giving, `handshake` is serving,
+  `local_library` is courses, `lightbulb` is Alpha, `ad` is a popup. In Destiny One: `heart` is prayer, `giving` is
+  giving, `hand` is serving, `course` is courses, `book` is the Bible, `sparkle` is DestinyAI, `star` is Favourites.
+  An action that undoes another has its own icon (`unpin`, `unlock`, `unarchive`, `starOff`).
 
 ### `lib/alphaSession.ts`
 
@@ -6502,7 +6509,7 @@ export function cooldownAnswer(): SmartSearchResult {
 **Key Security:**
 
 1. **Allowlist validation** — Page URLs must be in `PAGE_INTENTS`; any hallucinated links are dropped
-2. **Rate limiting** — Max 5 searches per IP per minute
+2. **Rate limiting** — Max 5 questions per browser per minute (`QUESTIONS_PER_MINUTE`, shared with DestinyAI)
 3. **Fallback answers** — If service unavailable, still show a friendly response (never "error")
 
 ---
@@ -6766,7 +6773,15 @@ use it.
 
 ### `lib/rateLimit.ts`
 
-Two limiters. `sharedRateLimit(key, max, windowSeconds)` counts in the database
+**Questions to the AI** have their own limit, `tooManyQuestions(scope, subject)`: 5 in any minute
+(`QUESTIONS_PER_MINUTE` in `lib/smartSearch.ts`), for Smart Search and DestinyAI alike, checked before any
+AI is called. There is no cooldown: the next question is allowed once the oldest is a minute old. DestinyAI
+counts per member. Smart Search counts per browser, by a random id in the `dc-asker` cookie (httpOnly,
+`/api/chat` only, an hour), because everyone in church shares one Wi-Fi address; a request without the
+cookie counts against its IP and user agent, and each IP also has a limit of 30 a minute. Counted in memory over
+any 60 seconds, and in the database (`rate_limit_hit`) per clock minute across every instance.
+
+For everything else there are two limiters. `sharedRateLimit(key, max, windowSeconds)` counts in the database
 (`rate_limit_hit` / `rate_limits`, `20261216_01_shared_rate_limit.sql`), which
 every serverless instance shares; the public forms that send email, spend money
 or guard a password use it (contact, hire, jobs, design request, bug report,
@@ -7426,7 +7441,7 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   button top left of Chats offers **Select chats** (tick several, then Read/Unread or Archive them from a
   bar above the tab bar) and **Read all**; the **+** (New group, leaders) is orange.
   **Pin** and **Mark as unread** are kept on the phone only (`src/state/chatPrefs.ts`, AsyncStorage, per
-  member, wiped on sign-out), so they don't follow you to another phone. Pinned chats sit under
+  member, wiped on sign-out), so they only follow you to an iPhone set up from a backup. Pinned chats sit under
   Announcements in their community card (`orderedGroups(c, pinned)`), at most 3 per community (a fourth
   unpins the oldest). A chat marked unread shows an orange dot, counts on the Chats tab badge and in
   the Unread filter, and clears when opened or marked read.
@@ -7446,15 +7461,28 @@ Polished to Apple's Human Interface Guidelines. The pieces, and why they exist:
   masked blur, so it stacks four `BlurView` bands of falling height over a background gradient; it
   fades in over the first 16pt of scroll so the resting screen is unchanged. Android gets the gradient
   only. On Chats the header buttons now stay fixed over the list instead of scrolling with it.
-- **Morphing top buttons** (on iOS 26 each is a SwiftUI button from the local Expo module `modules/native-top-button`, using Apple's glass and symbol replace transition, 0.16.4; `src/components/TopButtons.tsx`, `src/state/topButtons.ts`, 0.16.1): the two
-  round buttons on Chats and inside a chat are drawn once, above the navigator in `_layout.tsx`, and morph
-  between the screens (as in WhatsApp): the "..." (which opens Apple's pull-down menu, 0.22.5: that button is UIKit's `UIButton`,
-  because in SwiftUI a menu and a button are different views and could not morph) becomes Back, and the orange + (a filled orange disc,
-  leaders only) becomes Search. Each screen registers what its buttons do (`useRegisterListButtons` in
-  Chats, `useRegisterChatButtons` in the chat; DestinyAI has no search) and leaves a blank slot where its
-  button was. Mode comes from `usePathname` (`/chats`, `/group/<id>`); sheets (More, accounts) keep the
-  buttons as they were; every other screen hides them. The back swipe moves the chat but the buttons only
-  morph once it completes. "Done" in select mode is still Chats' own.
+- **Morphing top buttons** (`src/components/TopButtons.tsx`, `src/state/topButtons.ts`): the round buttons along the top are
+  drawn once, above the navigator, so they stay while pages slide under them. On iOS 26 every full screen shares them
+  (0.24.1): one SwiftUI bar from the local Expo module `modules/glass-header`, a `GlassEffectContainer` whose groups keep
+  their glass IDs from page to page, so symbols replace each other, a pill splits or closes up, and new buttons grow out of
+  their neighbour. Back is a UIKit glass button, because on Chats the same button opens a menu. A page says what it wants
+  with `<HeaderButtons right={…}>` (`FloatingBack` and `ChurchPage`'s `corner` use it), keyed by its route. Where the
+  shared bar can't show, `HeaderButtons` draws its own in the same place: Android, older iPhones, half of a split view, and
+  anything on or over a sheet, which iOS puts in a layer above the whole app. `src/lib/sheetScreens.ts` lists the sheets;
+  a unit test fails if one is added to `app/_layout.tsx` and not there. Elsewhere only Chats and a chat share theirs,
+  cross-fading our icons. They change as soon as a page starts to be swiped or dragged away, and change back if it's let
+  go of (`setLeaving`, from the root stack's `screenListeners`, 0.24.2): the stack itself only drops the page once the
+  animation has settled.
+- **Zoom from cards into pages** (`src/components/Zoom.tsx`, 0.24.2, iOS 18 and later; elsewhere the page opens the usual way):
+  Apple's own zoom, through expo-router's `Link.AppleZoom` (still marked alpha). `<ZoomLink href>` hands its child an `open`
+  function, `<ZoomFrom radius background>` goes round what grows, and `<ZoomTo>` round the same picture on the page. Used by
+  sermons (the picture becomes the player, which shows that picture until YouTube has loaded), events, notes, the New note
+  button and a sermon's "My notes" card. Event cards in chats still slide. Don't use `Link asChild` round a `Pressable`
+  directly: it drops style functions and calls the button a link to VoiceOver. A note that moved to another group while it was open has no row to
+  go back to, so it fades to the middle. The note editor stops being editable while its page is leaving, or the swipe counts
+  as a tap and brings up the keyboard.
+  `patches/react-native-screens+4.30.0.patch` lets a push or pop interrupt a zoom. Without it, a card tapped just after closing
+  another waits about a second (expo/expo issue 42797). Check it again when upgrading react-native-screens.
 - **Haptics** (`src/lib/haptics.ts`, `expo-haptics`), always tied to an action: tab and filter
   changes, primary buttons, each code digit, sending, a message arriving while the chat is open,
   reacting, poll votes, a gesture reaching its threshold, opening the message menu, pull to
@@ -7863,8 +7891,8 @@ server-side limits instead:
   login rate limit (`lib/loginRateLimit.ts`) checked inside `signInCore()` before any
   `signInWithPassword` call — repeated failures from one IP are throttled with a
   "try again in N minutes" message, and successful sign-ins reset the counter.
-- **Smart Search** (`FloatingSmartSearch.tsx` → `POST /api/chat`) is protected by a per-IP
-  rate limit (20 requests/minute → 429) and strict message-shape validation: only
+- **Smart Search** (`FloatingSmartSearch.tsx` → `POST /api/chat`) is protected by a
+  limit of 5 questions a minute per browser (30 per IP, 429 past either) and strict message-shape validation: only
   `user`/`assistant` roles are accepted (blocks injected `system` turns), each message is
   capped at 2000 chars, and the final message must be a user turn ≤300 chars. The
   per-request `ToolContext` also confines `extract_page` to URLs a prior `search_web` call
@@ -8805,9 +8833,29 @@ same database as the data rather than in a separate Synapse module.
   verse numbers (`bible/passage?layout=1`, parsed by `packages/shared/src/destinyOne/bibleLayout.ts`, falling back
   to plain text), whose Bible App button carries on from the next chapter; the passage screen has
   **Share to a chat** (`app/share-verse.tsx`, which asks before sending). **Sermon notes** (Church → Watch and listen → Sermon notes, `app/notes/`,
-  `state/notes.ts`): on the phone only, per member, wiped on sign-out; plain text with "# " headings and
-  "- " bullets; every reference typed shows as a verse card under the note; **Add verse**; **Share to a
-  group** (sent as one message; its first reference gets the card); searchable list, newest first. A sermon
+  `state/notes.ts`): on the phone (and in an iPhone's iCloud backup, see **iCloud Backup**), per member, wiped on sign-out; since 0.24 laid
+  out like Apple Notes: one page whose first line is the title, and a glass formatting bar over the keyboard
+  (`components/NoteToolbar.tsx`: text styles, checklist, verse, photo, bold, italic, underline, strikethrough, highlight,
+  link, lists, quote, alignment, move line up or down). The editor is the phone's own text view, from the native library
+  `react-native-enriched-html`, so adding or updating it needs a new build. It has no tables, indents or drawing. A note
+  is stored as the editor's HTML (`html`), with `title` and `body` kept beside it as plain words for the list, search, verse
+  cards and sharing; `lib/noteHtml.ts` (pure, unit-tested) reads and rewrites that HTML a line at a time. Notes from before
+  0.24 have no `html` and are converted when opened ("# " headings, "- " bullets), then saved with it once changed.
+  Photos (`lib/notePhotos.ts`) are shrunk, stripped of location and kept in `note-photos/<member>/` in the documents folder,
+  saved in the note by that relative path because iOS moves the app's folder; ones no note uses are deleted. A note left
+  empty isn't kept. **Verses in place** (`lib/noteVerses.ts`): a typed reference of up to 8 verses gets its words in a quote
+  under its line, with "John 3:16 NIVUK" after them, once you leave the line or pause after a reference on its own.
+  What was placed is kept in the note's `verses` (so deleting a quote doesn't bring it back) with the copyright line,
+  which shows at the end while the quote is there. References in the title, a quote or a numbered list, longer passages,
+  and ones that can't load show as verse cards at the end instead. **Add verse** adds a reference under the line you're on.
+  **Sermon timestamps** (`lib/noteMoments.ts`): with a podcast episode open, the bar's clock puts a link like "12:34"
+  (`destinyone://player?episode=…&at=…`) at the start of the line. Tapping it while reading plays from there; while
+  editing it offers **Play from 12:34**. The mini-player shows at the foot of a note you're reading. YouTube videos
+  can't be marked. **Share** sends the words (not photos, nor the verses we put in) to a chat as one message, whose first
+  reference gets the card. The list (`app/notes/index.tsx`) is searchable, with pinned notes first and the rest grouped by
+  date (`lib/noteGroups.ts`): swipe left to pin, move or delete. **Folders** (`state/noteFolders.ts`,
+  `notes/folder` to name one) are chips along the top; deleting one keeps its notes. **Recently deleted** (`notes/bin`)
+  keeps notes 30 days (`deletedAt`), photos included. A sermon
   card in chat has **Take notes**, which starts a note titled with the sermon and date. The Church tab's
   "Take notes" waits for the Church tab (V1).
 - **Discover groups (app).** The Search tab has a **Discover groups** row above the results
@@ -9314,7 +9362,8 @@ documentation. What to know before changing any of it:
   out. Recording carries on with the phone locked.
 - **Accessibility**: `lib/systemSettings.ts` has Reduce Motion and Increase Contrast; `theme/tokens.ts` has the stronger
   colours. Give every `Field` an `accessibilityLabel` and every `Pressable` a role. Use `t.tint` for orange text
-  (`ORANGE` is too pale on white) and `INK` for anything drawn on orange.
+  (`ORANGE` is too pale on white). Anything drawn on orange is white (0.24.3): `t.onAccent` on `ORANGE`, `t.onTint` on
+  `t.tint`, never a fixed colour. White on `ORANGE` is only 2.6:1, so with Increase Contrast on (iPhone) both go back to ink.
 - **Forms** (`lib/unsaved.ts`): `<ModalForm unsaved={...}>` asks before closing. Call `doneWithForm()` before leaving a
   form that was saved.
   Leaving a blocked screen goes through `usePreventRemove`'s `repeat()`: dispatching the action again is blocked
@@ -9401,6 +9450,15 @@ church, Give. Every section loads and fails on its own, and an older server only
   lock screen controls. The mini-player is the tab bar's accessory on iOS 26 and floats on the Church tab elsewhere.
   Position per episode and speed are kept per member (`state/memberStore.ts`), wiped on sign-out. Downloads
   (`lib/podcastDownloads.ts`) are public recordings, so every account on the phone shares them.
+- **iCloud Backup** (0.23.15, `lib/backedUpStorage.ts`, rules in `lib/backupCopies.ts`): AsyncStorage keeps itself out of
+  iPhone backups, and must stay out, because it also holds recent messages (locked chats' and children's included). So don't
+  set `RCTAsyncStorageExcludeFromBackup`. What a member would miss and our server doesn't have is stored through
+  `backedUpStorage` instead: sermon notes (their photos are already files in the documents folder), `chatPrefs`, saved sermons, listening progress and appearance. It writes to
+  AsyncStorage as usual, plus a copy in the documents folder (`backup/<key>.json`), which backups include. On a restored
+  phone each value comes back from its copy the first time it's read, once that member signs in (sign-ins never leave the old
+  phone). Signing out deletes the copy too. It only helps someone who sets up an iPhone from a backup: not after deleting and
+  reinstalling the app, and not on Android, where it's plain AsyncStorage. Podcast downloads are kept out of backups by the
+  local Expo module `modules/backup-exclusion` (`lib/backupExclusion.ts`), as they can be downloaded again.
 - **Event reminders** (`state/eventReminders.ts`): notifications scheduled on the phone, never sent to the server.
 
 **What ChurchSuite allows** (API v2, checked December 2026), and why some things aren't as first drawn:

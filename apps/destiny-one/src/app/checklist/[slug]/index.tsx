@@ -9,16 +9,17 @@ import { useMemo } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HeaderButtons } from "@/components/HeaderButtons";
 import { HEADER_LIFT } from "@/components/ScreenInsets";
 import { Icon } from "@/components/Icon";
 import { Segmented } from "@/components/Segmented";
 import { londonToday, servingDay } from "@/components/Serving";
-import { BackButton, ErrorState, PrimaryButton, SkeletonRows } from "@/components/ui";
+import { ErrorState, PrimaryButton, SkeletonRows } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
 import { useChecklist } from "@/lib/queries";
 import { checklistProgress, useChecklistProgress } from "@/state/checklistProgress";
 import { errorMessage } from "@/state/session";
-import { INK, ORANGE, useTheme } from "@/theme/tokens";
+import { ORANGE, useTheme } from "@/theme/tokens";
 
 /** "Before the service" → "Before", for the switcher; the full name heads the list. */
 const shortName = (name: string) => name.replace(/\s+the service$/i, "").replace(/^Sunday\s+/i, "");
@@ -49,7 +50,7 @@ export default function ChecklistScreen() {
     <View style={{ flex: 1, backgroundColor: t.grouped }}>
       <View style={{ paddingTop: insets.top + 6 - HEADER_LIFT, paddingHorizontal: 16, gap: 10, paddingBottom: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <BackButton />
+          <View style={{ width: 44, height: 44 }} />
           {data ? (
             <Text style={{ fontSize: 15, color: t.muted, fontVariant: ["tabular-nums"] }} accessibilityLiveRegion="polite">{`${ticked} of ${total} done`}</Text>
           ) : null}
@@ -120,7 +121,7 @@ export default function ChecklistScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  {on ? <Icon name="check" size={18} color={INK} strokeWidth={3} /> : null}
+                  {on ? <Icon name="check" size={18} color={t.onAccent} strokeWidth={3} /> : null}
                 </View>
                 <Text style={{ flex: 1, fontSize: 17, lineHeight: 22, color: on ? t.muted : t.text }}>{item}</Text>
               </Pressable>
@@ -138,6 +139,7 @@ export default function ChecklistScreen() {
           )}
         </View>
       ) : null}
+      <HeaderButtons />
     </View>
   );
 }

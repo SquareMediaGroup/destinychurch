@@ -30,6 +30,7 @@ import { SwitchBanner } from "@/components/SwitchBanner";
 import { SheetInsets, TopFloor } from "@/components/ScreenInsets";
 import { TopButtons } from "@/components/TopButtons";
 import { appearance } from "@/state/appearance";
+import { setLeaving } from "@/state/topButtons";
 import { dataSettings } from "@/state/dataSettings";
 import { reminderSlug } from "@/state/eventReminders";
 import { networkUsage } from "@/state/networkUsage";
@@ -245,7 +246,7 @@ function App() {
       <ReleaseSplash />
       <UpdatePrompt />
       <ShakeToReport />
-      <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }} screenLayout={sheetInsets}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: content(t.bg) }} screenLayout={sheetInsets} screenListeners={leavingListeners}>
         {/* Grey pages: the strips beside them (iPhone Duo's side bars) are grey too. */}
         {GROUPED.map((name) => (
           <Stack.Screen key={name} name={name} options={{ contentStyle: OVER_SHEETS.includes(name) ? sheet : content(t.grouped) }} />
@@ -262,6 +263,7 @@ function App() {
         <Stack.Screen name="group/[id]/prayer-answer" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="group/[id]/discover-settings" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="join-request" options={{ presentation: "modal", contentStyle: sheet }} />
+        <Stack.Screen name="notes/folder" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="verse" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="document" options={{ presentation: "modal", contentStyle: sheet }} />
         <Stack.Screen name="select-text" options={{ presentation: "modal", contentStyle: sheet }} />
@@ -327,8 +329,22 @@ function sheetInsets({ route, options, children }: { route: { name: string }; op
   return options.presentation === "modal" || OVER_SHEETS.includes(route.name) ? <SheetInsets>{children}</SheetInsets> : children;
 }
 
+/** Tells the shared buttons when the top page starts to go, and if it's let go of and stays. */
+function leavingListeners({ route, navigation }: { route: { key: string }; navigation: { getState: () => { index: number; routes: { key: string }[] } } }) {
+  const stays = () => setLeaving(route.key, false);
+  return {
+    transitionStart: (e: { data: { closing: boolean } }) => {
+      if (!e.data.closing) return stays();
+      // A page also disappears when another opens over it, or when Back has already taken it out.
+      const { routes, index } = navigation.getState();
+      if (routes[index]?.key === route.key) setLeaving(route.key, true);
+    },
+    gestureCancel: stays,
+  };
+}
+
 /** Screens drawn on the grey page colour. */
-const GROUPED = ["about", "add-people", "app-icon", "appearance", "bible-copyright", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "connect-groups/[id]", "connect-groups/index", "courses", "data-choice", "discover", "event/[slug]", "events", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "library", "ministries", "my-serving", "network-usage", "notes/[id]", "notes/index", "notifications", "passage", "sermon/[id]", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "team", "tickets", "visit", "whats-new"];
+const GROUPED = ["about", "add-people", "app-icon", "appearance", "bible-copyright", "blocked", "chat-safety", "checklist/[slug]/index", "checklists", "community/[id]", "connect-groups/[id]", "connect-groups/index", "courses", "data-choice", "discover", "event/[slug]", "events", "group/[id]/info", "group/[id]/join-requests", "group/[id]/media", "group/[id]/prayed", "group/[id]/prayers", "group/[id]/scheduled", "help", "invite", "library", "ministries", "my-serving", "network-usage", "notes/bin", "notes/index", "notifications", "passage", "sermon/[id]", "service-plan/[id]", "share-verse", "songs", "storage", "storage-data", "team", "tickets", "visit", "whats-new"];
 
 /**
  * Bottom sheets. On iOS 26 the system draws the glass sheet with corners that

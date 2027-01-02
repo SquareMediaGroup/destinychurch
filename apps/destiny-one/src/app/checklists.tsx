@@ -2,7 +2,7 @@
 // (when someone's on the rota but serving somewhere else today). Same list as
 // the Church tab shows to people who aren't on the rota (components/Serving.tsx).
 
-import { RefreshControl, ScrollView, Text } from "react-native";
+import { RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TeamList, londonToday } from "@/components/Serving";
 import { ErrorState, FloatingBack, LargeTitle, SkeletonRows } from "@/components/ui";

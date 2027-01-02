@@ -54,7 +54,9 @@ import { blockedIds, broadcastNewMessage, broadcastToGroup, getMessage, listMess
 import { messageTerms, sealBody, sealContent } from "@/lib/destinyOne/crypto.server";
 import { buildEventSnapshot } from "@/lib/destinyOne/events.server";
 import { getFullSermonArchive } from "@/lib/speakerOverrides.server";
-import { fromDbError, limit } from "@/lib/destinyOne/http";
+import { fromDbError } from "@/lib/destinyOne/http";
+import { limitKey, sharedRateLimit, tooManyQuestions } from "@/lib/rateLimit";
+import { QUESTIONS_PER_MINUTE } from "@/lib/smartSearch";
 import { pushNewMessage } from "@/lib/destinyOne/push.server";
 
 const MAX_TOOL_ROUNDS = 4;
@@ -62,13 +64,14 @@ const MAX_TOOL_ROUNDS = 4;
 const REPLY_CHAIN = 6;
 /** How much of its own chat DestinyAI re-reads each time. */
 const DM_HISTORY = 16;
-/** Questions per member per minute (one-to-one and groups together). */
-const PER_MINUTE = 6;
+/** Questions DestinyAI answers one member in a day, so a script on one account can't run up the bill. */
+const DAILY_QUESTIONS = 100;
 const MAX_ANSWER_CHARS = 3500;
 const TYPING_EVERY_MS = 3500;
 
 const SORRY = "Sorry, I couldn't answer that just now. Please try again in a moment.";
-const TOO_MANY = "You've asked me a lot in the last minute. Give me a moment, then ask again.";
+const TOO_MANY = `That's the limit for now: ${QUESTIONS_PER_MINUTE} questions a minute. Wait a minute, then ask me again.`;
+const TOO_MANY_TODAY = `You've asked me ${DAILY_QUESTIONS} questions today, which is the most I can answer in a day. Ask me again tomorrow. If it can't wait, please talk to one of our leaders.`;
 const TEXT_ONLY = "I can only read text at the moment, so I can't see photos, files or voice messages. Could you type your question?";
 
 // ── Tools only DestinyAI has ────────────────────────────────────────────────
@@ -617,9 +620,8 @@ export async function answer(caller: Caller, kind: D1GroupKind, joinedAt: string
   // In a group the answer is threaded under the question; in its own chat it doesn't need to be.
   const replyTo = inDm ? null : message.id;
 
-  try {
-    await limit("assistant", caller.member.id, PER_MINUTE);
-  } catch {
+  // One count per member, for their own chat and every group together.
+  if (await tooManyQuestions("assistant", caller.member.id)) {
     return post(caller, message.groupId, inDm, TOO_MANY, null, replyTo);
   }
   if (inDm && !message.body?.trim() && message.attachment) {
@@ -628,6 +630,11 @@ export async function answer(caller: Caller, kind: D1GroupKind, joinedAt: string
 
   const openai = getOpenAI();
   if (!openai) return post(caller, message.groupId, inDm, SORRY, null, replyTo);
+
+  // Last before the AI is called, so only questions it would answer use the day up. Resets at midnight UTC.
+  if (await sharedRateLimit(await limitKey("assistant-day", caller.member.id), DAILY_QUESTIONS, 24 * 60 * 60)) {
+    return post(caller, message.groupId, inDm, TOO_MANY_TODAY, null, replyTo);
+  }
 
   // "DestinyAI is typing…" in the header until the answer lands (the app shows it for a few seconds after each).
   const typing = () => broadcastToGroup(message.groupId, "typing", { groupId: message.groupId, memberId: DESTINY_AI_ID, name: DESTINY_AI_NAME });

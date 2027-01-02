@@ -35,7 +35,10 @@ export interface Theme {
   /** Link / tint colour. Darker orange in light mode so text passes AA on white. */
   tint: string;
   accent: string;
+  /** Text and icons on `accent` or ORANGE. White is only 2.6:1 there, so Increase Contrast (iPhone) makes it ink. */
   onAccent: string;
+  /** Text and icons on `tint`. */
+  onTint: string;
   accentSoft: string;
   bubbleIn: string;
   glass: string;
@@ -72,7 +75,8 @@ const light: Theme = {
   subtle: "#626C77",
   tint: "#B04C00",
   accent: ORANGE,
-  onAccent: INK,
+  onAccent: "#FFFFFF",
+  onTint: "#FFFFFF",
   accentSoft: "#FEECDE",
   bubbleIn: "#F3F3F4",
   glass: "rgba(255,255,255,0.72)",
@@ -106,7 +110,8 @@ const dark: Theme = {
   subtle: "rgba(255,255,255,0.72)",
   tint: ORANGE,
   accent: ORANGE,
-  onAccent: INK,
+  onAccent: "#FFFFFF",
+  onTint: "#FFFFFF",
   accentSoft: "rgba(245,128,33,0.2)",
   bubbleIn: "#33241A",
   glass: "rgba(49,34,21,0.66)",
@@ -160,8 +165,8 @@ const oledDark: Theme = {
 };
 
 /** What changes when Increase Contrast is on: stronger text, dividers and field edges. */
-const strongLight: Partial<Theme> = { tint: "#8A3B00", muted: "#3D4650", subtle: "#48525C", sep: "rgba(54,63,72,0.45)", glassLine: "rgba(54,63,72,0.45)", glass: "rgba(255,255,255,0.95)" };
-const strongDark: Partial<Theme> = { tint: "#FFA45C", muted: "rgba(255,255,255,0.94)", subtle: "rgba(255,255,255,0.88)", sep: "rgba(255,255,255,0.42)", glassLine: "rgba(255,255,255,0.42)", glass: "rgba(20,14,9,0.95)" };
+const strongLight: Partial<Theme> = { tint: "#8A3B00", onAccent: INK, muted: "#3D4650", subtle: "#48525C", sep: "rgba(54,63,72,0.45)", glassLine: "rgba(54,63,72,0.45)", glass: "rgba(255,255,255,0.95)" };
+const strongDark: Partial<Theme> = { tint: "#FFA45C", onAccent: INK, onTint: INK, muted: "rgba(255,255,255,0.94)", subtle: "rgba(255,255,255,0.88)", sep: "rgba(255,255,255,0.42)", glassLine: "rgba(255,255,255,0.42)", glass: "rgba(20,14,9,0.95)" };
 
 /** The theme for the current light/dark setting, with this person's send colour and wallpaper applied. */
 export function useTheme(): Theme {

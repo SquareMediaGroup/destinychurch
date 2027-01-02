@@ -29,7 +29,7 @@ const INCLUDED = [
   { icon: "directions_bus",     label: "Bus Stop Outside",               detail: "A bus stop is right outside the front door" },
   { icon: "accessible",         label: "Full Step-Free Access",          detail: "Elevators, step-free rooms and accessible toilets for every guest" },
   { icon: "price_check",        label: "No Hidden Fees",                 detail: "The price we quote is the price you pay" },
-  { icon: "event_available",    label: "Flexible Cancellation*",         detail: "Plans change — we work with you, not against you" },
+  { icon: "free_cancellation",    label: "Flexible Cancellation*",         detail: "Plans change — we work with you, not against you" },
   { icon: "cleaning_services",  label: "Spotless Venue",                 detail: "Every space is cleaned and prepared before your event" },
   { icon: "support_agent",      label: "Dedicated On-Site Staff",        detail: "A member of our team is always on hand on the day" },
   { icon: "security",           label: "CCTV",                           detail: "Full CCTV coverage across the building for your peace of mind" },

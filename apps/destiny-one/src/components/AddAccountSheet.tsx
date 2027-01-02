@@ -39,7 +39,7 @@ export function AddAccountChoices() {
   return (
     <View style={{ gap: 10 }}>
       <Card style={{ borderRadius: SHEET_CARD_RADIUS }}>
-        <SettingsRow icon="people" label="Add child" onPress={() => void add("child")} />
+        <SettingsRow icon="addPerson" label="Add child" onPress={() => void add("child")} />
         <Separator inset={62} />
         <SettingsRow icon="shield" label="Add admin account" onPress={() => void add("admin")} />
       </Card>

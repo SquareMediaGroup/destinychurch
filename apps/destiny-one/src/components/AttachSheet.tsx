@@ -113,11 +113,11 @@ export function AttachSheet({ visible, anchor, onClose, onPhotos, onVideo, onPho
   const items: { icon: IconName; label: string; onPress: () => void }[] = [
     { icon: "camera", label: "Camera", onPress: () => morph(1) },
     { icon: "photo", label: "Photos", onPress: onPhotos },
-    { icon: "play", label: "Video", onPress: onVideo },
+    { icon: "video", label: "Video", onPress: onVideo },
     { icon: "doc", label: "Document", onPress: onDocument },
     { icon: "poll", label: "Poll", onPress: onPoll },
     { icon: "calendar", label: "Event", onPress: onEvent },
-    ...(onVerse ? [{ icon: "doc" as IconName, label: "Verse", onPress: onVerse }] : []),
+    ...(onVerse ? [{ icon: "book" as IconName, label: "Verse", onPress: onVerse }] : []),
     ...(onPrayer ? [{ icon: "heart" as IconName, label: "Prayer request", onPress: onPrayer }] : []),
   ];
 

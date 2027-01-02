@@ -11,7 +11,7 @@
 // size back, so the row grew without end (tens of thousands of points) and the
 // chat turned into blank space.
 
-import { Component, useEffect, useRef, type ComponentType, type ReactNode, type Ref } from "react";
+import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode, type Ref } from "react";
 import { Image, Pressable, TurboModuleRegistry, View, useWindowDimensions } from "react-native";
 import { useIsPreview } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -30,6 +30,7 @@ type WebViewComponent = ComponentType<{
   allowsAirPlayForMediaPlayback?: boolean;
   injectedJavaScript?: string;
   onMessage?: () => void;
+  onLoadEnd?: () => void;
   scrollEnabled?: boolean;
   automaticallyAdjustContentInsets?: boolean;
   style?: object;
@@ -75,6 +76,8 @@ class PlayerBoundary extends Component<{ fallback: ReactNode; children: ReactNod
   }
 }
 
+const Picture = ({ uri }: { uri: string }) => <Image accessibilityIgnoresInvertColors source={{ uri }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />;
+
 /** The thumbnail with a play button. Opens the sermon in the in-app browser. */
 function Thumbnail({ videoId, title, thumbnailUrl }: { videoId: string; title: string; thumbnailUrl: string }) {
   return (
@@ -84,7 +87,7 @@ function Thumbnail({ videoId, title, thumbnailUrl }: { videoId: string; title: s
       onPress={() => void WebBrowser.openBrowserAsync(watchUrl(videoId))}
       style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
     >
-      <Image accessibilityIgnoresInvertColors source={{ uri: thumbnailUrl }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
+      <Picture uri={thumbnailUrl} />
       <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
         <Icon name="play" size={26} color="#FFFFFF" strokeWidth={2.2} />
       </View>
@@ -109,6 +112,7 @@ export function SermonPlayer({ videoId, title, thumbnailUrl, width }: { videoId:
   const peeking = useIsPreview();
   const page = useRef<WebPage>(null);
   const owner = useRef({});
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const me = owner.current;
     return () => releaseSound(me);
@@ -125,11 +129,18 @@ export function SermonPlayer({ videoId, title, thumbnailUrl, width }: { videoId:
             ref={page}
             injectedJavaScript={SAY_WHEN_PLAYING}
             onMessage={() => void takeSound(owner.current, () => page.current?.injectJavaScript(PAUSE))}
+            onLoadEnd={() => setLoaded(true)}
             scrollEnabled={false}
             automaticallyAdjustContentInsets={false}
             style={{ width, height, backgroundColor: "#000" }}
             accessibilityLabel={`Sermon: ${title}`}
           />
+          {/* YouTube's page is black until it loads. Its own picture then takes over from this one. */}
+          {loaded ? null : (
+            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", width, height }}>
+              <Picture uri={thumbnailUrl} />
+            </View>
+          )}
         </PlayerBoundary>
       ) : (
         thumbnail

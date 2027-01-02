@@ -1,31 +1,33 @@
-// The two round buttons along the top of Chats and of a chat, drawn once above
-// the navigator so they morph as you move between the two (as in WhatsApp)
-// instead of sliding away with their screen:
+// The round buttons along the top, drawn once above the navigator so they
+// morph as you move between screens instead of sliding away with them:
 //
-//   left:  "..." on Chats  <->  back in a chat
-//   right: orange + on Chats  <->  search in a chat ("..." in DestinyAI's)
+//   Chats         "..." and an orange +
+//   a chat        back, and search ("..." in DestinyAI's)
+//   other pages   back, and whatever the page puts at the right
 //
-// Each screen says what its buttons do through state/topButtons.ts. Sheets
-// opened from either screen (More, accounts) keep the buttons as they were;
-// any other screen (group info, search, the other tabs) has its own header,
-// so they go.
+// Each screen says what its buttons do through state/topButtons.ts: Chats and
+// a chat directly, the rest with <HeaderButtons>. A sheet leaves the buttons of
+// the page under it as they were.
 //
-// On iOS 26 each button is Apple's own (NativeTopButton), which morphs its
-// symbol. Elsewhere we cross-fade our icons.
+// On iOS 26 they're Apple's own glass (modules/glass-header): Back stays put,
+// symbols turn into each other, and a pill splits or closes up. Elsewhere only
+// Chats and a chat share theirs, cross-fading our icons; other pages draw
+// their own.
 
 import { useEffect, useState } from "react";
 import { Animated, Platform, View, useWindowDimensions } from "react-native";
-import { router, usePathname } from "expo-router";
+import { router, usePathname, useRootNavigationState } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface, liquidGlass } from "@/components/GlassSurface";
 import { HEADER_LIFT } from "@/components/ScreenInsets";
-import { NativeTopButton } from "@/components/NativeTopButton";
+import { GlassHeader, type GlassHeaderButton } from "@/components/GlassHeader";
 import { Icon } from "@/components/Icon";
 import { PressableScale, reduceMotion, springs } from "@/components/Motion";
 import { useLeftWidth, useTwoPane } from "@/components/Pane";
 import { useUnlockedChats } from "@/state/chatLock";
 import { useGroupSummary } from "@/state/session";
-import { useChatButtons, useListButtons } from "@/state/topButtons";
+import { pageUnder } from "@/lib/sheetScreens";
+import { useChatButtons, useLeavingPage, useListButtons, usePageHeaders } from "@/state/topButtons";
 import { ORANGE, useTheme } from "@/theme/tokens";
 
 type Mode = "list" | "chat";
@@ -42,6 +44,96 @@ function modeFor(path: string): Mode | null {
 const SIZE = 44;
 
 export function TopButtons() {
+  return liquidGlass && GlassHeader ? <NativeButtons /> : <DrawnButtons />;
+}
+
+interface NavRoute {
+  key: string;
+  name: string;
+  params?: object;
+  state?: NavState;
+}
+interface NavState {
+  index?: number;
+  routes: NavRoute[];
+}
+
+/** The root stack's own state: expo-router wraps it in a route or two of its own. */
+function rootStack(state: NavState | undefined): NavState | undefined {
+  let at = state;
+  while (at?.routes.length === 1 && at.routes[0].name.startsWith("__") && at.routes[0].state) at = at.routes[0].state;
+  return at;
+}
+
+function NativeButtons() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const leftWidth = useLeftWidth();
+  const twoPane = useTwoPane();
+  const path = usePathname();
+  const stack = rootStack(useRootNavigationState() as NavState | undefined);
+  const list = useListButtons();
+  const chat = useChatButtons();
+  const pages = usePageHeaders();
+
+  const leaving = useLeavingPage();
+
+  const top = stack ? (stack.index ?? stack.routes.length - 1) : 0;
+  const page = stack ? pageUnder(stack.routes, top > 0 && stack.routes[top].key === leaving ? top - 1 : top) : null;
+  const tab = page?.name === "(tabs)" ? page.state?.routes[page.state.index ?? 0]?.name : undefined;
+  const onChats = page?.name === "(tabs)" && (tab ? tab === "chats" : path === "/chats");
+  const inChat = page?.name === "group/[id]/index";
+  const id = inChat ? String((page.params as { id?: string } | undefined)?.id ?? "") : "";
+  const group = useGroupSummary(id)?.group;
+  const unlocked = useUnlockedChats();
+  const header = page ? pages.get(page.key) : undefined;
+  const back = { id: "back", symbol: "chevron.left", label: "Back" };
+
+  let leading: GlassHeaderButton | null = null;
+  let trailing: GlassHeaderButton[][] = [];
+  const run: Record<string, () => void> = { back: () => (router.canGoBack() ? router.back() : router.replace("/")) };
+  if (onChats) {
+    if (list.menu) leading = { id: "menu", symbol: "ellipsis", label: "More", items: (list.menuActions ?? []).map(({ id, title, symbol, disabled }) => ({ id, title, symbol, disabled })) };
+    if (list.add) trailing = [[{ id: "add", symbol: "plus", label: "New group", prominent: true }]];
+    run.menu = () => list.menu?.();
+    run.add = () => list.add?.();
+  } else if (inChat) {
+    leading = back;
+    // DestinyAI's chat has "..." there rather than search. There is nothing to search behind a lock.
+    const more = chat ? !!chat.options : group?.kind === "assistant";
+    const shut = Boolean(group?.locked) && !unlocked.has(id);
+    // A chat that hasn't registered yet keeps the button, so the + can morph into it.
+    if (!shut && (!chat || chat.options || chat.search)) trailing = [[more ? { id: "options", symbol: "ellipsis", label: "Chat options" } : { id: "search", symbol: "magnifyingglass", label: "Search in this chat" }]];
+    run.options = () => chat?.options?.();
+    run.search = () => chat?.search?.();
+  } else if (header) {
+    leading = back;
+    run.back = header.back;
+    trailing = header.groups.map((buttons) => buttons.map(({ id, symbol, label, prominent, disabled }) => ({ id, symbol, label, prominent, disabled })));
+    for (const b of header.groups.flat()) run[b.id] = b.onPress;
+  }
+
+  // In the split view the Chats buttons belong to the left half.
+  const split = twoPane && onChats;
+  // iPhone Duo moves the status bar to the side, so the large "Chats" title starts at the very top: both
+  // buttons go to the right of it instead of across it.
+  const together = onChats && !split && (insets.left > 0 || insets.right > 0) && insets.top < 30;
+  if (!GlassHeader) return null;
+  return (
+    <GlassHeader
+      style={{ position: "absolute", top: insets.top - HEADER_LIFT, left: insets.left, right: split ? width - leftWidth : insets.right, height: 56 }}
+      leading={leading}
+      trailing={trailing}
+      together={together}
+      dark={t.dark}
+      onPressButton={(e) => run[e.nativeEvent.id]?.()}
+      onPressItem={(e) => list.menuActions?.find((a) => a.id === e.nativeEvent.id)?.run()}
+    />
+  );
+}
+
+function DrawnButtons() {
   const path = usePathname();
   // The last Chats or chat screen shown, for a sheet opened over it.
   const [last, setLast] = useState<Mode | null>(null);
@@ -82,8 +174,6 @@ function Buttons({ mode }: { mode: Mode }) {
   // DestinyAI's chat has "..." there rather than search.
   const more = inChat && (chat ? !!chat.options : group?.kind === "assistant");
   const shut = !useUnlockedChats().has(id) && locked;
-  // On Chats the "..." opens Apple's menu; in a chat it is Back, with no items.
-  const menuItems = inChat ? [] : (list.menuActions ?? []).map(({ id, title, symbol, disabled }) => ({ id, title, symbol, disabled }));
   const rightAction = inChat ? (shut ? null : chat ? (chat.options ?? chat.search) : () => {}) : list.add;
 
   // Each icon fades and scales as the other takes over.
@@ -98,33 +188,6 @@ function Buttons({ mode }: { mode: Mode }) {
   // at the very top: both buttons go to the right of it instead of across it.
   const sideBar = Platform.OS === "ios" && !inChat && !split && (insets.left > 0 || insets.right > 0) && insets.top < 30;
   const bar = { position: "absolute" as const, gap: 10, top: insets.top - HEADER_LIFT, left: insets.left, right: split ? width - leftWidth : insets.right, height: 56, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: sideBar ? ("flex-end" as const) : ("space-between" as const), paddingHorizontal: 16 };
-  const size = { width: SIZE, height: SIZE };
-
-  if (liquidGlass && NativeTopButton) {
-    return (
-      <View pointerEvents="box-none" style={bar}>
-        {leftAction ? (
-          <NativeTopButton
-            size={SIZE}
-            symbol={inChat ? "chevron.left" : "ellipsis"}
-            tint={null}
-            dark={t.dark}
-            label={inChat ? "Back" : "More"}
-            onButtonPress={leftAction}
-            items={menuItems}
-            onItemPress={(e) => list.menuActions?.find((a) => a.id === e.nativeEvent.id)?.run()}
-          />
-        ) : (
-          <View style={size} />
-        )}
-        {rightAction ? (
-          <NativeTopButton size={SIZE} symbol={more ? "ellipsis" : inChat ? "magnifyingglass" : "plus"} tint={inChat ? null : ORANGE} dark={t.dark} label={more ? "Chat options" : inChat ? "Search in this chat" : "New group"} onButtonPress={rightAction} />
-        ) : (
-          <View style={size} />
-        )}
-      </View>
-    );
-  }
 
   return (
     <View pointerEvents="box-none" style={bar}>

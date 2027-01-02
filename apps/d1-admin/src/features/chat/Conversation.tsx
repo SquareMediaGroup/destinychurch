@@ -305,7 +305,7 @@ function Composer({
           at={plusAt}
           items={[
             { label: "Photos or PDFs", icon: "file", onSelect: () => fileInput.current?.click() },
-            { label: "Poll", icon: "people", onSelect: () => nav.openSheet({ kind: "poll", groupId }) },
+            { label: "Poll", icon: "chart", onSelect: () => nav.openSheet({ kind: "poll", groupId }) },
           ]}
           onClose={() => setPlusAt(null)}
         />
@@ -383,7 +383,7 @@ export function Conversation({ groupId }: { groupId: string }) {
       items.push({ label: "Copy text", icon: "copy", onSelect: () => void navigator.clipboard.writeText(window.getSelection()?.toString() || body).catch(() => undefined) });
     }
     if (!m.deleted && m.content?.kind !== "poll" && (m.body || m.attachment)) {
-      items.push({ label: "Forward", icon: "arrowUpRight", onSelect: () => nav.openSheet({ kind: "forward", messageId: m.id, groupId }) });
+      items.push({ label: "Forward", icon: "forward", onSelect: () => nav.openSheet({ kind: "forward", messageId: m.id, groupId }) });
     }
     if (m.attachment?.url) {
       const url = m.attachment.url;

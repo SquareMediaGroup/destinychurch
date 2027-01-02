@@ -72,7 +72,7 @@ export const AUDIT_SECTIONS = {
   training: { label: "Training", icon: "school" },
   live: { label: "Live", icon: "smart_display" },
   announcements: { label: "Announcements", icon: "campaign" },
-  courses: { label: "Courses", icon: "event" },
+  courses: { label: "Courses", icon: "local_library" },
   store: { label: "Store", icon: "storefront" },
   site: { label: "Site", icon: "settings" },
   hr: { label: "HR", icon: "badge" },

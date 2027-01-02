@@ -10,9 +10,12 @@ import { listMessages } from "@/lib/destinyOne/chat.server";
 import { isCareReply, parseFollowUps } from "@/lib/destinyOne/followUps";
 import { limit } from "@/lib/destinyOne/http";
 import { aiModel, getOpenAI } from "@/lib/openaiClient";
+import { limitKey, sharedRateLimit } from "@/lib/rateLimit";
 
 const HISTORY = 6;
 const PER_MINUTE = 10;
+/** Twice what DestinyAI answers in a day: a phone and D1 Admin can each ask after the same answer. */
+const PER_DAY = 200;
 
 const PROMPT = `You suggest what a church member might ask next in their chat with DestinyAI, the assistant in Destiny Church Tees Valley's app. Some members are under 18.
 
@@ -33,6 +36,7 @@ export async function followUps(caller: Caller): Promise<string[]> {
   const fromAI = (m: (typeof messages)[number]) => m.sender?.id === DESTINY_AI_ID;
   const last = messages.at(-1);
   if (!last || !fromAI(last) || messages.some((m) => fromAI(m) && isCareReply(m.body ?? ""))) return [];
+  if (await sharedRateLimit(await limitKey("assistant-follow-ups-day", caller.member.id), PER_DAY, 24 * 60 * 60)) return [];
 
   const said = messages.map((m) => `${fromAI(m) ? "DestinyAI" : "Member"}: ${[m.body?.trim(), contentPreview(m.content)].filter(Boolean).join(" ").slice(0, 800)}`);
   try {

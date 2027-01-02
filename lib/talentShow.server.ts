@@ -1,6 +1,5 @@
 // Talent show audience voting: settings, acts, totals and the voting rules.
 // The rules live here, not in the routes, so they can be unit tested.
-// Separate from the judges' buzzers in apps/talent-buzzer.
 
 import { createHash, randomBytes } from "crypto";
 import { createServiceClient } from "@/utils/supabase/service";

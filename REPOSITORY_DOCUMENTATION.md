@@ -439,10 +439,6 @@ destinychurch/
 │   │                               # Destiny One film shown on /app. Own npm project,
 │   │                               # excluded from the root tsconfig/eslint. See "Campaign videos" below.
 │   ├── destiny-subtitles/         # Rust + Tauri macOS app: NDI audio in, live AI captions, NDI video out
-│   ├── talent-buzzer/             # Talent show judge buzzers — one app on both machines: hub (LED) / Avolites
-│   │                               # agent (Titan PC). Android tablets press -> Titan Web API cue +
-│   │                               # X / golden takeover + sound on the LED screen. LAN only, own
-│   │                               # package.json (dep: ws). See "Talent Show Buzzers" below.
 │   └── live-caption/              # separately from the website. Currently:
 │                                   # Live Caption — a macOS app (SwiftUI, Swift 6, XcodeGen) that
 │                                   # captions live audio in real time with a local whisper.cpp model
@@ -477,7 +473,7 @@ destinychurch/
 │   └── ...
 │
 ├── .github/                       # GitHub workflows
-│   └── workflows/                 # ci.yml (every PR), playwright.yml (manual e2e), talent-buzzer-release.yml, and two schedules that call the site with CRON_SECRET: status-outage-alerts.yml (every 10 min) and smart-search-health.yml (hourly)
+│   └── workflows/                 # ci.yml (every PR), playwright.yml (manual e2e), and two schedules that call the site with CRON_SECRET: status-outage-alerts.yml (every 10 min) and smart-search-health.yml (hourly)
 │
 ├── .claude/                       # Claude Code settings
 │   └── skills/                    # Project skills: vibe-security, real-motion (symlink to plugins/real-motion), remotion-* (Remotion video skills from remotion-dev/skills)
@@ -2611,7 +2607,7 @@ RLS-on with a deny-all policy; every read/write goes through API routes using th
 
 #### 31. **talent_show_settings / talent_show_acts / talent_show_votes** (Talent show audience voting)
 **Purpose:** `/talent-show`. Migrations: `supabase/migrations/20261027_01_talent_show_voting.sql`, plus `20261028_01_talent_show_judge_xs.sql` (`judge_xs`). Separate from the
-judges' buzzers (`apps/talent-buzzer`). RLS-on with a deny-all policy; everything goes through API routes using the
+judges' buzzers, a LAN app that was removed in January 2027. RLS-on with a deny-all policy; everything goes through API routes using the
 service client.
 
 | Table | Holds |
@@ -9198,15 +9194,6 @@ A standalone **macOS app** (not part of the website deploy) that turns NDI audio
 - **Planned:** live format switching in the renderer, failover engine, formats/NDI/models screens, signing. Target machine is Apple Silicon; the original design canvas is the visual reference.
 - **Checks:** `cargo test -p engine`, `npm run build` (CI job `destiny-subtitles`). The Tauri shell and NDI build on a Mac only.
 
-### Talent Show Buzzers — `apps/talent-buzzer/`
-A standalone **Node app** (not part of the website deploy) for the Destiny talent show. Four Android tablets are red X buzzers and one is a dedicated golden buzzer. A press fires an Avolites lighting cue, shows an X (or a gold takeover with confetti) on the LED screen, and plays a buzzer/fanfare from the LED screen machine. **LAN only** — no internet, Supabase or accounts, so it survives the building connection dropping.
-- **One app, two roles** (`app.js`, launched by `start.bat` on both machines): a local-only setup page (`setup/setup.html`, `127.0.0.1:8090`, Host-header checked) asks whether this is the LED screen or Avolites machine, saves it to gitignored `machine.json`, and forks `hub/server.js` or `agent/avolites-agent.js` as a child process (restarted on crash; status flows back over IPC). The hub announces itself by UDP broadcast on port 8099 (`lib/discovery.js`, no key in the packet) so the agent finds it without typing IPs.
-- **Hub** (`hub/server.js`, runs on the LED machine): plain `http` static server + `ws` WebSocket at `/ws`. Clients say `hello` with a role (`tablet` + seat, `display`, `control`, `agent`). Show rules live in `lib/state.js` (pure, unit tested): each X latches until Reset, golden fires once until Reset, per-buzzer debounce, Lock ignores all presses. When the last judge buzzes the hub also broadcasts an `all-x` event (display strobes red, optional `cues.allX` playback). Only `control` clients can reset/lock/trigger/test. Optional shared `key` gates every WebSocket for audience-accessible Wi-Fi.
-- **Pages** (`hub/public/`): `tablet.html` (fires on `pointerdown` for latency, auto-reconnect, seat picker when no `?seat=`), `display.html` (sharp extruded 3D SVG X per judge with names underneath, sized in a `--u` unit of `min(1vw, 2.9vh)` so it fits any LED wall height at a fixed width, all-out red strobe, gold takeover, Web Audio playback of `sounds/buzzer.mp3`/`all-out.mp3`/`golden.mp3` with synthesised fallbacks, reloaded on a `reload-sounds` message; a one-time click arms audio because of browser autoplay rules; `?bg=transparent` for keying), `control.html` (presence per seat, audio-armed state, lighting status + log, Reset/Lock, per-seat Trigger backup, test sound buttons, an editable **Lighting cues** list (playback number, action Go/Flash/Swop/Fader-level, and N times in S seconds) with per-cue Test that saves to `config.json` via a `set-cues` message validated by `lib/cues.js`, and a **Fire any playback** box with Fire/Off, a **Style** select (`celebrate`, the default: gold X's, chime, confetti burst and an X-TRAORDINARY all-lit party; or `buzzer`: the original red X and alarm; `set-style`, saved as `config.style`, each style with its own sound files in `lib/sounds.js`), judge **name** boxes plus the golden name (`set-names`, 1-40 characters, saved to `config.json` and pushed to every page with a fresh `welcome`), a **Number of judges** select (2 to 4, `set-judges`, validated by `lib/judges.js` and saved as `config.judgeCount`; the hub re-sends `welcome` so display, tablets and control rebuild, and `ShowState.setSeats` makes all-out follow the count), and a **Sounds** box that uploads replacement sounds via `PUT`/`DELETE /api/sound?kind=` (format sniffed and size-capped at 20 MB by `lib/sounds.js`; uploaded files are git-ignored). `lib/cues.js` `planCue` turns a cue into timed on/off steps; the hub runs them as timers that Reset cancels, and the agent maps each step to a Titan URL template (`lib/titan.js` defaults for Flash/ClearFlash/Swop/ClearSwop/SetPlaybackLevel).
-- **Lighting**: `lib/titan.js` calls the Titan Web API (port 4430; URL templates in config, `{userNumber}` filled in; retries once). Default `agent` mode runs `agent/avolites-agent.js` on the Titan PC, which connects *out* to the hub so the lighting PC needs no inbound firewall rule; `direct` mode has the hub call a console's IP itself (hardware consoles). Reset can `KillPlayback` the X/golden cues (`releaseOnReset`).
-- `tools/fake-titan.js` stands in for the console when rehearsing; `npm test` runs the state tests. Setup, tablet kiosk tips, show-day checklist: `apps/talent-buzzer/README.md`.
-- **Download**: `.github/workflows/talent-buzzer-release.yml` runs on pushes to `main` touching the folder (or by hand), runs the tests and uploads a ready-to-run `talent-buzzer.zip` (with `node_modules`) to the `talent-buzzer` GitHub release; the README links straight to `releases/download/talent-buzzer/talent-buzzer.zip`. `start.bat` (Windows) and `start.command` (Mac) check Node.js 20+ is installed and open nodejs.org if not.
-
 ### Status page — `apps/status/` (status.destinytees.uk)
 A small **Next.js app deployed as its own Vercel project** (root directory `apps/status`, region `dub1`, not the main site's `lhr1`). It has no Supabase client and no database: every check is a plain HTTP request, so the page keeps rendering when the website, Supabase or London is down. Destiny One's outage message links here.
 - **What it shows** (`src/lib/status.ts`): two services with the parts members notice. *Destiny Church website*: pages, sermons, events, shop and checkout, giving, AI search, admin and staff portal. *Destiny One*: sign-in, chats and messages, live updates, photos and voice notes, notifications, D1 Admin. Providers (Supabase, Expo) feed into components but are never named on the page or in the JSON, by Kai's call.
@@ -9265,7 +9252,7 @@ Destiny Church Tees Valley is a **professional, full-stack Next.js application**
 4. **Ecommerce** — Online store with Stripe payments, product variants, order management
 5. **Intelligent features** — Smart Search tool-calling chat assistant (with the live ChurchSuite events calendar), live banner management
 6. **Destiny One** — the members' messaging app (`apps/destiny-one`, Expo) with its safeguarding admin on the website and the D1 Admin desktop app; launching January 2027
-7. **Side apps** — status page (`apps/status`), Live Caption (macOS), talent show buzzers and audience voting, campaign films (Remotion)
+7. **Side apps** — status page (`apps/status`), Live Caption (macOS), talent show audience voting, campaign films (Remotion)
 
 **Architecture:** Server-driven React with Supabase PostgreSQL, deployed to Vercel with ISR caching. All sensitive operations use service-role API proxies with explicit auth checks. Code is type-safe (TypeScript), styled with Tailwind CSS, and tested with Playwright E2E.
 

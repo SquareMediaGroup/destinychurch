@@ -1,6 +1,0 @@
-node_modules/
-config.json
-machine.json
-config.json.tmp
-hub/public/sounds/*.mp3
-hub/public/sounds/*.tmp

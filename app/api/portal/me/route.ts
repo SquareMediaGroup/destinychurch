@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
 import { createServiceClient } from "@/utils/supabase/service";
 import { readPortalUser } from "@/lib/staffPortalAuth";
 import { isValidEmail } from "@/lib/formEmail";
+import { ownOrigin } from "@/lib/ownOrigin";
+import { sendPortalEmailLink } from "@/lib/portalEmailChange.server";
+import { sharedRateLimit } from "@/lib/rateLimit";
+import { updateEmailCopies } from "@/lib/signInEmail";
 
 // middleware.ts already confirms the caller is a linked staff member before
 // this runs, but readPortalUser() is called again here (not trusted from
@@ -15,10 +17,10 @@ export async function GET() {
   return NextResponse.json(identity.staff);
 }
 
-// Self-service email and name change. Email changes go through
-// auth.updateUser against the caller's own session — never the service
-// client — so this can only ever change the email of whoever is signed in,
-// the same way the password route can only ever change their own password.
+// Self-service email and name change. The account is always the signed-in one
+// (readPortalUser), never one the request names. A new email only gets a link
+// sent to it here: the sign-in email, hr_staff.email and the other copies all
+// change together once it's confirmed (lib/portalEmailChange.server.ts).
 // Name has no auth-side counterpart, so it's a plain hr_staff update scoped
 // to identity.staff.id.
 export async function PATCH(request: Request) {
@@ -42,21 +44,31 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true });
   }
 
-  const email = body?.email?.toString().trim();
-  if (!email || !isValidEmail(email)) {
+  // Lower case, as Supabase stores it, so the copies match the sign-in email.
+  const email = body?.email?.toString().trim().toLowerCase();
+  if (!email || email.length > 254 || !isValidEmail(email)) {
     return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
   }
 
-  const jar = await cookies();
-  const supabase = createClient(jar);
-  const { error } = await supabase.auth.updateUser({ email });
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  // Already the address they sign in with, so there's nothing to prove: this
+  // just brings a contact address that had drifted back into line.
+  if (email === identity.signInEmail?.toLowerCase()) {
+    await updateEmailCopies(service, identity.userId, identity.signInEmail, email, { staffContact: true });
+    return NextResponse.json({ success: true, confirm: false });
+  }
 
-  // hr_staff.email is the contact address shown across the HR module and
-  // matched against public form submissions — update it now rather than
-  // waiting on Supabase's confirmation email, since this is what the staff
-  // member intends even before they click the confirmation link.
-  await service.from("hr_staff").update({ email }).eq("id", identity.staff.id);
-
-  return NextResponse.json({ success: true });
+  if (await sharedRateLimit(`portal:email-change:${identity.userId}`, 5, 60 * 60)) {
+    return NextResponse.json({ error: "Too many tries. Please wait an hour and try again." }, { status: 429 });
+  }
+  const sent = await sendPortalEmailLink(
+    { userId: identity.userId, from: identity.signInEmail, to: email },
+    ownOrigin(request.headers),
+  );
+  if (!sent) {
+    return NextResponse.json(
+      { error: "We couldn't send an email to that address. Check it and try again." },
+      { status: 502 },
+    );
+  }
+  return NextResponse.json({ success: true, confirm: true });
 }

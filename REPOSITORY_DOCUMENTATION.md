@@ -282,6 +282,9 @@ destinychurch/
 │   ├── staffPortalAuth.ts         # /portal + /api/portal auth boundary (linked hr_staff row, not admin_roles)
 │   ├── twoFactor.ts / twoFactor.server.ts / backupCodes.ts  # Admin two-factor sign-in: aal2 check (middleware), backup codes, resets
 │   ├── adminEmailChange.ts / adminEmailChange.server.ts # An admin changing their own sign-in email: rules (unit-tested) and the real calls
+│   ├── signInEmail.ts             # The one way to change a sign-in email: the login plus every copy of it (admin_roles, hr_staff, design tickets)
+│   ├── portalEmailChange.ts / portalEmailChange.server.ts # Staff portal email change: the sealed link (unit-tested), sending it and confirming it
+│   ├── ownOrigin.ts               # Origin for emailed token links: only ever one of our own hosts (password reset, portal email change)
 │   ├── portalStatus.ts            # PORTAL_OPEN switch — the portal is closed, "Coming Summer 2027"; lists every place that reads it
 │   ├── designTickets.ts           # Design queue vocabulary + the canTransition state machine (client-safe)
 │   ├── designTickets.server.ts    # applyTransition (the only writer of status), requester identity, requesterView
@@ -3052,6 +3055,7 @@ Each section requires a specific access-level role (see
 |-------|------|---------|
 | `/login` | `app/login/page.tsx` | Staff sign-in. On success (or on revisiting while already signed in), shows a "choose a system" screen — Admin (`/admin`) and Portal (`/portal`) cards, greyed out for whichever the account can't open (`getSystemAccess` in `lib/staffPortalAuth.ts`) |
 | `/emergency` | `app/emergency/page.tsx` | Break-glass status page, opened only by the emergency sign-in during an outage (see `lib/outage.ts` in Libraries & Utilities). Not indexed |
+| `/login/confirm-email` | `app/(standalone)/login/confirm-email/page.tsx` | Where the staff portal's email-change link lands. Shows the new address and a Confirm button (a press, not a page load, because mail scanners open links), then the outcome. Works signed out and on any device: the sealed token is the authority. See [Changing your own sign-in email](#admin-own-email-change) |
 | `/login/2fa` | `app/login/2fa/page.tsx` | Two-factor sign-in, the second step for every account with an admin role (middleware sends them here until the session is `aal2`). First time: set up an authenticator app (QR code or typed key), confirm a code, then the 8 backup codes are shown once and must be ticked as saved. After that: a 6-digit code each sign-in, or "Use a backup code". `?next=` goes through `safeNextPath()` (only `/admin…` or `/login`). Signed-out or non-admin visitors go to `/login` |
 | `/admin/forgot-password` | `app/admin/forgot-password/page.tsx` | Password reset request |
 | `/admin/reset-password` | `app/admin/reset-password/page.tsx` | Password reset form. A password Supabase refuses (found in a data breach, or too weak) gets an explanation panel from `passwordRejection()` instead of a raw error |
@@ -5140,7 +5144,7 @@ lives in Supabase too, so during an outage set `D1_MAINTENANCE_MESSAGE` in Verce
 | `auth/join` | POST | No sign-in: `{ firstName, lastName, email, dateOfBirth }`, "New to Destiny Church?" for someone with no My ChurchSuite login. With `CHURCHSUITE_WELCOME_FLOW_ID` + `_STAGE_ID` set, finds the exact-email Address Book contact or creates one (name, email, DOB only), then adds it to that flow (`POST /addressbook/flow_trackings`, skipped if already in it); the stage's action in ChurchSuite sends the My ChurchSuite invite, which the API can't. Shared email or a Children-module match: nothing changes automatically. Work runs in `after()` and the answer is always the same. Without the flow: `{ mode: "link", url }` (the I'm New form, `D1_JOIN_URL`) |
 | `me` | GET, PATCH, DELETE | PATCH `{ firstName, lastName }` changes my own name (5/min; at most 2 changes in any 30 days, else `rule_violation` with the date it reopens; Profile tab → Change name, `edit-name.tsx`, which shows a live preview of a message from you). `D1Me.nameChangesLeft` / `nextNameChangeAt` carry the allowance. DELETE = GDPR erasure (`{ "confirm": "DELETE" }`): erases the member and deletes the sign-in, except when the same auth user has an `admin_roles` row or is linked to `hr_staff`, where the Destiny One data is erased and detached but the website sign-in is kept (deleting it would cascade their admin roles away). `D1Me` includes `firstName`, `lastName`, `blocked` (people I've blocked), `avatarUrl` (a signed link) and `isStaff` (has Destiny One / Safeguarding / Super Admin access; used only to check an "Add admin account") |
 | `me/avatar` | POST, DELETE | Profile picture (multipart `file`, 5 MB). Active members only; stored privately in `d1-avatars`. In the app, tapping your picture on Profile offers Choose photo / Remove picture |
-| `me/email` → `me/email/confirm` | POST, POST | Change my own sign-in email (Profile → Email, `src/app/change-email.tsx`). `{ email }` emails a 6-digit code to the new address through Resend and returns a sealed `ticket` (`lib/destinyOne/emailChange.ts`: account + address + code hash, 15 minutes); `{ ticket, code }` then sets the auth email with the admin API (`email_confirm: true`) and emails a notice to the old address. "Already has an account" is only said after the code checks out, so it never reveals who has one. Doesn't use `auth.updateUser({ email })`: Supabase's project-wide "Change email" template is link-based (the portal uses it) and secure email change would also need a code from the old inbox. Active members only; rate-limited per account. The app refreshes its Supabase session afterwards Confirm is also capped at 10 tries an hour per account across all servers (`sharedRateLimit`), since the ticket holds no count of wrong codes. |
+| `me/email` → `me/email/confirm` | POST, POST | Change my own sign-in email (Profile → Email, `src/app/change-email.tsx`). `{ email }` emails a 6-digit code to the new address through Resend and returns a sealed `ticket` (`lib/destinyOne/emailChange.ts`: account + address + code hash, 15 minutes); `{ ticket, code }` then sets the auth email with the admin API (`email_confirm: true`), updates every copy of it if the same login is an admin's or a staff member's (`changeSignInEmail`, `lib/signInEmail.ts`), and emails a notice to the old address. "Already has an account" is only said after the code checks out, so it never reveals who has one. Doesn't use `auth.updateUser({ email })`: Supabase's project-wide "Change email" template is link-based, nothing here would know when to update the copies, and secure email change would also need a code from the old inbox. Active members only; rate-limited per account. The app refreshes its Supabase session afterwards Confirm is also capped at 10 tries an hour per account across all servers (`sharedRateLimit`), since the ticket holds no count of wrong codes. |
 | `me/password` | GET, POST | Set or change my password (Profile → Password, `src/app/set-password.tsx`). `GET` returns `{ hasPassword }` (`d1_has_password`, service role only, migration `20260929_04`). `POST { password, current? }`: if the account already has a password, `current` is required and checked server-side against Supabase with a throwaway client; then the password is set with the admin API. Accounts with no password yet are gated on the phone instead (Face ID / passcode via `confirmDeviceOwner`, refusing devices with no lock). Supabase weak/leaked refusals come back as `invalid` with message `password_rejected:<reasons>`. Rate-limited per account Setting a FIRST password (no `current` to check) needs a sign-in within the last 15 minutes, read from the access token's `amr` claim (`signedInAt`), else `rule_violation`; every set or change emails the account a notice. |
 | `members/[id]/block` | POST, DELETE | Block / unblock someone; returns `D1Me`. Hides their messages and notifications for me only; logged for safeguarding |
 | `me/consents` | POST | Current versions only (`REQUIRED_CONSENTS`) |
@@ -5323,7 +5327,7 @@ place message content can be read:**
 // every query to the returned staff.id, never to anything the client supplies.
 
 GET  /api/portal/me            // the caller's own hr_staff profile
-PATCH /api/portal/me           // change own email — auth.updateUser() on the caller's own session (Supabase sends a confirmation email); hr_staff.email is updated immediately alongside it
+PATCH /api/portal/me           // change own name, or own email: { email } sends a one-hour link to the new address and returns { confirm: true }; nothing changes until it's confirmed on /login/confirm-email, then the login and every copy change together. 5 an hour. { confirm: false } means it was already their sign-in email and only hr_staff.email needed updating
 POST /api/portal/me/password   // change own password — re-authenticates with currentPassword (signInWithPassword) before auth.updateUser(), so a wrong current password rejects the change
 POST /api/portal/me/avatar     // upload a profile picture to the `staff-avatars` bucket, replaces hr_staff.avatar_url
 DELETE /api/portal/me/avatar   // remove the current profile picture
@@ -7566,7 +7570,7 @@ and a ChurchSuite-only `resyncMember`.
 - `churchsuite.server.ts` — ChurchSuite API v2: client-credentials token (cached), contact/child
   lookups, auth-code exchange, current user. Throws `ChurchSuiteUnavailable` on outage so callers treat
   it as "no change".
-- `emailChange.ts` / `emailChange.server.ts` — changing your own sign-in email: the sealed code ticket (pure, unit-tested in `tests/unit/destiny-one-email-change.spec.ts`; sealed with `DESTINY_ONE_SECRET`, falling back to the Supabase secret key) and the send / confirm steps behind `me/email`.
+- `emailChange.ts` / `emailChange.server.ts` — changing your own sign-in email: the sealed code ticket (pure, unit-tested in `tests/unit/destiny-one-email-change.spec.ts`; sealed with `DESTINY_ONE_SECRET`, falling back to the Supabase secret key) and the send / confirm steps behind `me/email`. The change itself is `changeSignInEmail` in `lib/signInEmail.ts`, shared with the staff portal.
 - `identity.server.ts` — `onboardMember` (invite → active; optional ChurchSuite sign-in → verified; else `pending`), `submitAccessRequest`, `resyncMember` (ChurchSuite-verified members only; outages never downgrade).
 - `chat.server.ts` — reads shaped into `@destiny/shared` types: community list, group detail (adult flags
   only for managers), message pages with signed attachment URLs; deleted messages returned without body.
@@ -7685,14 +7689,45 @@ Super Admin. Rules in `lib/adminEmailChange.ts` (effects injected, tested in
 - *Guessing:* 5 tries a minute, counted in the database (`d1_rate_limit`), and
   wrong codes count towards the backup-code lockout (`admin_mfa_lockouts`: five
   in 15 minutes locks both for 15).
-- *Copies kept in step:* `admin_roles.email` (Users page; safeguarding, outage,
-  design and audit emails), `hr_staff.email` on the linked record only if it was
-  the same address, and `design_tickets.assignee_email`. If `admin_roles` can't
-  be updated the login is put back. Audit and design history keep the old
-  address. Roles, two-factor, HR and reviewer links key on the auth user id, so
-  they need nothing.
+- *Copies kept in step:* see the next section.
 - *Not covered:* `AUDIT_REPORT_EMAIL` and `EMERGENCY_LOGIN_EMAIL` are environment
   variables and don't follow the change.
+
+<a id="sign-in-email-copies"></a>
+**Copies of the sign-in email (`lib/signInEmail.ts`).** One login is shared by
+the admin, Destiny One and the staff portal, so every way of changing its email
+updates the same copies:
+
+| Copy | Used for | When it changes |
+|---|---|---|
+| `admin_roles.email` | Users page; where safeguarding, outage, design and audit emails go | Always |
+| `hr_staff.email` | Contact address in HR | Only if it was the same address. From the portal always, since that's the field being edited |
+| `design_tickets.assignee_email` | "Mine" in the design queue, change alerts | Always |
+
+| Changed from | Proof the address is theirs | Code |
+|---|---|---|
+| `/admin/profile` | Authenticator code + emailed code | `lib/adminEmailChange.server.ts` |
+| Destiny One | Emailed code | `confirmEmailChange` in `lib/destinyOne/emailChange.server.ts` |
+| Staff portal | Link emailed to the new address | `lib/portalEmailChange.server.ts` |
+| `/admin/users` (a Super Admin, for someone else) | None, the Super Admin vouches for it | `PATCH /api/admin/users/[id]` |
+
+If `admin_roles` can't be saved, the sign-in email is put back so the two don't
+disagree (if even that fails, it's logged); the other copies are best effort and
+logged. Audit and design history
+keep the old address. Roles, two-factor, HR and reviewer links key on the auth
+user id, so they need nothing.
+
+- *The portal's link* is ours rather than Supabase's (`auth.updateUser`).
+  Supabase confirms its own link on its own servers and then opens the home page,
+  so nothing here could tell when to update the copies. Ours is sealed
+  (`lib/portalEmailChange.ts`), lasts an hour and names the address the account
+  has now, so it dies with any email change, including its own.
+- *Why not a trigger on `auth.users`:* it would catch every path, but an error in
+  it would block email changes for everyone, and it can't tell an edit to the
+  portal's contact address from a plain sign-in change. Instead
+  `tests/unit/sign-in-email.spec.ts` fails if code sets a sign-in email without
+  going through this file. An email edited by hand in the Supabase dashboard is
+  still not carried over.
 
 The project must have **App Authenticator (TOTP)** enabled under Supabase
 Authentication → Multi-Factor (it is on by default for hosted projects).
@@ -7729,8 +7764,8 @@ applicant CVs), so they don't belong in a fuzzy search box regardless of role.
 
 `/admin/users` (Super Admin only, `app/api/admin/users/**`) is where roles are
 assigned — a tickbox per role per user — and where a user's email can be changed
-(`PATCH /api/admin/users/[id]` updates the auth login and `admin_roles.email`
-together, confirmed immediately, and audits the old and new address; passwords
+(`PATCH /api/admin/users/[id]` updates the auth login and
+[every copy of it](#sign-in-email-copies) together, confirmed immediately, and audits the old and new address; passwords
 are untouched). `GET /api/admin/me` (and the older
 `/me/roles`) lets the sidebar, header and palette know which sections to show;
 that's a UI convenience only, not an authorization boundary. What a user is

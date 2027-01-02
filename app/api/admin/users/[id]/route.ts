@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminCaller } from "@/lib/adminCaller.server";
 import { createServiceClient } from "@/utils/supabase/service";
+import { updateEmailCopies } from "@/lib/signInEmail";
 import { deleteLogin, updateLoginEmail } from "@/lib/staffLogins";
 import { ADMIN_ROLES, roleList, type AdminRole } from "@/lib/adminRoles";
 import { readForAudit, recordAudit } from "@/lib/audit.server";
@@ -76,10 +77,13 @@ export async function PATCH(
   const nextEmail = typeof body.email === "string" ? body.email.trim() : "";
   const emailChanged =
     nextEmail !== "" && nextEmail.toLowerCase() !== String(before?.email ?? "").toLowerCase();
+  let signInEmailBefore: string | null = null;
   if (emailChanged) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
+    const { data: login } = await supabase.auth.admin.getUserById(id);
+    signInEmailBefore = login?.user?.email ?? null;
     const failure = await updateLoginEmail(supabase, id, nextEmail);
     if (failure) return NextResponse.json({ error: failure.message }, { status: failure.status });
   }
@@ -98,8 +102,23 @@ export async function PATCH(
   // The app-level check above is a fast path; the DB trigger is the source
   // of truth that closes the race between two concurrent requests.
   if (error) {
+    // Nothing was saved, so put the sign-in email back: alerts go to the
+    // admin_roles address and the two mustn't disagree.
+    if (emailChanged) {
+      const undone = signInEmailBefore ? await updateLoginEmail(supabase, id, signInEmailBefore) : null;
+      if (!signInEmailBefore || undone) {
+        console.error(`⚠️ admin_roles.email is out of step with the sign-in email for ${id}`);
+      }
+    }
     const status = error.message.includes("last remaining Super Admin") ? 400 : 500;
     return NextResponse.json({ error: error.message }, { status });
+  }
+
+  // admin_roles is saved above; this carries the address to the other copies.
+  // Lower case, as Supabase stores it: the design queue's "Mine" compares them.
+  if (emailChanged) {
+    const from = typeof before.email === "string" ? before.email : null;
+    await updateEmailCopies(supabase, id, from, nextEmail.toLowerCase());
   }
 
   // Spell the change out as gained/lost rather than leaving seven booleans in

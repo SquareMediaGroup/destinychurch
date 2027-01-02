@@ -2,17 +2,8 @@
 // email calls behind the rules in lib/adminEmailChange.ts.
 //
 // Roles, two-factor, HR links, reviewer links and notifications all key on the
-// auth user's id, so they follow the account by themselves. What has to be
-// carried over is every place that keeps the address itself:
-//
-//   admin_roles.email             the Users page, and where safeguarding,
-//                                 design, outage and audit emails are sent
-//   hr_staff.email                only when it was the same address; a
-//                                 different contact address is theirs to keep
-//   design_tickets.assignee_email "Mine" in the design queue, and change alerts
-//
-// Left alone on purpose: audit_log, design events and deliverables (a record of
-// who it was at the time) and design_tickets.requester_email.
+// auth user's id, so they follow the account by themselves. The places that keep
+// the address itself are carried over by lib/signInEmail.ts.
 
 import "server-only";
 import { ADMIN_ROLES } from "@/lib/adminRoles";
@@ -20,6 +11,7 @@ import { recordAudit } from "@/lib/audit.server";
 import { emailChangeSecret } from "@/lib/destinyOne/emailChange.server";
 import { OneError, limit } from "@/lib/destinyOne/http";
 import { sendEmailCard } from "@/lib/emailCard";
+import { setAdminRowEmail, updateEmailCopies } from "@/lib/signInEmail";
 import { updateLoginEmail } from "@/lib/staffLogins";
 import { codeLockedUntil, recordWrongCode, type SignedInAdmin } from "@/lib/twoFactor.server";
 import { createServiceClient } from "@/utils/supabase/service";
@@ -77,35 +69,8 @@ export function confirmDeps(admin: SignedInAdmin): ConfirmDeps {
       console.error("⚠️ Admin email change failed:", failure.message);
       return "failed";
     },
-    setAdminRowEmail: async (email) => {
-      const { error } = await service
-        .from("admin_roles")
-        .update({ email, updated_at: new Date().toISOString() })
-        .eq("auth_user_id", userId);
-      if (error) console.error("⚠️ admin_roles email update failed:", error.message);
-      return !error;
-    },
-    updateCopies: async (from, to) => {
-      try {
-        const { data: staff, error: readError } = await service
-          .from("hr_staff")
-          .select("id, email")
-          .eq("auth_user_id", userId)
-          .maybeSingle();
-        if (readError) console.error("⚠️ hr_staff email not checked:", readError.message);
-        if (staff?.email?.trim().toLowerCase() === from.toLowerCase()) {
-          const { error } = await service.from("hr_staff").update({ email: to }).eq("id", staff.id);
-          if (error) console.error("⚠️ hr_staff email not updated:", error.message);
-        }
-        const { error } = await service
-          .from("design_tickets")
-          .update({ assignee_email: to })
-          .eq("assignee_auth_user_id", userId);
-        if (error) console.error("⚠️ design_tickets assignee email not updated:", error.message);
-      } catch (err) {
-        console.error("⚠️ Copies of an admin's email not updated:", err);
-      }
-    },
+    setAdminRowEmail: (email) => setAdminRowEmail(service, userId, email),
+    updateCopies: (from, to) => updateEmailCopies(service, userId, from, to),
     notifyOldAddress: async (from, to) => {
       await sendEmailCard({
         to: from,

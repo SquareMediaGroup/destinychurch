@@ -20,6 +20,8 @@ type ServiceClient = ReturnType<typeof createServiceClient>;
 
 export interface PortalIdentity {
   userId: string;
+  /** The address they sign in with. staff.email is their contact address, which can differ. */
+  signInEmail: string | null;
   staff: Staff;
 }
 
@@ -56,7 +58,7 @@ export async function readPortalUser(): Promise<PortalIdentity | null> {
     .eq("auth_user_id", user.id)
     .maybeSingle();
   if (!staff) return null;
-  return { userId: user.id, staff: staff as Staff };
+  return { userId: user.id, signInEmail: user.email ?? null, staff: staff as Staff };
 }
 
 export interface SystemAccess {
